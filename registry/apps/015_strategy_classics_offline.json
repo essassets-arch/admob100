@@ -1,0 +1,134 @@
+{
+  "id": "015",
+  "slug": "strategy-classics-offline",
+  "name": "Strategy Classics Offline",
+  "shortName": "Board Classics",
+  "category": "Offline Arcade & Board Games",
+  "categoryIndex": 2,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.strategy_classics_offline",
+  "iosBundleId": "com.emperorsmartsolutions.strategy-classics-offline",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Four centuries-old board games vs. tuned offline AI or pass-and-play.",
+  "summary": "A handcrafted strategy board suite featuring Mancala, Reversi/Othello, Nine Men's Morris, and Dots & Boxes with 4 Minimax AI difficulty tiers and 2-player offline pass-and-play.",
+  "realUseCases": [
+    "Couples, parents, and friends playing quick head-to-head strategy games on flights.",
+    "Solo strategy fans testing themselves against strong Alpha-Beta AI without internet.",
+    "Learning classic rules quickly with built-in interactive legal-move highlights."
+  ],
+  "coreFeatures": [
+    "4 deep classics: Mancala, Reversi, Nine Men's Morris, Dots & Boxes",
+    "4 tuned offline AI strengths (Casual to Grandmaster Minimax)",
+    "2-Player same-device Pass-and-Play with flip-board option",
+    "Rulebook quick cards & head-to-head win/loss stats"
+  ],
+  "retentionHook": "AI Master Ladder progression across all 4 board games.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Carved Walnut & Brass",
+    "primaryColor": "#3B1D0E",
+    "secondaryColor": "#5C2E14",
+    "accentColor": "#EAB308",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "mancala-board",
+    "navigationPattern": "4-game showcase launcher + dedicated board engine"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video for an AI best-move hint or unlock carved marble/walnut boards.",
+    "interstitialTrigger": "After match completion (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Mancala, Reversi & Board AI",
+    "playShortDescription": "Play Mancala, Reversi (Othello), Nine Men's Morris & Dots vs smart offline AI.",
+    "appStoreSubtitle": "4 Timeless Strategy Boards",
+    "fullDescription": "Four centuries-old board games vs. tuned offline AI or pass-and-play.\n\nA handcrafted strategy board suite featuring Mancala, Reversi/Othello, Nine Men's Morris, and Dots & Boxes with 4 Minimax AI difficulty tiers and 2-player offline pass-and-play.\n\nREAL-WORLD USE CASES:\n• Couples, parents, and friends playing quick head-to-head strategy games on flights.\n• Solo strategy fans testing themselves against strong Alpha-Beta AI without internet.\n• Learning classic rules quickly with built-in interactive legal-move highlights.\n\nKEY OFFLINE FEATURES:\n✓ 4 deep classics: Mancala, Reversi, Nine Men's Morris, Dots & Boxes\n✓ 4 tuned offline AI strengths (Casual to Grandmaster Minimax)\n✓ 2-Player same-device Pass-and-Play with flip-board option\n✓ Rulebook quick cards & head-to-head win/loss stats\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "mancala offline",
+      "reversi othello",
+      "nine mens morris",
+      "2 player offline board",
+      "strategy game"
+    ],
+    "playCategory": "GAME_BOARD",
+    "iosCategory": "Games / Board",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/strategy-classics-offline/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/strategy-classics-offline/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.strategy_classics_offline",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000015"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/015_strategy_classics_offline/icon-1024.png",
+    "iconSvgPath": "assets_store/015_strategy_classics_offline/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_015_strategy_classics_offline",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

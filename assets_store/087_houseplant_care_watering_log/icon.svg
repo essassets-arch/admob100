@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_087" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#14532D"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+    <linearGradient id="shine_087" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_087" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_087">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_087)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_087)"/>
+    <polygon points="1024,0 1024,420 604,0" fill="#86EFAC" opacity="0.15"/>
+            <polygon points="0,1024 420,1024 0,604" fill="#FFFFFF" opacity="0.07"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_087)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_087)">
+      
+    <path d="M512 784 V440" stroke="#F8FAFC" stroke-width="30" stroke-linecap="round"/>
+    <path d="M512 544 C352 544 268 440 284 284 C432 276 524 368 512 544 Z" fill="#86EFAC" stroke="#F8FAFC" stroke-width="24" stroke-linejoin="round"/>
+    <path d="M512 644 C664 644 748 552 732 412 C596 408 508 492 512 644 Z" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="24" stroke-linejoin="round"/>
+    <path d="M680 220 C680 220 624 292 624 332 C624 364 648 388 680 388 C712 388 736 364 736 332 C736 292 680 220 680 220 Z" fill="#38BDF8" stroke="#F8FAFC" stroke-width="18"/>
+  
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,135 @@
+{
+  "id": "003",
+  "slug": "calcudoku-kenken-master",
+  "name": "Calcudoku / KenKen Master",
+  "shortName": "Calcudoku",
+  "category": "Brain, IQ & Logic Games",
+  "categoryIndex": 1,
+  "wave": "W2",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.calcudoku_kenken_master",
+  "iosBundleId": "com.emperorsmartsolutions.calcudoku-kenken-master",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Where Sudoku meets sharp mental arithmetic.",
+  "summary": "An endless procedurally verified Calcudoku/KenKen math logic puzzle engine supporting 4x4 through 9x9 grids, addition-only beginner boards, and expert all-operator cages.",
+  "realUseCases": [
+    "Sudoku lovers bored of standard 9x9 grids seeking a deeper math-logic challenge.",
+    "High-school and competitive exam students sharpening rapid mental arithmetic.",
+    "Older adults keeping daily numeracy sharp with high-contrast large print tiles."
+  ],
+  "coreFeatures": [
+    "Verified unique-solution procedural puzzle generator (4x4 to 9x9)",
+    "Smart candidate pencil-marks & cage-combination helper sheet",
+    "Operator filters (+ only, +/−, all four +/−/×/÷)",
+    "Personal best times and solve-rate breakdown per grid size"
+  ],
+  "retentionHook": "Daily Medium & Hard cage challenges with offline streak tracker.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Editorial Math Paper",
+    "primaryColor": "#14532D",
+    "secondaryColor": "#166534",
+    "accentColor": "#4ADE80",
+    "surfaceTheme": "light",
+    "iconMotif": "calcudoku-cage",
+    "navigationPattern": "Card hub home + full-bleed puzzle canvas"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to reveal cage combinations or verify current board errors.",
+    "interstitialTrigger": "Between completed puzzle boards (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Calcudoku Math Logic Puzzles",
+    "playShortDescription": "Arithmetic cage puzzles (4x4 to 9x9) with smart pencil notes—100% offline.",
+    "appStoreSubtitle": "Arithmetic Cage Logic Game",
+    "fullDescription": "Where Sudoku meets sharp mental arithmetic.\n\nAn endless procedurally verified Calcudoku/KenKen math logic puzzle engine supporting 4x4 through 9x9 grids, addition-only beginner boards, and expert all-operator cages.\n\nREAL-WORLD USE CASES:\n• Sudoku lovers bored of standard 9x9 grids seeking a deeper math-logic challenge.\n• High-school and competitive exam students sharpening rapid mental arithmetic.\n• Older adults keeping daily numeracy sharp with high-contrast large print tiles.\n\nKEY OFFLINE FEATURES:\n✓ Verified unique-solution procedural puzzle generator (4x4 to 9x9)\n✓ Smart candidate pencil-marks & cage-combination helper sheet\n✓ Operator filters (+ only, +/−, all four +/−/×/÷)\n✓ Personal best times and solve-rate breakdown per grid size\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "calcudoku",
+      "kenken",
+      "math puzzle",
+      "logic grid",
+      "sudoku alternative",
+      "offline math game"
+    ],
+    "playCategory": "GAME_PUZZLE",
+    "iosCategory": "Games / Puzzle",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/calcudoku-kenken-master/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/calcudoku-kenken-master/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.calcudoku_kenken_master",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000003"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/003_calcudoku_kenken_master/icon-1024.png",
+    "iconSvgPath": "assets_store/003_calcudoku_kenken_master/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_003_calcudoku_kenken_master",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

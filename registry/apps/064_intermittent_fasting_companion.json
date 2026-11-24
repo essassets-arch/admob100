@@ -1,0 +1,134 @@
+{
+  "id": "064",
+  "slug": "intermittent-fasting-companion",
+  "name": "Intermittent Fasting Companion",
+  "shortName": "Fasting Timer",
+  "category": "Health, Fitness & Mindfulness",
+  "categoryIndex": 7,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.intermittent_fasting_companion",
+  "iosBundleId": "com.emperorsmartsolutions.intermittent-fasting-companion",
+  "tier1Potential": "High",
+  "competition": "High",
+  "tagline": "Start your fast in one tap—no $60 paywall blocking basic timers.",
+  "summary": "A refreshing, zero-subscription intermittent fasting tracker offering 14:10, 16:8, 18:6, 20:4, OMAD, and custom fasts with visual metabolic stage milestones, editable start/end times, weight/waist logs, and Drive/iCloud backup.",
+  "realUseCases": [
+    "Daily 16:8 fasters wanting a clean timer without annoying subscription upsells on every screen.",
+    "Tracking fasting consistency alongside morning weight trends over 90 days.",
+    "Receiving a crisp local notification when the eating window opens and closes."
+  ],
+  "coreFeatures": [
+    "Presets: 14:10, 16:8, 18:6, 20:4, OMAD, 36h & Custom fasting plans",
+    "Live metabolic stage progress arc (Blood Sugar Drop → Fat Burn → Ketosis)",
+    "Editable start/end times, weight & waist chart, and streak calendar",
+    "Local start/end reminders + encrypted personal Drive/iCloud backup"
+  ],
+  "retentionHook": "Opened twice daily (start fast / end fast) with local window alerts.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Clean Metabolic Teal",
+    "primaryColor": "#115E59",
+    "secondaryColor": "#0F766E",
+    "accentColor": "#2DD4BF",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "fasting-arc",
+    "navigationPattern": "Live progress arc hero + Plans + Weight + History"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock extended 90-day Weight-vs-Fast correlation chart or CSV export.",
+    "interstitialTrigger": "Only on logging completed fast (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Intermittent Fasting Timer",
+    "playShortDescription": "Offline 16:8, 18:6 & OMAD fasting timer, body stage guide & weight trend chart.",
+    "appStoreSubtitle": "Clean 16:8 & OMAD Fasting Log",
+    "fullDescription": "Start your fast in one tap—no $60 paywall blocking basic timers.\n\nA refreshing, zero-subscription intermittent fasting tracker offering 14:10, 16:8, 18:6, 20:4, OMAD, and custom fasts with visual metabolic stage milestones, editable start/end times, weight/waist logs, and Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Daily 16:8 fasters wanting a clean timer without annoying subscription upsells on every screen.\n• Tracking fasting consistency alongside morning weight trends over 90 days.\n• Receiving a crisp local notification when the eating window opens and closes.\n\nKEY OFFLINE FEATURES:\n✓ Presets: 14:10, 16:8, 18:6, 20:4, OMAD, 36h & Custom fasting plans\n✓ Live metabolic stage progress arc (Blood Sugar Drop → Fat Burn → Ketosis)\n✓ Editable start/end times, weight & waist chart, and streak calendar\n✓ Local start/end reminders + encrypted personal Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "intermittent fasting free",
+      "16 8 fasting timer",
+      "omad tracker",
+      "fasting log offline",
+      "zero alternative"
+    ],
+    "playCategory": "HEALTH_AND_FITNESS",
+    "iosCategory": "Health & Fitness",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/intermittent-fasting-companion/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/intermittent-fasting-companion/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.intermittent_fasting_companion",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000064"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/064_intermittent_fasting_companion/icon-1024.png",
+    "iconSvgPath": "assets_store/064_intermittent_fasting_companion/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_064_intermittent_fasting_companion",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

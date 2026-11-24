@@ -1,0 +1,32 @@
+{
+  "studioName": "Emperor Smart Solutions",
+  "domain": "emperorsmartsolutions.com",
+  "websiteUrl": "https://emperorsmartsolutions.com",
+  "supportEmail": "support@emperorsmartsolutions.com",
+  "packagePrefix": "com.emperorsmartsolutions",
+  "accountType": {
+    "googlePlay": "organization",
+    "appleDeveloper": "organization",
+    "exemptFromPersonal12TesterGate": true
+  },
+  "admob": {
+    "publisherId": "pub-XXXXXXXXXXXXXXXX",
+    "adMobDirectEntry": "google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0",
+    "defaultInterstitialCooldownSec": 150,
+    "defaultAppOpenCooldownSec": 300,
+    "minBannerSpacingPx": 16,
+    "mediationThresholdDau": 1000
+  },
+  "cadencePolicy": {
+    "phase0WarmupGapDays": 14,
+    "phase1RampGapDays": 7,
+    "phase2FactoryGapDays": 4,
+    "iosStaggerAfterAndroidDays": 14,
+    "maxFreeEasIosBuildsPerMonth": 15
+  },
+  "backupPolicy": {
+    "androidAutoBackupLimitMb": 25,
+    "portableExtension": ".essbackup",
+    "googleDriveScope": "https://www.googleapis.com/auth/drive.appdata"
+  }
+}

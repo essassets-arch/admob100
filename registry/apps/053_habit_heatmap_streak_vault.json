@@ -1,0 +1,134 @@
+{
+  "id": "053",
+  "slug": "habit-heatmap-streak-vault",
+  "name": "Habit Heatmap & Streak Vault",
+  "shortName": "Habit Grid",
+  "category": "Productivity & Time Mastery",
+  "categoryIndex": 6,
+  "wave": "W2",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.habit_heatmap_streak_vault",
+  "iosBundleId": "com.emperorsmartsolutions.habit-heatmap-streak-vault",
+  "tier1Potential": "High",
+  "competition": "High",
+  "tagline": "See your entire year of consistency light up one square at a time.",
+  "summary": "A visually addictive, login-free habit tracker featuring GitHub-style 365-day color heatmaps, flexible weekly frequencies (e.g., Gym 4x/week without breaking your streak on rest days), numeric habits (pages/glasses), and user-owned Drive/iCloud backup.",
+  "realUseCases": [
+    "Building daily reading, meditation, and coding streaks without annoying social feeds or $60/year paywalls.",
+    "Tracking flexible 3x/week workouts where rest days don't unfairly destroy your streak.",
+    "Reviewing a full 365-day visual consistency grid at year-end."
+  ],
+  "coreFeatures": [
+    "365-day GitHub-style contribution heatmap per habit",
+    "Binary (Yes/No) + Measurable (e.g., 20 pages, 30 min) + Flexible X-times/week rules",
+    "Custom per-habit local notification reminders & quick-check daily list",
+    "Automatic OS backup + encrypted Drive/iCloud export & CSV data ownership"
+  ],
+  "retentionHook": "Evening streak-saver local notification ('2 habits left to keep your 19-day streak!').",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Developer Grid Mint",
+    "primaryColor": "#064E3B",
+    "secondaryColor": "#0F172A",
+    "accentColor": "#22C55E",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "habit-heatmap",
+    "navigationPattern": "Today check-in list + Heatmap wall + Analytics tab"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Year-in-Pixels shareable poster PNG or unlimited custom color palettes.",
+    "interstitialTrigger": "Only on yearly poster/CSV export (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Habit Heatmap: Offline Streaks",
+    "playShortDescription": "GitHub-style yearly habit grid, flexible weekly goals & Drive backup—no account.",
+    "appStoreSubtitle": "Yearly Habit Streak Heatmap",
+    "fullDescription": "See your entire year of consistency light up one square at a time.\n\nA visually addictive, login-free habit tracker featuring GitHub-style 365-day color heatmaps, flexible weekly frequencies (e.g., Gym 4x/week without breaking your streak on rest days), numeric habits (pages/glasses), and user-owned Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Building daily reading, meditation, and coding streaks without annoying social feeds or $60/year paywalls.\n• Tracking flexible 3x/week workouts where rest days don't unfairly destroy your streak.\n• Reviewing a full 365-day visual consistency grid at year-end.\n\nKEY OFFLINE FEATURES:\n✓ 365-day GitHub-style contribution heatmap per habit\n✓ Binary (Yes/No) + Measurable (e.g., 20 pages, 30 min) + Flexible X-times/week rules\n✓ Custom per-habit local notification reminders & quick-check daily list\n✓ Automatic OS backup + encrypted Drive/iCloud export & CSV data ownership\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "habit tracker offline",
+      "habit heatmap",
+      "streak tracker",
+      "github habit grid",
+      "daily routine free"
+    ],
+    "playCategory": "PRODUCTIVITY",
+    "iosCategory": "Productivity",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/habit-heatmap-streak-vault/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/habit-heatmap-streak-vault/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.habit_heatmap_streak_vault",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000053"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/053_habit_heatmap_streak_vault/icon-1024.png",
+    "iconSvgPath": "assets_store/053_habit_heatmap_streak_vault/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_053_habit_heatmap_streak_vault",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "id": "006",
+  "slug": "spatial-iq-matrix-trainer",
+  "name": "Spatial IQ & Matrix Trainer",
+  "shortName": "Spatial IQ",
+  "category": "Brain, IQ & Logic Games",
+  "categoryIndex": 1,
+  "wave": "W2",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.spatial_iq_matrix_trainer",
+  "iosBundleId": "com.emperorsmartsolutions.spatial-iq-matrix-trainer",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Sharpen abstract pattern recognition and 3D spatial reasoning.",
+  "summary": "An offline visual intelligence trainer offering procedural 3x3 pattern matrices, 3D cube-folding drills, number/shape sequences, and category radar reports.",
+  "realUseCases": [
+    "Job seekers preparing for psychometric, aptitude, and cognitive reasoning assessments.",
+    "Architecture/engineering students practicing 3D mental rotation and orthographic views.",
+    "Brain-fitness users tracking reasoning speed across 5 visual intelligence domains."
+  ],
+  "coreFeatures": [
+    "Procedural 3x3 Raven-style visual pattern matrices with explanations",
+    "3D net-to-cube mental folding and rotated silhouette drills",
+    "Timed exam simulation mode vs. untimed explanation study mode",
+    "5-axis cognitive radar chart tracking growth offline"
+  ],
+  "retentionHook": "Daily 5-question rapid aptitude test with percentile history chart.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Bauhaus Geometric",
+    "primaryColor": "#312E81",
+    "secondaryColor": "#4338CA",
+    "accentColor": "#FBBF24",
+    "surfaceTheme": "light",
+    "iconMotif": "matrix-cube",
+    "navigationPattern": "Dashboard skill cards + drill runner"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock full step-by-step visual rule breakdown after any timed test.",
+    "interstitialTrigger": "After completing a full 15-question assessment (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Spatial IQ & Pattern Matrix",
+    "playShortDescription": "Raven-style pattern matrices, 3D mental rotation & sequence reasoning offline.",
+    "appStoreSubtitle": "Visual Reasoning & IQ Drills",
+    "fullDescription": "Sharpen abstract pattern recognition and 3D spatial reasoning.\n\nAn offline visual intelligence trainer offering procedural 3x3 pattern matrices, 3D cube-folding drills, number/shape sequences, and category radar reports.\n\nREAL-WORLD USE CASES:\n• Job seekers preparing for psychometric, aptitude, and cognitive reasoning assessments.\n• Architecture/engineering students practicing 3D mental rotation and orthographic views.\n• Brain-fitness users tracking reasoning speed across 5 visual intelligence domains.\n\nKEY OFFLINE FEATURES:\n✓ Procedural 3x3 Raven-style visual pattern matrices with explanations\n✓ 3D net-to-cube mental folding and rotated silhouette drills\n✓ Timed exam simulation mode vs. untimed explanation study mode\n✓ 5-axis cognitive radar chart tracking growth offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "iq test practice",
+      "spatial reasoning",
+      "pattern matrix",
+      "psychometric prep",
+      "aptitude test"
+    ],
+    "playCategory": "GAME_EDUCATIONAL",
+    "iosCategory": "Education",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/spatial-iq-matrix-trainer/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/spatial-iq-matrix-trainer/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.spatial_iq_matrix_trainer",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000006"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/006_spatial_iq_matrix_trainer/icon-1024.png",
+    "iconSvgPath": "assets_store/006_spatial_iq_matrix_trainer/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_006_spatial_iq_matrix_trainer",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

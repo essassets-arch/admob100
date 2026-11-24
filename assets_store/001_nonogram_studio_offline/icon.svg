@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_001" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="shine_001" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_001" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_001">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_001)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_001)"/>
+    <path d="M0 780 Q512 620 1024 840 L1024 1024 L0 1024 Z" fill="#000000" opacity="0.18"/>
+            <circle cx="220" cy="180" r="240" fill="#38BDF8" opacity="0.12"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_001)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_001)">
+      
+    <rect x="232" y="232" width="560" height="560" rx="48" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="24"/>
+    <rect x="276" y="276" width="108" height="108" rx="18" fill="#38BDF8"/>
+    <rect x="400" y="276" width="108" height="108" rx="18" fill="#F8FAFC"/>
+    <rect x="648" y="276" width="108" height="108" rx="18" fill="#38BDF8"/>
+    <rect x="276" y="400" width="108" height="108" rx="18" fill="#F8FAFC"/>
+    <rect x="524" y="400" width="108" height="108" rx="18" fill="#38BDF8"/>
+    <rect x="648" y="400" width="108" height="108" rx="18" fill="#F8FAFC"/>
+    <rect x="400" y="524" width="108" height="108" rx="18" fill="#38BDF8"/>
+    <rect x="524" y="524" width="108" height="108" rx="18" fill="#F8FAFC"/>
+    <rect x="276" y="648" width="108" height="108" rx="18" fill="#38BDF8"/>
+    <rect x="648" y="648" width="108" height="108" rx="18" fill="#38BDF8"/>
+    <path d="M548 300 L608 360 M608 300 L548 360" stroke="#F8FAFC" stroke-width="18" stroke-linecap="round" opacity="0.55"/>
+    <path d="M424 672 L484 732 M484 672 L424 732" stroke="#F8FAFC" stroke-width="18" stroke-linecap="round" opacity="0.55"/>
+  
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,134 @@
+{
+  "id": "052",
+  "slug": "pomodoro-offline-noise-mixer",
+  "name": "Pomodoro + Offline Noise Mixer",
+  "shortName": "Focus & Noise",
+  "category": "Productivity & Time Mastery",
+  "categoryIndex": 6,
+  "wave": "W2",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.pomodoro_offline_noise_mixer",
+  "iosBundleId": "com.emperorsmartsolutions.pomodoro-offline-noise-mixer",
+  "tier1Potential": "High",
+  "competition": "High",
+  "tagline": "Block distractions with custom layered offline soundscapes & Pomodoro sprints.",
+  "summary": "Pairs a crisp customizable Pomodoro/Deep-Work timer with an embedded zero-streaming ambient audio mixer (Brown Noise, Heavy Rain, Distant Thunder, Fireplace, Library, Soft Fan) so you can mix your exact focus soundscape even on airplanes.",
+  "realUseCases": [
+    "ADHD learners and programmers combining 45/10 focus sprints with continuous seamless brown noise.",
+    "Students studying in noisy cafes using layered rain + soft fan audio completely offline.",
+    "Tracking daily/weekly focused hours per project tag with clean heatmap charts."
+  ],
+  "coreFeatures": [
+    "Customizable Pomodoro (25/5, 50/10, Flowtime) with project tags",
+    "Built-in seamless offline sound mixer (Brown/Pink/White Noise, Rain, Fire, Wind, Cafe)",
+    "Save custom soundscape presets + gentle Tibetan bell transition chimes",
+    "Daily & weekly focus hour analytics + encrypted local backup"
+  ],
+  "retentionHook": "Daily focus streak goal + saved go-to study soundscape.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Cozy Cabin Dark",
+    "primaryColor": "#1C1917",
+    "secondaryColor": "#292524",
+    "accentColor": "#FB923C",
+    "surfaceTheme": "dark",
+    "iconMotif": "pomodoro-rain",
+    "navigationPattern": "Full-bleed circular timer + bottom sound-mixer sheet"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "rewarded",
+      "app_open"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Binaural/Fireplace pro sound layers for 24h or export focus CSV.",
+    "interstitialTrigger": "After completing a focus sprint summary (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Pomodoro Focus & Brown Noise",
+    "playShortDescription": "Deep focus timer with layered offline brown noise, rain & fireplace sound mixer.",
+    "appStoreSubtitle": "Offline Focus & Sound Mixer",
+    "fullDescription": "Block distractions with custom layered offline soundscapes & Pomodoro sprints.\n\nPairs a crisp customizable Pomodoro/Deep-Work timer with an embedded zero-streaming ambient audio mixer (Brown Noise, Heavy Rain, Distant Thunder, Fireplace, Library, Soft Fan) so you can mix your exact focus soundscape even on airplanes.\n\nREAL-WORLD USE CASES:\n• ADHD learners and programmers combining 45/10 focus sprints with continuous seamless brown noise.\n• Students studying in noisy cafes using layered rain + soft fan audio completely offline.\n• Tracking daily/weekly focused hours per project tag with clean heatmap charts.\n\nKEY OFFLINE FEATURES:\n✓ Customizable Pomodoro (25/5, 50/10, Flowtime) with project tags\n✓ Built-in seamless offline sound mixer (Brown/Pink/White Noise, Rain, Fire, Wind, Cafe)\n✓ Save custom soundscape presets + gentle Tibetan bell transition chimes\n✓ Daily & weekly focus hour analytics + encrypted local backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "pomodoro offline",
+      "brown noise focus",
+      "study timer",
+      "ambient sound mixer",
+      "adhd focus timer"
+    ],
+    "playCategory": "PRODUCTIVITY",
+    "iosCategory": "Productivity",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/pomodoro-offline-noise-mixer/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/pomodoro-offline-noise-mixer/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.pomodoro_offline_noise_mixer",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000052"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/052_pomodoro_offline_noise_mixer/icon-1024.png",
+    "iconSvgPath": "assets_store/052_pomodoro_offline_noise_mixer/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_052_pomodoro_offline_noise_mixer",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

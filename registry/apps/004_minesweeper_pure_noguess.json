@@ -1,0 +1,134 @@
+{
+  "id": "004",
+  "slug": "minesweeper-pure-noguess",
+  "name": "Minesweeper Pure (No-Guess)",
+  "shortName": "Minesweeper",
+  "category": "Brain, IQ & Logic Games",
+  "categoryIndex": 1,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.minesweeper_pure_noguess",
+  "iosBundleId": "com.emperorsmartsolutions.minesweeper-pure-noguess",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Every single board is 100% logically solvable—zero 50/50 luck.",
+  "summary": "A precision-built classic Minesweeper engine featuring a real-time solver that guarantees every generated grid can be beaten purely by logic, with fast one-tap chording.",
+  "realUseCases": [
+    "Classic Minesweeper fans tired of losing 10-minute expert boards on a final 50/50 coin flip.",
+    "Speedrunners chasing sub-60s Expert records with 3BV efficiency metrics.",
+    "Quick 2-minute offline coffee-break puzzles with instant state resume."
+  ],
+  "coreFeatures": [
+    "Guaranteed No-Guess logic solver generator + Classic RNG toggle",
+    "Instant one-tap chording, smooth pinch-zoom, and flag-first mode",
+    "Beginner, Intermediate, Expert, and Custom board dimensions",
+    "3BV efficiency stats, win-streak counter, and replay viewer"
+  ],
+  "retentionHook": "Weekly personal best beat notifications and custom mastery tiers.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Industrial Tactical",
+    "primaryColor": "#3F3F46",
+    "secondaryColor": "#27272A",
+    "accentColor": "#F97316",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "mine-radar",
+    "navigationPattern": "Minimal top toolbar + direct-to-board entry"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video for 1 Second-Chance defuse on a misclick or unlock retro themes.",
+    "interstitialTrigger": "After game win or every 3rd board reset (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Minesweeper Pure: No-Guess Pro",
+    "playShortDescription": "Guaranteed solvable no-guess minesweeper with chording, zoom & speedrun stats.",
+    "appStoreSubtitle": "Guaranteed Solvable Classic",
+    "fullDescription": "Every single board is 100% logically solvable—zero 50/50 luck.\n\nA precision-built classic Minesweeper engine featuring a real-time solver that guarantees every generated grid can be beaten purely by logic, with fast one-tap chording.\n\nREAL-WORLD USE CASES:\n• Classic Minesweeper fans tired of losing 10-minute expert boards on a final 50/50 coin flip.\n• Speedrunners chasing sub-60s Expert records with 3BV efficiency metrics.\n• Quick 2-minute offline coffee-break puzzles with instant state resume.\n\nKEY OFFLINE FEATURES:\n✓ Guaranteed No-Guess logic solver generator + Classic RNG toggle\n✓ Instant one-tap chording, smooth pinch-zoom, and flag-first mode\n✓ Beginner, Intermediate, Expert, and Custom board dimensions\n✓ 3BV efficiency stats, win-streak counter, and replay viewer\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "minesweeper no guess",
+      "classic minesweeper",
+      "offline minesweeper",
+      "logic game",
+      "speedrun"
+    ],
+    "playCategory": "GAME_PUZZLE",
+    "iosCategory": "Games / Board",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/minesweeper-pure-noguess/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/minesweeper-pure-noguess/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.minesweeper_pure_noguess",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000004"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/004_minesweeper_pure_noguess/icon-1024.png",
+    "iconSvgPath": "assets_store/004_minesweeper_pure_noguess/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_004_minesweeper_pure_noguess",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

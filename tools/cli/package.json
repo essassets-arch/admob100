@@ -1,0 +1,25 @@
+{
+  "name": "@emperor/cli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "tsx src/seed.ts",
+    "validate": "tsx src/validate.ts",
+    "gen:logos": "tsx src/gen-logos.ts",
+    "gen:site": "tsx src/gen-site.ts",
+    "audit": "tsx src/audit.ts",
+    "scaffold": "tsx src/scaffold.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

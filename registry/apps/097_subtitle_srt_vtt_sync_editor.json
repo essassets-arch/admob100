@@ -1,0 +1,133 @@
+{
+  "id": "097",
+  "slug": "subtitle-srt-vtt-sync-editor",
+  "name": "Subtitle (SRT/VTT) Sync Editor",
+  "shortName": "SRT Editor",
+  "category": "Creator & Niche Micro-Studios",
+  "categoryIndex": 10,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.subtitle_srt_vtt_sync_editor",
+  "iosBundleId": "com.emperorsmartsolutions.subtitle-srt-vtt-sync-editor",
+  "tier1Potential": "Medium",
+  "competition": "Low",
+  "tagline": "Shift out-of-sync movie or video subtitles cleanly in 5 seconds offline.",
+  "summary": "A surgical niche tool with minimal store competition: open any `.srt` or `.vtt` caption file offline, batch-shift all timestamps forward/backward by exact milliseconds (or fix progressive drift via two anchor points), search/replace typos, check reading CPS limits, and export clean UTF-8 files.",
+  "realUseCases": [
+    "Fixing movie subtitles that appear 2.4 seconds too early right on your phone before a flight.",
+    "Video creators editing auto-generated YouTube/TikTok `.srt` captions cleanly on mobile.",
+    "Converting cleanly between `.srt` and WebVTT (`.vtt`) with proper UTF-8 encoding."
+  ],
+  "coreFeatures": [
+    "Global millisecond Time Shift (`+1500ms` / `-800ms`) & Linear Drift 2-point stretch fix",
+    "Fast cue-by-cue text & timestamp editor with Search & Replace",
+    "Characters-Per-Second (CPS) readability warning badge for creators",
+    "Convert SRT ↔ VTT ↔ Plain Transcript TXT offline"
+  ],
+  "retentionHook": "Niche creator & movie-watcher lifesaver kept permanently in the utility folder.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Broadcast Timecode Dark",
+    "primaryColor": "#111827",
+    "secondaryColor": "#1F2937",
+    "accentColor": "#FACC15",
+    "surfaceTheme": "dark",
+    "iconMotif": "srt-captions",
+    "navigationPattern": "Cue list editor + Sticky Time-Shift & Sync bar"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Linear Drift 2-Point Resync or Plain-Text Transcript export.",
+    "interstitialTrigger": "After saving synced subtitle file (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "SRT & VTT Subtitle Sync Editor",
+    "playShortDescription": "Shift out-of-sync subtitles by ms, edit captions & convert SRT/VTT offline.",
+    "appStoreSubtitle": "Offline Caption & SRT Fixer",
+    "fullDescription": "Shift out-of-sync movie or video subtitles cleanly in 5 seconds offline.\n\nA surgical niche tool with minimal store competition: open any `.srt` or `.vtt` caption file offline, batch-shift all timestamps forward/backward by exact milliseconds (or fix progressive drift via two anchor points), search/replace typos, check reading CPS limits, and export clean UTF-8 files.\n\nREAL-WORLD USE CASES:\n• Fixing movie subtitles that appear 2.4 seconds too early right on your phone before a flight.\n• Video creators editing auto-generated YouTube/TikTok `.srt` captions cleanly on mobile.\n• Converting cleanly between `.srt` and WebVTT (`.vtt`) with proper UTF-8 encoding.\n\nKEY OFFLINE FEATURES:\n✓ Global millisecond Time Shift (`+1500ms` / `-800ms`) & Linear Drift 2-point stretch fix\n✓ Fast cue-by-cue text & timestamp editor with Search & Replace\n✓ Characters-Per-Second (CPS) readability warning badge for creators\n✓ Convert SRT ↔ VTT ↔ Plain Transcript TXT offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "srt editor",
+      "subtitle sync shift",
+      "vtt converter",
+      "fix out of sync subtitles",
+      "caption editor"
+    ],
+    "playCategory": "TOOLS",
+    "iosCategory": "Video & Photo",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/subtitle-srt-vtt-sync-editor/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/subtitle-srt-vtt-sync-editor/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.subtitle_srt_vtt_sync_editor",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000097"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/097_subtitle_srt_vtt_sync_editor/icon-1024.png",
+    "iconSvgPath": "assets_store/097_subtitle_srt_vtt_sync_editor/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_097_subtitle_srt_vtt_sync_editor",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

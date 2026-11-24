@@ -1,0 +1,134 @@
+{
+  "id": "061",
+  "slug": "hiit-tabata-boxing-timer",
+  "name": "HIIT, Tabata & Boxing Timer",
+  "shortName": "HIIT Timer",
+  "category": "Health, Fitness & Mindfulness",
+  "categoryIndex": 7,
+  "wave": "W1",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.hiit_tabata_boxing_timer",
+  "iosBundleId": "com.emperorsmartsolutions.hiit-tabata-boxing-timer",
+  "tier1Potential": "High",
+  "competition": "High",
+  "tagline": "Readable across the entire gym floor. Zero lag, zero account.",
+  "summary": "An ultra-legible, high-contrast workout timer supporting Tabata, HIIT, Boxing/MMA 3-minute rounds, EMOM, and custom multi-exercise circuits with distinct audio bells/beeps that duck cleanly over your music.",
+  "realUseCases": [
+    "Home HIIT & kettlebell athletes watching massive Green (Work) / Red (Rest) screens from 10 feet away.",
+    "Boxers & Muay Thai fighters running 12x3-min rounds with 30-second clapper warnings.",
+    "CrossFit & calisthenics athletes building custom EMOM and circuit presets offline."
+  ],
+  "coreFeatures": [
+    "Tabata, Custom HIIT, Boxing/MMA Rounds (with 10s/30s warning bell), EMOM & AMRAP",
+    "Massive full-screen phase colors (Prep / Work / Rest) readable across a room",
+    "Crisp built-in offline audio bells & countdown beeps that play nicely alongside music",
+    "Unlimited saved workout presets + session completion streak log"
+  ],
+  "retentionHook": "Opened 4–5 times every week during workouts with saved routines.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "High-Intensity Athletic",
+    "primaryColor": "#DC2626",
+    "secondaryColor": "#991B1B",
+    "accentColor": "#FDE047",
+    "surfaceTheme": "dark",
+    "iconMotif": "hiit-bolt",
+    "navigationPattern": "Saved workout cards -> Full-screen kinetic timer"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock custom spoken exercise cue builder or export training log CSV.",
+    "interstitialTrigger": "Only on the post-workout completion screen (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "HIIT, Tabata & Boxing Timer",
+    "playShortDescription": "Giant full-screen color interval timer with loud audio cues—works offline.",
+    "appStoreSubtitle": "Interval, EMOM & Boxing Rounds",
+    "fullDescription": "Readable across the entire gym floor. Zero lag, zero account.\n\nAn ultra-legible, high-contrast workout timer supporting Tabata, HIIT, Boxing/MMA 3-minute rounds, EMOM, and custom multi-exercise circuits with distinct audio bells/beeps that duck cleanly over your music.\n\nREAL-WORLD USE CASES:\n• Home HIIT & kettlebell athletes watching massive Green (Work) / Red (Rest) screens from 10 feet away.\n• Boxers & Muay Thai fighters running 12x3-min rounds with 30-second clapper warnings.\n• CrossFit & calisthenics athletes building custom EMOM and circuit presets offline.\n\nKEY OFFLINE FEATURES:\n✓ Tabata, Custom HIIT, Boxing/MMA Rounds (with 10s/30s warning bell), EMOM & AMRAP\n✓ Massive full-screen phase colors (Prep / Work / Rest) readable across a room\n✓ Crisp built-in offline audio bells & countdown beeps that play nicely alongside music\n✓ Unlimited saved workout presets + session completion streak log\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "hiit timer offline",
+      "tabata timer",
+      "boxing round timer",
+      "emom timer",
+      "workout interval timer"
+    ],
+    "playCategory": "HEALTH_AND_FITNESS",
+    "iosCategory": "Health & Fitness",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/hiit-tabata-boxing-timer/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/hiit-tabata-boxing-timer/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.hiit_tabata_boxing_timer",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000061"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/061_hiit_tabata_boxing_timer/icon-1024.png",
+    "iconSvgPath": "assets_store/061_hiit_tabata_boxing_timer/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_061_hiit_tabata_boxing_timer",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

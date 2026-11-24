@@ -1,0 +1,134 @@
+{
+  "id": "098",
+  "slug": "aquarium-parameters-dosing-log",
+  "name": "Aquarium Parameters & Dosing Log",
+  "shortName": "Aqua Log",
+  "category": "Creator & Niche Micro-Studios",
+  "categoryIndex": 10,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.aquarium_parameters_dosing_log",
+  "iosBundleId": "com.emperorsmartsolutions.aquarium-parameters-dosing-log",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Keep crystal-clear water parameters and thriving fish/corals offline.",
+  "summary": "Serves the deeply passionate freshwater planted-tank and saltwater reef hobby: log pH, Ammonia, Nitrite, Nitrate, GH/KH, Salinity, Calcium, Alkalinity, and Magnesium; view safe-zone parameter trend graphs; schedule water-change reminders; and calculate exact tank volume & fertilizer/medication dosing.",
+  "realUseCases": [
+    "Planted-tank and reef keepers logging weekly API/Salifert test results and spotting nitrate creep early.",
+    "Calculating exact net water volume (minus substrate/rock displacement) before dosing fish meds.",
+    "Setting recurring Sunday 30% water-change and filter-media rinse reminders across multiple tanks."
+  ],
+  "coreFeatures": [
+    "Freshwater, Planted, and Saltwater/Reef parameter presets with Safe-Range bands",
+    "Multi-parameter trend charts (pH, NH3, NO2, NO3, GH/KH, Salinity, Ca/Alk/Mg)",
+    "Tank Volume, Water-Change % & Dosing Calculator + livestock/plant log",
+    "Recurring maintenance reminders + encrypted Drive/iCloud backup"
+  ],
+  "retentionHook": "Weekly water-test & water-change ritual for loyal long-term hobbyists.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Deep Reef Aqua",
+    "primaryColor": "#0C4A6E",
+    "secondaryColor": "#0E7490",
+    "accentColor": "#2DD4BF",
+    "surfaceTheme": "dark",
+    "iconMotif": "fish-waves",
+    "navigationPattern": "Tank selector -> Quick Test Log -> Charts -> Maintenance"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to manage 3+ tanks or export 6-month Water Chemistry CSV/Chart PDF.",
+    "interstitialTrigger": "Only on PDF/CSV export (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Aquarium Water & Dosing Log",
+    "playShortDescription": "Track freshwater/reef pH, NH3, NO2, NO3 trends, water changes & dosing math.",
+    "appStoreSubtitle": "Freshwater & Reef Tank Tracker",
+    "fullDescription": "Keep crystal-clear water parameters and thriving fish/corals offline.\n\nServes the deeply passionate freshwater planted-tank and saltwater reef hobby: log pH, Ammonia, Nitrite, Nitrate, GH/KH, Salinity, Calcium, Alkalinity, and Magnesium; view safe-zone parameter trend graphs; schedule water-change reminders; and calculate exact tank volume & fertilizer/medication dosing.\n\nREAL-WORLD USE CASES:\n• Planted-tank and reef keepers logging weekly API/Salifert test results and spotting nitrate creep early.\n• Calculating exact net water volume (minus substrate/rock displacement) before dosing fish meds.\n• Setting recurring Sunday 30% water-change and filter-media rinse reminders across multiple tanks.\n\nKEY OFFLINE FEATURES:\n✓ Freshwater, Planted, and Saltwater/Reef parameter presets with Safe-Range bands\n✓ Multi-parameter trend charts (pH, NH3, NO2, NO3, GH/KH, Salinity, Ca/Alk/Mg)\n✓ Tank Volume, Water-Change % & Dosing Calculator + livestock/plant log\n✓ Recurring maintenance reminders + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "aquarium log",
+      "reef parameter tracker",
+      "fish tank water test",
+      "planted tank dosing",
+      "water change"
+    ],
+    "playCategory": "LIFESTYLE",
+    "iosCategory": "Lifestyle",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/aquarium-parameters-dosing-log/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/aquarium-parameters-dosing-log/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.aquarium_parameters_dosing_log",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000098"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/098_aquarium_parameters_dosing_log/icon-1024.png",
+    "iconSvgPath": "assets_store/098_aquarium_parameters_dosing_log/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_098_aquarium_parameters_dosing_log",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

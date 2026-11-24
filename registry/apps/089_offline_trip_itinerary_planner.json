@@ -1,0 +1,133 @@
+{
+  "id": "089",
+  "slug": "offline-trip-itinerary-planner",
+  "name": "Offline Trip Itinerary Planner",
+  "shortName": "Trip Plan",
+  "category": "Home, Cooking & DIY Tools",
+  "categoryIndex": 9,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.offline_trip_itinerary_planner",
+  "iosBundleId": "com.emperorsmartsolutions.offline-trip-itinerary-planner",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Your flights, hotel confirmation codes, and day plans—zero roaming required.",
+  "summary": "Built for travelers stepping off planes without local SIM cards: organize Day 1→Day N itineraries, store flight numbers, hotel addresses (in local language for taxi drivers!), confirmation codes, attached local PDF tickets, and a simple trip budget.",
+  "realUseCases": [
+    "Pulling up hotel address & check-in confirmation code offline at foreign airport immigration.",
+    "Following a clean day-by-day city schedule with time slots and backup rainy-day spots.",
+    "Sharing a neat printable PDF itinerary with family back home before departure."
+  ],
+  "coreFeatures": [
+    "Day-by-day timeline with Flights, Hotels, Transit, Dining & Activity cards",
+    "Offline Ticket/PDF & Confirmation Code quick-vault per trip",
+    "Large-text 'Show Taxi Driver' address card mode",
+    "Trip budget summary + printable PDF itinerary export & Drive/iCloud backup"
+  ],
+  "retentionHook": "Reused for every weekend getaway and international trip.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Editorial Travel Atlas",
+    "primaryColor": "#0369A1",
+    "secondaryColor": "#0284C7",
+    "accentColor": "#FB923C",
+    "surfaceTheme": "light",
+    "iconMotif": "luggage-pin",
+    "navigationPattern": "Trips shelf -> Day-by-Day Timeline, Docs Vault, Budget"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export complete Printable Trip Itinerary PDF or clone past trip templates.",
+    "interstitialTrigger": "Only on Trip PDF export (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Offline Trip Itinerary & Docs",
+    "playShortDescription": "Day-by-day travel schedule, booking refs, offline PDF tickets & trip budget.",
+    "appStoreSubtitle": "Airplane-Mode Travel Planner",
+    "fullDescription": "Your flights, hotel confirmation codes, and day plans—zero roaming required.\n\nBuilt for travelers stepping off planes without local SIM cards: organize Day 1→Day N itineraries, store flight numbers, hotel addresses (in local language for taxi drivers!), confirmation codes, attached local PDF tickets, and a simple trip budget.\n\nREAL-WORLD USE CASES:\n• Pulling up hotel address & check-in confirmation code offline at foreign airport immigration.\n• Following a clean day-by-day city schedule with time slots and backup rainy-day spots.\n• Sharing a neat printable PDF itinerary with family back home before departure.\n\nKEY OFFLINE FEATURES:\n✓ Day-by-day timeline with Flights, Hotels, Transit, Dining & Activity cards\n✓ Offline Ticket/PDF & Confirmation Code quick-vault per trip\n✓ Large-text 'Show Taxi Driver' address card mode\n✓ Trip budget summary + printable PDF itinerary export & Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "offline trip planner",
+      "travel itinerary offline",
+      "flight hotel organizer",
+      "vacation planner free"
+    ],
+    "playCategory": "TRAVEL_AND_LOCAL",
+    "iosCategory": "Travel",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/offline-trip-itinerary-planner/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/offline-trip-itinerary-planner/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.offline_trip_itinerary_planner",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000089"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/089_offline_trip_itinerary_planner/icon-1024.png",
+    "iconSvgPath": "assets_store/089_offline_trip_itinerary_planner/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_089_offline_trip_itinerary_planner",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

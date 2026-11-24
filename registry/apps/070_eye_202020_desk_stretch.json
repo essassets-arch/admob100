@@ -1,0 +1,133 @@
+{
+  "id": "070",
+  "slug": "eye-202020-desk-stretch",
+  "name": "20-20-20 Eye & Desk Stretch",
+  "shortName": "Eye & Posture",
+  "category": "Health, Fitness & Mindfulness",
+  "categoryIndex": 7,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.eye_202020_desk_stretch",
+  "iosBundleId": "com.emperorsmartsolutions.eye-202020-desk-stretch",
+  "tier1Potential": "Medium",
+  "competition": "Low",
+  "tagline": "Protect your eyes and fix tech-neck in 2 minutes every hour.",
+  "summary": "Built for developers, gamers, students, and office professionals: runs an automatic 20-20-20 eye-relaxation chime every 20 minutes and guides crisp 2-minute illustrated neck, wrist, shoulder, and lower-back mobility routines offline.",
+  "realUseCases": [
+    "Programmers reducing evening eye dryness and headaches during 8-hour monitor sessions.",
+    "Running a 2-minute carpal-tunnel wrist & shoulder opener right next to your desk.",
+    "Setting work-hour boundaries (e.g., Mon–Fri 9 AM–6 PM) so chimes pause automatically after work."
+  ],
+  "coreFeatures": [
+    "20-20-20 Eye Rest timer (every 20m look 20ft away for 20s) with gentle chime",
+    "12 guided 2-minute desk mobility micro-routines (Neck, Wrists, Thoracic, Hips)",
+    "Active workday schedule hours so alerts never fire at night or weekends",
+    "Daily healthy-breaks counter & eye-comfort journal"
+  ],
+  "retentionHook": "Recurring workday cadence built right into desk routines.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Soft Optical Sage",
+    "primaryColor": "#0F766E",
+    "secondaryColor": "#14B8A6",
+    "accentColor": "#FEF08A",
+    "surfaceTheme": "light",
+    "iconMotif": "eye-20",
+    "navigationPattern": "Workday Break Timer + Quick 2-Min Routines + Schedule"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock custom mobility routine builder & blink-rate eye exercises.",
+    "interstitialTrigger": "Only on finishing a full workday summary (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "20-20-20 Eye Care & Desk Break",
+    "playShortDescription": "Screen eye-strain 20-20-20 timer + guided 2-minute neck, wrist & back stretches.",
+    "appStoreSubtitle": "Desk Worker Eye & Neck Coach",
+    "fullDescription": "Protect your eyes and fix tech-neck in 2 minutes every hour.\n\nBuilt for developers, gamers, students, and office professionals: runs an automatic 20-20-20 eye-relaxation chime every 20 minutes and guides crisp 2-minute illustrated neck, wrist, shoulder, and lower-back mobility routines offline.\n\nREAL-WORLD USE CASES:\n• Programmers reducing evening eye dryness and headaches during 8-hour monitor sessions.\n• Running a 2-minute carpal-tunnel wrist & shoulder opener right next to your desk.\n• Setting work-hour boundaries (e.g., Mon–Fri 9 AM–6 PM) so chimes pause automatically after work.\n\nKEY OFFLINE FEATURES:\n✓ 20-20-20 Eye Rest timer (every 20m look 20ft away for 20s) with gentle chime\n✓ 12 guided 2-minute desk mobility micro-routines (Neck, Wrists, Thoracic, Hips)\n✓ Active workday schedule hours so alerts never fire at night or weekends\n✓ Daily healthy-breaks counter & eye-comfort journal\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "20 20 20 eye rule",
+      "eye strain timer",
+      "desk stretch",
+      "tech neck posture",
+      "programmer health"
+    ],
+    "playCategory": "HEALTH_AND_FITNESS",
+    "iosCategory": "Health & Fitness",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/eye-202020-desk-stretch/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/eye-202020-desk-stretch/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.eye_202020_desk_stretch",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000070"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/070_eye_202020_desk_stretch/icon-1024.png",
+    "iconSvgPath": "assets_store/070_eye_202020_desk_stretch/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_070_eye_202020_desk_stretch",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

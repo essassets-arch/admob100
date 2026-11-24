@@ -1,0 +1,134 @@
+{
+  "id": "074",
+  "slug": "mental-math-exam-speed-lab",
+  "name": "Mental Math & Exam Speed Lab",
+  "shortName": "Mental Math",
+  "category": "Education & Exam Prep",
+  "categoryIndex": 8,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.mental_math_exam_speed_lab",
+  "iosBundleId": "com.emperorsmartsolutions.mental-math-exam-speed-lab",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Calculate percentages, multiplications, and ratios faster than a calculator.",
+  "summary": "Built for high-schoolers, university students, and quant/consulting interview candidates: adaptive drills covering rapid multiplication, percentage shifts, fraction-to-decimal equivalents, squares/cubes, and Vedic shortcut guides.",
+  "realUseCases": [
+    "MBA/consulting candidates preparing for McKinsey/BCG/Bain case math interviews.",
+    "GRE, GMAT, CAT, and quantitative trading applicants shaving seconds off mental arithmetic.",
+    "Everyday adults keeping rapid numeracy razor-sharp in 3-minute daily sprints."
+  ],
+  "coreFeatures": [
+    "Targeted drills: Fast Multiply, % Changes, Fractions/Decimals, Powers & Mixed Sprint",
+    "Adaptive difficulty engine that targets your slowest operator pairs",
+    "Built-in Mental Math Shortcuts & Tricks interactive handbook",
+    "Questions-per-minute (QPM) trend charts & daily 60-second benchmark"
+  ],
+  "retentionHook": "Daily 60-second QPM Speed Challenge + streak heatmap.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Sharp Chalkboard Indigo",
+    "primaryColor": "#1E1B4B",
+    "secondaryColor": "#3730A3",
+    "accentColor": "#FACC15",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "mental-abacus",
+    "navigationPattern": "Drill tracks + 60s Sprint + Shortcuts Handbook"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Quant Interview Full-Sim Pack or custom operator drill builder.",
+    "interstitialTrigger": "After completing a timed sprint (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Mental Math & Speed Drill Lab",
+    "playShortDescription": "Adaptive speed arithmetic, % & fractions drills for GMAT, GRE & interviews.",
+    "appStoreSubtitle": "Competitive Speed Math Trainer",
+    "fullDescription": "Calculate percentages, multiplications, and ratios faster than a calculator.\n\nBuilt for high-schoolers, university students, and quant/consulting interview candidates: adaptive drills covering rapid multiplication, percentage shifts, fraction-to-decimal equivalents, squares/cubes, and Vedic shortcut guides.\n\nREAL-WORLD USE CASES:\n• MBA/consulting candidates preparing for McKinsey/BCG/Bain case math interviews.\n• GRE, GMAT, CAT, and quantitative trading applicants shaving seconds off mental arithmetic.\n• Everyday adults keeping rapid numeracy razor-sharp in 3-minute daily sprints.\n\nKEY OFFLINE FEATURES:\n✓ Targeted drills: Fast Multiply, % Changes, Fractions/Decimals, Powers & Mixed Sprint\n✓ Adaptive difficulty engine that targets your slowest operator pairs\n✓ Built-in Mental Math Shortcuts & Tricks interactive handbook\n✓ Questions-per-minute (QPM) trend charts & daily 60-second benchmark\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "mental math trainer",
+      "gmat case math",
+      "speed arithmetic",
+      "vedic math drills",
+      "quant interview"
+    ],
+    "playCategory": "EDUCATION",
+    "iosCategory": "Education",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/mental-math-exam-speed-lab/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/mental-math-exam-speed-lab/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.mental_math_exam_speed_lab",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000074"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/074_mental_math_exam_speed_lab/icon-1024.png",
+    "iconSvgPath": "assets_store/074_mental_math_exam_speed_lab/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_074_mental_math_exam_speed_lab",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

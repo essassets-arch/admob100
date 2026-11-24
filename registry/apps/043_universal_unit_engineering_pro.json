@@ -1,0 +1,133 @@
+{
+  "id": "043",
+  "slug": "universal-unit-engineering-pro",
+  "name": "Universal Unit & Engineering Pro",
+  "shortName": "Unit Pro",
+  "category": "Everyday Utilities & Device Tools",
+  "categoryIndex": 5,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.universal_unit_engineering_pro",
+  "iosBundleId": "com.emperorsmartsolutions.universal-unit-engineering-pro",
+  "tier1Potential": "High",
+  "competition": "High",
+  "tagline": "Type once, see every matching unit update live—zero lag, zero internet.",
+  "summary": "A clean, instant-typing unit converter covering 45+ everyday and technical categories (Length, Weight, Temperature, Torque, Pressure, Flow, Data Storage, Cooking, Shoe/Clothing Sizes, Fuel Economy) with pinned favorites and live comparison tables.",
+  "realUseCases": [
+    "Engineers & machinists converting PSI ↔ Bar ↔ kPa or Nm ↔ ft-lbs on the shop floor offline.",
+    "International shoppers & travelers converting clothing/shoe sizes and Celsius ↔ Fahrenheit instantly.",
+    "Home cooks converting grams ↔ ounces and mL ↔ fl oz without cluttered ads."
+  ],
+  "coreFeatures": [
+    "45+ everyday, STEM, cooking, and engineering conversion categories",
+    "Live all-units table (type one number, see every unit in that category simultaneously)",
+    "Built-in inline expression evaluator (e.g. `12.5 * 3 + 4`)",
+    "Pinned favorite pairs + custom precision decimal control"
+  ],
+  "retentionHook": "Fastest-on-phone pinned favorites list used weekly.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Braun Dieter Rams Minimal",
+    "primaryColor": "#1E293B",
+    "secondaryColor": "#334155",
+    "accentColor": "#F97316",
+    "surfaceTheme": "light",
+    "iconMotif": "unit-ruler",
+    "navigationPattern": "Pinned favorites + instant category search"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Custom User-Defined Unit Formulas & engineering reference tables.",
+    "interstitialTrigger": "Rarely — only after switching 5+ categories (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Unit Converter: Engineer Pro",
+    "playShortDescription": "Instant live table for 45+ unit types: length, torque, pressure & cooking.",
+    "appStoreSubtitle": "All-in-One Offline Converter",
+    "fullDescription": "Type once, see every matching unit update live—zero lag, zero internet.\n\nA clean, instant-typing unit converter covering 45+ everyday and technical categories (Length, Weight, Temperature, Torque, Pressure, Flow, Data Storage, Cooking, Shoe/Clothing Sizes, Fuel Economy) with pinned favorites and live comparison tables.\n\nREAL-WORLD USE CASES:\n• Engineers & machinists converting PSI ↔ Bar ↔ kPa or Nm ↔ ft-lbs on the shop floor offline.\n• International shoppers & travelers converting clothing/shoe sizes and Celsius ↔ Fahrenheit instantly.\n• Home cooks converting grams ↔ ounces and mL ↔ fl oz without cluttered ads.\n\nKEY OFFLINE FEATURES:\n✓ 45+ everyday, STEM, cooking, and engineering conversion categories\n✓ Live all-units table (type one number, see every unit in that category simultaneously)\n✓ Built-in inline expression evaluator (e.g. `12.5 * 3 + 4`)\n✓ Pinned favorite pairs + custom precision decimal control\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "unit converter offline",
+      "engineering converter",
+      "metric imperial",
+      "torque pressure converter",
+      "shoe size"
+    ],
+    "playCategory": "TOOLS",
+    "iosCategory": "Utilities",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/universal-unit-engineering-pro/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/universal-unit-engineering-pro/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.universal_unit_engineering_pro",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000043"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/043_universal_unit_engineering_pro/icon-1024.png",
+    "iconSvgPath": "assets_store/043_universal_unit_engineering_pro/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_043_universal_unit_engineering_pro",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

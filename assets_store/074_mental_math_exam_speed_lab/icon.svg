@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_074" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#3730A3"/>
+    </linearGradient>
+    <linearGradient id="shine_074" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_074" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_074">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_074)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_074)"/>
+    <rect x="-80" y="680" width="1200" height="420" transform="rotate(-12 512 800)" fill="#000000" opacity="0.14"/>
+          <circle cx="780" cy="240" r="210" fill="#FFFFFF" opacity="0.08"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_074)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_074)">
+      
+    <rect x="220" y="256" width="584" height="512" rx="52" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="28"/>
+    <line x1="220" y1="426" x2="804" y2="426" stroke="#F8FAFC" stroke-width="22"/>
+    <line x1="220" y1="596" x2="804" y2="596" stroke="#F8FAFC" stroke-width="22"/>
+    <circle cx="356" cy="340" r="50" fill="#FACC15" stroke="#F8FAFC" stroke-width="18"/>
+    <circle cx="468" cy="340" r="50" fill="#F8FAFC"/>
+    <circle cx="668" cy="512" r="50" fill="#FACC15" stroke="#F8FAFC" stroke-width="18"/>
+    <circle cx="556" cy="512" r="50" fill="#FACC15" stroke="#F8FAFC" stroke-width="18"/>
+    <circle cx="356" cy="682" r="50" fill="#F8FAFC"/>
+    <circle cx="668" cy="682" r="50" fill="#FACC15" stroke="#F8FAFC" stroke-width="18"/>
+  
+    </g>
+  </g>
+</svg>

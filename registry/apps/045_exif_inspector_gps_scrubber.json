@@ -1,0 +1,134 @@
+{
+  "id": "045",
+  "slug": "exif-inspector-gps-scrubber",
+  "name": "EXIF Inspector & GPS Scrubber",
+  "shortName": "EXIF Scrubber",
+  "category": "Everyday Utilities & Device Tools",
+  "categoryIndex": 5,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.exif_inspector_gps_scrubber",
+  "iosBundleId": "com.emperorsmartsolutions.exif-inspector-gps-scrubber",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "See hidden photo data and scrub your home GPS location in 1 tap.",
+  "summary": "Inspects 60+ EXIF/IPTC/XMP camera tags (aperture, shutter speed, ISO, focal length, device model, GPS coordinates) and lets you strip location and personal camera tags in bulk offline before posting online.",
+  "realUseCases": [
+    "Parents and sellers scrubbing home GPS coordinates before posting marketplace or social photos.",
+    "Photographers inspecting exact shutter/ISO/focal length metadata from reference shots.",
+    "Journalists & travelers batch-cleaning metadata from entire photo albums locally."
+  ],
+  "coreFeatures": [
+    "Full EXIF inspector: Camera, Lens, Shutter, Aperture, ISO, Date, GPS coordinates",
+    "1-tap Strip All Metadata or Selective Strip (GPS only, keep camera date)",
+    "Batch scrub multiple photos without re-compressing image quality",
+    "Custom date/time offset editor & clean Share-Cleaned action"
+  ],
+  "retentionHook": "Share-sheet privacy workflow used before every marketplace/forum upload.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Camera Rangefinder Dark",
+    "primaryColor": "#18181B",
+    "secondaryColor": "#27272A",
+    "accentColor": "#F43F5E",
+    "surfaceTheme": "dark",
+    "iconMotif": "exif-lens",
+    "navigationPattern": "Photo picker hero + Inspect / Scrub / Batch tabs"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to batch-clean >10 photos at once or export EXIF summary CSV.",
+    "interstitialTrigger": "After batch clean export finishes (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "EXIF Viewer & GPS Cleaner",
+    "playShortDescription": "View camera ISO, lens & GPS metadata and scrub location before sharing.",
+    "appStoreSubtitle": "Photo Metadata & GPS Remover",
+    "fullDescription": "See hidden photo data and scrub your home GPS location in 1 tap.\n\nInspects 60+ EXIF/IPTC/XMP camera tags (aperture, shutter speed, ISO, focal length, device model, GPS coordinates) and lets you strip location and personal camera tags in bulk offline before posting online.\n\nREAL-WORLD USE CASES:\n• Parents and sellers scrubbing home GPS coordinates before posting marketplace or social photos.\n• Photographers inspecting exact shutter/ISO/focal length metadata from reference shots.\n• Journalists & travelers batch-cleaning metadata from entire photo albums locally.\n\nKEY OFFLINE FEATURES:\n✓ Full EXIF inspector: Camera, Lens, Shutter, Aperture, ISO, Date, GPS coordinates\n✓ 1-tap Strip All Metadata or Selective Strip (GPS only, keep camera date)\n✓ Batch scrub multiple photos without re-compressing image quality\n✓ Custom date/time offset editor & clean Share-Cleaned action\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "exif viewer",
+      "remove gps photo",
+      "strip metadata",
+      "photo privacy cleaner",
+      "exif editor offline"
+    ],
+    "playCategory": "PHOTOGRAPHY",
+    "iosCategory": "Photo & Video",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/exif-inspector-gps-scrubber/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/exif-inspector-gps-scrubber/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.exif_inspector_gps_scrubber",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000045"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/045_exif_inspector_gps_scrubber/icon-1024.png",
+    "iconSvgPath": "assets_store/045_exif_inspector_gps_scrubber/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_045_exif_inspector_gps_scrubber",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

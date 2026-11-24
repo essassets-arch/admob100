@@ -1,0 +1,133 @@
+{
+  "id": "016",
+  "slug": "mahjong-solitaire-senior-clear",
+  "name": "Mahjong Solitaire Senior-Clear",
+  "shortName": "Mahjong Clear",
+  "category": "Offline Arcade & Board Games",
+  "categoryIndex": 2,
+  "wave": "W4",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.mahjong_solitaire_senior_clear",
+  "iosBundleId": "com.emperorsmartsolutions.mahjong-solitaire-senior-clear",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Crystal-clear oversized tiles and guaranteed winnable Mahjong boards.",
+  "summary": "Purpose-built for comfortable readability: extra-large crisp Mahjong tiles, 300+ classic layouts, guaranteed-solvable deal generation, gentle soundscapes, and zero frustrating time pressure.",
+  "realUseCases": [
+    "Older adults (50+) frustrated by tiny cluttered tiles in typical Mahjong apps.",
+    "Evening relaxation players enjoying calm, untimed tile matching offline.",
+    "Tablets and phones alike with automatic tile-zoom scaling."
+  ],
+  "coreFeatures": [
+    "Extra-Large High-Contrast tile art + Traditional ivory toggle",
+    "300+ layouts with guaranteed-solvable deal engine",
+    "Free-tile highlight assist, unlimited undo, and no forced timer",
+    "Daily relaxing layout with monthly completion calendar"
+  ],
+  "retentionHook": "Calm morning Daily Board notification + gentle streak badge.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Ivory & Jade Heritage",
+    "primaryColor": "#115E59",
+    "secondaryColor": "#134E4A",
+    "accentColor": "#FEF08A",
+    "surfaceTheme": "light",
+    "iconMotif": "mahjong-tile",
+    "navigationPattern": "Large-button accessible home + calm full board"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video for Smart Shuffle or Hint highlight on tricky boards.",
+    "interstitialTrigger": "After clearing a full layout (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Mahjong Clear: Big Tile Game",
+    "playShortDescription": "Oversized high-contrast Mahjong Solitaire with guaranteed solvable boards.",
+    "appStoreSubtitle": "Big-Tile Classic Mahjong",
+    "fullDescription": "Crystal-clear oversized tiles and guaranteed winnable Mahjong boards.\n\nPurpose-built for comfortable readability: extra-large crisp Mahjong tiles, 300+ classic layouts, guaranteed-solvable deal generation, gentle soundscapes, and zero frustrating time pressure.\n\nREAL-WORLD USE CASES:\n• Older adults (50+) frustrated by tiny cluttered tiles in typical Mahjong apps.\n• Evening relaxation players enjoying calm, untimed tile matching offline.\n• Tablets and phones alike with automatic tile-zoom scaling.\n\nKEY OFFLINE FEATURES:\n✓ Extra-Large High-Contrast tile art + Traditional ivory toggle\n✓ 300+ layouts with guaranteed-solvable deal engine\n✓ Free-tile highlight assist, unlimited undo, and no forced timer\n✓ Daily relaxing layout with monthly completion calendar\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "mahjong big tiles",
+      "senior mahjong",
+      "offline mahjong solitaire",
+      "relaxing tile match"
+    ],
+    "playCategory": "GAME_BOARD",
+    "iosCategory": "Games / Board",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/mahjong-solitaire-senior-clear/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/mahjong-solitaire-senior-clear/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.mahjong_solitaire_senior_clear",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000016"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/016_mahjong_solitaire_senior_clear/icon-1024.png",
+    "iconSvgPath": "assets_store/016_mahjong_solitaire_senior_clear/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_016_mahjong_solitaire_senior_clear",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

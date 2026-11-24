@@ -1,0 +1,134 @@
+{
+  "id": "073",
+  "slug": "periodic-table-chem-solver",
+  "name": "Periodic Table & Chem Solver",
+  "shortName": "Chem Lab",
+  "category": "Education & Exam Prep",
+  "categoryIndex": 8,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.periodic_table_chem_solver",
+  "iosBundleId": "com.emperorsmartsolutions.periodic-table-chem-solver",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Interactive periodic table, instant molar mass, and equation balancer offline.",
+  "summary": "A rich offline chemistry companion for high-school and college STEM students: color-coded 118-element periodic table with electron shells & isotopes, instant formula Molar Mass calculator (`Ca(OH)2` → g/mol), offline chemical equation balancer, and solubility/pKa tables.",
+  "realUseCases": [
+    "Chemistry students balancing tricky redox/stoichiometry equations offline while doing homework.",
+    "Lab students calculating exact molar mass & dilution (`C1V1 = C2V2`) right at the bench.",
+    "Quick lookup of electronegativity, oxidation states, and boiling points without Wi-Fi."
+  ],
+  "coreFeatures": [
+    "Interactive zoomable 118-element Periodic Table with 35+ properties & shell diagrams",
+    "Chemical Formula Molar Mass & % Composition calculator (supports parentheses)",
+    "Offline Chemical Equation Balancer & Dilution/Molarity (`M1V1 = M2V2`) solver",
+    "Solubility rules table, Polyatomic ions cheat-sheet & Element Flash Quiz"
+  ],
+  "retentionHook": "Essential daily homework & lab tool throughout entire semesters.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Modern Lab Emerald",
+    "primaryColor": "#064E3B",
+    "secondaryColor": "#0F172A",
+    "accentColor": "#38BDF8",
+    "surfaceTheme": "dark",
+    "iconMotif": "atom-hex",
+    "navigationPattern": "Tabs (Table, Molar Calc, Balancer, Reference)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock step-by-step stoichiometry solution breakdown or Organic Functional Groups pack.",
+    "interstitialTrigger": "After solving 5 equations (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Periodic Table & Molar Mass",
+    "playShortDescription": "Interactive 118-element table, molar mass calc, equation balancer & solubility.",
+    "appStoreSubtitle": "Offline Chemistry Reference",
+    "fullDescription": "Interactive periodic table, instant molar mass, and equation balancer offline.\n\nA rich offline chemistry companion for high-school and college STEM students: color-coded 118-element periodic table with electron shells & isotopes, instant formula Molar Mass calculator (`Ca(OH)2` → g/mol), offline chemical equation balancer, and solubility/pKa tables.\n\nREAL-WORLD USE CASES:\n• Chemistry students balancing tricky redox/stoichiometry equations offline while doing homework.\n• Lab students calculating exact molar mass & dilution (`C1V1 = C2V2`) right at the bench.\n• Quick lookup of electronegativity, oxidation states, and boiling points without Wi-Fi.\n\nKEY OFFLINE FEATURES:\n✓ Interactive zoomable 118-element Periodic Table with 35+ properties & shell diagrams\n✓ Chemical Formula Molar Mass & % Composition calculator (supports parentheses)\n✓ Offline Chemical Equation Balancer & Dilution/Molarity (`M1V1 = M2V2`) solver\n✓ Solubility rules table, Polyatomic ions cheat-sheet & Element Flash Quiz\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "periodic table offline",
+      "molar mass calculator",
+      "balance chemical equations",
+      "chemistry helper",
+      "stem"
+    ],
+    "playCategory": "EDUCATION",
+    "iosCategory": "Education",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/periodic-table-chem-solver/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/periodic-table-chem-solver/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.periodic_table_chem_solver",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000073"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/073_periodic_table_chem_solver/icon-1024.png",
+    "iconSvgPath": "assets_store/073_periodic_table_chem_solver/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_073_periodic_table_chem_solver",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

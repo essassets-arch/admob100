@@ -1,0 +1,134 @@
+{
+  "id": "080",
+  "slug": "morse-code-nato-phonetic-lab",
+  "name": "Morse Code & NATO Phonetic Lab",
+  "shortName": "Morse & NATO",
+  "category": "Education & Exam Prep",
+  "categoryIndex": 8,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.morse_code_nato_phonetic_lab",
+  "iosBundleId": "com.emperorsmartsolutions.morse-code-nato-phonetic-lab",
+  "tier1Potential": "Medium",
+  "competition": "Low",
+  "tagline": "Translate, flash, tap, and master Morse code and aviation phonetics offline.",
+  "summary": "A surprisingly addictive specialist tool for ham-radio learners, pilots, scouts, and hobbyists: real-time Text ↔ Morse translator with crisp tone audio, camera flashlight signaling, interactive Koch-method listening drills, and NATO phonetic spelling drills.",
+  "realUseCases": [
+    "Amateur radio (HAM) enthusiasts and scouts practicing 15–25 WPM Morse listening via Koch method.",
+    "Student pilots & customer-support agents mastering instant Alpha-Bravo-Charlie NATO callouts.",
+    "Sending optical SOS / custom Morse messages with the phone flashlight offline."
+  ],
+  "coreFeatures": [
+    "Instant Text ↔ Morse translator with adjustable WPM & Hz tone audio + Flashlight mode",
+    "Interactive Tap-Key (straight key & iambic) practice pad",
+    "Structured Koch-Method listening trainer + NATO Phonetic spelling sprint",
+    "Complete offline cheat-sheet & accuracy progression chart"
+  ],
+  "retentionHook": "Level-by-level Koch character mastery unlock path.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Radio Signal Tactical",
+    "primaryColor": "#18181B",
+    "secondaryColor": "#27272A",
+    "accentColor": "#F59E0B",
+    "surfaceTheme": "dark",
+    "iconMotif": "morse-beacon",
+    "navigationPattern": "Tabs (Translator, Tap Key, Koch Drills, NATO)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Farnsworth speed spacing presets & pro callsign listening drills.",
+    "interstitialTrigger": "After completing a listening drill lesson (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Morse Code & NATO Phonetic Lab",
+    "playShortDescription": "Offline Morse audio/flash translator, Koch listening & aviation NATO drills.",
+    "appStoreSubtitle": "Morse Audio/Flash & NATO Lab",
+    "fullDescription": "Translate, flash, tap, and master Morse code and aviation phonetics offline.\n\nA surprisingly addictive specialist tool for ham-radio learners, pilots, scouts, and hobbyists: real-time Text ↔ Morse translator with crisp tone audio, camera flashlight signaling, interactive Koch-method listening drills, and NATO phonetic spelling drills.\n\nREAL-WORLD USE CASES:\n• Amateur radio (HAM) enthusiasts and scouts practicing 15–25 WPM Morse listening via Koch method.\n• Student pilots & customer-support agents mastering instant Alpha-Bravo-Charlie NATO callouts.\n• Sending optical SOS / custom Morse messages with the phone flashlight offline.\n\nKEY OFFLINE FEATURES:\n✓ Instant Text ↔ Morse translator with adjustable WPM & Hz tone audio + Flashlight mode\n✓ Interactive Tap-Key (straight key & iambic) practice pad\n✓ Structured Koch-Method listening trainer + NATO Phonetic spelling sprint\n✓ Complete offline cheat-sheet & accuracy progression chart\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "morse code translator",
+      "learn morse koch",
+      "nato phonetic alphabet",
+      "flashlight morse",
+      "ham radio"
+    ],
+    "playCategory": "EDUCATION",
+    "iosCategory": "Education",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/morse-code-nato-phonetic-lab/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/morse-code-nato-phonetic-lab/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.morse_code_nato_phonetic_lab",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000080"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/080_morse_code_nato_phonetic_lab/icon-1024.png",
+    "iconSvgPath": "assets_store/080_morse_code_nato_phonetic_lab/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_080_morse_code_nato_phonetic_lab",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

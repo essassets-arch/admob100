@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Secrets, Signing Keystores & Store API Keys (NEVER COMMIT)
+secrets/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.p8
+*service-account*.json
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+.expo/
+android/
+ios/
+*.aab
+*.apk
+*.ipa
+*.tsbuildinfo
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db

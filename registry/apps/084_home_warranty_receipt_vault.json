@@ -1,0 +1,134 @@
+{
+  "id": "084",
+  "slug": "home-warranty-receipt-vault",
+  "name": "Home Warranty & Receipt Vault",
+  "shortName": "Warranty Vault",
+  "category": "Home, Cooking & DIY Tools",
+  "categoryIndex": 9,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.home_warranty_receipt_vault",
+  "iosBundleId": "com.emperorsmartsolutions.home-warranty-receipt-vault",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Never lose a faded paper receipt right before your laptop or appliance fails.",
+  "summary": "Stores local receipt photos, serial numbers, store names, purchase prices, and warranty expiry dates completely offline—firing a local alert 30 days before coverage ends and exporting a clean home-insurance inventory PDF.",
+  "realUseCases": [
+    "Photographing electronics, TV, fridge, and power-tool receipts right at checkout before thermal ink fades.",
+    "Getting a 30-day warning before a 1-year warranty expires to claim minor defects in time.",
+    "Keeping a full serial-number & purchase-value home inventory for theft/fire insurance claims."
+  ],
+  "coreFeatures": [
+    "Quick item card: Receipt photo, Serial #, Store, Price, Category & Warranty end date",
+    "Countdown expiry status badges (Active, Expiring Soon, Expired) + 30d/7d local alerts",
+    "Total Insured Household Value summary & instant search by brand/serial",
+    "Home Insurance Inventory PDF export + encrypted Drive/iCloud backup"
+  ],
+  "retentionHook": "Permanent household archive updated with every big purchase.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Safebox Steel & Gold",
+    "primaryColor": "#1E293B",
+    "secondaryColor": "#334155",
+    "accentColor": "#EAB308",
+    "surfaceTheme": "light",
+    "iconMotif": "warranty-shield",
+    "navigationPattern": "Expiring Soon banner + Categorized Vault + Add Item"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export full Home Insurance Inventory PDF or full encrypted vault backup.",
+    "interstitialTrigger": "Only on PDF inventory export (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Warranty & Receipt Vault Pro",
+    "playShortDescription": "Snap purchase receipts, serial numbers & get alerts before warranties end.",
+    "appStoreSubtitle": "Offline Receipt & Warranty Log",
+    "fullDescription": "Never lose a faded paper receipt right before your laptop or appliance fails.\n\nStores local receipt photos, serial numbers, store names, purchase prices, and warranty expiry dates completely offline—firing a local alert 30 days before coverage ends and exporting a clean home-insurance inventory PDF.\n\nREAL-WORLD USE CASES:\n• Photographing electronics, TV, fridge, and power-tool receipts right at checkout before thermal ink fades.\n• Getting a 30-day warning before a 1-year warranty expires to claim minor defects in time.\n• Keeping a full serial-number & purchase-value home inventory for theft/fire insurance claims.\n\nKEY OFFLINE FEATURES:\n✓ Quick item card: Receipt photo, Serial #, Store, Price, Category & Warranty end date\n✓ Countdown expiry status badges (Active, Expiring Soon, Expired) + 30d/7d local alerts\n✓ Total Insured Household Value summary & instant search by brand/serial\n✓ Home Insurance Inventory PDF export + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "warranty tracker",
+      "receipt vault offline",
+      "home inventory app",
+      "serial number log",
+      "expiry reminder"
+    ],
+    "playCategory": "PRODUCTIVITY",
+    "iosCategory": "Lifestyle",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/home-warranty-receipt-vault/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/home-warranty-receipt-vault/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.home_warranty_receipt_vault",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000084"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/084_home_warranty_receipt_vault/icon-1024.png",
+    "iconSvgPath": "assets_store/084_home_warranty_receipt_vault/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_084_home_warranty_receipt_vault",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "id": "077",
+  "slug": "citation-bibliography-studio",
+  "name": "Citation & Bibliography Studio",
+  "shortName": "Cite Studio",
+  "category": "Education & Exam Prep",
+  "categoryIndex": 8,
+  "wave": "W4",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.citation_bibliography_studio",
+  "iosBundleId": "com.emperorsmartsolutions.citation-bibliography-studio",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Generate clean APA 7, MLA 9, Chicago & IEEE bibliographies—zero paywall.",
+  "summary": "An offline academic citation formatter and research-project organizer: enter book, journal article, website, thesis, or video details once and instantly switch between APA 7, MLA 9, Chicago, Harvard, and IEEE formatting, with hanging-indent copy and BibTeX/RTF export.",
+  "realUseCases": [
+    "College undergrads building clean APA 7 & MLA 9 Works Cited lists without ad-bloated citation websites.",
+    "Graduate researchers organizing source notes per paper and exporting `.bib` BibTeX files offline.",
+    "Checking exact in-text parenthetical citation formats right before submitting essays."
+  ],
+  "coreFeatures": [
+    "Accurate APA 7th, MLA 9th, Chicago 17th, Harvard & IEEE offline formatting engine",
+    "Supports Books, Journal Articles, Websites, YouTube/Videos, Theses & Reports",
+    "1-tap copy formatted bibliography + in-text citation snippet",
+    "Project folders + BibTeX (`.bib`) & printable PDF bibliography export"
+  ],
+  "retentionHook": "Active paper/thesis folders maintained throughout academic terms.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Oxford Ivory Library",
+    "primaryColor": "#1E3A8A",
+    "secondaryColor": "#172554",
+    "accentColor": "#F59E0B",
+    "surfaceTheme": "light",
+    "iconMotif": "quote-book",
+    "navigationPattern": "Projects list -> Citations + Add Source + Style Switcher"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export full sorted Works Cited PDF/RTF or BibTeX bundle.",
+    "interstitialTrigger": "After exporting a full bibliography (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "APA, MLA & Chicago Citations",
+    "playShortDescription": "Format accurate APA 7, MLA 9, Chicago & IEEE citations offline + BibTeX export.",
+    "appStoreSubtitle": "Offline Academic Citations",
+    "fullDescription": "Generate clean APA 7, MLA 9, Chicago & IEEE bibliographies—zero paywall.\n\nAn offline academic citation formatter and research-project organizer: enter book, journal article, website, thesis, or video details once and instantly switch between APA 7, MLA 9, Chicago, Harvard, and IEEE formatting, with hanging-indent copy and BibTeX/RTF export.\n\nREAL-WORLD USE CASES:\n• College undergrads building clean APA 7 & MLA 9 Works Cited lists without ad-bloated citation websites.\n• Graduate researchers organizing source notes per paper and exporting `.bib` BibTeX files offline.\n• Checking exact in-text parenthetical citation formats right before submitting essays.\n\nKEY OFFLINE FEATURES:\n✓ Accurate APA 7th, MLA 9th, Chicago 17th, Harvard & IEEE offline formatting engine\n✓ Supports Books, Journal Articles, Websites, YouTube/Videos, Theses & Reports\n✓ 1-tap copy formatted bibliography + in-text citation snippet\n✓ Project folders + BibTeX (`.bib`) & printable PDF bibliography export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "apa citation generator",
+      "mla 9 citation",
+      "bibliography maker",
+      "bibtex offline",
+      "chicago citation"
+    ],
+    "playCategory": "EDUCATION",
+    "iosCategory": "Reference",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/citation-bibliography-studio/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/citation-bibliography-studio/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.citation_bibliography_studio",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000077"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/077_citation_bibliography_studio/icon-1024.png",
+    "iconSvgPath": "assets_store/077_citation_bibliography_studio/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_077_citation_bibliography_studio",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

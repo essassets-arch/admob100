@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_084" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="shine_084" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_084" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_084">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_084)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_084)"/>
+    <rect x="-80" y="680" width="1200" height="420" transform="rotate(-12 512 800)" fill="#000000" opacity="0.14"/>
+          <circle cx="780" cy="240" r="210" fill="#FFFFFF" opacity="0.08"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_084)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_084)">
+      
+    <path d="M512 204 L768 304 V516 C768 672 652 772 512 824 C372 772 256 672 256 516 V304 Z" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="28" stroke-linejoin="round"/>
+    <path d="M512 276 L700 352 V508 C700 620 616 700 512 744 C408 700 324 620 324 508 V352 Z" fill="#EAB308" opacity="0.35"/>
+    <path d="M396 520 L476 600 L640 432" fill="none" stroke="#EAB308" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,134 @@
+{
+  "id": "007",
+  "slug": "kakuro-cross-sum-pro",
+  "name": "Kakuro Cross-Sum Pro",
+  "shortName": "Kakuro Pro",
+  "category": "Brain, IQ & Logic Games",
+  "categoryIndex": 1,
+  "wave": "W4",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.kakuro_cross_sum_pro",
+  "iosBundleId": "com.emperorsmartsolutions.kakuro-cross-sum-pro",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "The classic Japanese cross-sum puzzle, crafted for effortless phone play.",
+  "summary": "A clean offline Kakuro engine with 800+ puzzles from quick 6x6 warmups to 13x13 master boards, plus an integrated sum-combination filter sheet.",
+  "realUseCases": [
+    "Crossword and Sudoku fans looking for a fresh number-combination puzzle offline.",
+    "Seniors and commuters enjoying crisp, readable number clues without tiny print.",
+    "Daily brain challenge players building multi-week solve streaks."
+  ],
+  "coreFeatures": [
+    "800+ offline puzzles across 4 difficulty tiers and 5 board sizes",
+    "Built-in live sum-combination cheat sheet (auto-filters used digits)",
+    "Smart pencil marks, conflict highlighting, and infinite undo",
+    "Clean print-style light theme + eye-friendly sepia & dark themes"
+  ],
+  "retentionHook": "Daily Cross-Sum challenge reminder and monthly mastery trophy cabinet.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Japanese Ink Minimal",
+    "primaryColor": "#7C2D12",
+    "secondaryColor": "#9A3412",
+    "accentColor": "#FDBA74",
+    "surfaceTheme": "light",
+    "iconMotif": "kakuro-sum",
+    "navigationPattern": "Difficulty carousel + clean full-screen board"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to reveal a stuck cell or unlock all Expert 13x13 packs.",
+    "interstitialTrigger": "On puzzle completion (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Kakuro Cross-Sum Logic Pro",
+    "playShortDescription": "Offline Japanese number-crossword puzzles with sum-combo helper & daily boards.",
+    "appStoreSubtitle": "Number Crossword Puzzles",
+    "fullDescription": "The classic Japanese cross-sum puzzle, crafted for effortless phone play.\n\nA clean offline Kakuro engine with 800+ puzzles from quick 6x6 warmups to 13x13 master boards, plus an integrated sum-combination filter sheet.\n\nREAL-WORLD USE CASES:\n• Crossword and Sudoku fans looking for a fresh number-combination puzzle offline.\n• Seniors and commuters enjoying crisp, readable number clues without tiny print.\n• Daily brain challenge players building multi-week solve streaks.\n\nKEY OFFLINE FEATURES:\n✓ 800+ offline puzzles across 4 difficulty tiers and 5 board sizes\n✓ Built-in live sum-combination cheat sheet (auto-filters used digits)\n✓ Smart pencil marks, conflict highlighting, and infinite undo\n✓ Clean print-style light theme + eye-friendly sepia & dark themes\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "kakuro",
+      "cross sums",
+      "number crossword",
+      "japanese logic puzzle",
+      "offline kakuro"
+    ],
+    "playCategory": "GAME_PUZZLE",
+    "iosCategory": "Games / Puzzle",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/kakuro-cross-sum-pro/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/kakuro-cross-sum-pro/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.kakuro_cross_sum_pro",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000007"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/007_kakuro_cross_sum_pro/icon-1024.png",
+    "iconSvgPath": "assets_store/007_kakuro_cross_sum_pro/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_007_kakuro_cross_sum_pro",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

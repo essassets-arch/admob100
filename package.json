@@ -1,0 +1,25 @@
+{
+  "name": "admob100-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Emperor Smart Solutions — 100 Offline-First Mobile App Factory (Expo + AdMob)",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "validate": "pnpm --filter @emperor/cli run validate",
+    "gen:logos": "pnpm --filter @emperor/cli run gen:logos",
+    "gen:site": "pnpm --filter @emperor/cli run gen:site",
+    "gen:all": "pnpm run validate && pnpm run gen:logos && pnpm run gen:site",
+    "audit:app": "pnpm --filter @emperor/cli run audit",
+    "scaffold:app": "pnpm --filter @emperor/cli run scaffold",
+    "ops": "pnpm --filter @emperor/ops-dashboard run dev",
+    "ops:build": "pnpm --filter @emperor/ops-dashboard run build",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "verify:all": "pnpm run validate && pnpm run typecheck && pnpm run test && pnpm run ops:build"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

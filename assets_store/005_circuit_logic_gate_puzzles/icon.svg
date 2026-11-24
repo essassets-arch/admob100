@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_005" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#042F2E"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+    <linearGradient id="shine_005" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_005" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_005">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_005)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_005)"/>
+    <circle cx="820" cy="200" r="320" fill="#2DD4BF" opacity="0.14"/>
+            <circle cx="160" cy="860" r="260" fill="#FFFFFF" opacity="0.06"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_005)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_005)">
+      
+    <line x1="200" y1="416" x2="360" y2="416" stroke="#F8FAFC" stroke-width="28" stroke-linecap="round"/>
+    <line x1="200" y1="608" x2="360" y2="608" stroke="#F8FAFC" stroke-width="28" stroke-linecap="round"/>
+    <line x1="680" y1="512" x2="824" y2="512" stroke="#2DD4BF" stroke-width="32" stroke-linecap="round"/>
+    <path d="M350 320 H500 C615 320 690 400 690 512 C690 624 615 704 500 704 H350 Z" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="30" stroke-linejoin="round"/>
+    <circle cx="200" cy="416" r="28" fill="#2DD4BF"/>
+    <circle cx="200" cy="608" r="28" fill="#2DD4BF"/>
+    <circle cx="824" cy="512" r="34" fill="#2DD4BF"/>
+    <circle cx="500" cy="512" r="56" fill="#2DD4BF" opacity="0.9"/>
+  
+    </g>
+  </g>
+</svg>

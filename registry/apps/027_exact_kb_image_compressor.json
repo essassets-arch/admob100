@@ -1,0 +1,134 @@
+{
+  "id": "027",
+  "slug": "exact-kb-image-compressor",
+  "name": "Exact-KB Image Compressor",
+  "shortName": "KB Shrinker",
+  "category": "Document, PDF & Office Tools",
+  "categoryIndex": 3,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.exact_kb_image_compressor",
+  "iosBundleId": "com.emperorsmartsolutions.exact-kb-image-compressor",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Hit exact 50KB or 200KB upload limits on the first try—offline.",
+  "summary": "Solves the #1 headache of exam, visa, banking, and government portals: binary-searches compression quality locally to hit your exact target KB size while preserving sharpness, plus bulk WebP/JPG/PNG conversion.",
+  "realUseCases": [
+    "Students shrinking admit-card photos and signatures to strictly under 20KB or 50KB.",
+    "Bloggers and e-commerce sellers batch-converting heavy phone photos to crisp WebP under 150KB.",
+    "Reclaiming gigabytes of phone storage by shrinking old screenshot folders locally."
+  ],
+  "coreFeatures": [
+    "Exact Target KB mode (e.g., 20KB, 50KB, 100KB, 500KB) via smart local binary search",
+    "Batch compress & resize by pixels, percentage, or aspect ratio",
+    "Format converter: HEIC / PNG / JPG / WebP with optional EXIF metadata strip",
+    "Side-by-side before/after zoom comparison"
+  ],
+  "retentionHook": "Saved one-tap portal presets (Passport 50KB, WebP Blog, Email 1MB).",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Utility Utility Teal",
+    "primaryColor": "#0369A1",
+    "secondaryColor": "#0284C7",
+    "accentColor": "#38BDF8",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "compress-img",
+    "navigationPattern": "Preset chips + before/after studio"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video for unlimited batch queue (>20 photos at once).",
+    "interstitialTrigger": "After batch export finishes (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Image Compressor: Exact KB Pro",
+    "playShortDescription": "Shrink photos to exact KB (20KB, 50KB, 200KB), bulk resize & convert WebP/JPG.",
+    "appStoreSubtitle": "Exact KB Photo Resizer",
+    "fullDescription": "Hit exact 50KB or 200KB upload limits on the first try—offline.\n\nSolves the #1 headache of exam, visa, banking, and government portals: binary-searches compression quality locally to hit your exact target KB size while preserving sharpness, plus bulk WebP/JPG/PNG conversion.\n\nREAL-WORLD USE CASES:\n• Students shrinking admit-card photos and signatures to strictly under 20KB or 50KB.\n• Bloggers and e-commerce sellers batch-converting heavy phone photos to crisp WebP under 150KB.\n• Reclaiming gigabytes of phone storage by shrinking old screenshot folders locally.\n\nKEY OFFLINE FEATURES:\n✓ Exact Target KB mode (e.g., 20KB, 50KB, 100KB, 500KB) via smart local binary search\n✓ Batch compress & resize by pixels, percentage, or aspect ratio\n✓ Format converter: HEIC / PNG / JPG / WebP with optional EXIF metadata strip\n✓ Side-by-side before/after zoom comparison\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "compress image to kb",
+      "photo resizer kb",
+      "bulk image compressor",
+      "webp converter",
+      "reduce photo size"
+    ],
+    "playCategory": "TOOLS",
+    "iosCategory": "Photo & Video",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/exact-kb-image-compressor/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/exact-kb-image-compressor/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.exact_kb_image_compressor",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000027"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/027_exact_kb_image_compressor/icon-1024.png",
+    "iconSvgPath": "assets_store/027_exact_kb_image_compressor/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_027_exact_kb_image_compressor",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "id": "088",
+  "slug": "pet-health-vet-record-book",
+  "name": "Pet Health & Vet Record Book",
+  "shortName": "Pet Records",
+  "category": "Home, Cooking & DIY Tools",
+  "categoryIndex": 9,
+  "wave": "W4",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.pet_health_vet_record_book",
+  "iosBundleId": "com.emperorsmartsolutions.pet-health-vet-record-book",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Every vaccine, microchip number, and vet note ready in your pocket.",
+  "summary": "An offline medical passport for dogs, cats, and small pets: tracks vaccination dates, flea/tick & deworming monthly alerts, weight curves, allergies, microchip numbers, vet contact cards, and generates a 1-tap Boarding/Emergency Pet Summary PDF.",
+  "realUseCases": [
+    "Checking exact rabies/DHPP vaccine dates instantly when booking boarding kennels or groomers.",
+    "Monthly flea/heartworm medication local reminders so you never miss a dose.",
+    "Handing a crisp 1-page Pet Sitter & Emergency Vet PDF to a friend watching your dog."
+  ],
+  "coreFeatures": [
+    "Multi-pet profiles (Dog, Cat, Bird, Rabbit) with Microchip #, Insurance & Vet phone",
+    "Vaccine, Deworming, Flea/Tick & Grooming reminders with complete date history",
+    "Weight trend graph, Allergy alerts & Medication dose log",
+    "1-tap Emergency / Pet-Sitter PDF Card + encrypted Drive/iCloud backup"
+  ],
+  "retentionHook": "Monthly flea/tick prevention reminders & long-term pet health record.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Warm Care Terracotta",
+    "primaryColor": "#9A3412",
+    "secondaryColor": "#C2410C",
+    "accentColor": "#FDE047",
+    "surfaceTheme": "light",
+    "iconMotif": "paw-heart",
+    "navigationPattern": "Pet switcher cards -> Schedule, Vaccines, Weight, Vet PDF"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export Boarding/Emergency Pet PDF Passport or add 3+ pets.",
+    "interstitialTrigger": "Only on PDF passport export (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Pet Health, Vaccine & Vet Book",
+    "playShortDescription": "Offline dog/cat vaccine alerts, weight charts, microchip ID & vet PDF card.",
+    "appStoreSubtitle": "Offline Pet Medical Logbook",
+    "fullDescription": "Every vaccine, microchip number, and vet note ready in your pocket.\n\nAn offline medical passport for dogs, cats, and small pets: tracks vaccination dates, flea/tick & deworming monthly alerts, weight curves, allergies, microchip numbers, vet contact cards, and generates a 1-tap Boarding/Emergency Pet Summary PDF.\n\nREAL-WORLD USE CASES:\n• Checking exact rabies/DHPP vaccine dates instantly when booking boarding kennels or groomers.\n• Monthly flea/heartworm medication local reminders so you never miss a dose.\n• Handing a crisp 1-page Pet Sitter & Emergency Vet PDF to a friend watching your dog.\n\nKEY OFFLINE FEATURES:\n✓ Multi-pet profiles (Dog, Cat, Bird, Rabbit) with Microchip #, Insurance & Vet phone\n✓ Vaccine, Deworming, Flea/Tick & Grooming reminders with complete date history\n✓ Weight trend graph, Allergy alerts & Medication dose log\n✓ 1-tap Emergency / Pet-Sitter PDF Card + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "pet vaccine tracker",
+      "dog health log",
+      "vet record book",
+      "pet medication reminder",
+      "microchip id"
+    ],
+    "playCategory": "LIFESTYLE",
+    "iosCategory": "Lifestyle",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/pet-health-vet-record-book/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/pet-health-vet-record-book/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.pet_health_vet_record_book",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000088"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/088_pet_health_vet_record_book/icon-1024.png",
+    "iconSvgPath": "assets_store/088_pet_health_vet_record_book/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_088_pet_health_vet_record_book",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

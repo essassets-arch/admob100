@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://emperorsmartsolutions.com/schemas/app_manifest.schema.json",
+  "title": "Emperor Smart Solutions App Manifest",
+  "type": "object",
+  "required": [
+    "id",
+    "slug",
+    "name",
+    "shortName",
+    "category",
+    "categoryIndex",
+    "wave",
+    "status",
+    "androidPackage",
+    "iosBundleId",
+    "tier1Potential",
+    "competition",
+    "tagline",
+    "summary",
+    "realUseCases",
+    "coreFeatures",
+    "retentionHook",
+    "backupStrategy",
+    "designIdentity",
+    "admob",
+    "storeListing",
+    "assets",
+    "compliance",
+    "release",
+    "metrics"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^(0[0-9]{2}|100)$" },
+    "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "name": { "type": "string", "minLength": 3, "maxLength": 40 },
+    "shortName": { "type": "string", "minLength": 2, "maxLength": 18 },
+    "category": { "type": "string" },
+    "categoryIndex": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "wave": { "type": "string", "enum": ["W1", "W2", "W3", "W4", "W5"] },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "spec",
+        "building",
+        "qa",
+        "review_android",
+        "live_android",
+        "review_ios",
+        "live_both",
+        "iterating",
+        "archived"
+      ]
+    },
+    "androidPackage": { "type": "string", "pattern": "^com\\.emperorsmartsolutions\\.[a-z0-9_]+$" },
+    "iosBundleId": { "type": "string", "pattern": "^com\\.emperorsmartsolutions\\.[a-z0-9-]+$" },
+    "tier1Potential": { "type": "string", "enum": ["High", "Medium"] },
+    "competition": { "type": "string", "enum": ["Low", "Medium", "High"] },
+    "tagline": { "type": "string", "minLength": 10, "maxLength": 90 },
+    "summary": { "type": "string", "minLength": 20, "maxLength": 400 },
+    "realUseCases": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "type": "string", "minLength": 10 }
+    },
+    "coreFeatures": {
+      "type": "array",
+      "minItems": 4,
+      "items": { "type": "string", "minLength": 5 }
+    },
+    "retentionHook": { "type": "string", "minLength": 10 },
+    "optionalAiAddon": {
+      "type": "object",
+      "required": ["enabled", "description", "rewardedAdGated"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "description": { "type": "string" },
+        "rewardedAdGated": { "type": "boolean" }
+      }
+    },
+    "backupStrategy": {
+      "type": "object",
+      "required": ["tier", "osAutoBackup", "portableEncryptedExport", "directDriveAppData", "icloudDriveSync"],
+      "properties": {
+        "tier": { "type": "string", "enum": ["os_plus_export", "os_plus_export_plus_drive"] },
+        "osAutoBackup": { "type": "boolean" },
+        "portableEncryptedExport": { "type": "boolean" },
+        "directDriveAppData": { "type": "boolean" },
+        "icloudDriveSync": { "type": "boolean" }
+      }
+    },
+    "designIdentity": {
+      "type": "object",
+      "required": ["archetype", "primaryColor", "secondaryColor", "accentColor", "surfaceTheme", "iconMotif", "navigationPattern"],
+      "properties": {
+        "archetype": { "type": "string" },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "secondaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "accentColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "surfaceTheme": { "type": "string", "enum": ["light", "dark", "adaptive"] },
+        "iconMotif": { "type": "string" },
+        "navigationPattern": { "type": "string" }
+      }
+    },
+    "admob": {
+      "type": "object",
+      "required": ["formats", "rewardedHook", "interstitialTrigger", "interstitialCooldownSec", "mediationEnabled", "android", "ios"],
+      "properties": {
+        "formats": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["banner", "interstitial", "rewarded", "native", "app_open"] }
+        },
+        "rewardedHook": { "type": "string" },
+        "interstitialTrigger": { "type": "string" },
+        "interstitialCooldownSec": { "type": "integer", "minimum": 90 },
+        "mediationEnabled": { "type": "boolean" },
+        "android": {
+          "type": "object",
+          "required": ["appId", "bannerUnitId", "interstitialUnitId", "rewardedUnitId", "appOpenUnitId"],
+          "properties": {
+            "appId": { "type": "string" },
+            "bannerUnitId": { "type": "string" },
+            "interstitialUnitId": { "type": "string" },
+            "rewardedUnitId": { "type": "string" },
+            "appOpenUnitId": { "type": "string" }
+          }
+        },
+        "ios": {
+          "type": "object",
+          "required": ["appId", "bannerUnitId", "interstitialUnitId", "rewardedUnitId", "appOpenUnitId"],
+          "properties": {
+            "appId": { "type": "string" },
+            "bannerUnitId": { "type": "string" },
+            "interstitialUnitId": { "type": "string" },
+            "rewardedUnitId": { "type": "string" },
+            "appOpenUnitId": { "type": "string" }
+          }
+        }
+      }
+    },
+    "storeListing": {
+      "type": "object",
+      "required": ["playTitle", "playShortDescription", "appStoreSubtitle", "fullDescription", "keywords", "playCategory", "iosCategory", "privacyPolicyUrl", "landingPageUrl", "playStoreUrl", "appStoreUrl"],
+      "properties": {
+        "playTitle": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "playShortDescription": { "type": "string", "minLength": 10, "maxLength": 80 },
+        "appStoreSubtitle": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "fullDescription": { "type": "string", "minLength": 50, "maxLength": 4000 },
+        "keywords": { "type": "array", "minItems": 4, "items": { "type": "string" } },
+        "playCategory": { "type": "string" },
+        "iosCategory": { "type": "string" },
+        "privacyPolicyUrl": { "type": "string" },
+        "landingPageUrl": { "type": "string" },
+        "playStoreUrl": { "type": "string" },
+        "appStoreUrl": { "type": "string" }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "required": ["iconPngPath", "iconSvgPath", "iconReady", "adaptiveIconReady", "featureGraphicReady", "androidScreenshotsCount", "iosScreenshotsCount"],
+      "properties": {
+        "iconPngPath": { "type": "string" },
+        "iconSvgPath": { "type": "string" },
+        "iconReady": { "type": "boolean" },
+        "adaptiveIconReady": { "type": "boolean" },
+        "featureGraphicReady": { "type": "boolean" },
+        "androidScreenshotsCount": { "type": "integer", "minimum": 0 },
+        "iosScreenshotsCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "compliance": {
+      "type": "object",
+      "required": ["targetAudience13Plus", "offlineCoreVerified", "umpConsentWired", "iosAttWired", "appAdsTxtVerified", "playDataSafetyDone", "iosPrivacyNutritionDone", "keystoreBackedUp", "targetSdkVersion"],
+      "properties": {
+        "targetAudience13Plus": { "type": "boolean" },
+        "offlineCoreVerified": { "type": "boolean" },
+        "umpConsentWired": { "type": "boolean" },
+        "iosAttWired": { "type": "boolean" },
+        "appAdsTxtVerified": { "type": "boolean" },
+        "playDataSafetyDone": { "type": "boolean" },
+        "iosPrivacyNutritionDone": { "type": "boolean" },
+        "keystoreBackedUp": { "type": "boolean" },
+        "targetSdkVersion": { "type": "integer", "minimum": 35 }
+      }
+    },
+    "release": {
+      "type": "object",
+      "required": ["versionName", "versionCode", "keystoreAlias", "androidReleasedAt", "iosReleasedAt"],
+      "properties": {
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer", "minimum": 1 },
+        "keystoreAlias": { "type": "string" },
+        "androidReleasedAt": { "type": ["string", "null"] },
+        "iosReleasedAt": { "type": ["string", "null"] }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": ["dau", "mau", "installsTotal", "avgEcpmUsd", "arpdauUsd", "androidRevenue30dUsd", "iosRevenue30dUsd", "totalRevenue30dUsd", "lifetimeRevenueUsd", "storeRating", "crashFreePct", "history"],
+      "properties": {
+        "dau": { "type": "integer", "minimum": 0 },
+        "mau": { "type": "integer", "minimum": 0 },
+        "installsTotal": { "type": "integer", "minimum": 0 },
+        "avgEcpmUsd": { "type": "number", "minimum": 0 },
+        "arpdauUsd": { "type": "number", "minimum": 0 },
+        "androidRevenue30dUsd": { "type": "number", "minimum": 0 },
+        "iosRevenue30dUsd": { "type": "number", "minimum": 0 },
+        "totalRevenue30dUsd": { "type": "number", "minimum": 0 },
+        "lifetimeRevenueUsd": { "type": "number", "minimum": 0 },
+        "storeRating": { "type": "number", "minimum": 0, "maximum": 5 },
+        "crashFreePct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["month", "dau", "impressions", "ecpmUsd", "androidRevenueUsd", "iosRevenueUsd", "totalRevenueUsd"],
+            "properties": {
+              "month": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$" },
+              "dau": { "type": "integer", "minimum": 0 },
+              "impressions": { "type": "integer", "minimum": 0 },
+              "ecpmUsd": { "type": "number", "minimum": 0 },
+              "androidRevenueUsd": { "type": "number", "minimum": 0 },
+              "iosRevenueUsd": { "type": "number", "minimum": 0 },
+              "totalRevenueUsd": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

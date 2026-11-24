@@ -1,0 +1,134 @@
+{
+  "id": "019",
+  "slug": "travel-board-pass-and-play",
+  "name": "Travel Board Pass-and-Play",
+  "shortName": "Travel Games",
+  "category": "Offline Arcade & Board Games",
+  "categoryIndex": 2,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.travel_board_pass_and_play",
+  "iosBundleId": "com.emperorsmartsolutions.travel-board-pass-and-play",
+  "tier1Potential": "Medium",
+  "competition": "Medium",
+  "tagline": "Turn one phone into a 4-player family game table anywhere.",
+  "summary": "A road-trip and airplane essential packing Ludo, Snakes & Ladders, Checkers, and Ultimate 9x9 Tic-Tac-Toe for 2 to 4 local players or offline smart bots.",
+  "realUseCases": [
+    "Families and friends keeping entertained on long car rides, trains, and flights without Wi-Fi.",
+    "Power-outage or camping evenings with 4 players sharing one tablet or phone.",
+    "Solo practice against responsive offline bot opponents."
+  ],
+  "coreFeatures": [
+    "4 local multiplayer classics: Ludo, Snakes & Ladders, Checkers, Ultimate TTT",
+    "Mix human players and smart bots (1 to 4 seats)",
+    "Auto-save mid-match so you never lose progress on boarding calls",
+    "Fair cryptographic dice RNG with tactile roll animations"
+  ],
+  "retentionHook": "Family tournament scoreboard tracking wins across trips.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Playful Warm Carnival",
+    "primaryColor": "#7E22CE",
+    "secondaryColor": "#9333EA",
+    "accentColor": "#FACC15",
+    "surfaceTheme": "light",
+    "iconMotif": "dice-board",
+    "navigationPattern": "Game cabinet grid + seat configurator"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock extra board themes and tournament bracket tracker.",
+    "interstitialTrigger": "Between finished matches (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Pass & Play Offline Board Pack",
+    "playShortDescription": "2-4 player offline Ludo, Snakes & Ladders, Checkers & Ultimate Tic-Tac-Toe.",
+    "appStoreSubtitle": "Family Road-Trip Board Pack",
+    "fullDescription": "Turn one phone into a 4-player family game table anywhere.\n\nA road-trip and airplane essential packing Ludo, Snakes & Ladders, Checkers, and Ultimate 9x9 Tic-Tac-Toe for 2 to 4 local players or offline smart bots.\n\nREAL-WORLD USE CASES:\n• Families and friends keeping entertained on long car rides, trains, and flights without Wi-Fi.\n• Power-outage or camping evenings with 4 players sharing one tablet or phone.\n• Solo practice against responsive offline bot opponents.\n\nKEY OFFLINE FEATURES:\n✓ 4 local multiplayer classics: Ludo, Snakes & Ladders, Checkers, Ultimate TTT\n✓ Mix human players and smart bots (1 to 4 seats)\n✓ Auto-save mid-match so you never lose progress on boarding calls\n✓ Fair cryptographic dice RNG with tactile roll animations\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "offline ludo",
+      "2 player offline games",
+      "road trip board games",
+      "pass and play",
+      "checkers offline"
+    ],
+    "playCategory": "GAME_BOARD",
+    "iosCategory": "Games / Board",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/travel-board-pass-and-play/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/travel-board-pass-and-play/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.travel_board_pass_and_play",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000019"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/019_travel_board_pass_and_play/icon-1024.png",
+    "iconSvgPath": "assets_store/019_travel_board_pass_and_play/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_019_travel_board_pass_and_play",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

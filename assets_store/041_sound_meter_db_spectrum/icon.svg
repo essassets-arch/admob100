@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_041" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="shine_041" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_041" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_041">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_041)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_041)"/>
+    <path d="M0 780 Q512 620 1024 840 L1024 1024 L0 1024 Z" fill="#000000" opacity="0.18"/>
+            <circle cx="220" cy="180" r="240" fill="#22D3EE" opacity="0.12"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_041)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_041)">
+      
+    <path d="M244 636 A280 280 0 1 1 780 636" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="48" stroke-linecap="round"/>
+    <path d="M244 636 A280 280 0 0 1 680 300" fill="none" stroke="#22D3EE" stroke-width="48" stroke-linecap="round"/>
+    <line x1="512" y1="620" x2="652" y2="396" stroke="#F8FAFC" stroke-width="30" stroke-linecap="round"/>
+    <circle cx="512" cy="620" r="46" fill="#22D3EE" stroke="#F8FAFC" stroke-width="20"/>
+    <rect x="348" y="692" width="46" height="84" rx="18" fill="#22D3EE"/>
+    <rect x="424" y="660" width="46" height="116" rx="18" fill="#F8FAFC"/>
+    <rect x="500" y="680" width="46" height="96" rx="18" fill="#22D3EE"/>
+    <rect x="576" y="650" width="46" height="126" rx="18" fill="#F8FAFC"/>
+    <rect x="652" y="700" width="46" height="76" rx="18" fill="#22D3EE"/>
+  
+    </g>
+  </g>
+</svg>

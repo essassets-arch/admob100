@@ -1,0 +1,133 @@
+{
+  "id": "076",
+  "slug": "offline-dev-cheat-sheets-regex",
+  "name": "Offline Dev Cheat Sheets & Regex",
+  "shortName": "Dev Sheets",
+  "category": "Education & Exam Prep",
+  "categoryIndex": 8,
+  "wave": "W4",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.offline_dev_cheat_sheets_regex",
+  "iosBundleId": "com.emperorsmartsolutions.offline-dev-cheat-sheets-regex",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Test regular expressions and look up Git/SQL/Docker flags completely offline.",
+  "summary": "A clean developer pocket reference bundling a live interactive Regex tester (with match highlighting, capture groups, and plain-English token guide) alongside crisp searchable cheat sheets for Git, Linux/Bash, SQL, Docker, Python, JS/TS, Vim, and HTTP status codes.",
+  "realUseCases": [
+    "Developers debugging a tricky regex pattern or checking `tar`/`git rebase` flags on flights or restricted networks.",
+    "CS students reviewing SQL joins, Big-O complexity, and Linux permissions before technical interviews.",
+    "Bookmarking personal frequently-forgotten commands in a pinned offline snippet list."
+  ],
+  "coreFeatures": [
+    "Live interactive Regex Tester with flags (`g, i, m, s`), match highlights & capture groups",
+    "10 curated offline cheat sheets: Git, Linux, SQL, Docker, Python, JS/TS, Vim, CSS Grid/Flex, HTTP, Big-O",
+    "Instant fuzzy search across every command + Copy button + Personal Favorites",
+    "Clean syntax-highlighted dark IDE theme"
+  ],
+  "retentionHook": "Pinned quick reference opened regularly by students & developers.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "VS Code Tokyo Night",
+    "primaryColor": "#0F172A",
+    "secondaryColor": "#1E1B4B",
+    "accentColor": "#38BDF8",
+    "surfaceTheme": "dark",
+    "iconMotif": "regex-brackets",
+    "navigationPattern": "Tabs (Regex Lab, Cheat Sheets, Bookmarks)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Custom Personal Snippet Notes or Kubernetes/AWS CLI bonus sheets.",
+    "interstitialTrigger": "Rarely — never while editing regex (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Dev Cheat Sheets & Regex Lab",
+    "playShortDescription": "Live offline Regex tester + Git, Linux, SQL, Docker, Python & HTTP quick sheets.",
+    "appStoreSubtitle": "Offline Regex & Dev Reference",
+    "fullDescription": "Test regular expressions and look up Git/SQL/Docker flags completely offline.\n\nA clean developer pocket reference bundling a live interactive Regex tester (with match highlighting, capture groups, and plain-English token guide) alongside crisp searchable cheat sheets for Git, Linux/Bash, SQL, Docker, Python, JS/TS, Vim, and HTTP status codes.\n\nREAL-WORLD USE CASES:\n• Developers debugging a tricky regex pattern or checking `tar`/`git rebase` flags on flights or restricted networks.\n• CS students reviewing SQL joins, Big-O complexity, and Linux permissions before technical interviews.\n• Bookmarking personal frequently-forgotten commands in a pinned offline snippet list.\n\nKEY OFFLINE FEATURES:\n✓ Live interactive Regex Tester with flags (`g, i, m, s`), match highlights & capture groups\n✓ 10 curated offline cheat sheets: Git, Linux, SQL, Docker, Python, JS/TS, Vim, CSS Grid/Flex, HTTP, Big-O\n✓ Instant fuzzy search across every command + Copy button + Personal Favorites\n✓ Clean syntax-highlighted dark IDE theme\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "regex tester offline",
+      "git cheat sheet",
+      "linux commands",
+      "sql reference",
+      "developer cheat sheets"
+    ],
+    "playCategory": "EDUCATION",
+    "iosCategory": "Developer Tools",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/offline-dev-cheat-sheets-regex/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/offline-dev-cheat-sheets-regex/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.offline_dev_cheat_sheets_regex",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000076"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/076_offline_dev_cheat_sheets_regex/icon-1024.png",
+    "iconSvgPath": "assets_store/076_offline_dev_cheat_sheets_regex/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_076_offline_dev_cheat_sheets_regex",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "id": "096",
+  "slug": "pixel-art-sprite-sheet-studio",
+  "name": "Pixel Art & Sprite Sheet Studio",
+  "shortName": "Pixel Studio",
+  "category": "Creator & Niche Micro-Studios",
+  "categoryIndex": 10,
+  "wave": "W4",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.pixel_art_sprite_sheet_studio",
+  "iosBundleId": "com.emperorsmartsolutions.pixel-art-sprite-sheet-studio",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Draw crisp retro sprites and frame-by-frame animations anywhere offline.",
+  "summary": "A joyful pocket pixel-art editor built for indie game devs, artists, and hobbyists: precision cursor/touch pixel placement (8x8 to 128x128), layers, mirror symmetry, animation frames with onion-skinning, curated retro palettes (GameBoy, PICO-8, NES), and clean scaled PNG / Sprite Sheet / animated GIF export.",
+  "realUseCases": [
+    "Indie game developers sketching 16x16 and 32x32 walk-cycle sprites on commutes.",
+    "Hobbyists relaxing with retro pixel portraits using PICO-8 and GameBoy palettes offline.",
+    "Exporting horizontal PNG sprite sheets ready to drop straight into Godot, Unity, or Flame."
+  ],
+  "coreFeatures": [
+    "Canvases from 8x8 to 128x128 with Pen, Fill, Mirror X/Y, Dither & Eyedropper tools",
+    "Multi-layer stack + Frame-by-frame Timeline with Onion Skinning & FPS preview",
+    "Bundled retro palettes (PICO-8, GameBoy, NES, Endesga-32) + Custom palette saver",
+    "Export crisp nearest-neighbor upscaled PNG, Horizontal Sprite Sheet & Animated GIF"
+  ],
+  "retentionHook": "Creative multi-session sprite projects stored locally with Drive/iCloud backup.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Retro Cartridge Violet",
+    "primaryColor": "#3B0764",
+    "secondaryColor": "#581C87",
+    "accentColor": "#22D3EE",
+    "surfaceTheme": "dark",
+    "iconMotif": "pixel-brush",
+    "navigationPattern": "Project gallery -> Pixel canvas + Frame timeline strip"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export Animated GIF or Horizontal Game-Engine Sprite Sheet PNG.",
+    "interstitialTrigger": "Only on final export (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Pixel Art & Sprite Animator",
+    "playShortDescription": "Offline pixel canvas with layers, onion-skin frames, palettes & GIF/PNG export.",
+    "appStoreSubtitle": "Retro Sprite & GIF Studio",
+    "fullDescription": "Draw crisp retro sprites and frame-by-frame animations anywhere offline.\n\nA joyful pocket pixel-art editor built for indie game devs, artists, and hobbyists: precision cursor/touch pixel placement (8x8 to 128x128), layers, mirror symmetry, animation frames with onion-skinning, curated retro palettes (GameBoy, PICO-8, NES), and clean scaled PNG / Sprite Sheet / animated GIF export.\n\nREAL-WORLD USE CASES:\n• Indie game developers sketching 16x16 and 32x32 walk-cycle sprites on commutes.\n• Hobbyists relaxing with retro pixel portraits using PICO-8 and GameBoy palettes offline.\n• Exporting horizontal PNG sprite sheets ready to drop straight into Godot, Unity, or Flame.\n\nKEY OFFLINE FEATURES:\n✓ Canvases from 8x8 to 128x128 with Pen, Fill, Mirror X/Y, Dither & Eyedropper tools\n✓ Multi-layer stack + Frame-by-frame Timeline with Onion Skinning & FPS preview\n✓ Bundled retro palettes (PICO-8, GameBoy, NES, Endesga-32) + Custom palette saver\n✓ Export crisp nearest-neighbor upscaled PNG, Horizontal Sprite Sheet & Animated GIF\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "pixel art studio",
+      "sprite sheet maker",
+      "pixel animation gif",
+      "retro pixel editor offline",
+      "pico 8"
+    ],
+    "playCategory": "ART_AND_DESIGN",
+    "iosCategory": "Graphics & Design",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/pixel-art-sprite-sheet-studio/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/pixel-art-sprite-sheet-studio/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.pixel_art_sprite_sheet_studio",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000096"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/096_pixel_art_sprite_sheet_studio/icon-1024.png",
+    "iconSvgPath": "assets_store/096_pixel_art_sprite_sheet_studio/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_096_pixel_art_sprite_sheet_studio",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_056" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0C4A6E"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="shine_056" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_056" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_056">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_056)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_056)"/>
+    <path d="M0 780 Q512 620 1024 840 L1024 1024 L0 1024 Z" fill="#000000" opacity="0.18"/>
+            <circle cx="220" cy="180" r="240" fill="#FBBF24" opacity="0.12"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_056)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_056)">
+      
+    <line x1="512" y1="244" x2="512" y2="740" stroke="#F8FAFC" stroke-width="30" stroke-linecap="round"/>
+    <rect x="356" y="728" width="312" height="56" rx="28" fill="#F8FAFC"/>
+    <line x1="256" y1="356" x2="768" y2="296" stroke="#F8FAFC" stroke-width="28" stroke-linecap="round"/>
+    <path d="M276 356 L216 544 H376 L316 356" fill="none" stroke="#F8FAFC" stroke-width="20"/>
+    <path d="M204 544 A92 92 0 0 0 388 544 Z" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="22"/>
+    <path d="M748 296 L688 484 H848 L788 296" fill="none" stroke="#F8FAFC" stroke-width="20"/>
+    <path d="M676 484 A92 92 0 0 0 860 484 Z" fill="#FBBF24" stroke="#F8FAFC" stroke-width="22"/>
+    <circle cx="512" cy="326" r="42" fill="#FBBF24" stroke="#F8FAFC" stroke-width="20"/>
+  
+    </g>
+  </g>
+</svg>

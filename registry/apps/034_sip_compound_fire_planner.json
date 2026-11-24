@@ -1,0 +1,134 @@
+{
+  "id": "034",
+  "slug": "sip-compound-fire-planner",
+  "name": "SIP, Compound & FIRE Planner",
+  "shortName": "Compound FIRE",
+  "category": "Personal Finance & Calculators",
+  "categoryIndex": 4,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.sip_compound_fire_planner",
+  "iosBundleId": "com.emperorsmartsolutions.sip-compound-fire-planner",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Model real inflation-adjusted wealth and your exact FIRE number.",
+  "summary": "Goes far beyond basic compound calculators: models annual Step-Up contributions, inflation purchasing-power erosion, capital gains tax drag, Coast-FIRE / Lean-FIRE / Fat-FIRE milestones, and 4% safe withdrawal.",
+  "realUseCases": [
+    "Young professionals simulating how increasing monthly SIP/401k by 10% every year compounds over 20 years.",
+    "FIRE planners calculating Coast-FIRE age and real inflation-adjusted monthly retirement income.",
+    "Comparing lump-sum investing vs. monthly recurring deposits offline."
+  ],
+  "coreFeatures": [
+    "Compound Interest, Step-Up SIP, Lump Sum, and SWR Retirement modes",
+    "Real (inflation-adjusted) vs. Nominal wealth toggle & tax-drag slider",
+    "Interactive year-by-year stacked Principal vs. Returns visual chart",
+    "Save & compare unlimited retirement goals + PDF summary export"
+  ],
+  "retentionHook": "Quarterly net-worth milestone review reminder.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Modern Wealth Emerald",
+    "primaryColor": "#14532D",
+    "secondaryColor": "#15803D",
+    "accentColor": "#86EFAC",
+    "surfaceTheme": "light",
+    "iconMotif": "compound-curve",
+    "navigationPattern": "Mode tabs (SIP, Compound, FIRE, Saved Scenarios)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Monte-Carlo volatility band preview or PDF Wealth Report.",
+    "interstitialTrigger": "After exporting a wealth projection PDF (150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Compound Interest, SIP & FIRE",
+    "playShortDescription": "Step-up SIP, inflation-adjusted compound wealth & FIRE retirement calculator.",
+    "appStoreSubtitle": "Wealth, SIP & FIRE Simulator",
+    "fullDescription": "Model real inflation-adjusted wealth and your exact FIRE number.\n\nGoes far beyond basic compound calculators: models annual Step-Up contributions, inflation purchasing-power erosion, capital gains tax drag, Coast-FIRE / Lean-FIRE / Fat-FIRE milestones, and 4% safe withdrawal.\n\nREAL-WORLD USE CASES:\n• Young professionals simulating how increasing monthly SIP/401k by 10% every year compounds over 20 years.\n• FIRE planners calculating Coast-FIRE age and real inflation-adjusted monthly retirement income.\n• Comparing lump-sum investing vs. monthly recurring deposits offline.\n\nKEY OFFLINE FEATURES:\n✓ Compound Interest, Step-Up SIP, Lump Sum, and SWR Retirement modes\n✓ Real (inflation-adjusted) vs. Nominal wealth toggle & tax-drag slider\n✓ Interactive year-by-year stacked Principal vs. Returns visual chart\n✓ Save & compare unlimited retirement goals + PDF summary export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "compound interest calculator",
+      "sip calculator",
+      "fire retirement",
+      "step up sip",
+      "wealth planner"
+    ],
+    "playCategory": "FINANCE",
+    "iosCategory": "Finance",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/sip-compound-fire-planner/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/sip-compound-fire-planner/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.sip_compound_fire_planner",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000034"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/034_sip_compound_fire_planner/icon-1024.png",
+    "iconSvgPath": "assets_store/034_sip_compound_fire_planner/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_034_sip_compound_fire_planner",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

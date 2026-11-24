@@ -1,0 +1,134 @@
+{
+  "id": "082",
+  "slug": "vehicle-fuel-mpg-service-log",
+  "name": "Vehicle Fuel (MPG/kmpl) & Service",
+  "shortName": "Fuel & Auto",
+  "category": "Home, Cooking & DIY Tools",
+  "categoryIndex": 9,
+  "wave": "W2",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.vehicle_fuel_mpg_service_log",
+  "iosBundleId": "com.emperorsmartsolutions.vehicle-fuel-mpg-service-log",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Track true MPG/kmpl, spot fuel drops early, and never miss an oil change.",
+  "summary": "A clean offline digital glovebox for cars, motorcycles, and small fleets: log fuel fill-ups at the pump in 10 seconds, monitor MPG / L-per-100km / kmpl efficiency trends, track oil/brakes/tires/insurance reminders by mileage or date, and export full resale maintenance history PDFs.",
+  "realUseCases": [
+    "Commuters logging odometer & fuel fill-ups at the pump to monitor real-world mileage and cost/km.",
+    "Car owners keeping a complete timestamped service logbook that adds hundreds to resale value.",
+    "Getting local reminders before oil change km, tire rotation, or annual registration expires."
+  ],
+  "coreFeatures": [
+    "10-second fill-up entry supporting MPG (US/UK), L/100km, and km/L + partial fill handling",
+    "Maintenance service log (Oil, Brakes, Battery, Tires, Insurance, Inspection) with local reminders",
+    "Multi-vehicle garage + Cost-per-mile & monthly fuel spend charts",
+    "Export Vehicle Resale Service History PDF + encrypted Drive/iCloud backup"
+  ],
+  "retentionHook": "Used at every gas station fill-up (2–4x/month) for years.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Automotive Dashboard Dark",
+    "primaryColor": "#18181B",
+    "secondaryColor": "#27272A",
+    "accentColor": "#EF4444",
+    "surfaceTheme": "dark",
+    "iconMotif": "fuel-gauge",
+    "navigationPattern": "Garage switcher + Tabs (Fill-Ups, Service, Charts, Export)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export Resale Service History PDF or add 3+ garage vehicles.",
+    "interstitialTrigger": "Only on PDF export (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Fuel Log (MPG/kmpl) & Car Care",
+    "playShortDescription": "Offline mileage tracker, cost-per-km charts & oil/tire/insurance service alerts.",
+    "appStoreSubtitle": "Car Mileage & Maintenance Book",
+    "fullDescription": "Track true MPG/kmpl, spot fuel drops early, and never miss an oil change.\n\nA clean offline digital glovebox for cars, motorcycles, and small fleets: log fuel fill-ups at the pump in 10 seconds, monitor MPG / L-per-100km / kmpl efficiency trends, track oil/brakes/tires/insurance reminders by mileage or date, and export full resale maintenance history PDFs.\n\nREAL-WORLD USE CASES:\n• Commuters logging odometer & fuel fill-ups at the pump to monitor real-world mileage and cost/km.\n• Car owners keeping a complete timestamped service logbook that adds hundreds to resale value.\n• Getting local reminders before oil change km, tire rotation, or annual registration expires.\n\nKEY OFFLINE FEATURES:\n✓ 10-second fill-up entry supporting MPG (US/UK), L/100km, and km/L + partial fill handling\n✓ Maintenance service log (Oil, Brakes, Battery, Tires, Insurance, Inspection) with local reminders\n✓ Multi-vehicle garage + Cost-per-mile & monthly fuel spend charts\n✓ Export Vehicle Resale Service History PDF + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "fuel log offline",
+      "mpg tracker",
+      "kmpl mileage",
+      "car maintenance log",
+      "vehicle service reminder"
+    ],
+    "playCategory": "AUTO_AND_VEHICLES",
+    "iosCategory": "Utilities",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/vehicle-fuel-mpg-service-log/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/vehicle-fuel-mpg-service-log/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.vehicle_fuel_mpg_service_log",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000082"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/082_vehicle_fuel_mpg_service_log/icon-1024.png",
+    "iconSvgPath": "assets_store/082_vehicle_fuel_mpg_service_log/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_082_vehicle_fuel_mpg_service_log",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

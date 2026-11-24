@@ -1,0 +1,134 @@
+{
+  "id": "066",
+  "slug": "medication-pill-logbook",
+  "name": "Medication & Pill Logbook",
+  "shortName": "Pill Log",
+  "category": "Health, Fitness & Mindfulness",
+  "categoryIndex": 7,
+  "wave": "W3",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.medication_pill_logbook",
+  "iosBundleId": "com.emperorsmartsolutions.medication-pill-logbook",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Never wonder 'Did I already take my morning pill?' again.",
+  "summary": "A dependable, senior-friendly offline medication manager with large legible typography, multi-time/alternate-day schedules, Taken/Skipped timestamp confirmation, low-pill refill countdown alerts, and printable doctor-visit dose PDFs.",
+  "realUseCases": [
+    "Daily prescription & supplement users confirming exact dose timestamps to avoid double-dosing.",
+    "Family caregivers tracking elderly parents' medications and exporting clean logs for doctor visits.",
+    "Automatic 'Only 5 pills left — Refill soon' local alerts before running out."
+  ],
+  "coreFeatures": [
+    "Flexible schedules: daily, multiple times/day, specific weekdays, every N hours, or as-needed",
+    "Large clear Take / Skip / Snooze actions with exact timestamp audit trail",
+    "Automatic pill inventory counter & low-stock refill alerts",
+    "Doctor-ready PDF Medication List & Adherence Report + Drive/iCloud backup"
+  ],
+  "retentionHook": "Mission-critical daily dose reminders — ultra-high 12-month retention.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Accessible Care Blue",
+    "primaryColor": "#0369A1",
+    "secondaryColor": "#0284C7",
+    "accentColor": "#34D399",
+    "surfaceTheme": "light",
+    "iconMotif": "pill-clock",
+    "navigationPattern": "Large Today Schedule + Med Cabinet + Adherence Report"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export 90-day Adherence & Active Meds PDF for your doctor or manage multiple profiles.",
+    "interstitialTrigger": "Never block taking a pill! Only on PDF export (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Medication & Pill Reminder Log",
+    "playShortDescription": "Reliable offline pill alarms, refill counter & caregiver PDF dose log.",
+    "appStoreSubtitle": "Offline Med & Refill Tracker",
+    "fullDescription": "Never wonder 'Did I already take my morning pill?' again.\n\nA dependable, senior-friendly offline medication manager with large legible typography, multi-time/alternate-day schedules, Taken/Skipped timestamp confirmation, low-pill refill countdown alerts, and printable doctor-visit dose PDFs.\n\nREAL-WORLD USE CASES:\n• Daily prescription & supplement users confirming exact dose timestamps to avoid double-dosing.\n• Family caregivers tracking elderly parents' medications and exporting clean logs for doctor visits.\n• Automatic 'Only 5 pills left — Refill soon' local alerts before running out.\n\nKEY OFFLINE FEATURES:\n✓ Flexible schedules: daily, multiple times/day, specific weekdays, every N hours, or as-needed\n✓ Large clear Take / Skip / Snooze actions with exact timestamp audit trail\n✓ Automatic pill inventory counter & low-stock refill alerts\n✓ Doctor-ready PDF Medication List & Adherence Report + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "pill reminder offline",
+      "medication tracker",
+      "medicine alarm",
+      "refill tracker",
+      "dose log pdf"
+    ],
+    "playCategory": "MEDICAL",
+    "iosCategory": "Medical",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/medication-pill-logbook/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/medication-pill-logbook/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.medication_pill_logbook",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000066"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/066_medication_pill_logbook/icon-1024.png",
+    "iconSvgPath": "assets_store/066_medication_pill_logbook/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_066_medication_pill_logbook",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

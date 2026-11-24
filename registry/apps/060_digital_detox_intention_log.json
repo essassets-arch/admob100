@@ -1,0 +1,133 @@
+{
+  "id": "060",
+  "slug": "digital-detox-intention-log",
+  "name": "Digital Detox & Intention Log",
+  "shortName": "Detox Log",
+  "category": "Productivity & Time Mastery",
+  "categoryIndex": 6,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.digital_detox_intention_log",
+  "iosBundleId": "com.emperorsmartsolutions.digital-detox-intention-log",
+  "tier1Potential": "Medium",
+  "competition": "Low",
+  "tagline": "Reclaim quiet focus with daily screen-free blocks and 2-minute journaling.",
+  "summary": "A serene, monochrome offline companion for cutting doomscrolling: start distraction-free offline focus contracts (30m–4h), write only your Top 3 intentions each morning, and close the day with a private 3-line evening journal.",
+  "realUseCases": [
+    "Students and remote workers running a 2-hour evening 'phone-down' challenge before bed.",
+    "Writing a private, zero-cloud morning intention and evening gratitude log in 90 seconds.",
+    "Tracking total reclaimed screen-free hours over 30-day dopamine-reset challenges."
+  ],
+  "coreFeatures": [
+    "Screen-Free Challenge countdown timer with gentle completion chime",
+    "Strict Daily Top-3 Priorities card (fights bloated 50-item to-do lists)",
+    "Private 3-line morning & evening reflection vault with mood tag",
+    "30-day reclaimed-hours chart + encrypted Drive/iCloud backup"
+  ],
+  "retentionHook": "Calm morning intention & bedtime wind-down local notifications.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "E-Ink Zen Monochrome",
+    "primaryColor": "#27272A",
+    "secondaryColor": "#3F3F46",
+    "accentColor": "#A78BFA",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "detox-lotus",
+    "navigationPattern": "Calm 3-card daily ritual (Detox Timer, Top-3, Journal)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video to export monthly private Journal PDF book or unlock monochrome e-ink themes.",
+    "interstitialTrigger": "Never during journaling; only on PDF export (240s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Digital Detox & Daily Top-3",
+    "playShortDescription": "Offline screen-free challenges, daily top-3 priorities & evening reflection.",
+    "appStoreSubtitle": "Minimalist Screen-Free Log",
+    "fullDescription": "Reclaim quiet focus with daily screen-free blocks and 2-minute journaling.\n\nA serene, monochrome offline companion for cutting doomscrolling: start distraction-free offline focus contracts (30m–4h), write only your Top 3 intentions each morning, and close the day with a private 3-line evening journal.\n\nREAL-WORLD USE CASES:\n• Students and remote workers running a 2-hour evening 'phone-down' challenge before bed.\n• Writing a private, zero-cloud morning intention and evening gratitude log in 90 seconds.\n• Tracking total reclaimed screen-free hours over 30-day dopamine-reset challenges.\n\nKEY OFFLINE FEATURES:\n✓ Screen-Free Challenge countdown timer with gentle completion chime\n✓ Strict Daily Top-3 Priorities card (fights bloated 50-item to-do lists)\n✓ Private 3-line morning & evening reflection vault with mood tag\n✓ 30-day reclaimed-hours chart + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "digital detox",
+      "dopamine detox",
+      "minimalist journal offline",
+      "top 3 priorities",
+      "screen free timer"
+    ],
+    "playCategory": "LIFESTYLE",
+    "iosCategory": "Lifestyle",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/digital-detox-intention-log/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/digital-detox-intention-log/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.digital_detox_intention_log",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000060"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/060_digital_detox_intention_log/icon-1024.png",
+    "iconSvgPath": "assets_store/060_digital_detox_intention_log/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_060_digital_detox_intention_log",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

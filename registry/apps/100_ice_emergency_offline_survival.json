@@ -1,0 +1,133 @@
+{
+  "id": "100",
+  "slug": "ice-emergency-offline-survival",
+  "name": "ICE Emergency & Offline Survival",
+  "shortName": "ICE Survival",
+  "category": "Creator & Niche Micro-Studios",
+  "categoryIndex": 10,
+  "wave": "W5",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.ice_emergency_offline_survival",
+  "iosBundleId": "com.emperorsmartsolutions.ice-emergency-offline-survival",
+  "tier1Potential": "High",
+  "competition": "Low",
+  "tagline": "Critical medical info, first-aid steps, and SOS tools when cell towers fail.",
+  "summary": "A practical offline safety companion: generate a crisp lock-screen wallpaper ICE (In Case of Emergency) card displaying blood type, allergies, medications & emergency contacts; access clear step-by-step offline first-aid checklists (CPR, choking, burns, bleeding); plus an SOS Morse flashlight strobe, loud rescue whistle tone, and raw GPS lat/lon compass.",
+  "realUseCases": [
+    "Hikers, cyclists, and solo travelers placing a clean ICE emergency medical card on their lock screen.",
+    "Reviewing clear, calm offline CPR, choking, or heatstroke steps during an outdoor emergency with zero signal.",
+    "Reading exact raw GPS coordinates (`lat/lon` + altitude) to relay to mountain rescue."
+  ],
+  "coreFeatures": [
+    "Lock-Screen ICE Medical Card Wallpaper & Wallet PDF Generator (Blood type, Allergies, Meds, Contacts)",
+    "Offline First-Aid Quick Action Guides (CPR, Choking, Burns, Severe Bleeding, Stroke FAST, Fractures)",
+    "1-tap SOS Morse Flashlight Strobe + High-dB Rescue Whistle Audio + Raw GPS Compass",
+    "International Emergency Numbers directory (195 countries offline)"
+  ],
+  "retentionHook": "Permanent peace-of-mind safety app kept on every family phone.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Rescue High-Contrast Red",
+    "primaryColor": "#991B1B",
+    "secondaryColor": "#7F1D1D",
+    "accentColor": "#FDE047",
+    "surfaceTheme": "light",
+    "iconMotif": "ice-cross",
+    "navigationPattern": "4-tile emergency hub (ICE Card, First Aid, SOS Tools, Numbers)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "native"
+    ],
+    "rewardedHook": "Watch 1 video to export printable Family Emergency Wallet Cards PDF (for entire household).",
+    "interstitialTrigger": "NEVER show interstitials in emergency/first-aid flows! Banner only on settings/card builder.",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "ICE Card & Offline First-Aid",
+    "playShortDescription": "Lock-screen ICE medical card, offline first-aid steps, SOS strobe & GPS compass.",
+    "appStoreSubtitle": "Offline Emergency & ICE Kit",
+    "fullDescription": "Critical medical info, first-aid steps, and SOS tools when cell towers fail.\n\nA practical offline safety companion: generate a crisp lock-screen wallpaper ICE (In Case of Emergency) card displaying blood type, allergies, medications & emergency contacts; access clear step-by-step offline first-aid checklists (CPR, choking, burns, bleeding); plus an SOS Morse flashlight strobe, loud rescue whistle tone, and raw GPS lat/lon compass.\n\nREAL-WORLD USE CASES:\n• Hikers, cyclists, and solo travelers placing a clean ICE emergency medical card on their lock screen.\n• Reviewing clear, calm offline CPR, choking, or heatstroke steps during an outdoor emergency with zero signal.\n• Reading exact raw GPS coordinates (`lat/lon` + altitude) to relay to mountain rescue.\n\nKEY OFFLINE FEATURES:\n✓ Lock-Screen ICE Medical Card Wallpaper & Wallet PDF Generator (Blood type, Allergies, Meds, Contacts)\n✓ Offline First-Aid Quick Action Guides (CPR, Choking, Burns, Severe Bleeding, Stroke FAST, Fractures)\n✓ 1-tap SOS Morse Flashlight Strobe + High-dB Rescue Whistle Audio + Raw GPS Compass\n✓ International Emergency Numbers directory (195 countries offline)\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "ice emergency card",
+      "offline first aid",
+      "sos flashlight strobe",
+      "gps compass offline",
+      "medical id"
+    ],
+    "playCategory": "MEDICAL",
+    "iosCategory": "Medical",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/ice-emergency-offline-survival/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/ice-emergency-offline-survival/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.ice_emergency_offline_survival",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000100"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/100_ice_emergency_offline_survival/icon-1024.png",
+    "iconSvgPath": "assets_store/100_ice_emergency_offline_survival/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_100_ice_emergency_offline_survival",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

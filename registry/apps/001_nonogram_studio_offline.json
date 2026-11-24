@@ -1,0 +1,136 @@
+{
+  "id": "001",
+  "slug": "nonogram-studio-offline",
+  "name": "Nonogram Studio Offline",
+  "shortName": "Nonogram",
+  "category": "Brain, IQ & Logic Games",
+  "categoryIndex": 1,
+  "wave": "W1",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.nonogram_studio_offline",
+  "iosBundleId": "com.emperorsmartsolutions.nonogram-studio-offline",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Pure logic picross puzzles—zero guessing, 100% offline.",
+  "summary": "A mathematically verified Nonogram/Picross puzzle studio featuring 1,000+ offline grids from 5x5 to 20x20, smart cross-fill assists, zoom controls, and daily streak challenges.",
+  "realUseCases": [
+    "Commuters playing deep logic puzzles on subways or flights without Wi-Fi.",
+    "Puzzle enthusiasts solving guaranteed-solvable 15x15 and 20x20 picture grids without unfair guessing.",
+    "Daily brain warm-up routines tracking solve speed and monthly streak calendars."
+  ],
+  "coreFeatures": [
+    "1,000+ offline verified unique-solution puzzles (5x5, 10x10, 15x15, 20x20)",
+    "Auto-cross completed rows/columns and ergonomic touch/d-pad toggle",
+    "Custom color themes, OLED dark mode, and undo history stack",
+    "Daily calendar challenge archive with streak analytics",
+    "Encrypted backup & restore of solved puzzle history"
+  ],
+  "retentionHook": "Local daily puzzle unlocked notification + 30-day streak milestone badges.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "Swiss Tactile Grid",
+    "primaryColor": "#1E293B",
+    "secondaryColor": "#334155",
+    "accentColor": "#38BDF8",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "nonogram-grid",
+    "navigationPattern": "Bottom tabs (Daily, Packs, Stats, Themes)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial",
+      "rewarded"
+    ],
+    "rewardedHook": "Watch 1 video for 3 smart logic hints or unlock past monthly archive pack.",
+    "interstitialTrigger": "After completing a puzzle board (respecting 150s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Nonogram Studio: Logic Picross",
+    "playShortDescription": "1,000+ guaranteed solvable offline picross grids with daily streaks & dark mode.",
+    "appStoreSubtitle": "Offline Logic Picture Puzzles",
+    "fullDescription": "Pure logic picross puzzles—zero guessing, 100% offline.\n\nA mathematically verified Nonogram/Picross puzzle studio featuring 1,000+ offline grids from 5x5 to 20x20, smart cross-fill assists, zoom controls, and daily streak challenges.\n\nREAL-WORLD USE CASES:\n• Commuters playing deep logic puzzles on subways or flights without Wi-Fi.\n• Puzzle enthusiasts solving guaranteed-solvable 15x15 and 20x20 picture grids without unfair guessing.\n• Daily brain warm-up routines tracking solve speed and monthly streak calendars.\n\nKEY OFFLINE FEATURES:\n✓ 1,000+ offline verified unique-solution puzzles (5x5, 10x10, 15x15, 20x20)\n✓ Auto-cross completed rows/columns and ergonomic touch/d-pad toggle\n✓ Custom color themes, OLED dark mode, and undo history stack\n✓ Daily calendar challenge archive with streak analytics\n✓ Encrypted backup & restore of solved puzzle history\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "nonogram",
+      "picross",
+      "offline logic puzzle",
+      "griddlers",
+      "brain game",
+      "no wifi puzzle"
+    ],
+    "playCategory": "GAME_PUZZLE",
+    "iosCategory": "Games / Puzzle",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/nonogram-studio-offline/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/nonogram-studio-offline/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.nonogram_studio_offline",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000001"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/001_nonogram_studio_offline/icon-1024.png",
+    "iconSvgPath": "assets_store/001_nonogram_studio_offline/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_001_nonogram_studio_offline",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

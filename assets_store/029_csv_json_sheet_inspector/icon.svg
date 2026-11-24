@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_029" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="shine_029" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_029" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_029">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_029)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_029)"/>
+    <rect x="-80" y="680" width="1200" height="420" transform="rotate(-12 512 800)" fill="#000000" opacity="0.14"/>
+          <circle cx="780" cy="240" r="210" fill="#FFFFFF" opacity="0.08"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_029)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_029)">
+      
+    <rect x="228" y="248" width="568" height="528" rx="44" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="26"/>
+    <rect x="228" y="248" width="568" height="128" rx="44" fill="#06B6D4"/>
+    <line x1="228" y1="376" x2="796" y2="376" stroke="#F8FAFC" stroke-width="24"/>
+    <line x1="228" y1="510" x2="796" y2="510" stroke="#F8FAFC" stroke-width="20"/>
+    <line x1="228" y1="644" x2="796" y2="644" stroke="#F8FAFC" stroke-width="20"/>
+    <line x1="420" y1="376" x2="420" y2="776" stroke="#F8FAFC" stroke-width="20"/>
+    <line x1="610" y1="376" x2="610" y2="776" stroke="#F8FAFC" stroke-width="20"/>
+  
+    </g>
+  </g>
+</svg>

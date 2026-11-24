@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg_024" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+    <linearGradient id="shine_024" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </linearGradient>
+    <filter id="shadow_024" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <clipPath id="squircle_024">
+      <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle_024)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg_024)"/>
+    <rect x="-80" y="680" width="1200" height="420" transform="rotate(-12 512 800)" fill="#000000" opacity="0.14"/>
+          <circle cx="780" cy="240" r="210" fill="#FFFFFF" opacity="0.08"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#shine_024)"/>
+    <rect x="20" y="20" width="984" height="984" rx="206" ry="206" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="6"/>
+    <g filter="url(#shadow_024)">
+      
+    <path d="M280 220 H744 V796 L666 742 L588 796 L512 742 L436 796 L358 742 L280 796 Z" fill="rgba(255,255,255,0.14)" stroke="#F8FAFC" stroke-width="26" stroke-linejoin="round"/>
+    <circle cx="424" cy="368" r="70" fill="#5EEAD4"/>
+    <path d="M424 320 V416 M454 342 C454 328 394 328 394 348 C394 368 454 368 454 390 C454 410 394 410 394 394" fill="none" stroke="#F8FAFC" stroke-width="20" stroke-linecap="round"/>
+    <line x1="536" y1="344" x2="668" y2="344" stroke="#F8FAFC" stroke-width="26" stroke-linecap="round"/>
+    <line x1="536" y1="404" x2="636" y2="404" stroke="#F8FAFC" stroke-width="22" stroke-linecap="round" opacity="0.65"/>
+    <line x1="356" y1="516" x2="668" y2="516" stroke="#F8FAFC" stroke-width="24" stroke-linecap="round"/>
+    <line x1="356" y1="596" x2="668" y2="596" stroke="#F8FAFC" stroke-width="24" stroke-linecap="round"/>
+    <rect x="476" y="640" width="196" height="56" rx="18" fill="#5EEAD4"/>
+  
+    </g>
+  </g>
+</svg>

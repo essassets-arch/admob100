@@ -1,0 +1,134 @@
+{
+  "id": "023",
+  "slug": "ats-resume-cv-forge",
+  "name": "ATS Resume & CV Forge",
+  "shortName": "ATS Resume",
+  "category": "Document, PDF & Office Tools",
+  "categoryIndex": 3,
+  "wave": "W2",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.ats_resume_cv_forge",
+  "iosBundleId": "com.emperorsmartsolutions.ats-resume-cv-forge",
+  "tier1Potential": "High",
+  "competition": "High",
+  "tagline": "Build clean, ATS-passing PDF resumes on your phone in 10 minutes.",
+  "summary": "An offline-first resume & cover-letter studio featuring 12 recruiter-approved ATS-parsable templates, live PDF preview, duplicate-profile tailoring per job, and optional rewarded-ad AI bullet polishing.",
+  "realUseCases": [
+    "Fresh graduates and job switchers creating crisp single-column ATS resumes that pass HR parsers.",
+    "Maintaining 3 tailored resume versions (e.g., Frontend, Fullstack, Lead) stored privately offline.",
+    "Using optional Rewarded-Ad AI polish to turn weak duties into quantifiable impact bullets."
+  ],
+  "coreFeatures": [
+    "12 clean ATS-friendly templates (Harvard, Executive, Modern Tech, Minimal)",
+    "Multi-profile cloning so you can tailor resumes per job posting",
+    "Built-in ATS keyword checklist & action-verb offline library",
+    "Instant vector text-selectable PDF export + Drive/iCloud backup"
+  ],
+  "retentionHook": "Job-application checklist + easy resume refresh every career milestone.",
+  "optionalAiAddon": {
+    "enabled": true,
+    "description": "Optional Rewarded-Ad gated Gemini Flash-Lite bullet-point enhancer & summary sharpener via Cloudflare Worker.",
+    "rewardedAdGated": true
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export_plus_drive",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": true,
+    "icloudDriveSync": true
+  },
+  "designIdentity": {
+    "archetype": "Editorial Executive",
+    "primaryColor": "#1E3A8A",
+    "secondaryColor": "#1D4ED8",
+    "accentColor": "#60A5FA",
+    "surfaceTheme": "light",
+    "iconMotif": "resume-ats",
+    "navigationPattern": "Profile cards + stepped section editor + live PDF tab"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "rewarded",
+      "app_open"
+    ],
+    "rewardedHook": "Watch 1 video to unlock Pro Executive templates or run 1 AI Bullet Polish suggestion.",
+    "interstitialTrigger": "After exporting finished PDF resume (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "ATS Resume & CV Builder PDF",
+    "playShortDescription": "Recruiter-tested ATS resume templates & instant offline PDF export—zero sign-up.",
+    "appStoreSubtitle": "Offline ATS CV & Resume Maker",
+    "fullDescription": "Build clean, ATS-passing PDF resumes on your phone in 10 minutes.\n\nAn offline-first resume & cover-letter studio featuring 12 recruiter-approved ATS-parsable templates, live PDF preview, duplicate-profile tailoring per job, and optional rewarded-ad AI bullet polishing.\n\nREAL-WORLD USE CASES:\n• Fresh graduates and job switchers creating crisp single-column ATS resumes that pass HR parsers.\n• Maintaining 3 tailored resume versions (e.g., Frontend, Fullstack, Lead) stored privately offline.\n• Using optional Rewarded-Ad AI polish to turn weak duties into quantifiable impact bullets.\n\nKEY OFFLINE FEATURES:\n✓ 12 clean ATS-friendly templates (Harvard, Executive, Modern Tech, Minimal)\n✓ Multi-profile cloning so you can tailor resumes per job posting\n✓ Built-in ATS keyword checklist & action-verb offline library\n✓ Instant vector text-selectable PDF export + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nOPTIONAL AI ASSIST:\nOptional Rewarded-Ad gated Gemini Flash-Lite bullet-point enhancer & summary sharpener via Cloudflare Worker. Core app remains 100% offline.\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "ats resume builder",
+      "cv maker pdf",
+      "offline resume",
+      "free resume template",
+      "job cv"
+    ],
+    "playCategory": "BUSINESS",
+    "iosCategory": "Business",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/ats-resume-cv-forge/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/ats-resume-cv-forge/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.ats_resume_cv_forge",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000023"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/023_ats_resume_cv_forge/icon-1024.png",
+    "iconSvgPath": "assets_store/023_ats_resume_cv_forge/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_023_ats_resume_cv_forge",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}

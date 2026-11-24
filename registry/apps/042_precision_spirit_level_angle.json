@@ -1,0 +1,134 @@
+{
+  "id": "042",
+  "slug": "precision-spirit-level-angle",
+  "name": "Precision Spirit Level & Angle",
+  "shortName": "Spirit Level",
+  "category": "Everyday Utilities & Device Tools",
+  "categoryIndex": 5,
+  "wave": "W2",
+  "status": "planned",
+  "androidPackage": "com.emperorsmartsolutions.precision_spirit_level_angle",
+  "iosBundleId": "com.emperorsmartsolutions.precision-spirit-level-angle",
+  "tier1Potential": "High",
+  "competition": "Medium",
+  "tagline": "Hang shelves, align appliances, and measure slopes with dead-on accuracy.",
+  "summary": "A rugged offline workshop instrument combining a 1D/2D bubble spirit level, degree/percent/roof-pitch clinometer, Hold-angle freeze button, audio beep when level (0.0°), and relative zero calibration.",
+  "realUseCases": [
+    "Hanging picture frames, TVs, and wall shelves straight without digging out a physical level.",
+    "Measuring roof pitch, wheelchair ramp grade %, or RV leveling angles on campsites.",
+    "Setting relative zero on an angled workbench to match miter saw cuts."
+  ],
+  "coreFeatures": [
+    "Horizontal, Vertical, and 360° Bullseye 2D surface spirit level",
+    "Degrees (°), Slope Grade (%), and Roof Pitch (X:12) instant switch",
+    "Audio & haptic beep lock at 0° / 45° / 90° + Freeze/Hold button",
+    "Per-axis hardware calibration & Relative Zero reference mode"
+  ],
+  "retentionHook": "Zero-latency launch straight into the calibrated tool whenever DIY strikes.",
+  "optionalAiAddon": {
+    "enabled": false,
+    "description": "None — 100% local deterministic engine.",
+    "rewardedAdGated": false
+  },
+  "backupStrategy": {
+    "tier": "os_plus_export",
+    "osAutoBackup": true,
+    "portableEncryptedExport": true,
+    "directDriveAppData": false,
+    "icloudDriveSync": false
+  },
+  "designIdentity": {
+    "archetype": "DeWalt Workshop High-Vis",
+    "primaryColor": "#18181B",
+    "secondaryColor": "#27272A",
+    "accentColor": "#FACC15",
+    "surfaceTheme": "dark",
+    "iconMotif": "spirit-level",
+    "navigationPattern": "Instant instrument screen + mode toggle bar (Bar / Bullseye / Protractor)"
+  },
+  "admob": {
+    "formats": [
+      "banner",
+      "interstitial"
+    ],
+    "rewardedHook": "Watch 1 video to unlock camera-overlay visual protractor & saved angle log.",
+    "interstitialTrigger": "Only on exiting Calibration or saved log export (180s cooldown).",
+    "interstitialCooldownSec": 150,
+    "mediationEnabled": false,
+    "android": {
+      "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+    },
+    "ios": {
+      "appId": "ca-app-pub-PLACEHOLDER~IOS_APP_ID",
+      "bannerUnitId": "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+      "interstitialUnitId": "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+      "rewardedUnitId": "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+      "appOpenUnitId": "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+    }
+  },
+  "storeListing": {
+    "playTitle": "Bubble Level & Angle Gauge",
+    "playShortDescription": "Dual-axis carpenter spirit level, roof pitch angle gauge & sensor calibration.",
+    "appStoreSubtitle": "Spirit Level & Slope Gauge",
+    "fullDescription": "Hang shelves, align appliances, and measure slopes with dead-on accuracy.\n\nA rugged offline workshop instrument combining a 1D/2D bubble spirit level, degree/percent/roof-pitch clinometer, Hold-angle freeze button, audio beep when level (0.0°), and relative zero calibration.\n\nREAL-WORLD USE CASES:\n• Hanging picture frames, TVs, and wall shelves straight without digging out a physical level.\n• Measuring roof pitch, wheelchair ramp grade %, or RV leveling angles on campsites.\n• Setting relative zero on an angled workbench to match miter saw cuts.\n\nKEY OFFLINE FEATURES:\n✓ Horizontal, Vertical, and 360° Bullseye 2D surface spirit level\n✓ Degrees (°), Slope Grade (%), and Roof Pitch (X:12) instant switch\n✓ Audio & haptic beep lock at 0° / 45° / 90° + Freeze/Hold button\n✓ Per-axis hardware calibration & Relative Zero reference mode\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "keywords": [
+      "bubble level",
+      "spirit level",
+      "clinometer",
+      "angle finder",
+      "roof pitch gauge",
+      "inclinometer"
+    ],
+    "playCategory": "TOOLS",
+    "iosCategory": "Utilities",
+    "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/precision-spirit-level-angle/",
+    "landingPageUrl": "https://emperorsmartsolutions.com/apps/precision-spirit-level-angle/",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.precision_spirit_level_angle",
+    "appStoreUrl": "https://apps.apple.com/app/id0000000042"
+  },
+  "assets": {
+    "iconPngPath": "assets_store/042_precision_spirit_level_angle/icon-1024.png",
+    "iconSvgPath": "assets_store/042_precision_spirit_level_angle/icon.svg",
+    "iconReady": true,
+    "adaptiveIconReady": false,
+    "featureGraphicReady": false,
+    "androidScreenshotsCount": 0,
+    "iosScreenshotsCount": 0
+  },
+  "compliance": {
+    "targetAudience13Plus": true,
+    "offlineCoreVerified": false,
+    "umpConsentWired": false,
+    "iosAttWired": false,
+    "appAdsTxtVerified": false,
+    "playDataSafetyDone": false,
+    "iosPrivacyNutritionDone": false,
+    "keystoreBackedUp": false,
+    "targetSdkVersion": 36
+  },
+  "release": {
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "keystoreAlias": "emperor_042_precision_spirit_level_angle",
+    "androidReleasedAt": null,
+    "iosReleasedAt": null
+  },
+  "metrics": {
+    "dau": 0,
+    "mau": 0,
+    "installsTotal": 0,
+    "avgEcpmUsd": 0,
+    "arpdauUsd": 0,
+    "androidRevenue30dUsd": 0,
+    "iosRevenue30dUsd": 0,
+    "totalRevenue30dUsd": 0,
+    "lifetimeRevenueUsd": 0,
+    "storeRating": 0,
+    "crashFreePct": 100,
+    "history": []
+  }
+}
