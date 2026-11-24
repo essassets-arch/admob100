@@ -31,6 +31,7 @@ interface Props {
   onNewScript: () => void;
   onImportScript: (title: string, body: string) => void;
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
   onToggleSound: () => void;
   onSelectTheme: (themeId: MonitorThemeId) => void;
 }
@@ -52,6 +53,7 @@ export const LibraryScreen: React.FC<Props> = ({
   onNewScript,
   onImportScript,
   onOpenSettings,
+  onOpenGuide,
   onToggleSound,
   onSelectTheme
 }) => {
@@ -149,6 +151,24 @@ export const LibraryScreen: React.FC<Props> = ({
 
           <View style={styles.headerActions}>
             <Pressable
+              onPress={() => {
+                playStudioSfx("tap", sfxOn);
+                onOpenGuide();
+              }}
+              accessibilityLabel="Creator Quick-Start Guide"
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: palette.surfaceElevated,
+                  borderColor: !profile.guideCompleted ? palette.tungsten : palette.border,
+                  opacity: pressed ? 0.78 : 1
+                }
+              ]}
+            >
+              <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 14, color: palette.ink }}>?</Text>
+            </Pressable>
+
+            <Pressable
               onPress={onToggleSound}
               accessibilityLabel="Toggle Studio Sound Effects"
               style={({ pressed }) => [
@@ -225,6 +245,63 @@ export const LibraryScreen: React.FC<Props> = ({
               );
             })}
           </View>
+
+          {/* Creator First-Shoot Checklist Strip */}
+          {(() => {
+            const checklist = [
+              { done: profile.guideCompleted, label: "Quick Guide" },
+              { done: profile.scripts.length > 6, label: "Add Script" },
+              { done: totalTakes > 0, label: "Log Take #1" },
+              { done: profile.settings.mirrorX || profile.settings.mirrorY || profile.takesHistory.some((t) => t.mirrorRigUsed), label: "Test Rig" }
+            ];
+            const doneCount = checklist.filter((c) => c.done).length;
+            return (
+              <Pressable
+                onPress={() => {
+                  playStudioSfx("tap", sfxOn);
+                  onOpenGuide();
+                }}
+                style={[
+                  styles.checklistBar,
+                  { backgroundColor: palette.surfaceElevated, borderColor: palette.borderStrong }
+                ]}
+              >
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 7 }}>
+                  <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 10, letterSpacing: 0.9, color: palette.tungsten }}>
+                    ★ CREATOR SHOOT CHECKLIST ({doneCount}/{checklist.length})
+                  </Text>
+                  <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 11, color: palette.inkMuted }}>
+                    Guide →
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                  {checklist.map((item) => (
+                    <View
+                      key={item.label}
+                      style={[
+                        styles.checkPill,
+                        {
+                          backgroundColor: item.done ? palette.successBg : palette.surfaceMuted,
+                          borderColor: item.done ? palette.success : palette.border
+                        }
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: STUDIO_FONTS.monoBold,
+                          fontSize: 10,
+                          color: item.done ? palette.success : palette.inkMuted
+                        }}
+                      >
+                        {item.done ? "✓ " : "○ "}
+                        {item.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </Pressable>
+            );
+          })()}
 
           {/* Active Take Quick-Roll Hero Monitor Card */}
           {activeScript && (
@@ -579,6 +656,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6
   },
   swatchDot: { width: 12, height: 12, borderRadius: 99, borderWidth: 2.5 },
+  checklistBar: {
+    borderWidth: 1.4,
+    borderRadius: 12,
+    padding: 11,
+    marginBottom: 12
+  },
+  checkPill: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4
+  },
   heroCard: {
     borderWidth: 1.8,
     borderRadius: 15,

@@ -50,6 +50,15 @@ export interface SolvedRecord {
   completedAt: string;
 }
 
+export interface MissionProgressStats {
+  totalCrossMarksPlaced: number;
+  totalHintsUsed: number;
+  totalFlawlessWins: number;
+  dailyDateKey: string;
+  dailyInkStamped: number;
+  dailyLinesCompleted: number;
+}
+
 export interface PlayerProfile {
   themeId: "washi" | "obsidian" | "cedar";
   assistMode: boolean; // true = 3-heart mistake highlight, false = pure logic
@@ -58,6 +67,9 @@ export interface PlayerProfile {
   hapticsEnabled: boolean;
   dailyReminderEnabled: boolean;
   hintsBalance: number;
+  tutorialCompleted: boolean;
+  claimedMissionIds: string[];
+  missionProgress: MissionProgressStats;
   installedAtMs: number;
   lastReviewPromptAtMs: number | null;
   currentStreak: number;

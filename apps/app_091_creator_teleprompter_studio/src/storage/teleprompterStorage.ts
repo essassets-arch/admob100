@@ -40,6 +40,7 @@ export function createDefaultStudioProfile(nowMs = Date.now()): StudioProfile {
     scripts,
     lastOpenedScriptId: scripts[0]?.id ?? null,
     takesHistory: [],
+    guideCompleted: false,
     cameraOverlayUnlockedUntilMs: null,
     installedAtMs: nowMs,
     lastReviewPromptAtMs: null

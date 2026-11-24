@@ -6,6 +6,7 @@ import {
   type BackupHealthReport
 } from "@emperor/core-backup";
 import { getStandardDatabaseName, runSqliteMigrations } from "@emperor/core-storage";
+import { getTodayDateKey } from "../engine/dailyGenerator";
 import type { PlayerProfile } from "../engine/types";
 
 const APP_ID = "001";
@@ -22,6 +23,16 @@ export function createDefaultProfile(nowMs = Date.now()): PlayerProfile {
     hapticsEnabled: true,
     dailyReminderEnabled: false,
     hintsBalance: 5,
+    tutorialCompleted: false,
+    claimedMissionIds: [],
+    missionProgress: {
+      totalCrossMarksPlaced: 0,
+      totalHintsUsed: 0,
+      totalFlawlessWins: 0,
+      dailyDateKey: getTodayDateKey(new Date(nowMs)),
+      dailyInkStamped: 0,
+      dailyLinesCompleted: 0
+    },
     installedAtMs: nowMs,
     lastReviewPromptAtMs: null,
     currentStreak: 0,
@@ -30,6 +41,19 @@ export function createDefaultProfile(nowMs = Date.now()): PlayerProfile {
     solvedDailyDates: [],
     solvedRecords: {},
     activeSessions: {}
+  };
+}
+
+function hydrateProfile(raw: Partial<PlayerProfile>): PlayerProfile {
+  const fallback = createDefaultProfile();
+  return {
+    ...fallback,
+    ...raw,
+    claimedMissionIds: Array.isArray(raw.claimedMissionIds) ? raw.claimedMissionIds : [],
+    missionProgress: {
+      ...fallback.missionProgress,
+      ...(raw.missionProgress ?? {})
+    }
   };
 }
 
@@ -60,12 +84,12 @@ export async function loadPlayerProfile(): Promise<PlayerProfile> {
     if (Platform.OS === "web") {
       const raw = typeof localStorage !== "undefined" ? localStorage.getItem(WEB_STORAGE_KEY) : null;
       if (!raw) return fallback;
-      return { ...fallback, ...(JSON.parse(raw) as Partial<PlayerProfile>) };
+      return hydrateProfile(JSON.parse(raw) as Partial<PlayerProfile>);
     }
     const db = await getNativeDb();
     const row = await db.getFirstAsync(`SELECT json FROM nonogram_kv WHERE key = 'profile';`);
     if (!row?.json) return fallback;
-    return { ...fallback, ...(JSON.parse(row.json) as Partial<PlayerProfile>) };
+    return hydrateProfile(JSON.parse(row.json) as Partial<PlayerProfile>);
   } catch {
     return fallback;
   }
@@ -106,7 +130,7 @@ export function parseNonogramBackup(rawText: string, passphrase?: string): Playe
     expectedAppId: APP_ID,
     passphrase
   });
-  return { ...createDefaultProfile(), ...(res.data as Partial<PlayerProfile>) };
+  return hydrateProfile(res.data as Partial<PlayerProfile>);
 }
 
 export function estimateBackupHealth(profile: PlayerProfile): BackupHealthReport {

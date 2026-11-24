@@ -45,6 +45,7 @@ export interface StudioProfile {
   scripts: TeleprompterScript[];
   lastOpenedScriptId: string | null;
   takesHistory: TakeRecord[];
+  guideCompleted: boolean;
   cameraOverlayUnlockedUntilMs: number | null;
   installedAtMs: number;
   lastReviewPromptAtMs: number | null;

@@ -14,6 +14,7 @@ import { JetBrainsMono_600SemiBold, JetBrainsMono_700Bold } from "@expo-google-f
 import { shouldPromptForStoreReview } from "@emperor/core-review";
 import { bootstrapConsentAndAds } from "./ads/AdController";
 import { playStudioSfx, warmUpStudioSfx } from "./audio/soundEngine";
+import { QuickStartGuideModal } from "./components/QuickStartGuideModal";
 import type { MonitorThemeId, PrompterSettings, StudioProfile, TeleprompterScript } from "./engine/types";
 import { EditorScreen } from "./screens/EditorScreen";
 import { LibraryScreen } from "./screens/LibraryScreen";
@@ -47,6 +48,7 @@ export default function App() {
   const [profile, setProfile] = useState<StudioProfile>(() => createDefaultStudioProfile());
   const [hydrated, setHydrated] = useState(false);
   const [route, setRoute] = useState<Route>({ name: "library" });
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     warmUpStudioSfx();
@@ -54,6 +56,9 @@ export default function App() {
       const loaded = await loadStudioProfile();
       setProfile(loaded);
       setHydrated(true);
+      if (!loaded.guideCompleted && loaded.takesHistory.length === 0) {
+        setShowGuide(true);
+      }
       await bootstrapConsentAndAds();
     })();
   }, []);
@@ -224,6 +229,7 @@ export default function App() {
             onNewScript={() => setRoute({ name: "editor", script: null })}
             onImportScript={handleImportScript}
             onOpenSettings={() => setRoute({ name: "settings" })}
+            onOpenGuide={() => setShowGuide(true)}
             onToggleSound={handleToggleSound}
             onSelectTheme={(themeId: MonitorThemeId) => handleUpdateSettings({ themeId })}
           />
@@ -272,6 +278,17 @@ export default function App() {
             }}
           />
         )}
+
+        <QuickStartGuideModal
+          visible={showGuide}
+          palette={palette}
+          soundEnabled={profile.settings.soundEnabled}
+          onFinish={() => {
+            setShowGuide(false);
+            updateProfile((p) => ({ ...p, guideCompleted: true }));
+          }}
+          onClose={() => setShowGuide(false)}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   );

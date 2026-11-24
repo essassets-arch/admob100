@@ -7,6 +7,7 @@ import { PaperBackdrop } from "../components/PaperBackdrop";
 import { PixelArtworkPreview } from "../components/PixelArtworkPreview";
 import { generateDailyPuzzle, getTodayDateKey } from "../engine/dailyGenerator";
 import { formatDuration } from "../engine/gameState";
+import { computeStudioMissions } from "../engine/missions";
 import { CURATED_PUZZLES, getPuzzlesByPack, PACK_METADATA } from "../engine/puzzles";
 import type { NonogramPuzzle, PackId, PlayerProfile } from "../engine/types";
 import { KYOTO_THEMES, TYPOGRAPHY, type KyotoPalette, type ThemeId } from "../theme";
@@ -16,6 +17,8 @@ interface Props {
   palette: KyotoPalette;
   onStartPuzzle: (puzzle: NonogramPuzzle) => void;
   onOpenSettings: () => void;
+  onOpenTutorial: () => void;
+  onOpenMissions: () => void;
   onToggleSound: () => void;
   onSelectTheme: (themeId: ThemeId) => void;
 }
@@ -33,6 +36,8 @@ export const HomeScreen: React.FC<Props> = ({
   palette,
   onStartPuzzle,
   onOpenSettings,
+  onOpenTutorial,
+  onOpenMissions,
   onToggleSound,
   onSelectTheme
 }) => {
@@ -40,6 +45,7 @@ export const HomeScreen: React.FC<Props> = ({
   const todayKey = getTodayDateKey();
   const dailyPuzzle = useMemo(() => generateDailyPuzzle(todayKey, 10), [todayKey]);
   const dailySolved = profile.solvedDailyDates.includes(todayKey);
+  const missionState = useMemo(() => computeStudioMissions(profile, todayKey), [profile, todayKey]);
 
   const totalSolved = Object.keys(profile.solvedRecords).filter((id) => !id.startsWith("daily_")).length;
 
@@ -80,6 +86,24 @@ export const HomeScreen: React.FC<Props> = ({
           </View>
 
           <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => {
+                playSfx("tap", profile.soundEnabled);
+                onOpenTutorial();
+              }}
+              accessibilityLabel="How to Play Interactive Guide"
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: palette.surfaceElevated,
+                  borderColor: !profile.tutorialCompleted ? palette.accentGold : palette.border,
+                  opacity: pressed ? 0.78 : 1
+                }
+              ]}
+            >
+              <Text style={{ fontFamily: TYPOGRAPHY.monoBold, fontSize: 14, color: palette.ink }}>?</Text>
+            </Pressable>
+
             <View
               style={[
                 styles.hintPill,
@@ -176,6 +200,55 @@ export const HomeScreen: React.FC<Props> = ({
                   );
                 })}
               </View>
+
+              {/* Candy-Crush / Subway-Surfers-Style Studio Missions & Rank Strip */}
+              <Pressable
+                onPress={() => {
+                  playSfx("tap", profile.soundEnabled);
+                  onOpenMissions();
+                }}
+                style={({ pressed }) => [
+                  styles.missionBanner,
+                  {
+                    backgroundColor: palette.surfaceElevated,
+                    borderColor: missionState.claimableCount > 0 ? palette.accentGold : palette.borderStrong,
+                    opacity: pressed ? 0.88 : 1
+                  }
+                ]}
+              >
+                <View style={{ flex: 1, minWidth: 0, paddingRight: 10 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Text style={{ fontFamily: TYPOGRAPHY.monoBold, fontSize: 9.5, letterSpacing: 0.9, color: palette.accentGold }}>
+                      ★ RANK {missionState.rank.level} · {missionState.rank.title.toUpperCase()}
+                    </Text>
+                  </View>
+                  <Text numberOfLines={1} style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 13.5, color: palette.ink, marginTop: 2 }}>
+                    {missionState.nextHighlightedMission
+                      ? `Task: ${missionState.nextHighlightedMission.title} (${missionState.nextHighlightedMission.current}/${missionState.nextHighlightedMission.target})`
+                      : "All Today's Studio Quests Completed!"}
+                  </Text>
+                </View>
+
+                {missionState.claimableCount > 0 ? (
+                  <View style={[styles.missionClaimBadge, { backgroundColor: palette.fillCell }]}>
+                    <SparkleIcon color={palette.onPrimary} size={11} />
+                    <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 11.5, color: palette.onPrimary }}>
+                      Claim ({missionState.claimableCount})
+                    </Text>
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.missionClaimBadge,
+                      { backgroundColor: palette.secondaryBtnBg, borderColor: palette.secondaryBtnBorder, borderWidth: 1 }
+                    ]}
+                  >
+                    <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 11.5, color: palette.secondaryBtnText }}>
+                      Tasks →
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
 
               {/* Daily Guaranteed-Solvable Folio Hero Card (Layered Editorial Layout) */}
               <View
@@ -638,6 +711,24 @@ const styles = StyleSheet.create({
     height: 13,
     borderRadius: 99,
     borderWidth: 2.5
+  },
+  missionBanner: {
+    borderWidth: 1.6,
+    borderRadius: 13,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12
+  },
+  missionClaimBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 7
   },
   dailyCard: {
     borderWidth: 2,
