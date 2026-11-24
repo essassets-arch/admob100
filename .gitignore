@@ -20,6 +20,7 @@ GoogleService-Info.plist
 dist/
 build/
 .expo/
+.cxx/
 android/
 ios/
 *.aab

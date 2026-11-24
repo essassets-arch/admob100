@@ -28,6 +28,7 @@ if (fs.existsSync(appDir)) {
 
 fs.mkdirSync(path.join(appDir, "src", "screens"), { recursive: true });
 fs.mkdirSync(path.join(appDir, "assets"), { recursive: true });
+fs.mkdirSync(path.join(appDir, "plugins"), { recursive: true });
 
 // Copy rendered 1024x1024 PNG logo straight into the Expo app assets!
 const srcIcon = path.join(REPO_ROOT, app.assets.iconPngPath);
@@ -46,12 +47,16 @@ const pkgJson = {
     start: "expo start --dev-client",
     "prebuild:android": "expo prebuild --platform android",
     "android:local": "expo run:android",
-    "android:aab": "expo prebuild --platform android && cd android && ./gradlew bundleRelease",
+    "android:apk": "expo prebuild --platform android --no-install && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon",
+    "android:aab": "expo prebuild --platform android --no-install && cd android && ./gradlew bundleRelease --no-daemon",
+    "web:export": "expo export --platform web",
     "ios:eas": "eas build --platform ios --profile production",
     typecheck: "tsc --noEmit"
   },
   dependencies: {
     expo: "~53.0.0",
+    "expo-build-properties": "~0.14.8",
+    "expo-font": "~13.3.2",
     "expo-status-bar": "~2.2.0",
     "expo-sqlite": "~15.2.0",
     "expo-notifications": "~0.31.0",
@@ -62,7 +67,7 @@ const pkgJson = {
     "expo-tracking-transparency": "~5.2.0",
     react: "19.0.0",
     "react-native": "0.79.0",
-    "react-native-google-mobile-ads": "^14.7.0",
+    "react-native-google-mobile-ads": "^15.8.0",
     "@emperor/core-ads": "workspace:*",
     "@emperor/core-consent": "workspace:*",
     "@emperor/core-storage": "workspace:*",
@@ -103,14 +108,31 @@ const config: ExpoConfig = {
     package: "${app.androidPackage}",
     versionCode: ${app.release.versionCode},
     allowBackup: true,
+    edgeToEdgeEnabled: true,
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "${app.designIdentity.primaryColor}"
     }
   },
+  web: {
+    bundler: "metro",
+    output: "single"
+  },
   plugins: [
+    ["./plugins/withShortCxxDir", { appId: "${app.id}" }],
+    "expo-font",
     "expo-sqlite",
     "expo-notifications",
+    [
+      "expo-build-properties",
+      {
+        android: {
+          compileSdkVersion: 36,
+          targetSdkVersion: 36,
+          buildToolsVersion: "36.0.0"
+        }
+      }
+    ],
     [
       "expo-tracking-transparency",
       {
@@ -164,6 +186,60 @@ const easJson = {
   }
 };
 fs.writeFileSync(path.join(appDir, "eas.json"), JSON.stringify(easJson, null, 2) + "\n", "utf8");
+
+// 3b. metro.config.js (monorepo workspace watch + dual web/native entry resolution)
+const metroConfigJs = `const path = require("path");
+const { getDefaultConfig } = require("expo/metro-config");
+
+const projectRoot = __dirname;
+const monorepoRoot = path.resolve(projectRoot, "../..");
+const relFromMono = path.relative(monorepoRoot, projectRoot).replace(/\\\\/g, "/");
+
+const config = getDefaultConfig(projectRoot);
+config.watchFolders = Array.from(new Set([...(config.watchFolders || []), monorepoRoot]));
+config.server = {
+  ...(config.server || {}),
+  unstable_serverRoot: projectRoot
+};
+
+const prevResolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const normalized = moduleName.replace(/\\\\/g, "/");
+  if (normalized === \`./\${relFromMono}/index.ts\` || normalized === \`\${relFromMono}/index.ts\`) {
+    return (prevResolve ?? context.resolveRequest)(context, "./index.ts", platform);
+  }
+  return (prevResolve ?? context.resolveRequest)(context, moduleName, platform);
+};
+
+module.exports = config;
+`;
+fs.writeFileSync(path.join(appDir, "metro.config.js"), metroConfigJs, "utf8");
+
+// 3c. plugins/withShortCxxDir.js (prevents Windows 260-char Ninja/CMake path errors)
+const cxxPluginJs = `const { withAppBuildGradle } = require("expo/config-plugins");
+
+module.exports = function withShortCxxDir(config, props = {}) {
+  const appId = props.appId || config.extra?.appId || "app";
+  return withAppBuildGradle(config, (modConfig) => {
+    const contents = modConfig.modResults.contents;
+    if (contents.includes("buildStagingDirectory")) return modConfig;
+    const snippet = [
+      "    externalNativeBuild {",
+      "        cmake {",
+      \`            buildStagingDirectory file("../../../../.cxx/\${appId}")\`,
+      "        }",
+      "    }",
+      ""
+    ].join("\\n");
+    modConfig.modResults.contents = contents.replace(
+      /android\\s*\\{\\r?\\n/,
+      (match) => \`\${match}\${snippet}\`
+    );
+    return modConfig;
+  });
+};
+`;
+fs.writeFileSync(path.join(appDir, "plugins", "withShortCxxDir.js"), cxxPluginJs, "utf8");
 
 // 4. Unique Theme Tokens & App Spec Blueprint (Anti-Clone Identity)
 const themeTs = `export const APP_THEME = {

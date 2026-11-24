@@ -1,6 +1,6 @@
 export interface SqliteExecutor {
   execAsync(sql: string): Promise<void>;
-  getFirstAsync<T>(sql: string, params?: unknown[]): Promise<T | null>;
+  getFirstAsync<T>(sql: string): Promise<T | null>;
 }
 
 export interface Migration {
