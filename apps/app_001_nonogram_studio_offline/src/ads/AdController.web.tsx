@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { BANNER_SAFETY_RULES, InterstitialCooldownGuard } from "@emperor/core-ads";
 import type { ConsentResult } from "@emperor/core-consent";
-import type { KyotoPalette } from "../theme";
+import { TYPOGRAPHY, type KyotoPalette } from "../theme";
 
 export const interstitialGuard = new InterstitialCooldownGuard(150, 8);
 
@@ -35,11 +35,9 @@ export const SafeAdBanner: React.FC<{ palette: KyotoPalette }> = ({ palette }) =
     ]}
   >
     <View style={styles.fallbackSlot}>
-      <View style={[styles.adTag, { borderColor: palette.borderStrong }]}>
-        <Text style={[styles.adTagText, { color: palette.inkMuted }]}>AD</Text>
-      </View>
-      <Text style={[styles.fallbackText, { color: palette.inkMuted }]}>
-        AdMob Adaptive Banner Safe Zone (Test Mode on Native Android/iOS)
+      <View style={[styles.dot, { backgroundColor: palette.success }]} />
+      <Text numberOfLines={1} style={[styles.fallbackText, { color: palette.inkMuted }]}>
+        100% Offline Studio · Zero-Guess Logic Engine
       </Text>
     </View>
   </View>
@@ -48,31 +46,26 @@ export const SafeAdBanner: React.FC<{ palette: KyotoPalette }> = ({ palette }) =
 const styles = StyleSheet.create({
   bannerWrap: {
     width: "100%",
-    minHeight: 54,
+    minHeight: 40,
     borderTopWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 4
+    paddingVertical: 6
   },
   fallbackSlot: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8
+    paddingHorizontal: 16
   },
-  adTag: {
-    borderWidth: 1,
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1
-  },
-  adTagText: {
-    fontSize: 9,
-    fontWeight: "700"
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 99
   },
   fallbackText: {
-    fontSize: 11.5,
-    fontWeight: "500"
+    fontFamily: TYPOGRAPHY.mono,
+    fontSize: 10.5,
+    letterSpacing: 0.4
   }
 });

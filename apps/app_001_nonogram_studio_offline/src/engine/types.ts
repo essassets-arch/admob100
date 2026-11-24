@@ -54,6 +54,7 @@ export interface PlayerProfile {
   themeId: "washi" | "obsidian" | "cedar";
   assistMode: boolean; // true = 3-heart mistake highlight, false = pure logic
   autoCrossCompleted: boolean;
+  soundEnabled: boolean;
   hapticsEnabled: boolean;
   dailyReminderEnabled: boolean;
   hintsBalance: number;

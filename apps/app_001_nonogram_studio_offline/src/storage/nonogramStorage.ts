@@ -18,6 +18,7 @@ export function createDefaultProfile(nowMs = Date.now()): PlayerProfile {
     themeId: "washi",
     assistMode: true,
     autoCrossCompleted: true,
+    soundEnabled: true,
     hapticsEnabled: true,
     dailyReminderEnabled: false,
     hintsBalance: 5,

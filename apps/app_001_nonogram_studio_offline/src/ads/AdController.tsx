@@ -170,7 +170,7 @@ export const SafeAdBanner: React.FC<{ palette: KyotoPalette }> = ({ palette }) =
       ) : (
         <View style={styles.offlineStrip}>
           <Text style={[styles.offlineText, { color: palette.inkMuted }]}>
-            Kyoto Paper Offline Mode · Safe Ad Slot
+            100% Offline Studio · Zero-Guess Engine
           </Text>
         </View>
       )}

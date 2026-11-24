@@ -8,6 +8,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } f
 import { JetBrainsMono_600SemiBold, JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono";
 import { shouldPromptForStoreReview } from "@emperor/core-review";
 import { bootstrapConsentAndAds } from "./ads/AdController";
+import { playSfx, warmUpSoundEngine } from "./audio/soundEngine";
 import { getTodayDateKey } from "./engine/dailyGenerator";
 import { getPuzzlesByPack } from "./engine/puzzles";
 import type { NonogramPuzzle, PlayerProfile } from "./engine/types";
@@ -19,7 +20,7 @@ import {
   loadPlayerProfile,
   savePlayerProfile
 } from "./storage/nonogramStorage";
-import { KYOTO_THEMES } from "./theme";
+import { KYOTO_THEMES, type ThemeId } from "./theme";
 
 type Route =
   | { name: "home" }
@@ -43,6 +44,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>({ name: "home" });
 
   useEffect(() => {
+    warmUpSoundEngine();
     (async () => {
       const loaded = await loadPlayerProfile();
       setProfile(loaded);
@@ -58,6 +60,23 @@ export default function App() {
       return next;
     });
   }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setProfile((prev) => {
+      const nextEnabled = !prev.soundEnabled;
+      const next = { ...prev, soundEnabled: nextEnabled };
+      void savePlayerProfile(next);
+      if (nextEnabled) playSfx("line_complete", true);
+      return next;
+    });
+  }, []);
+
+  const handleSelectTheme = useCallback(
+    (themeId: ThemeId) => {
+      updateProfile((prev) => ({ ...prev, themeId }));
+    },
+    [updateProfile]
+  );
 
   const handlePuzzleSolved = useCallback(
     (puzzle: NonogramPuzzle, elapsedSec: number, mistakes: number) => {
@@ -153,6 +172,8 @@ export default function App() {
             palette={palette}
             onStartPuzzle={(puzzle) => setRoute({ name: "game", puzzle })}
             onOpenSettings={() => setRoute({ name: "settings" })}
+            onToggleSound={handleToggleSound}
+            onSelectTheme={handleSelectTheme}
           />
         )}
 
@@ -171,6 +192,7 @@ export default function App() {
             profile={profile}
             palette={palette}
             onBack={() => setRoute({ name: "home" })}
+            onToggleSound={handleToggleSound}
             onNextPuzzle={(() => {
               const nxt = findNextInPack(route.puzzle);
               return nxt ? () => setRoute({ name: "game", puzzle: nxt }) : undefined;

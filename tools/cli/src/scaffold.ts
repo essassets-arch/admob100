@@ -187,18 +187,28 @@ const easJson = {
 };
 fs.writeFileSync(path.join(appDir, "eas.json"), JSON.stringify(easJson, null, 2) + "\n", "utf8");
 
-// 3b. metro.config.js (monorepo workspace watch + pinned server root for Gradle export:embed)
+// 3b. metro.config.js (monorepo workspace watch + dual web/native entry resolution)
 const metroConfigJs = `const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const projectRoot = __dirname;
 const monorepoRoot = path.resolve(projectRoot, "../..");
+const relFromMono = path.relative(monorepoRoot, projectRoot).replace(/\\\\/g, "/");
 
 const config = getDefaultConfig(projectRoot);
 config.watchFolders = Array.from(new Set([...(config.watchFolders || []), monorepoRoot]));
 config.server = {
   ...(config.server || {}),
   unstable_serverRoot: projectRoot
+};
+
+const prevResolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const normalized = moduleName.replace(/\\\\/g, "/");
+  if (normalized === \`./\${relFromMono}/index.ts\` || normalized === \`\${relFromMono}/index.ts\`) {
+    return (prevResolve ?? context.resolveRequest)(context, "./index.ts", platform);
+  }
+  return (prevResolve ?? context.resolveRequest)(context, moduleName, platform);
 };
 
 module.exports = config;
