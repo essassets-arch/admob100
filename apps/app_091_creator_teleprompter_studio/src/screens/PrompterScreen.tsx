@@ -482,14 +482,14 @@ export const PrompterScreen: React.FC<Props> = ({
                       key={idx}
                       style={[
                         styles.inlineCuePill,
-                        { backgroundColor: palette.cueBg, borderColor: palette.cueBorder }
+                        { backgroundColor: "rgba(245, 158, 11, 0.18)" }
                       ]}
                     >
                       <Text
                         style={{
                           fontFamily: STUDIO_FONTS.monoBold,
                           fontSize: Math.max(13, Math.round(fontSize * 0.44)),
-                          color: palette.cueText,
+                          color: "#FDE68A",
                           letterSpacing: 0.8
                         }}
                       >
@@ -529,27 +529,27 @@ export const PrompterScreen: React.FC<Props> = ({
 
         {/* Take Complete Clapboard Strip */}
         {finishedTakeBanner && (
-          <View style={[styles.finishedBanner, { backgroundColor: palette.surfaceElevated, borderColor: palette.success }]}>
+          <View style={[styles.finishedBanner, { backgroundColor: "#141821" }]}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <ClapperIcon color={palette.success} size={18} />
-              <Text style={{ fontFamily: STUDIO_FONTS.displaySemi, fontSize: 15, color: palette.ink }}>
+              <ClapperIcon color="#4ADE80" size={18} />
+              <Text style={{ fontFamily: STUDIO_FONTS.displaySemi, fontSize: 15, color: "#FFFFFF" }}>
                 End of Script · Take Ready ({formatTimecode(takeElapsedSec || totalEstSec)})
               </Text>
             </View>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
               <Pressable
                 onPress={handleRewind}
-                style={[styles.finishBtn, { backgroundColor: palette.secondaryBtnBg, borderColor: palette.secondaryBtnBorder, borderWidth: 1.2 }]}
+                style={[styles.finishBtn, { backgroundColor: "#242B3A" }]}
               >
-                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: palette.secondaryBtnText }}>
+                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: "#F8FAFC" }}>
                   ↺ Rewind Take
                 </Text>
               </Pressable>
               <Pressable
                 onPress={handleLogTakeAndExit}
-                style={[styles.finishBtn, { backgroundColor: palette.tungsten }]}
+                style={[styles.finishBtn, { backgroundColor: "#F59E0B" }]}
               >
-                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: palette.onTungsten }}>
+                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: "#090702" }}>
                   ✓ Log Take &amp; Done
                 </Text>
               </Pressable>
@@ -705,7 +705,7 @@ export const PrompterScreen: React.FC<Props> = ({
       {/* Optional Rewarded Video Unlock Modal for Front-Camera Overlay */}
       <Modal visible={showCamUnlockModal} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: palette.surface, borderColor: palette.borderStrong }]}>
+          <View style={[styles.modalCard, { backgroundColor: palette.surface }]}>
             <Text style={[styles.modalTag, { color: palette.tungsten }]}>CAMERA FRAMING OVERLAY</Text>
             <Text style={[styles.modalTitle, { color: palette.ink }]}>Preview Yourself Behind Script</Text>
             <Text style={[styles.modalSub, { color: palette.inkMuted }]}>
@@ -718,9 +718,9 @@ export const PrompterScreen: React.FC<Props> = ({
             )}
             <Pressable
               onPress={handleRewardedCameraUnlock}
-              style={[styles.modalPrimaryBtn, { backgroundColor: palette.tungsten }]}
+              style={[styles.modalPrimaryBtn, { backgroundColor: palette.accent }]}
             >
-              <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 14, color: palette.onTungsten }}>
+              <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 14, color: palette.onAccent }}>
                 ▶ Watch 1 Short Video → Unlock 24h
               </Text>
             </Pressable>

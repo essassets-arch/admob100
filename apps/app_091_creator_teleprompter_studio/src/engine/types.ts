@@ -1,6 +1,6 @@
 export type ScriptFolder = "youtube" | "reels" | "pitch" | "podcast" | "custom";
 
-export type MonitorThemeId = "cinema" | "slate" | "amber";
+export type MonitorThemeId = "studio" | "cinema" | "amber";
 
 export interface TeleprompterScript {
   id: string;

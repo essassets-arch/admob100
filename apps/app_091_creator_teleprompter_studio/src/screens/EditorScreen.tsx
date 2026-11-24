@@ -10,7 +10,6 @@ import {
   View
 } from "react-native";
 import { playStudioSfx } from "../audio/soundEngine";
-import { StudioBackdrop } from "../components/StudioBackdrop";
 import { PlayIcon } from "../components/StudioIcons";
 import {
   countDirectorCues,
@@ -67,7 +66,7 @@ export const EditorScreen: React.FC<Props> = ({
   );
 
   const handleCommit = (launchAfterSave: boolean) => {
-    const cleanTitle = title.trim() || "Untitled Studio Script";
+    const cleanTitle = title.trim() || "Untitled Script";
     const cleanBody = body.trim() || "Start speaking here...";
     const now = new Date().toISOString();
     const saved: TeleprompterScript = {
@@ -85,138 +84,117 @@ export const EditorScreen: React.FC<Props> = ({
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.canvas }]}>
-      <StudioBackdrop palette={palette} showViewfinder={false} />
-
+    <View style={[styles.root, { backgroundColor: palette.surface }]}>
       <KeyboardAvoidingView
         style={styles.shell}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {/* Header */}
-        <View style={[styles.header, { borderBottomColor: palette.borderStrong }]}>
+        {/* Crisp Distraction-Free Top Bar */}
+        <View style={[styles.header, { borderBottomColor: palette.hairline }]}>
           <Pressable
             onPress={() => {
               playStudioSfx("tap", soundEnabled);
               onCancel();
             }}
-            style={[
-              styles.backBtn,
-              {
-                backgroundColor: palette.secondaryBtnBg,
-                borderColor: palette.secondaryBtnBorder
-              }
-            ]}
+            style={{ paddingVertical: 6, paddingRight: 8 }}
           >
-            <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: palette.secondaryBtnText }}>
+            <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 15, color: palette.inkMuted }}>
               ← Scripts
             </Text>
           </Pressable>
 
-          <Text numberOfLines={1} style={[styles.headerTitle, { color: palette.ink }]}>
-            {initialScript ? "Edit Script" : "New Script"}
-          </Text>
+          <View style={[styles.timingPill, { backgroundColor: palette.surfaceMuted }]}>
+            <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 11.5, color: palette.tungsten }}>
+              {formatShortDuration(stats.durationSec)}
+            </Text>
+            <Text style={{ fontFamily: STUDIO_FONTS.sansMedium, fontSize: 11.5, color: palette.inkMuted }}>
+              · {stats.words}w
+            </Text>
+          </View>
 
           <Pressable
             onPress={() => handleCommit(true)}
-            style={[styles.rollTopBtn, { backgroundColor: palette.tungsten }]}
+            style={[styles.rollPill, { backgroundColor: palette.accent }]}
           >
-            <PlayIcon color={palette.onTungsten} size={12} />
-            <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: palette.onTungsten }}>
+            <PlayIcon color={palette.onAccent} size={12} />
+            <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13, color: palette.onAccent }}>
               Roll
             </Text>
           </Pressable>
         </View>
 
-        {/* Live Spoken Timing Telemetry Strip */}
-        <View
-          style={[
-            styles.liveTimingBar,
-            { backgroundColor: palette.surfaceElevated, borderBottomColor: palette.border }
-          ]}
-        >
-          <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 11.5, color: palette.tungsten }}>
-            EST. {formatShortDuration(stats.durationSec)}
-          </Text>
-          <Text style={{ fontFamily: STUDIO_FONTS.mono, fontSize: 11, color: palette.inkMuted }}>
-            {stats.words} words · {stats.cues} cues
-          </Text>
-          <View style={styles.wpmMini}>
-            <Pressable
-              onPress={() => {
-                playStudioSfx("speed_tick", soundEnabled);
-                setTargetWpm((w) => Math.max(70, w - 10));
-              }}
-              style={[styles.wpmMiniBtn, { backgroundColor: palette.surfaceMuted, borderColor: palette.border }]}
-            >
-              <Text style={{ fontFamily: STUDIO_FONTS.monoBold, color: palette.ink }}>-</Text>
-            </Pressable>
-            <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 11, color: palette.ink, minWidth: 52, textAlign: "center" }}>
-              {targetWpm} WPM
-            </Text>
-            <Pressable
-              onPress={() => {
-                playStudioSfx("speed_tick", soundEnabled);
-                setTargetWpm((w) => Math.min(230, w + 10));
-              }}
-              style={[styles.wpmMiniBtn, { backgroundColor: palette.surfaceMuted, borderColor: palette.border }]}
-            >
-              <Text style={{ fontFamily: STUDIO_FONTS.monoBold, color: palette.ink }}>+</Text>
-            </Pressable>
-          </View>
-        </View>
-
         <ScrollView contentContainerStyle={styles.bodyWrap} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.label, { color: palette.inkMuted }]}>SCRIPT TITLE</Text>
+          {/* Editorial Title Input */}
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="e.g., YouTube Episode #14 — Camera Lighting"
+            placeholder="Script Title..."
             placeholderTextColor={palette.inkMuted}
-            style={[
-              styles.titleInput,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderStrong,
-                color: palette.ink
-              }
-            ]}
+            style={[styles.titleInput, { color: palette.ink }]}
           />
 
-          <Text style={[styles.label, { color: palette.inkMuted, marginTop: 12 }]}>FOLDER</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, marginBottom: 14 }}>
-            {(Object.keys(FOLDER_META) as ScriptFolder[]).map((fid) => {
-              const active = folder === fid;
-              return (
-                <Pressable
-                  key={fid}
-                  onPress={() => {
-                    playStudioSfx("speed_tick", soundEnabled);
-                    setFolder(fid);
-                  }}
-                  style={[
-                    styles.folderBtn,
-                    {
-                      backgroundColor: active ? palette.tungsten : palette.surface,
-                      borderColor: active ? palette.tungstenDeep : palette.border
-                    }
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontFamily: active ? STUDIO_FONTS.sansBold : STUDIO_FONTS.sansMedium,
-                      fontSize: 12,
-                      color: active ? palette.onTungsten : palette.inkMuted
+          {/* Compact Folder & WPM Strip */}
+          <View style={styles.metaBar}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {(Object.keys(FOLDER_META) as ScriptFolder[]).map((fid) => {
+                const active = folder === fid;
+                return (
+                  <Pressable
+                    key={fid}
+                    onPress={() => {
+                      playStudioSfx("speed_tick", soundEnabled);
+                      setFolder(fid);
                     }}
+                    style={[
+                      styles.folderChip,
+                      { backgroundColor: active ? palette.accent : palette.surfaceMuted }
+                    ]}
                   >
-                    {FOLDER_META[fid].label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      style={{
+                        fontFamily: active ? STUDIO_FONTS.sansBold : STUDIO_FONTS.sansMedium,
+                        fontSize: 12,
+                        color: active ? palette.onAccent : palette.inkMuted
+                      }}
+                    >
+                      {FOLDER_META[fid].label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
-          <Text style={[styles.label, { color: palette.inkMuted }]}>INSERT DIRECTOR CUE TAG</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, marginBottom: 10 }}>
+            <View style={[styles.wpmPill, { backgroundColor: palette.surfaceMuted }]}>
+              <Pressable
+                onPress={() => {
+                  playStudioSfx("speed_tick", soundEnabled);
+                  setTargetWpm((w) => Math.max(70, w - 10));
+                }}
+                style={styles.wpmStep}
+              >
+                <Text style={{ fontFamily: STUDIO_FONTS.monoBold, color: palette.ink }}>−</Text>
+              </Pressable>
+              <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 11.5, color: palette.ink }}>
+                {targetWpm}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  playStudioSfx("speed_tick", soundEnabled);
+                  setTargetWpm((w) => Math.min(230, w + 10));
+                }}
+                style={styles.wpmStep}
+              >
+                <Text style={{ fontFamily: STUDIO_FONTS.monoBold, color: palette.ink }}>+</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Subtle Director Cue Quick-Insert Bar */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 7, paddingVertical: 10 }}
+          >
             {CUE_CHIPS.map((c) => (
               <Pressable
                 key={c.label}
@@ -224,86 +202,67 @@ export const EditorScreen: React.FC<Props> = ({
                   playStudioSfx("cue_marker", soundEnabled);
                   setBody((prev) => `${prev}${prev.endsWith("\n") || prev.length === 0 ? "" : "\n"}${c.snippet.trim()}\n`);
                 }}
-                style={[
-                  styles.cueChip,
-                  { backgroundColor: palette.cueBg, borderColor: palette.cueBorder }
-                ]}
+                style={[styles.cueChip, { backgroundColor: palette.cueBg }]}
               >
-                <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 11, color: palette.cueText }}>
+                <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 11.5, color: palette.cueText }}>
                   {c.label}
                 </Text>
               </Pressable>
             ))}
           </ScrollView>
 
+          <View style={{ height: 1, backgroundColor: palette.hairline, marginBottom: 12 }} />
+
+          {/* Clean Borderless Writing Sheet */}
           <TextInput
             value={body}
             onChangeText={setBody}
             multiline
             textAlignVertical="top"
-            placeholder="Write or paste your script here... Use # HEADING for sections and [PAUSE 2s] for director cues."
+            placeholder="Write or paste your script here... Tap cue pills above to insert [PAUSE 2s] or # SECTION markers."
             placeholderTextColor={palette.inkMuted}
-            style={[
-              styles.bodyInput,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderStrong,
-                color: palette.ink
-              }
-            ]}
+            style={[styles.bodyInput, { color: palette.ink }]}
           />
 
-          <View style={styles.bottomBtnRow}>
+          <View style={styles.bottomActions}>
             <Pressable
               onPress={() => handleCommit(false)}
-              style={[
-                styles.saveOnlyBtn,
-                {
-                  backgroundColor: palette.secondaryBtnBg,
-                  borderColor: palette.secondaryBtnBorder
-                }
-              ]}
+              style={[styles.secondaryBtn, { backgroundColor: palette.secondaryBtnBg }]}
             >
-              <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, color: palette.secondaryBtnText }}>
-                Save Script
+              <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 14, color: palette.secondaryBtnText }}>
+                Save Draft
               </Text>
             </Pressable>
 
             <Pressable
               onPress={() => handleCommit(true)}
-              style={[styles.saveRollBtn, { backgroundColor: palette.tungsten }]}
+              style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
             >
-              <PlayIcon color={palette.onTungsten} size={14} />
-              <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, color: palette.onTungsten }}>
+              <PlayIcon color={palette.onAccent} size={14} />
+              <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 14, color: palette.onAccent }}>
                 Save &amp; Prompt
               </Text>
             </Pressable>
           </View>
 
           {initialScript && canDelete && onDelete && (
-            <View style={{ marginTop: 16, alignItems: "center" }}>
+            <View style={{ marginTop: 18, alignItems: "center" }}>
               {!confirmDelete ? (
-                <Pressable
-                  onPress={() => {
-                    playStudioSfx("tap", soundEnabled);
-                    setConfirmDelete(true);
-                  }}
-                  style={{ paddingVertical: 8 }}
-                >
-                  <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 12.5, color: palette.tallyRed }}>
+                <Pressable onPress={() => setConfirmDelete(true)} style={{ paddingVertical: 8 }}>
+                  <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 13, color: palette.tallyRed }}>
                     Delete Script
                   </Text>
                 </Pressable>
               ) : (
-                <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+                <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
                   <Pressable
                     onPress={() => {
                       playStudioSfx("error", soundEnabled);
                       onDelete(initialScript.id);
                     }}
-                    style={[styles.delConfirmBtn, { backgroundColor: palette.tallyRed }]}
+                    style={[styles.delBtn, { backgroundColor: palette.tallyRed }]}
                   >
-                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: palette.onTally }}>
+                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13, color: palette.onTally }}>
                       Confirm Delete
                     </Text>
                   </Pressable>
@@ -327,76 +286,68 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderBottomWidth: 1.5,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
     gap: 8
   },
-  backBtn: { borderWidth: 1.3, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 7 },
-  headerTitle: { fontFamily: STUDIO_FONTS.display, fontSize: 18, flex: 1, textAlign: "center" },
-  rollTopBtn: {
+  timingPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    borderRadius: 9,
-    paddingHorizontal: 13,
-    paddingVertical: 7
+    gap: 4,
+    borderRadius: 99,
+    paddingHorizontal: 11,
+    paddingVertical: 5
   },
-  liveTimingBar: {
+  rollPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 99,
+    paddingHorizontal: 15,
+    paddingVertical: 8
+  },
+  bodyWrap: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 48 },
+  titleInput: {
+    fontFamily: STUDIO_FONTS.display,
+    fontSize: 23,
+    lineHeight: 28,
+    paddingVertical: 4,
+    marginBottom: 10
+  },
+  metaBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
+    gap: 10
+  },
+  folderChip: { borderRadius: 99, paddingHorizontal: 12, paddingVertical: 6 },
+  wpmPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 99,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
     gap: 6
   },
-  wpmMini: { flexDirection: "row", alignItems: "center", gap: 5 },
-  wpmMiniBtn: {
-    width: 24,
-    height: 24,
-    borderWidth: 1,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  bodyWrap: { padding: 14, paddingBottom: 42 },
-  label: { fontFamily: STUDIO_FONTS.monoBold, fontSize: 10, letterSpacing: 1, marginBottom: 6 },
-  titleInput: {
-    borderWidth: 1.5,
-    borderRadius: 11,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    fontFamily: STUDIO_FONTS.displaySemi,
-    fontSize: 15.5
-  },
-  folderBtn: { borderWidth: 1.2, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 7 },
-  cueChip: { borderWidth: 1.2, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  wpmStep: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+  cueChip: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   bodyInput: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    padding: 13,
-    minHeight: 240,
+    minHeight: 260,
     fontFamily: STUDIO_FONTS.sans,
-    fontSize: 15,
-    lineHeight: 23
+    fontSize: 16,
+    lineHeight: 26
   },
-  bottomBtnRow: { flexDirection: "row", gap: 10, marginTop: 14 },
-  saveOnlyBtn: {
-    flex: 1,
-    borderWidth: 1.4,
-    borderRadius: 11,
-    paddingVertical: 13,
-    alignItems: "center"
-  },
-  saveRollBtn: {
+  bottomActions: { flexDirection: "row", gap: 10, marginTop: 18 },
+  secondaryBtn: { flex: 1, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  primaryBtn: {
     flex: 1.4,
     flexDirection: "row",
     gap: 7,
-    borderRadius: 11,
+    borderRadius: 12,
     paddingVertical: 13,
     alignItems: "center",
     justifyContent: "center"
   },
-  delConfirmBtn: { borderRadius: 9, paddingHorizontal: 14, paddingVertical: 8 }
+  delBtn: { borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9 }
 });

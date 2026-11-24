@@ -16,7 +16,6 @@ import {
   type CrossPromoAppEntry
 } from "@emperor/core-crosspromo";
 import { playStudioSfx } from "../audio/soundEngine";
-import { StudioBackdrop } from "../components/StudioBackdrop";
 import type { MonitorThemeId, PrompterSettings, StudioProfile } from "../engine/types";
 import {
   estimateStudioBackupHealth,
@@ -29,6 +28,7 @@ interface Props {
   profile: StudioProfile;
   palette: MonitorPalette;
   onBack: () => void;
+  onOpenGuide: () => void;
   onUpdateSettings: (patch: Partial<PrompterSettings>) => void;
   onReplaceProfile: (next: StudioProfile) => void;
 }
@@ -37,6 +37,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
   profile,
   palette,
   onBack,
+  onOpenGuide,
   onUpdateSettings,
   onReplaceProfile
 }) => {
@@ -76,7 +77,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
         a.click();
         URL.revokeObjectURL(url);
         playStudioSfx("take_saved", s.soundEnabled);
-        setStatusMsg(`Exported ${filename} (${profile.scripts.length} scripts). Save to Drive or iCloud!`);
+        setStatusMsg(`Exported ${filename} (${profile.scripts.length} scripts).`);
         return;
       }
 
@@ -85,7 +86,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
       const uri = `${FileSystem.cacheDirectory}${filename}`;
       await FileSystem.writeAsStringAsync(uri, content, { encoding: FileSystem.EncodingType.UTF8 });
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { dialogTitle: "Save Encrypted Teleprompter Vault" });
+        await Sharing.shareAsync(uri, { dialogTitle: "Save Encrypted Script Vault" });
       }
       playStudioSfx("take_saved", s.soundEnabled);
       setStatusMsg(`Vault exported: ${filename}`);
@@ -114,7 +115,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
               setStatusMsg(`Restored ${restored.scripts.length} scripts cleanly!`);
             } catch (err: any) {
               playStudioSfx("error", s.soundEnabled);
-              setStatusMsg(`Restore failed: ${err?.message ?? "Wrong passphrase or invalid vault file"}`);
+              setStatusMsg(`Restore failed: ${err?.message ?? "Invalid file or wrong passphrase"}`);
             }
           };
           reader.readAsText(file);
@@ -138,70 +139,102 @@ export const SettingsBackupScreen: React.FC<Props> = ({
     }
   };
 
+  const checklistDone = [
+    profile.guideCompleted,
+    profile.scripts.length > 6,
+    profile.takesHistory.length > 0,
+    s.mirrorX || s.mirrorY || profile.takesHistory.some((t) => t.mirrorRigUsed)
+  ].filter(Boolean).length;
+
   return (
     <View style={[styles.root, { backgroundColor: palette.canvas }]}>
-      <StudioBackdrop palette={palette} showViewfinder={false} />
-
       <View style={styles.shell}>
-        <View style={[styles.header, { borderBottomColor: palette.borderStrong }]}>
+        {/* Clean Borderless Header */}
+        <View style={[styles.header, { borderBottomColor: palette.hairline }]}>
           <Pressable
             onPress={() => {
               playStudioSfx("tap", s.soundEnabled);
               onBack();
             }}
-            style={[
-              styles.backBtn,
-              { backgroundColor: palette.secondaryBtnBg, borderColor: palette.secondaryBtnBorder }
-            ]}
+            style={{ paddingVertical: 6, width: 76 }}
           >
-            <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13, color: palette.secondaryBtnText }}>
-              ← Back
+            <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 15, color: palette.inkMuted }}>
+              ← Scripts
             </Text>
           </Pressable>
-          <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>
-            Rig &amp; Vault
-          </Text>
-          <View style={{ width: 68 }} />
+          <Text style={[styles.title, { color: palette.ink }]}>Rig &amp; Vault</Text>
+          <View style={{ width: 76 }} />
         </View>
 
         <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-          {/* Monitor Surface Themes */}
-          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>DIRECTOR MONITOR PRESET</Text>
-          <View style={{ flexDirection: "row", gap: 9, marginBottom: 18 }}>
-            {(Object.keys(MONITOR_THEMES) as MonitorThemeId[]).map((tid) => {
-              const t = MONITOR_THEMES[tid];
-              const active = s.themeId === tid;
-              return (
-                <Pressable
-                  key={tid}
-                  onPress={() => {
-                    playStudioSfx("speed_tick", s.soundEnabled);
-                    onUpdateSettings({ themeId: tid });
-                  }}
-                  style={[
-                    styles.themeCard,
-                    {
-                      backgroundColor: t.canvas,
-                      borderColor: active ? palette.tungsten : palette.borderStrong,
-                      borderWidth: active ? 2.4 : 1.2
-                    }
-                  ]}
-                >
-                  <View style={{ flexDirection: "row", gap: 5, marginBottom: 7 }}>
-                    <View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: t.tungsten }} />
-                    <View style={{ width: 10, height: 20, borderRadius: 4, backgroundColor: t.tallyRed }} />
-                  </View>
-                  <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12, color: t.ink }}>
-                    {t.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          {/* Workspace Appearance */}
+          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>APPEARANCE</Text>
+          <View style={[styles.groupCard, { backgroundColor: palette.surface, shadowColor: palette.cardShadow }]}>
+            <View style={{ flexDirection: "row", gap: 9 }}>
+              {(Object.keys(MONITOR_THEMES) as MonitorThemeId[]).map((tid) => {
+                const t = MONITOR_THEMES[tid];
+                const active = s.themeId === tid;
+                return (
+                  <Pressable
+                    key={tid}
+                    onPress={() => {
+                      playStudioSfx("speed_tick", s.soundEnabled);
+                      onUpdateSettings({ themeId: tid });
+                    }}
+                    style={[
+                      styles.themeTile,
+                      {
+                        backgroundColor: t.canvas,
+                        borderColor: active ? palette.tungsten : palette.hairline,
+                        borderWidth: active ? 2.2 : 1
+                      }
+                    ]}
+                  >
+                    <View style={{ flexDirection: "row", gap: 5, marginBottom: 8 }}>
+                      <View style={{ width: 16, height: 16, borderRadius: 99, backgroundColor: t.accent }} />
+                      <View style={{ width: 16, height: 16, borderRadius: 99, backgroundColor: t.tungsten }} />
+                    </View>
+                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: t.ink }}>
+                      {t.shortName}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 12, color: palette.inkMuted, marginTop: 10 }}>
+              Note: Live teleprompter playback always uses zero-glare black for crisp glass readability.
+            </Text>
           </View>
 
+          {/* Creator Quick-Start & Milestones */}
+          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>STUDIO GUIDE</Text>
+          <Pressable
+            onPress={() => {
+              playStudioSfx("tap", s.soundEnabled);
+              onOpenGuide();
+            }}
+            style={[
+              styles.groupCard,
+              styles.guideRow,
+              { backgroundColor: palette.surface, shadowColor: palette.cardShadow }
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 14.5, color: palette.ink }}>
+                One-Take Filming Quick Guide
+              </Text>
+              <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 12.5, color: palette.inkMuted, marginTop: 2 }}>
+                {checklistDone}/4 setup milestones done · {profile.takesHistory.length} total takes logged
+              </Text>
+            </View>
+            <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, color: palette.tungsten }}>
+              Open →
+            </Text>
+          </Pressable>
+
           {/* Broadcast Rig Calibration */}
-          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>HARDWARE RIG &amp; OPTICS CALIBRATION</Text>
-          <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderStrong }]}>
+          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>PROMPTER RIG CALIBRATION</Text>
+          <View style={[styles.groupCard, { backgroundColor: palette.surface, shadowColor: palette.cardShadow }]}>
             <Text style={[styles.optionLabel, { color: palette.ink }]}>Pre-Roll Countdown</Text>
             <View style={styles.segRow}>
               {([0, 3, 5] as const).map((sec) => {
@@ -215,13 +248,10 @@ export const SettingsBackupScreen: React.FC<Props> = ({
                     }}
                     style={[
                       styles.segBtn,
-                      {
-                        backgroundColor: active ? palette.tungsten : palette.surfaceMuted,
-                        borderColor: active ? palette.tungstenDeep : palette.border
-                      }
+                      { backgroundColor: active ? palette.accent : palette.surfaceMuted }
                     ]}
                   >
-                    <Text style={{ fontFamily: STUDIO_FONTS.monoBold, fontSize: 12, color: active ? palette.onTungsten : palette.ink }}>
+                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: active ? palette.onAccent : palette.ink }}>
                       {sec === 0 ? "Instant" : `${sec} sec`}
                     </Text>
                   </Pressable>
@@ -229,10 +259,10 @@ export const SettingsBackupScreen: React.FC<Props> = ({
               })}
             </View>
 
-            <Text style={[styles.optionLabel, { color: palette.ink, marginTop: 14 }]}>Lens Eye-Line Position</Text>
+            <Text style={[styles.optionLabel, { color: palette.ink, marginTop: 15 }]}>Lens Eye-Line Position</Text>
             <View style={styles.segRow}>
               {[
-                { label: "Top Lens (20%)", pct: 20 },
+                { label: "Top (20%)", pct: 20 },
                 { label: "Balanced (26%)", pct: 26 },
                 { label: "Center (34%)", pct: 34 }
               ].map((opt) => {
@@ -246,13 +276,10 @@ export const SettingsBackupScreen: React.FC<Props> = ({
                     }}
                     style={[
                       styles.segBtn,
-                      {
-                        backgroundColor: active ? palette.tungsten : palette.surfaceMuted,
-                        borderColor: active ? palette.tungstenDeep : palette.border
-                      }
+                      { backgroundColor: active ? palette.accent : palette.surfaceMuted }
                     ]}
                   >
-                    <Text numberOfLines={1} style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 11, color: active ? palette.onTungsten : palette.ink }}>
+                    <Text numberOfLines={1} style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12, color: active ? palette.onAccent : palette.ink }}>
                       {opt.label}
                     </Text>
                   </Pressable>
@@ -260,7 +287,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
               })}
             </View>
 
-            <Text style={[styles.optionLabel, { color: palette.ink, marginTop: 14 }]}>Reading Column Margins</Text>
+            <Text style={[styles.optionLabel, { color: palette.ink, marginTop: 15 }]}>Reading Margins</Text>
             <View style={styles.segRow}>
               {[
                 { label: "Wide", val: 12 },
@@ -277,13 +304,10 @@ export const SettingsBackupScreen: React.FC<Props> = ({
                     }}
                     style={[
                       styles.segBtn,
-                      {
-                        backgroundColor: active ? palette.tungsten : palette.surfaceMuted,
-                        borderColor: active ? palette.tungstenDeep : palette.border
-                      }
+                      { backgroundColor: active ? palette.accent : palette.surfaceMuted }
                     ]}
                   >
-                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 11.5, color: active ? palette.onTungsten : palette.ink }}>
+                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12, color: active ? palette.onAccent : palette.ink }}>
                       {opt.label}
                     </Text>
                   </Pressable>
@@ -293,12 +317,12 @@ export const SettingsBackupScreen: React.FC<Props> = ({
           </View>
 
           {/* Audio & Tactile Feedback */}
-          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>STUDIO AUDIO &amp; HAPTICS</Text>
-          <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderStrong }]}>
+          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>AUDIO &amp; HAPTICS</Text>
+          <View style={[styles.groupCard, { backgroundColor: palette.surface, shadowColor: palette.cardShadow }]}>
             {[
               [
                 "Action Sound Effects",
-                "SMPTE 1000Hz countdown pips, transport clicks & clapboard",
+                "Countdown pips, hardware clicks & clapboard snap",
                 s.soundEnabled,
                 (v: boolean) => {
                   onUpdateSettings({ soundEnabled: v });
@@ -307,7 +331,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
               ],
               [
                 "Mute Audio While Rolling",
-                "Silence UI pips during live roll to keep lapel mic tracks clean",
+                "Keep lapel microphone recordings silent during playback",
                 s.muteWhileRolling,
                 (v: boolean) => {
                   playStudioSfx("tap", s.soundEnabled);
@@ -316,7 +340,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
               ],
               [
                 "Tactile Haptics",
-                "Subtle hardware pulse on countdown & mirror flip",
+                "Subtle vibration on countdown and mirror flip",
                 s.hapticsEnabled,
                 (v: boolean) => {
                   playStudioSfx("tap", s.soundEnabled);
@@ -328,80 +352,69 @@ export const SettingsBackupScreen: React.FC<Props> = ({
                 key={label}
                 style={[
                   styles.switchRow,
-                  idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : { paddingBottom: 2 }
+                  idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.hairline } : { paddingBottom: 0 }
                 ]}
               >
                 <View style={{ flex: 1, paddingRight: 12 }}>
-                  <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, color: palette.ink }}>{label}</Text>
-                  <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 12, color: palette.inkMuted, marginTop: 2 }}>{desc}</Text>
+                  <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 14, color: palette.ink }}>{label}</Text>
+                  <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 12.5, color: palette.inkMuted, marginTop: 2 }}>{desc}</Text>
                 </View>
                 <Switch
                   value={val}
                   onValueChange={onChange}
-                  trackColor={{ false: palette.border, true: palette.tungsten }}
+                  trackColor={{ false: palette.surfaceMuted, true: palette.tungsten }}
                   thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
                 />
               </View>
             ))}
           </View>
 
-          {/* Personal Script Backup Vault */}
-          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>PERSONAL SCRIPT VAULT BACKUP</Text>
-          <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderStrong }]}>
+          {/* Personal Script Vault Backup */}
+          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>SCRIPT VAULT BACKUP</Text>
+          <View style={[styles.groupCard, { backgroundColor: palette.surface, shadowColor: palette.cardShadow }]}>
             <View style={[styles.statusBadge, { backgroundColor: palette.successBg }]}>
               <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: palette.success }}>
-                ✓ Automatic OS Cloud Backup Active ({health.percentOfAndroidLimit}% of 25 MB)
+                ✓ OS Cloud Backup Active ({health.percentOfAndroidLimit}% of 25 MB)
               </Text>
             </View>
-            <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 12.5, color: palette.inkMuted, marginTop: 8, lineHeight: 18 }}>
-              All scripts and take logs live strictly on your device and your own Google Drive / iCloud backup. Export a portable encrypted .essbackup file anytime.
+            <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 13, color: palette.inkMuted, marginTop: 9, lineHeight: 19 }}>
+              Your scripts stay strictly on your phone and your personal Google Drive / iCloud backup. Export an encrypted .essbackup file anytime.
             </Text>
 
             <TextInput
               value={passphrase}
               onChangeText={setPassphrase}
-              placeholder="Optional vault encryption passphrase..."
+              placeholder="Optional encryption passphrase..."
               placeholderTextColor={palette.inkMuted}
               secureTextEntry
               style={[
                 styles.input,
-                {
-                  borderColor: palette.borderStrong,
-                  color: palette.ink,
-                  backgroundColor: palette.surfaceMuted
-                }
+                { color: palette.ink, backgroundColor: palette.surfaceMuted }
               ]}
             />
 
             <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
               <Pressable
                 onPress={handleExportVault}
-                style={[styles.actionBtn, { backgroundColor: palette.tungsten, borderColor: palette.tungstenDeep, borderWidth: 1.5 }]}
+                style={[styles.actionBtn, { backgroundColor: palette.accent }]}
               >
-                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13, color: palette.onTungsten }}>
-                  Export .essbackup
+                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, color: palette.onAccent }}>
+                  Export Vault
                 </Text>
               </Pressable>
 
               <Pressable
                 onPress={handleRestoreVault}
-                style={[
-                  styles.actionBtn,
-                  {
-                    backgroundColor: palette.secondaryBtnBg,
-                    borderColor: palette.secondaryBtnBorder,
-                    borderWidth: 1.5
-                  }
-                ]}
+                style={[styles.actionBtn, { backgroundColor: palette.secondaryBtnBg }]}
               >
-                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13, color: palette.secondaryBtnText }}>
+                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, color: palette.secondaryBtnText }}>
                   Restore Vault
                 </Text>
               </Pressable>
             </View>
 
             {statusMsg && (
-              <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 12, color: palette.tungsten, marginTop: 10 }}>
+              <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 12.5, color: palette.tungsten, marginTop: 10 }}>
                 {statusMsg}
               </Text>
             )}
@@ -409,8 +422,8 @@ export const SettingsBackupScreen: React.FC<Props> = ({
 
           {siblings.length > 0 && (
             <>
-              <Text style={[styles.secTitle, { color: palette.inkMuted }]}>MORE OFFLINE STUDIOS BY EMPEROR</Text>
-              <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <Text style={[styles.secTitle, { color: palette.inkMuted }]}>MORE OFFLINE APPS BY EMPEROR</Text>
+              <View style={[styles.groupCard, { backgroundColor: palette.surface, shadowColor: palette.cardShadow }]}>
                 {siblings.map((app, i) => (
                   <Pressable
                     key={app.id}
@@ -419,13 +432,13 @@ export const SettingsBackupScreen: React.FC<Props> = ({
                       void Linking.openURL(Platform.OS === "ios" ? app.appStoreUrl : app.playStoreUrl);
                     }}
                     style={{
-                      paddingVertical: 9,
+                      paddingVertical: 10,
                       borderBottomWidth: i < siblings.length - 1 ? 1 : 0,
-                      borderBottomColor: palette.border
+                      borderBottomColor: palette.hairline
                     }}
                   >
-                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, color: palette.ink }}>{app.name}</Text>
-                    <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 12, color: palette.inkMuted }}>{app.tagline}</Text>
+                    <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 14, color: palette.ink }}>{app.name}</Text>
+                    <Text style={{ fontFamily: STUDIO_FONTS.sans, fontSize: 12.5, color: palette.inkMuted }}>{app.tagline}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -439,12 +452,12 @@ export const SettingsBackupScreen: React.FC<Props> = ({
                 void Linking.openURL("https://emperorsmartsolutions.com/privacy/creator-teleprompter-studio/");
               }}
             >
-              <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 13, color: palette.tungsten }}>
+              <Text style={{ fontFamily: STUDIO_FONTS.sansSemi, fontSize: 13.5, color: palette.tungsten }}>
                 Privacy Policy &amp; Data Ownership ↗
               </Text>
             </Pressable>
-            <Text style={{ fontFamily: STUDIO_FONTS.mono, fontSize: 11, color: palette.inkMuted, textAlign: "center" }}>
-              Emperor Smart Solutions · v1.0.0 · 100% Offline Studio
+            <Text style={{ fontFamily: STUDIO_FONTS.sansMedium, fontSize: 12, color: palette.inkMuted }}>
+              Emperor Smart Solutions · v1.0.0 · 100% Offline
             </Text>
           </View>
         </ScrollView>
@@ -460,30 +473,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1.5
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    borderBottomWidth: 1
   },
-  backBtn: { borderWidth: 1.4, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 7 },
-  title: { fontFamily: STUDIO_FONTS.display, fontSize: 20, flex: 1, textAlign: "center" },
-  body: { padding: 16, paddingBottom: 56 },
-  secTitle: { fontFamily: STUDIO_FONTS.monoBold, fontSize: 10.5, letterSpacing: 1, marginBottom: 8 },
-  themeCard: { flex: 1, borderRadius: 12, padding: 11 },
-  card: { borderWidth: 1.5, borderRadius: 14, padding: 14, marginBottom: 18 },
-  optionLabel: { fontFamily: STUDIO_FONTS.sansBold, fontSize: 13, marginBottom: 7 },
+  title: { fontFamily: STUDIO_FONTS.display, fontSize: 19, textAlign: "center" },
+  body: { padding: 18, paddingBottom: 56 },
+  secTitle: { fontFamily: STUDIO_FONTS.sansBold, fontSize: 11.5, letterSpacing: 0.8, marginBottom: 8, marginLeft: 4 },
+  groupCard: {
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 20,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2
+  },
+  guideRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  themeTile: { flex: 1, borderRadius: 13, padding: 12 },
+  optionLabel: { fontFamily: STUDIO_FONTS.sansBold, fontSize: 13.5, marginBottom: 8 },
   segRow: { flexDirection: "row", gap: 7 },
-  segBtn: { flex: 1, borderWidth: 1.2, borderRadius: 9, paddingVertical: 9, paddingHorizontal: 6, alignItems: "center" },
-  switchRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10 },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
+  segBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 6, alignItems: "center" },
+  switchRow: { flexDirection: "row", alignItems: "center", paddingVertical: 11 },
+  statusBadge: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   input: {
-    borderWidth: 1.2,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     marginTop: 12,
-    fontFamily: STUDIO_FONTS.sans,
-    fontSize: 13.5
+    fontFamily: STUDIO_FONTS.sansMedium,
+    fontSize: 14
   },
-  actionBtn: { flex: 1, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 8, alignItems: "center" },
-  footer: { alignItems: "center", paddingTop: 8, paddingBottom: 20, gap: 8 }
+  actionBtn: { flex: 1, borderRadius: 11, paddingVertical: 12, alignItems: "center" },
+  footer: { alignItems: "center", paddingTop: 6, paddingBottom: 20, gap: 8 }
 });

@@ -5,15 +5,15 @@ import {
   type BackupHealthReport
 } from "@emperor/core-backup";
 import { createStarterScripts } from "../engine/starterScripts";
-import type { PrompterSettings, StudioProfile } from "../engine/types";
+import type { MonitorThemeId, PrompterSettings, StudioProfile } from "../engine/types";
 
 const APP_ID = "091";
 const APP_SLUG = "creator-teleprompter-studio";
-const WEB_STORAGE_KEY = `emperor_${APP_ID}_studio_v1`;
+const WEB_STORAGE_KEY = `emperor_${APP_ID}_studio_v2`;
 
 export function createDefaultSettings(): PrompterSettings {
   return {
-    themeId: "cinema",
+    themeId: "studio",
     defaultWpm: 140,
     fontSize: 34,
     lineHeightMultiplier: 1.45,
@@ -44,6 +44,11 @@ export function createDefaultStudioProfile(nowMs = Date.now()): StudioProfile {
   };
 }
 
+function normalizeThemeId(raw: unknown): MonitorThemeId {
+  if (raw === "studio" || raw === "cinema" || raw === "amber") return raw;
+  return "studio";
+}
+
 function mergeProfile(raw: Partial<StudioProfile>): StudioProfile {
   const fallback = createDefaultStudioProfile();
   return {
@@ -51,7 +56,8 @@ function mergeProfile(raw: Partial<StudioProfile>): StudioProfile {
     ...raw,
     settings: {
       ...fallback.settings,
-      ...(raw.settings ?? {})
+      ...(raw.settings ?? {}),
+      themeId: normalizeThemeId(raw.settings?.themeId)
     },
     scripts: Array.isArray(raw.scripts) && raw.scripts.length > 0 ? raw.scripts : fallback.scripts,
     takesHistory: Array.isArray(raw.takesHistory) ? raw.takesHistory : []

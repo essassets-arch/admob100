@@ -151,7 +151,7 @@ export const SafeAdBanner: React.FC<{ palette: MonitorPalette }> = ({ palette })
         styles.bannerWrap,
         {
           marginTop: BANNER_SAFETY_RULES.minVerticalMarginPx,
-          borderTopColor: palette.border,
+          borderTopColor: palette.hairline,
           backgroundColor: palette.adBg
         }
       ]}

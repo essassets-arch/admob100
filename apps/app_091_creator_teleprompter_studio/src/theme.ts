@@ -7,8 +7,6 @@ export interface MonitorPalette {
   description: string;
   statusBarStyle: "dark" | "light";
   canvas: string;
-  canvasGrain: string;
-  bracketColor: string;
   surface: string;
   surfaceElevated: string;
   surfaceMuted: string;
@@ -17,134 +15,120 @@ export interface MonitorPalette {
   prompterHeading: string;
   ink: string;
   inkMuted: string;
-  border: string;
-  borderStrong: string;
+  hairline: string;
   cardShadow: string;
+  accent: string;
+  accentSoft: string;
+  onAccent: string;
   tungsten: string;
-  tungstenDeep: string;
   onTungsten: string;
   tallyRed: string;
-  tallyGlow: string;
   onTally: string;
   secondaryBtnBg: string;
-  secondaryBtnBorder: string;
   secondaryBtnText: string;
   cueBg: string;
   cueText: string;
-  cueBorder: string;
   success: string;
   successBg: string;
   adBg: string;
 }
 
 export const MONITOR_THEMES: Record<MonitorThemeId, MonitorPalette> = {
+  studio: {
+    id: "studio",
+    name: "Daylight Studio",
+    shortName: "Daylight",
+    description: "Crisp white editorial workspace · zero-glare black prompter",
+    statusBarStyle: "dark",
+    canvas: "#F5F5F2",
+    surface: "#FFFFFF",
+    surfaceElevated: "#FFFFFF",
+    surfaceMuted: "#ECECE7",
+    prompterBg: "#06070A",
+    prompterText: "#FFFFFF",
+    prompterHeading: "#FBBF24",
+    ink: "#111318",
+    inkMuted: "#616876",
+    hairline: "#E7E7E1",
+    cardShadow: "#0F172A",
+    accent: "#111318",
+    accentSoft: "#ECECE7",
+    onAccent: "#FFFFFF",
+    tungsten: "#D97706",
+    onTungsten: "#FFFFFF",
+    tallyRed: "#E11D48",
+    onTally: "#FFFFFF",
+    secondaryBtnBg: "#ECECE7",
+    secondaryBtnText: "#111318",
+    cueBg: "#FEF3C7",
+    cueText: "#92400E",
+    success: "#15803D",
+    successBg: "#DCFCE7",
+    adBg: "#F5F5F2"
+  },
   cinema: {
     id: "cinema",
-    name: "Cinema Black",
-    shortName: "Cinema",
-    description: "Zero-glare OLED director monitor & tungsten HUD",
+    name: "Cinema Dark",
+    shortName: "Dark",
+    description: "Apple Pro matte charcoal for dimly lit studios",
     statusBarStyle: "light",
-    canvas: "#090B0F",
-    canvasGrain: "rgba(148, 163, 184, 0.06)",
-    bracketColor: "rgba(245, 158, 11, 0.22)",
-    surface: "#12161F",
-    surfaceElevated: "#1A202D",
-    surfaceMuted: "#21293A",
-    prompterBg: "#050608",
+    canvas: "#000000",
+    surface: "#141519",
+    surfaceElevated: "#1C1E24",
+    surfaceMuted: "#22242C",
+    prompterBg: "#000000",
     prompterText: "#F8FAFC",
     prompterHeading: "#FBBF24",
     ink: "#F8FAFC",
-    inkMuted: "#B4C0D4",
-    border: "#2B3447",
-    borderStrong: "#5B6B86",
+    inkMuted: "#9CA3AF",
+    hairline: "#24262F",
     cardShadow: "#000000",
+    accent: "#F59E0B",
+    accentSoft: "rgba(245, 158, 11, 0.16)",
+    onAccent: "#090702",
     tungsten: "#F59E0B",
-    tungstenDeep: "#B45309",
-    onTungsten: "#0B0802",
+    onTungsten: "#090702",
     tallyRed: "#EF4444",
-    tallyGlow: "rgba(239, 68, 68, 0.22)",
     onTally: "#FFFFFF",
-    secondaryBtnBg: "#212A3B",
-    secondaryBtnBorder: "#4A5A75",
+    secondaryBtnBg: "#22242C",
     secondaryBtnText: "#F8FAFC",
     cueBg: "rgba(245, 158, 11, 0.16)",
     cueText: "#FDE68A",
-    cueBorder: "rgba(245, 158, 11, 0.52)",
     success: "#4ADE80",
     successBg: "rgba(34, 197, 94, 0.16)",
-    adBg: "#0F131B"
-  },
-  slate: {
-    id: "slate",
-    name: "Broadcast Slate",
-    shortName: "Slate",
-    description: "Brushed studio aluminum for bright script writing",
-    statusBarStyle: "dark",
-    canvas: "#E9EDF2",
-    canvasGrain: "rgba(30, 41, 59, 0.065)",
-    bracketColor: "rgba(15, 23, 42, 0.15)",
-    surface: "#FFFFFF",
-    surfaceElevated: "#F8FAFC",
-    surfaceMuted: "#DCE3EC",
-    prompterBg: "#090B0F",
-    prompterText: "#FFFFFF",
-    prompterHeading: "#FBBF24",
-    ink: "#0F172A",
-    inkMuted: "#475569",
-    border: "#CBD5E1",
-    borderStrong: "#334155",
-    cardShadow: "#1E293B",
-    tungsten: "#B45309",
-    tungstenDeep: "#78350F",
-    onTungsten: "#FFFFFF",
-    tallyRed: "#DC2626",
-    tallyGlow: "rgba(220, 38, 38, 0.14)",
-    onTally: "#FFFFFF",
-    secondaryBtnBg: "#1E293B",
-    secondaryBtnBorder: "#0F172A",
-    secondaryBtnText: "#F8FAFC",
-    cueBg: "#FEF3C7",
-    cueText: "#92400E",
-    cueBorder: "#D97706",
-    success: "#15803D",
-    successBg: "#DCFCE7",
-    adBg: "#DFE5EE"
+    adBg: "#0A0B0E"
   },
   amber: {
     id: "amber",
     name: "Rig Amber",
-    shortName: "Rig Amber",
-    description: "Ultra-high-contrast amber text for beam-splitter glass",
+    shortName: "Amber",
+    description: "High-contrast golden script for beam-splitter glass",
     statusBarStyle: "light",
     canvas: "#050506",
-    canvasGrain: "rgba(250, 204, 21, 0.055)",
-    bracketColor: "rgba(250, 204, 21, 0.25)",
-    surface: "#101013",
-    surfaceElevated: "#18181D",
-    surfaceMuted: "#222128",
+    surface: "#121215",
+    surfaceElevated: "#1B1A1F",
+    surfaceMuted: "#242228",
     prompterBg: "#000000",
     prompterText: "#FEF08A",
     prompterHeading: "#FACC15",
     ink: "#FEF9C3",
-    inkMuted: "#D6C585",
-    border: "#363120",
-    borderStrong: "#7A6A34",
+    inkMuted: "#C9BA82",
+    hairline: "#2A2618",
     cardShadow: "#000000",
+    accent: "#FACC15",
+    accentSoft: "rgba(250, 204, 21, 0.16)",
+    onAccent: "#080600",
     tungsten: "#FACC15",
-    tungstenDeep: "#CA8A04",
     onTungsten: "#080600",
     tallyRed: "#F87171",
-    tallyGlow: "rgba(248, 113, 113, 0.22)",
     onTally: "#1A0505",
-    secondaryBtnBg: "#242116",
-    secondaryBtnBorder: "#655829",
+    secondaryBtnBg: "#24221A",
     secondaryBtnText: "#FEF9C3",
     cueBg: "rgba(250, 204, 21, 0.16)",
     cueText: "#FEF08A",
-    cueBorder: "#EAB308",
     success: "#4ADE80",
     successBg: "rgba(34, 197, 94, 0.16)",
-    adBg: "#0C0C0E"
+    adBg: "#0A0A0C"
   }
 };
 

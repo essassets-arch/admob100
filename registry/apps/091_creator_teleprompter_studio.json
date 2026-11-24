@@ -38,13 +38,13 @@
     "icloudDriveSync": true
   },
   "designIdentity": {
-    "archetype": "Cinema Director Monitor (Anamorphic HUD)",
-    "primaryColor": "#090B0F",
-    "secondaryColor": "#12161F",
-    "accentColor": "#F59E0B",
-    "surfaceTheme": "dark",
+    "archetype": "Crisp White Editorial Studio + Zero-Glare Black Prompter",
+    "primaryColor": "#111318",
+    "secondaryColor": "#F5F5F2",
+    "accentColor": "#D97706",
+    "surfaceTheme": "adaptive",
     "iconMotif": "teleprompter-cam",
-    "navigationPattern": "Scripts Shelf -> Editor -> Full-Screen Director Prompter Monitor"
+    "navigationPattern": "Bottom App Bar (Scripts | + New Script | Rig) -> Pitch-Black Prompter"
   },
   "admob": {
     "formats": [

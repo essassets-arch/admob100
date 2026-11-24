@@ -14,9 +14,7 @@
     "ios:eas": "eas build --platform ios --profile production",
     "gen:sfx": "node scripts/gen-sfx.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "android": "expo run:android",
-    "ios": "expo run:ios"
+    "test": "vitest run"
   },
   "dependencies": {
     "@emperor/core-ads": "workspace:*",

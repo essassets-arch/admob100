@@ -125,3 +125,19 @@ export const ClapperIcon: React.FC<{ color: string; size?: number }> = ({ color,
     <Line x1="14" y1="4.5" x2="16" y2="9" stroke={color} strokeWidth={1.8} />
   </Svg>
 );
+
+export const SearchIcon: React.FC<{ color: string; size?: number }> = ({ color, size = 16 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="11" cy="11" r="6.8" stroke={color} strokeWidth={2} />
+    <Line x1="16.2" y1="16.2" x2="20.5" y2="20.5" stroke={color} strokeWidth={2.2} strokeLinecap="round" />
+  </Svg>
+);
+
+export const ScriptsTabIcon: React.FC<{ color: string; size?: number }> = ({ color, size = 20 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="4.5" y="3.5" width="15" height="17" rx="2.5" stroke={color} strokeWidth={2} />
+    <Line x1="8.5" y1="8.5" x2="15.5" y2="8.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    <Line x1="8.5" y1="12.5" x2="15.5" y2="12.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    <Line x1="8.5" y1="16.5" x2="12.5" y2="16.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+  </Svg>
+);

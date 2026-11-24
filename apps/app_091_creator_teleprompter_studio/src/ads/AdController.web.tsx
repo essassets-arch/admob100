@@ -28,31 +28,27 @@ export const SafeAdBanner: React.FC<{ palette: MonitorPalette }> = ({ palette })
     style={[
       styles.bannerWrap,
       {
-        marginTop: BANNER_SAFETY_RULES.minVerticalMarginPx,
-        borderTopColor: palette.border,
+        marginTop: BANNER_SAFETY_RULES.minVerticalMarginPx - 12,
         backgroundColor: palette.adBg
       }
     ]}
   >
-    <View style={styles.slot}>
-      <View style={[styles.dot, { backgroundColor: palette.success }]} />
-      <Text numberOfLines={1} style={[styles.text, { color: palette.inkMuted }]}>
-        100% Offline Cinema Engine · Zero Ads During Playback
-      </Text>
-    </View>
+    <Text numberOfLines={1} style={[styles.text, { color: palette.inkMuted }]}>
+      Offline Studio · Zero Watermark · Zero Ads While Filming
+    </Text>
   </View>
 );
 
 const styles = StyleSheet.create({
   bannerWrap: {
     width: "100%",
-    minHeight: 40,
-    borderTopWidth: 1,
+    paddingVertical: 6,
     alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 6
+    justifyContent: "center"
   },
-  slot: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14 },
-  dot: { width: 7, height: 7, borderRadius: 99 },
-  text: { fontFamily: STUDIO_FONTS.mono, fontSize: 10.5, letterSpacing: 0.4 }
+  text: {
+    fontFamily: STUDIO_FONTS.sansMedium,
+    fontSize: 11,
+    opacity: 0.75
+  }
 });

@@ -192,7 +192,7 @@ export default function App() {
     [updateProfile]
   );
 
-  const palette = MONITOR_THEMES[profile.settings.themeId] ?? MONITOR_THEMES.cinema;
+  const palette = MONITOR_THEMES[profile.settings.themeId] ?? MONITOR_THEMES.studio;
   const cameraUnlocked =
     Boolean(profile.cameraOverlayUnlockedUntilMs && profile.cameraOverlayUnlockedUntilMs > Date.now());
 
@@ -231,7 +231,6 @@ export default function App() {
             onOpenSettings={() => setRoute({ name: "settings" })}
             onOpenGuide={() => setShowGuide(true)}
             onToggleSound={handleToggleSound}
-            onSelectTheme={(themeId: MonitorThemeId) => handleUpdateSettings({ themeId })}
           />
         )}
 
@@ -271,6 +270,7 @@ export default function App() {
             profile={profile}
             palette={palette}
             onBack={() => setRoute({ name: "library" })}
+            onOpenGuide={() => setShowGuide(true)}
             onUpdateSettings={handleUpdateSettings}
             onReplaceProfile={(next) => {
               setProfile(next);
