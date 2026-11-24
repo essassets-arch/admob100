@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.private_book_log_quote_vault",
   "iosBundleId": "com.emperorsmartsolutions.private-book-log-quote-vault",
@@ -25,17 +26,27 @@
     "Yearly reading stats, streak heatmap + Goodreads CSV import & Drive/iCloud backup"
   ],
   "retentionHook": "Opened nightly before bed to log reading session & save favorite passages.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Warm Library Espresso",
@@ -75,7 +86,7 @@
     "playTitle": "Book Reading & Quotes Vault",
     "playShortDescription": "Offline reading tracker with ISBN scan, page timer, quotes & yearly grid.",
     "appStoreSubtitle": "Zero-Login Reading Journal",
-    "fullDescription": "Track your books, reading pace, and favorite passages—no Amazon/Goodreads login.\n\nA cozy, login-free personal library tracker: scan book ISBN barcodes or add manually, log live reading sessions with pages-per-hour finish prediction, save favorite highlighted quotes with page numbers, and watch your annual reading challenge & streak heatmap grow.\n\nREAL-WORLD USE CASES:\n• Readers ditching cluttered social book networks for a fast, peaceful offline reading log.\n• Saving memorable non-fiction quotes by book & page number so ideas are searchable forever.\n• Tracking yearly reading goals (e.g., 24 books in 2026) with live estimated finish dates.\n\nKEY OFFLINE FEATURES:\n✓ Currently Reading, TBR Wishlist, Finished & DNF shelves + ISBN barcode quick-add\n✓ Live Reading Session Timer calculating pages/hour & estimated finish date\n✓ Searchable Quotes & Takeaways Vault with shareable clean quote cards\n✓ Yearly reading stats, streak heatmap + Goodreads CSV import & Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Track your books, reading pace, and favorite passages—no Amazon/Goodreads login.\n\nA cozy, login-free personal library tracker: scan book ISBN barcodes or add manually, log live reading sessions with pages-per-hour finish prediction, save favorite highlighted quotes with page numbers, and watch your annual reading challenge & streak heatmap grow.\n\nREAL-WORLD USE CASES:\n• Readers ditching cluttered social book networks for a fast, peaceful offline reading log.\n• Saving memorable non-fiction quotes by book & page number so ideas are searchable forever.\n• Tracking yearly reading goals (e.g., 24 books in 2026) with live estimated finish dates.\n\nKEY OFFLINE FEATURES:\n✓ Currently Reading, TBR Wishlist, Finished & DNF shelves + ISBN barcode quick-add\n✓ Live Reading Session Timer calculating pages/hour & estimated finish date\n✓ Searchable Quotes & Takeaways Vault with shareable clean quote cards\n✓ Yearly reading stats, streak heatmap + Goodreads CSV import & Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "book tracker offline",
       "reading log app",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

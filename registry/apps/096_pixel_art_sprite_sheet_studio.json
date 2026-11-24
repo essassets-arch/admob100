@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.pixel_art_sprite_sheet_studio",
   "iosBundleId": "com.emperorsmartsolutions.pixel-art-sprite-sheet-studio",
@@ -25,17 +26,27 @@
     "Export crisp nearest-neighbor upscaled PNG, Horizontal Sprite Sheet & Animated GIF"
   ],
   "retentionHook": "Creative multi-session sprite projects stored locally with Drive/iCloud backup.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Retro Cartridge Violet",
@@ -75,7 +86,7 @@
     "playTitle": "Pixel Art & Sprite Animator",
     "playShortDescription": "Offline pixel canvas with layers, onion-skin frames, palettes & GIF/PNG export.",
     "appStoreSubtitle": "Retro Sprite & GIF Studio",
-    "fullDescription": "Draw crisp retro sprites and frame-by-frame animations anywhere offline.\n\nA joyful pocket pixel-art editor built for indie game devs, artists, and hobbyists: precision cursor/touch pixel placement (8x8 to 128x128), layers, mirror symmetry, animation frames with onion-skinning, curated retro palettes (GameBoy, PICO-8, NES), and clean scaled PNG / Sprite Sheet / animated GIF export.\n\nREAL-WORLD USE CASES:\n• Indie game developers sketching 16x16 and 32x32 walk-cycle sprites on commutes.\n• Hobbyists relaxing with retro pixel portraits using PICO-8 and GameBoy palettes offline.\n• Exporting horizontal PNG sprite sheets ready to drop straight into Godot, Unity, or Flame.\n\nKEY OFFLINE FEATURES:\n✓ Canvases from 8x8 to 128x128 with Pen, Fill, Mirror X/Y, Dither & Eyedropper tools\n✓ Multi-layer stack + Frame-by-frame Timeline with Onion Skinning & FPS preview\n✓ Bundled retro palettes (PICO-8, GameBoy, NES, Endesga-32) + Custom palette saver\n✓ Export crisp nearest-neighbor upscaled PNG, Horizontal Sprite Sheet & Animated GIF\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Draw crisp retro sprites and frame-by-frame animations anywhere offline.\n\nA joyful pocket pixel-art editor built for indie game devs, artists, and hobbyists: precision cursor/touch pixel placement (8x8 to 128x128), layers, mirror symmetry, animation frames with onion-skinning, curated retro palettes (GameBoy, PICO-8, NES), and clean scaled PNG / Sprite Sheet / animated GIF export.\n\nREAL-WORLD USE CASES:\n• Indie game developers sketching 16x16 and 32x32 walk-cycle sprites on commutes.\n• Hobbyists relaxing with retro pixel portraits using PICO-8 and GameBoy palettes offline.\n• Exporting horizontal PNG sprite sheets ready to drop straight into Godot, Unity, or Flame.\n\nKEY OFFLINE FEATURES:\n✓ Canvases from 8x8 to 128x128 with Pen, Fill, Mirror X/Y, Dither & Eyedropper tools\n✓ Multi-layer stack + Frame-by-frame Timeline with Onion Skinning & FPS preview\n✓ Bundled retro palettes (PICO-8, GameBoy, NES, Endesga-32) + Custom palette saver\n✓ Export crisp nearest-neighbor upscaled PNG, Horizontal Sprite Sheet & Animated GIF\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "pixel art studio",
       "sprite sheet maker",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.electricity_wattage_bill_audit",
   "iosBundleId": "com.emperorsmartsolutions.electricity-wattage-bill-audit",
@@ -25,6 +26,16 @@
     "Save multiple rooms/homes + clean PDF energy audit export"
   ],
   "retentionHook": "Referenced every summer/winter when utility bills spike.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Electricity kWh & Watt Audit",
     "playShortDescription": "Calculate appliance power cost, audit monthly kWh bills & size UPS backups.",
     "appStoreSubtitle": "kWh Cost & Appliance Auditor",
-    "fullDescription": "Pinpoint exactly which appliances are spiking your monthly electric bill.\n\nAn offline home energy auditor: pick from 80+ preloaded appliances (AC, space heater, gaming PC, EV charger, dryer, fridge) or enter custom Watts/Amps/Volts + local kWh tariff to see exact daily/monthly/yearly costs and size battery/UPS runtime.\n\nREAL-WORLD USE CASES:\n• Discovering that an old space heater or dehumidifier costs $65/month on your local kWh rate.\n• Calculating monthly EV home-charging costs comparing peak vs. off-peak overnight tariffs.\n• Estimating inverter/UPS/portable power-station battery runtime during outages.\n\nKEY OFFLINE FEATURES:\n✓ 80+ appliance wattage presets + custom Watts / Volts × Amps calculator\n✓ Multi-appliance Home Bill Builder showing % cost share per appliance\n✓ Peak vs. Off-Peak tariff comparator & Solar/UPS battery runtime estimator\n✓ Save multiple rooms/homes + clean PDF energy audit export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Pinpoint exactly which appliances are spiking your monthly electric bill.\n\nAn offline home energy auditor: pick from 80+ preloaded appliances (AC, space heater, gaming PC, EV charger, dryer, fridge) or enter custom Watts/Amps/Volts + local kWh tariff to see exact daily/monthly/yearly costs and size battery/UPS runtime.\n\nREAL-WORLD USE CASES:\n• Discovering that an old space heater or dehumidifier costs $65/month on your local kWh rate.\n• Calculating monthly EV home-charging costs comparing peak vs. off-peak overnight tariffs.\n• Estimating inverter/UPS/portable power-station battery runtime during outages.\n\nKEY OFFLINE FEATURES:\n✓ 80+ appliance wattage presets + custom Watts / Volts × Amps calculator\n✓ Multi-appliance Home Bill Builder showing % cost share per appliance\n✓ Peak vs. Off-Peak tariff comparator & Solar/UPS battery runtime estimator\n✓ Save multiple rooms/homes + clean PDF energy audit export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "electricity cost calculator",
       "kwh calculator",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

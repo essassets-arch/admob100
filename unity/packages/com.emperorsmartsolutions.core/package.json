@@ -1,0 +1,12 @@
+{
+  "name": "com.emperorsmartsolutions.core",
+  "version": "1.0.0",
+  "displayName": "Emperor Smart Solutions Brand Core",
+  "description": "Shared 4-pillar Daily Retention Engine (7-Day Rewards, 30-Name Weekly Rival Queue, Customize Studio, Saga Progression), Rolling 7-Day Android 14/15-Safe Local Notifications, Preloaded AdMob + UMP/ATT, AES-256-GCM .essbackup v2, and Pooled Audio/Haptics for Unity 6.0 LTS games.",
+  "unity": "6000.0",
+  "author": {
+    "name": "Emperor Smart Solutions",
+    "email": "support@emperorsmartsolutions.com",
+    "url": "https://emperorsmartsolutions.com"
+  }
+}

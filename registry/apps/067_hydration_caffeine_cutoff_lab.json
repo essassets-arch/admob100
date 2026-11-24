@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.hydration_caffeine_cutoff_lab",
   "iosBundleId": "com.emperorsmartsolutions.hydration-caffeine-cutoff-lab",
@@ -25,6 +26,16 @@
     "30-day hydration & caffeine trend analytics"
   ],
   "retentionHook": "Morning coffee log + smart 'Last safe coffee window' local alert.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Water & Caffeine Cutoff Log",
     "playShortDescription": "Daily hydration goal + live caffeine half-life decay curve for deeper sleep.",
     "appStoreSubtitle": "Hydration & Caffeine Decay",
-    "fullDescription": "Hydrate smarter and see exact mg of caffeine left in your blood at bedtime.\n\nCombines a 1-tap water tracker with a science-backed caffeine pharmacokinetics curve (~5h half-life): log espresso, cold brew, matcha, or energy drinks and watch your real-time mg-in-system curve drop below your bedtime sleep threshold.\n\nREAL-WORLD USE CASES:\n• Coffee lovers discovering why their 3 PM iced latte still leaves 90mg of caffeine at 11 PM.\n• Desk workers hitting daily water targets with quick custom cup sizes (250ml, 500ml, bottle).\n• Correlating afternoon caffeine cutoff times with morning energy notes.\n\nKEY OFFLINE FEATURES:\n✓ Real-time caffeine half-life decay chart showing exact bedtime residual mg\n✓ Preloaded drink library (Espresso, Drip, Matcha, Cola, Energy, Pre-workout) + custom mg\n✓ 1-tap Water Hydration ring with custom cup presets & smart reminder spacing\n✓ 30-day hydration & caffeine trend analytics\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Hydrate smarter and see exact mg of caffeine left in your blood at bedtime.\n\nCombines a 1-tap water tracker with a science-backed caffeine pharmacokinetics curve (~5h half-life): log espresso, cold brew, matcha, or energy drinks and watch your real-time mg-in-system curve drop below your bedtime sleep threshold.\n\nREAL-WORLD USE CASES:\n• Coffee lovers discovering why their 3 PM iced latte still leaves 90mg of caffeine at 11 PM.\n• Desk workers hitting daily water targets with quick custom cup sizes (250ml, 500ml, bottle).\n• Correlating afternoon caffeine cutoff times with morning energy notes.\n\nKEY OFFLINE FEATURES:\n✓ Real-time caffeine half-life decay chart showing exact bedtime residual mg\n✓ Preloaded drink library (Espresso, Drip, Matcha, Cola, Energy, Pre-workout) + custom mg\n✓ 1-tap Water Hydration ring with custom cup presets & smart reminder spacing\n✓ 30-day hydration & caffeine trend analytics\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "caffeine tracker",
       "caffeine half life",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

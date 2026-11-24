@@ -6,6 +6,7 @@
   "category": "Everyday Utilities & Device Tools",
   "categoryIndex": 5,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.precision_spirit_level_angle",
   "iosBundleId": "com.emperorsmartsolutions.precision-spirit-level-angle",
@@ -25,6 +26,16 @@
     "Per-axis hardware calibration & Relative Zero reference mode"
   ],
   "retentionHook": "Zero-latency launch straight into the calibrated tool whenever DIY strikes.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Bubble Level & Angle Gauge",
     "playShortDescription": "Dual-axis carpenter spirit level, roof pitch angle gauge & sensor calibration.",
     "appStoreSubtitle": "Spirit Level & Slope Gauge",
-    "fullDescription": "Hang shelves, align appliances, and measure slopes with dead-on accuracy.\n\nA rugged offline workshop instrument combining a 1D/2D bubble spirit level, degree/percent/roof-pitch clinometer, Hold-angle freeze button, audio beep when level (0.0°), and relative zero calibration.\n\nREAL-WORLD USE CASES:\n• Hanging picture frames, TVs, and wall shelves straight without digging out a physical level.\n• Measuring roof pitch, wheelchair ramp grade %, or RV leveling angles on campsites.\n• Setting relative zero on an angled workbench to match miter saw cuts.\n\nKEY OFFLINE FEATURES:\n✓ Horizontal, Vertical, and 360° Bullseye 2D surface spirit level\n✓ Degrees (°), Slope Grade (%), and Roof Pitch (X:12) instant switch\n✓ Audio & haptic beep lock at 0° / 45° / 90° + Freeze/Hold button\n✓ Per-axis hardware calibration & Relative Zero reference mode\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Hang shelves, align appliances, and measure slopes with dead-on accuracy.\n\nA rugged offline workshop instrument combining a 1D/2D bubble spirit level, degree/percent/roof-pitch clinometer, Hold-angle freeze button, audio beep when level (0.0°), and relative zero calibration.\n\nREAL-WORLD USE CASES:\n• Hanging picture frames, TVs, and wall shelves straight without digging out a physical level.\n• Measuring roof pitch, wheelchair ramp grade %, or RV leveling angles on campsites.\n• Setting relative zero on an angled workbench to match miter saw cuts.\n\nKEY OFFLINE FEATURES:\n✓ Horizontal, Vertical, and 360° Bullseye 2D surface spirit level\n✓ Degrees (°), Slope Grade (%), and Roof Pitch (X:12) instant switch\n✓ Audio & haptic beep lock at 0° / 45° / 90° + Freeze/Hold button\n✓ Per-axis hardware calibration & Relative Zero reference mode\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "bubble level",
       "spirit level",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.subscription_bill_radar",
   "iosBundleId": "com.emperorsmartsolutions.subscription-bill-radar",
@@ -25,17 +26,27 @@
     "Category breakdown chart + encrypted backup to personal Drive/iCloud"
   ],
   "retentionHook": "High-value local renewal alerts that literally save users money every month.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Radar Alert Indigo",
@@ -75,7 +86,7 @@
     "playTitle": "Subscription & Bill Radar Pro",
     "playShortDescription": "Track recurring subscriptions, free trials & bills with local renewal alerts.",
     "appStoreSubtitle": "Stop Forgotten Auto-Renewals",
-    "fullDescription": "Never get hit by a forgotten free trial or annual renewal again.\n\nAn offline recurring-payment radar showing your true monthly & yearly subscription burn rate across currencies, with customizable 1-day, 3-day, and 7-day local cancellation reminders.\n\nREAL-WORLD USE CASES:\n• Tracking free 7-day trials with an urgent alert 24 hours before billing hits.\n• Seeing the shocking true yearly cost of streaming, SaaS, gym, and cloud renewals in one view.\n• Tracking household utilities, insurance renewals, and domain renewals offline.\n\nKEY OFFLINE FEATURES:\n✓ Normalized Monthly & Annual burn-rate dashboard across multi-currency bills\n✓ Custom local notification alerts (1d, 3d, 7d before renewal)\n✓ Upcoming calendar timeline + Trial-ending urgent highlight badge\n✓ Category breakdown chart + encrypted backup to personal Drive/iCloud\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Never get hit by a forgotten free trial or annual renewal again.\n\nAn offline recurring-payment radar showing your true monthly & yearly subscription burn rate across currencies, with customizable 1-day, 3-day, and 7-day local cancellation reminders.\n\nREAL-WORLD USE CASES:\n• Tracking free 7-day trials with an urgent alert 24 hours before billing hits.\n• Seeing the shocking true yearly cost of streaming, SaaS, gym, and cloud renewals in one view.\n• Tracking household utilities, insurance renewals, and domain renewals offline.\n\nKEY OFFLINE FEATURES:\n✓ Normalized Monthly & Annual burn-rate dashboard across multi-currency bills\n✓ Custom local notification alerts (1d, 3d, 7d before renewal)\n✓ Upcoming calendar timeline + Trial-ending urgent highlight badge\n✓ Category breakdown chart + encrypted backup to personal Drive/iCloud\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "subscription tracker",
       "bill reminder offline",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

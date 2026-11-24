@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -6,28 +6,44 @@ import { useFonts } from "expo-font";
 import { Fraunces_600SemiBold, Fraunces_700Bold } from "@expo-google-fonts/fraunces";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
 import { JetBrainsMono_600SemiBold, JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono";
+import { shouldShowNotificationPriming } from "@emperor/core-notifications";
+import {
+  awardActivityProgress,
+  canClaimDailyReward,
+  claimDailyReward,
+  equipCosmetic,
+  grantCosmeticRewardedTrial,
+  unlockCosmeticWithCoins,
+  updatePlayerProfile,
+  type AvatarId,
+  type CosmeticItem
+} from "@emperor/core-retention";
 import { shouldPromptForStoreReview } from "@emperor/core-review";
-import { bootstrapConsentAndAds } from "./ads/AdController";
+import { DailyRewardModal, NotificationPrimingModal } from "@emperor/ui-kit";
+import { bootstrapConsentAndAds, showRewardedHintAd } from "./ads/AdController";
 import { playSfx, warmUpSoundEngine } from "./audio/soundEngine";
 import { InteractiveTutorialModal } from "./components/InteractiveTutorialModal";
 import { MissionsDrawerModal } from "./components/MissionsDrawerModal";
 import { getTodayDateKey } from "./engine/dailyGenerator";
 import { claimMissionReward, computeStudioMissions, recordMissionDelta } from "./engine/missions";
-import { getPuzzlesByPack } from "./engine/puzzles";
-import type { NonogramPuzzle, PlayerProfile } from "./engine/types";
+import { findChapterForLevel, getSagaPuzzle, TOTAL_SAGA_LEVELS } from "./engine/sagaCatalog";
+import type { NonogramPuzzle, PlayerProfile, ThemeId } from "./engine/types";
+import {
+  ensureNotificationChannelsReady,
+  requestDailyReminderPermission,
+  syncRollingDailyNotifications
+} from "./notifications/scheduler";
 import { GameScreen } from "./screens/GameScreen";
-import { HomeScreen } from "./screens/HomeScreen";
-import { SettingsBackupScreen } from "./screens/SettingsBackupScreen";
+import { HomeScreen, type NonogramTabKey } from "./screens/HomeScreen";
 import {
   createDefaultProfile,
   loadPlayerProfile,
   savePlayerProfile
 } from "./storage/nonogramStorage";
-import { KYOTO_THEMES, type ThemeId } from "./theme";
+import { KYOTO_THEMES, toEditorialPalette } from "./theme";
 
 type Route =
   | { name: "home" }
-  | { name: "settings" }
   | { name: "game"; puzzle: NonogramPuzzle };
 
 export default function App() {
@@ -43,21 +59,36 @@ export default function App() {
   });
 
   const [profile, setProfile] = useState<PlayerProfile>(() => createDefaultProfile());
+  const profileRef = useRef<PlayerProfile>(profile);
+  profileRef.current = profile;
+
   const [hydrated, setHydrated] = useState(false);
+  const [activeTab, setActiveTab] = useState<NonogramTabKey>("saga");
   const [route, setRoute] = useState<Route>({ name: "home" });
   const [showTutorial, setShowTutorial] = useState(false);
   const [showMissions, setShowMissions] = useState(false);
+  const [showDailyReward, setShowDailyReward] = useState(false);
+  const [showNotifPrime, setShowNotifPrime] = useState(false);
+  const [rewardBusy, setRewardBusy] = useState(false);
+  const [customizeNotice, setCustomizeNotice] = useState<string | null>(null);
 
   useEffect(() => {
     warmUpSoundEngine();
     (async () => {
+      await ensureNotificationChannelsReady();
       const loaded = await loadPlayerProfile();
+      profileRef.current = loaded;
       setProfile(loaded);
       setHydrated(true);
-      // Automatically guide brand-new players through the 3-step interactive tutorial
+
+      const today = getTodayDateKey();
       if (!loaded.tutorialCompleted && Object.keys(loaded.solvedRecords).length === 0) {
         setShowTutorial(true);
+      } else if (canClaimDailyReward(loaded.retention, today)) {
+        setShowDailyReward(true);
       }
+
+      void syncRollingDailyNotifications(loaded);
       await bootstrapConsentAndAds();
     })();
   }, []);
@@ -65,27 +96,19 @@ export default function App() {
   const updateProfile = useCallback((updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
       const next = updater(prev);
+      profileRef.current = next;
       void savePlayerProfile(next);
       return next;
     });
   }, []);
 
   const handleToggleSound = useCallback(() => {
-    setProfile((prev) => {
+    updateProfile((prev) => {
       const nextEnabled = !prev.soundEnabled;
-      const next = { ...prev, soundEnabled: nextEnabled };
-      void savePlayerProfile(next);
       if (nextEnabled) playSfx("line_complete", true);
-      return next;
+      return { ...prev, soundEnabled: nextEnabled };
     });
-  }, []);
-
-  const handleSelectTheme = useCallback(
-    (themeId: ThemeId) => {
-      updateProfile((prev) => ({ ...prev, themeId }));
-    },
-    [updateProfile]
-  );
+  }, [updateProfile]);
 
   const handleCompleteTutorial = useCallback(
     (grantStarterBonus: boolean) => {
@@ -97,7 +120,15 @@ export default function App() {
         claimedMissionIds:
           grantStarterBonus && !prev.claimedMissionIds.includes("starter_tutorial")
             ? [...prev.claimedMissionIds, "starter_tutorial"]
-            : prev.claimedMissionIds
+            : prev.claimedMissionIds,
+        retention: grantStarterBonus
+          ? awardActivityProgress(prev.retention, {
+              xp: 40,
+              coins: 50,
+              leaguePoints: 25,
+              incrementCoreAction: false
+            })
+          : prev.retention
       }));
     },
     [updateProfile]
@@ -105,7 +136,115 @@ export default function App() {
 
   const handleClaimMission = useCallback(
     (missionId: string) => {
-      updateProfile((prev) => claimMissionReward(prev, missionId).profile);
+      updateProfile((prev) => {
+        const res = claimMissionReward(prev, missionId);
+        return {
+          ...res.profile,
+          retention:
+            res.awardedHints > 0
+              ? awardActivityProgress(res.profile.retention, {
+                  coins: 35,
+                  xp: 30,
+                  leaguePoints: 15,
+                  incrementCoreAction: false
+                })
+              : res.profile.retention
+        };
+      });
+    },
+    [updateProfile]
+  );
+
+  const handleClaimDailyReward = useCallback(
+    async (doubled: boolean) => {
+      setRewardBusy(true);
+      try {
+        let actuallyDoubled = false;
+        if (doubled) {
+          const outcome = await showRewardedHintAd();
+          actuallyDoubled = outcome === "rewarded" || outcome === "offline_fallback";
+        }
+        const today = getTodayDateKey();
+        updateProfile((prev) => {
+          const claimed = claimDailyReward(prev.retention, today, {
+            doubledByRewardedAd: actuallyDoubled
+          });
+          const next: PlayerProfile = {
+            ...prev,
+            retention: claimed.state
+          };
+          void syncRollingDailyNotifications(next);
+          return next;
+        });
+        playSfx("victory", profileRef.current.soundEnabled);
+        setShowDailyReward(false);
+      } finally {
+        setRewardBusy(false);
+      }
+    },
+    [updateProfile]
+  );
+
+  const handleUpdatePlayerIdentity = useCallback(
+    (patch: { displayName?: string; avatarId?: AvatarId }) => {
+      playSfx("tap", profileRef.current.soundEnabled);
+      updateProfile((prev) => ({
+        ...prev,
+        retention: updatePlayerProfile(prev.retention, patch)
+      }));
+    },
+    [updateProfile]
+  );
+
+  const handleEquipCosmetic = useCallback(
+    (item: CosmeticItem) => {
+      playSfx("line_complete", profileRef.current.soundEnabled);
+      updateProfile((prev) => {
+        const nextRet = equipCosmetic(prev.retention, item);
+        return {
+          ...prev,
+          themeId: item.kind === "theme" ? (item.id as ThemeId) : prev.themeId,
+          retention: nextRet
+        };
+      });
+      setCustomizeNotice(`Equipped ${item.name}!`);
+    },
+    [updateProfile]
+  );
+
+  const handleUnlockCosmeticWithCoins = useCallback(
+    (item: CosmeticItem) => {
+      const cur = profileRef.current;
+      const result = unlockCosmeticWithCoins(cur.retention, item);
+      if (!result.ok) {
+        playSfx("mistake", cur.soundEnabled);
+        setCustomizeNotice(result.reason ?? "Not enough coins yet — solve puzzles or claim daily gifts!");
+        return;
+      }
+      playSfx("victory", cur.soundEnabled);
+      updateProfile((prev) => ({
+        ...prev,
+        themeId: item.kind === "theme" ? (item.id as ThemeId) : prev.themeId,
+        retention: result.state
+      }));
+      setCustomizeNotice(`Unlocked & equipped ${item.name}!`);
+    },
+    [updateProfile]
+  );
+
+  const handleTryCosmeticWithAd = useCallback(
+    async (item: CosmeticItem) => {
+      playSfx("tap", profileRef.current.soundEnabled);
+      const outcome = await showRewardedHintAd();
+      if (outcome === "rewarded" || outcome === "offline_fallback") {
+        playSfx("victory", profileRef.current.soundEnabled);
+        updateProfile((prev) => ({
+          ...prev,
+          themeId: item.kind === "theme" ? (item.id as ThemeId) : prev.themeId,
+          retention: grantCosmeticRewardedTrial(prev.retention, item, new Date(), 24)
+        }));
+        setCustomizeNotice(`24-hour Studio Trial activated for ${item.name}!`);
+      }
     },
     [updateProfile]
   );
@@ -113,14 +252,35 @@ export default function App() {
   const handlePuzzleSolved = useCallback(
     (puzzle: NonogramPuzzle, elapsedSec: number, mistakes: number) => {
       const today = getTodayDateKey();
-      let shouldAskReview = false;
+      const prev = profileRef.current;
 
-      updateProfile((prev) => {
-        const prevRec = prev.solvedRecords[puzzle.id];
+      // Compute review eligibility synchronously BEFORE state update (fixes React 19 concurrent batch race!)
+      const alreadyCounted = Boolean(prev.solvedRecords[puzzle.id]);
+      const projectedTotalWins = Object.keys(prev.solvedRecords).length + (alreadyCounted ? 0 : 1);
+      const shouldAskReview = shouldPromptForStoreReview({
+        installedAtMs: prev.installedAtMs,
+        positiveWinCount: projectedTotalWins,
+        lastPromptedAtMs: prev.lastReviewPromptAtMs
+      });
+
+      const chapter = puzzle.pack === "daily" ? null : findChapterForLevel(puzzle.number);
+      const baseCoins = puzzle.pack === "daily" ? 75 : chapter?.coinReward ?? 35;
+      const bonusFlawless = mistakes === 0 ? 15 : 0;
+      const xpEarned = puzzle.size * 5 + bonusFlawless;
+      const leaguePts = puzzle.size * 3 + (mistakes === 0 ? 15 : 0);
+
+      const willPrimeNotif = shouldShowNotificationPriming({
+        completedCoreActions: prev.retention.completedCoreActions + 1,
+        alreadyPrimed: prev.retention.notificationPrimed,
+        notificationsEnabled: prev.dailyReminderEnabled
+      });
+
+      updateProfile((cur) => {
+        const prevRec = cur.solvedRecords[puzzle.id];
         const bestTimeSec = prevRec ? Math.min(prevRec.bestTimeSec, elapsedSec) : elapsedSec;
 
         const nextSolvedRecords = {
-          ...prev.solvedRecords,
+          ...cur.solvedRecords,
           [puzzle.id]: {
             puzzleId: puzzle.id,
             bestTimeSec,
@@ -129,40 +289,49 @@ export default function App() {
           }
         };
 
-        let currentStreak = prev.currentStreak;
-        let longestStreak = prev.longestStreak;
-        let lastDailySolvedDate = prev.lastDailySolvedDate;
-        const solvedDailyDates = [...prev.solvedDailyDates];
+        let currentStreak = cur.currentStreak;
+        let longestStreak = cur.longestStreak;
+        let lastDailySolvedDate = cur.lastDailySolvedDate;
+        const solvedDailyDates = [...cur.solvedDailyDates];
 
         if (puzzle.pack === "daily" && !solvedDailyDates.includes(today)) {
           solvedDailyDates.push(today);
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
           const yKey = getTodayDateKey(yesterday);
-          currentStreak = prev.lastDailySolvedDate === yKey ? prev.currentStreak + 1 : 1;
+          currentStreak = cur.lastDailySolvedDate === yKey ? cur.currentStreak + 1 : 1;
           longestStreak = Math.max(longestStreak, currentStreak);
           lastDailySolvedDate = today;
         }
 
-        const totalWins = Object.keys(nextSolvedRecords).length;
-        shouldAskReview = shouldPromptForStoreReview({
-          installedAtMs: prev.installedAtMs,
-          positiveWinCount: totalWins,
-          lastPromptedAtMs: prev.lastReviewPromptAtMs
+        const nextRetention = awardActivityProgress(cur.retention, {
+          coins: baseCoins + bonusFlawless,
+          xp: xpEarned,
+          stars: mistakes === 0 ? 3 : 2,
+          leaguePoints: leaguePts,
+          incrementCoreAction: true
         });
 
         const withWin: PlayerProfile = {
-          ...prev,
+          ...cur,
           currentStreak,
           longestStreak,
           lastDailySolvedDate,
           solvedDailyDates,
           solvedRecords: nextSolvedRecords,
-          lastReviewPromptAtMs: shouldAskReview ? Date.now() : prev.lastReviewPromptAtMs
+          lastReviewPromptAtMs: shouldAskReview ? Date.now() : cur.lastReviewPromptAtMs,
+          retention: nextRetention
         };
 
-        return mistakes === 0 ? recordMissionDelta(withWin, { flawlessWin: 1 }, today) : withWin;
+        const finalProfile =
+          mistakes === 0 ? recordMissionDelta(withWin, { flawlessWin: 1 }, today) : withWin;
+        void syncRollingDailyNotifications(finalProfile);
+        return finalProfile;
       });
+
+      if (willPrimeNotif) {
+        setTimeout(() => setShowNotifPrime(true), 1200);
+      }
 
       if (shouldAskReview && Platform.OS !== "web") {
         void (async () => {
@@ -178,7 +347,34 @@ export default function App() {
     [updateProfile]
   );
 
+  const handleEnablePrimedNotifications = useCallback(async () => {
+    setShowNotifPrime(false);
+    const granted = await requestDailyReminderPermission();
+    updateProfile((prev) => {
+      const next: PlayerProfile = {
+        ...prev,
+        dailyReminderEnabled: granted,
+        retention: {
+          ...prev.retention,
+          notificationPrimed: true,
+          notificationsEnabled: granted
+        }
+      };
+      void syncRollingDailyNotifications(next);
+      return next;
+    });
+  }, [updateProfile]);
+
+  const handleSkipPrimedNotifications = useCallback(() => {
+    setShowNotifPrime(false);
+    updateProfile((prev) => ({
+      ...prev,
+      retention: { ...prev.retention, notificationPrimed: true }
+    }));
+  }, [updateProfile]);
+
   const palette = KYOTO_THEMES[profile.themeId] ?? KYOTO_THEMES.washi;
+  const edPalette = useMemo(() => toEditorialPalette(palette), [palette]);
   const missionState = useMemo(() => computeStudioMissions(profile), [profile]);
 
   if (!hydrated || (!fontsLoaded && Platform.OS !== "web")) {
@@ -189,11 +385,12 @@ export default function App() {
     );
   }
 
-  const findNextInPack = (current: NonogramPuzzle): NonogramPuzzle | undefined => {
+  const findNextSagaLevel = (current: NonogramPuzzle): NonogramPuzzle | undefined => {
     if (current.pack === "daily") return undefined;
-    const packList = getPuzzlesByPack(current.pack);
-    const idx = packList.findIndex((p) => p.id === current.id);
-    return idx >= 0 && idx + 1 < packList.length ? packList[idx + 1] : undefined;
+    if (current.number >= 1 && current.number < TOTAL_SAGA_LEVELS) {
+      return getSagaPuzzle(current.number + 1);
+    }
+    return undefined;
   };
 
   return (
@@ -205,21 +402,18 @@ export default function App() {
           <HomeScreen
             profile={profile}
             palette={palette}
+            activeTab={activeTab}
+            onChangeTab={setActiveTab}
             onStartPuzzle={(puzzle) => setRoute({ name: "game", puzzle })}
-            onOpenSettings={() => setRoute({ name: "settings" })}
+            onOpenDailyReward={() => setShowDailyReward(true)}
             onOpenTutorial={() => setShowTutorial(true)}
             onOpenMissions={() => setShowMissions(true)}
-            onToggleSound={handleToggleSound}
-            onSelectTheme={handleSelectTheme}
-          />
-        )}
-
-        {route.name === "settings" && (
-          <SettingsBackupScreen
-            profile={profile}
-            palette={palette}
-            onBack={() => setRoute({ name: "home" })}
             onUpdateProfile={updateProfile}
+            onUpdatePlayerIdentity={handleUpdatePlayerIdentity}
+            onEquipCosmetic={handleEquipCosmetic}
+            onUnlockCosmeticWithCoins={handleUnlockCosmeticWithCoins}
+            onTryCosmeticWithAd={handleTryCosmeticWithAd}
+            customizeNotice={customizeNotice}
           />
         )}
 
@@ -232,7 +426,7 @@ export default function App() {
             onToggleSound={handleToggleSound}
             onOpenTutorial={() => setShowTutorial(true)}
             onNextPuzzle={(() => {
-              const nxt = findNextInPack(route.puzzle);
+              const nxt = findNextSagaLevel(route.puzzle);
               return nxt ? () => setRoute({ name: "game", puzzle: nxt }) : undefined;
             })()}
             onUpdateProfile={updateProfile}
@@ -240,7 +434,6 @@ export default function App() {
           />
         )}
 
-        {/* Interactive 3-Step Hands-On Nonogram Training */}
         <InteractiveTutorialModal
           visible={showTutorial}
           palette={palette}
@@ -250,7 +443,6 @@ export default function App() {
           onClose={() => setShowTutorial(false)}
         />
 
-        {/* Candy-Crush / Subway-Surfers-Style Quests & Rank Sheet */}
         <MissionsDrawerModal
           visible={showMissions}
           palette={palette}
@@ -261,6 +453,24 @@ export default function App() {
           onClaim={handleClaimMission}
           onStartTutorial={() => setShowTutorial(true)}
           onClose={() => setShowMissions(false)}
+        />
+
+        <DailyRewardModal
+          visible={showDailyReward}
+          state={profile.retention}
+          todayIso={getTodayDateKey()}
+          onClaim={handleClaimDailyReward}
+          onClose={() => setShowDailyReward(false)}
+          palette={edPalette}
+          busy={rewardBusy}
+        />
+
+        <NotificationPrimingModal
+          visible={showNotifPrime}
+          appShortName="Nonogram Studio"
+          onEnable={handleEnablePrimedNotifications}
+          onSkip={handleSkipPrimedNotifications}
+          palette={edPalette}
         />
       </SafeAreaView>
     </SafeAreaProvider>

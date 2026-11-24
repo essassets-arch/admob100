@@ -6,6 +6,7 @@
   "category": "Everyday Utilities & Device Tools",
   "categoryIndex": 5,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.used_phone_hardware_tester",
   "iosBundleId": "com.emperorsmartsolutions.used-phone-hardware-tester",
@@ -25,6 +26,16 @@
     "Generates timestamped Pass/Fail PDF diagnostic certificate offline"
   ],
   "retentionHook": "High word-of-mouth viral share whenever friends buy/sell phones.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Phone Hardware & Sensor Tester",
     "playShortDescription": "Test dead pixels, multi-touch, L/R speakers, mic & sensors before buying.",
     "appStoreSubtitle": "Used Phone Diagnostic Suite",
-    "fullDescription": "Verify every pixel, speaker, mic, and sensor in 2 minutes before paying.\n\nAn essential guided 18-point hardware inspection checklist for buying or selling secondhand phones: full-screen RGB dead-pixel/burn-in sweep, multi-touch grid paint test, L/R stereo speaker sweep, mic loopback, vibration motor, accelerometer/gyro, and exportable Pass/Fail diagnostic report.\n\nREAL-WORLD USE CASES:\n• Inspecting a used iPhone or Android on Facebook Marketplace / OLX before handing over cash.\n• Repair shops verifying screen touch zones and earpieces right after a screen replacement.\n• Sellers generating a verified Pass/Fail hardware PDF sheet to boost resale trust.\n\nKEY OFFLINE FEATURES:\n✓ 18 guided interactive hardware tests (Dead Pixel, Burn-in, Touch Grid, Multi-touch)\n✓ Audio L/R stereo test, Earpiece test, Microphone loopback & Haptic motor pulses\n✓ Live Accelerometer, Gyroscope, Magnetometer, Proximity & GPS lock inspection\n✓ Generates timestamped Pass/Fail PDF diagnostic certificate offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Verify every pixel, speaker, mic, and sensor in 2 minutes before paying.\n\nAn essential guided 18-point hardware inspection checklist for buying or selling secondhand phones: full-screen RGB dead-pixel/burn-in sweep, multi-touch grid paint test, L/R stereo speaker sweep, mic loopback, vibration motor, accelerometer/gyro, and exportable Pass/Fail diagnostic report.\n\nREAL-WORLD USE CASES:\n• Inspecting a used iPhone or Android on Facebook Marketplace / OLX before handing over cash.\n• Repair shops verifying screen touch zones and earpieces right after a screen replacement.\n• Sellers generating a verified Pass/Fail hardware PDF sheet to boost resale trust.\n\nKEY OFFLINE FEATURES:\n✓ 18 guided interactive hardware tests (Dead Pixel, Burn-in, Touch Grid, Multi-touch)\n✓ Audio L/R stereo test, Earpiece test, Microphone loopback & Haptic motor pulses\n✓ Live Accelerometer, Gyroscope, Magnetometer, Proximity & GPS lock inspection\n✓ Generates timestamped Pass/Fail PDF diagnostic certificate offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "phone hardware test",
       "dead pixel test",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

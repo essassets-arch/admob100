@@ -1,0 +1,20 @@
+{
+  "appId": "011",
+  "slug": "block-grid-zen-offline",
+  "displayName": "Block Grid Zen Offline",
+  "androidPackage": "com.emperorsmartsolutions.block_grid_zen_offline",
+  "iosBundleId": "com.emperorsmartsolutions.block-grid-zen-offline",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "privacyPolicyUrl": "https://emperorsmartsolutions.com/privacy/block-grid-zen-offline/",
+  "interstitialCooldownSec": 150,
+  "theme": {
+    "archetype": "Warm Craft Woodwork",
+    "primaryColor": "#78350F",
+    "secondaryColor": "#92400E",
+    "accentColor": "#FBBF24",
+    "surfaceTheme": "adaptive",
+    "iconMotif": "block-tetro",
+    "navigationPattern": "Direct play home + sleek skins/daily drawer"
+  }
+}

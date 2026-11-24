@@ -1,0 +1,13 @@
+{
+  "name": "Emperor.Core.Tests",
+  "references": [
+    "Emperor.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

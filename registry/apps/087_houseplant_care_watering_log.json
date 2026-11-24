@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.houseplant_care_watering_log",
   "iosBundleId": "com.emperorsmartsolutions.houseplant-care-watering-log",
@@ -25,17 +26,27 @@
     "Local growth photo diary + encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Helpful local watering notifications 2–3 times every week.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Botanical Greenhouse",
@@ -75,7 +86,7 @@
     "playTitle": "Plant Watering & Care Offline",
     "playShortDescription": "Offline care guide for 200+ plants, custom watering alerts & photo diary.",
     "appStoreSubtitle": "Offline Houseplant Care Log",
-    "fullDescription": "Keep every houseplant thriving with calm offline watering reminders.\n\nA joyful, subscription-free indoor garden organizer bundling an offline care encyclopedia for 200+ popular houseplants (light, soil, humidity, pet-toxicity warnings!), custom watering/misting/fertilizing schedules by room, and a local growth photo timeline.\n\nREAL-WORLD USE CASES:\n• Plant parents stopping overwatering/underwatering across 15+ indoor pots with room-grouped reminders.\n• Checking instantly if a new nursery plant is toxic to cats or dogs—completely offline.\n• Tracking plant growth progress with before/after photos stored privately on-device.\n\nKEY OFFLINE FEATURES:\n✓ Bundled offline database of 200+ houseplants (Light, Water, Humidity, Pet-Safe badge)\n✓ Custom Water / Mist / Fertilize / Repot recurring schedules grouped by Room\n✓ Snooze-by-2-days action (if soil is still damp) & seasonal winter frequency slow-down\n✓ Local growth photo diary + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Keep every houseplant thriving with calm offline watering reminders.\n\nA joyful, subscription-free indoor garden organizer bundling an offline care encyclopedia for 200+ popular houseplants (light, soil, humidity, pet-toxicity warnings!), custom watering/misting/fertilizing schedules by room, and a local growth photo timeline.\n\nREAL-WORLD USE CASES:\n• Plant parents stopping overwatering/underwatering across 15+ indoor pots with room-grouped reminders.\n• Checking instantly if a new nursery plant is toxic to cats or dogs—completely offline.\n• Tracking plant growth progress with before/after photos stored privately on-device.\n\nKEY OFFLINE FEATURES:\n✓ Bundled offline database of 200+ houseplants (Light, Water, Humidity, Pet-Safe badge)\n✓ Custom Water / Mist / Fertilize / Repot recurring schedules grouped by Room\n✓ Snooze-by-2-days action (if soil is still damp) & seasonal winter frequency slow-down\n✓ Local growth photo diary + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "plant watering reminder",
       "houseplant care offline",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

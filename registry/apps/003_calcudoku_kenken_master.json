@@ -6,6 +6,7 @@
   "category": "Brain, IQ & Logic Games",
   "categoryIndex": 1,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.calcudoku_kenken_master",
   "iosBundleId": "com.emperorsmartsolutions.calcudoku-kenken-master",
@@ -25,6 +26,16 @@
     "Personal best times and solve-rate breakdown per grid size"
   ],
   "retentionHook": "Daily Medium & Hard cage challenges with offline streak tracker.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Calcudoku Math Logic Puzzles",
     "playShortDescription": "Arithmetic cage puzzles (4x4 to 9x9) with smart pencil notes—100% offline.",
     "appStoreSubtitle": "Arithmetic Cage Logic Game",
-    "fullDescription": "Where Sudoku meets sharp mental arithmetic.\n\nAn endless procedurally verified Calcudoku/KenKen math logic puzzle engine supporting 4x4 through 9x9 grids, addition-only beginner boards, and expert all-operator cages.\n\nREAL-WORLD USE CASES:\n• Sudoku lovers bored of standard 9x9 grids seeking a deeper math-logic challenge.\n• High-school and competitive exam students sharpening rapid mental arithmetic.\n• Older adults keeping daily numeracy sharp with high-contrast large print tiles.\n\nKEY OFFLINE FEATURES:\n✓ Verified unique-solution procedural puzzle generator (4x4 to 9x9)\n✓ Smart candidate pencil-marks & cage-combination helper sheet\n✓ Operator filters (+ only, +/−, all four +/−/×/÷)\n✓ Personal best times and solve-rate breakdown per grid size\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Where Sudoku meets sharp mental arithmetic.\n\nAn endless procedurally verified Calcudoku/KenKen math logic puzzle engine supporting 4x4 through 9x9 grids, addition-only beginner boards, and expert all-operator cages.\n\nREAL-WORLD USE CASES:\n• Sudoku lovers bored of standard 9x9 grids seeking a deeper math-logic challenge.\n• High-school and competitive exam students sharpening rapid mental arithmetic.\n• Older adults keeping daily numeracy sharp with high-contrast large print tiles.\n\nKEY OFFLINE FEATURES:\n✓ Verified unique-solution procedural puzzle generator (4x4 to 9x9)\n✓ Smart candidate pencil-marks & cage-combination helper sheet\n✓ Operator filters (+ only, +/−, all four +/−/×/÷)\n✓ Personal best times and solve-rate breakdown per grid size\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "calcudoku",
       "kenken",
@@ -109,6 +120,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

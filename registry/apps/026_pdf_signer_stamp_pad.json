@@ -6,6 +6,7 @@
   "category": "Document, PDF & Office Tools",
   "categoryIndex": 3,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.pdf_signer_stamp_pad",
   "iosBundleId": "com.emperorsmartsolutions.pdf-signer-stamp-pad",
@@ -25,6 +26,16 @@
     "100% local PDF flattening — sensitive contracts never touch a cloud"
   ],
   "retentionHook": "Saved reusable personal & business signatures ready anytime a form arrives.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "PDF Signer & Signature Stamp",
     "playShortDescription": "Draw crisp signatures, fill text/dates & sign PDFs locally—zero subscriptions.",
     "appStoreSubtitle": "Offline PDF Fill & Sign",
-    "fullDescription": "Sign leases, offer letters, and forms on your phone in 15 seconds.\n\nA fast, private offline PDF fill-and-sign tool: draw pressure-smoothed ink signatures, save reusable initials and company rubber stamps, type form text/checkmarks, and flatten cleanly into PDF.\n\nREAL-WORLD USE CASES:\n• Signing job offer letters or rental agreements immediately from email without printing.\n• Freelancers stamping 'APPROVED' or 'PAID' with current date on local PDFs.\n• Saving transparent PNG signatures for quick pasting into Word or Google Docs.\n\nKEY OFFLINE FEATURES:\n✓ Smooth vector ink signature pad (Black, Blue, Custom colors) + transparent PNG export\n✓ Reusable Signatures, Initials, Date Stamps, Checkmarks & Text Boxes\n✓ Pinch-zoom precise placement across multi-page PDFs\n✓ 100% local PDF flattening — sensitive contracts never touch a cloud\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Sign leases, offer letters, and forms on your phone in 15 seconds.\n\nA fast, private offline PDF fill-and-sign tool: draw pressure-smoothed ink signatures, save reusable initials and company rubber stamps, type form text/checkmarks, and flatten cleanly into PDF.\n\nREAL-WORLD USE CASES:\n• Signing job offer letters or rental agreements immediately from email without printing.\n• Freelancers stamping 'APPROVED' or 'PAID' with current date on local PDFs.\n• Saving transparent PNG signatures for quick pasting into Word or Google Docs.\n\nKEY OFFLINE FEATURES:\n✓ Smooth vector ink signature pad (Black, Blue, Custom colors) + transparent PNG export\n✓ Reusable Signatures, Initials, Date Stamps, Checkmarks & Text Boxes\n✓ Pinch-zoom precise placement across multi-page PDFs\n✓ 100% local PDF flattening — sensitive contracts never touch a cloud\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "sign pdf offline",
       "pdf signer",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -6,6 +6,7 @@
   "category": "Offline Arcade & Board Games",
   "categoryIndex": 2,
   "wave": "W4",
+  "engine": "unity",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.hashi_bridges_number_link",
   "iosBundleId": "com.emperorsmartsolutions.hashi-bridges-number-link",
@@ -25,6 +26,16 @@
     "Light ocean-chart and dark midnight-sea visual themes"
   ],
   "retentionHook": "Daily Archipelago challenge + streak progress.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Hashi Bridges: Island Logic",
     "playShortDescription": "Connect numbered islands with single & double bridges—1,000+ offline puzzles.",
     "appStoreSubtitle": "Japanese Island Bridge Logic",
-    "fullDescription": "Pure deductive zen: link every island into one connected network.\n\nAn authentic offline Hashiwokakero (Bridges) puzzle app featuring 1,000+ unique-solution boards from 7x7 to 15x20, smooth swipe-to-bridge drawing, and connectivity highlights.\n\nREAL-WORLD USE CASES:\n• Logic puzzle lovers seeking an ultra-clean, low-clutter Japanese puzzle alternative.\n• Offline brain breaks with instant single-finger swipe controls.\n• Tracking fastest clears across Easy, Medium, Hard, and Expert island networks.\n\nKEY OFFLINE FEATURES:\n✓ 1,000+ verified unique-solution Hashi boards (7x7 up to 15x20)\n✓ One-swipe single/double bridge drawing & automatic island saturation check\n✓ Connected-component highlight tool to spot isolated sub-networks\n✓ Light ocean-chart and dark midnight-sea visual themes\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Pure deductive zen: link every island into one connected network.\n\nAn authentic offline Hashiwokakero (Bridges) puzzle app featuring 1,000+ unique-solution boards from 7x7 to 15x20, smooth swipe-to-bridge drawing, and connectivity highlights.\n\nREAL-WORLD USE CASES:\n• Logic puzzle lovers seeking an ultra-clean, low-clutter Japanese puzzle alternative.\n• Offline brain breaks with instant single-finger swipe controls.\n• Tracking fastest clears across Easy, Medium, Hard, and Expert island networks.\n\nKEY OFFLINE FEATURES:\n✓ 1,000+ verified unique-solution Hashi boards (7x7 up to 15x20)\n✓ One-swipe single/double bridge drawing & automatic island saturation check\n✓ Connected-component highlight tool to spot isolated sub-networks\n✓ Light ocean-chart and dark midnight-sea visual themes\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "hashi",
       "hashiwokakero",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

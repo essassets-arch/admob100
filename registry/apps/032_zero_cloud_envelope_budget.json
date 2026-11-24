@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.zero_cloud_envelope_budget",
   "iosBundleId": "com.emperorsmartsolutions.zero-cloud-envelope-budget",
@@ -25,17 +26,27 @@
     "100% offline SQLite + 1-tap encrypted Drive/iCloud backup & CSV export"
   ],
   "retentionHook": "Gentle 8 PM local reminder to log today's expenses + weekly spend digest.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Calm Mint Ledger",
@@ -75,7 +86,7 @@
     "playTitle": "Private Envelope Budget App",
     "playShortDescription": "Zero-login cash envelope & expense tracker with monthly charts & Drive backup.",
     "appStoreSubtitle": "100% Private Budget & Expenses",
-    "fullDescription": "Master every dollar without linking your bank account or creating a login.\n\nA fast 3-second expense logger and zero-based envelope budgeting system stored exclusively on your phone and your personal Google Drive/iCloud—no bank credentials, no subscriptions, no data mining.\n\nREAL-WORLD USE CASES:\n• Privacy-conscious households refusing to hand bank passwords to third-party aggregator apps.\n• Monthly paycheck budgeters allocating cash envelopes (Groceries, Rent, Dining, Fun) with rollover.\n• Reviewing clean monthly category pie charts and exporting annual CSVs for tax prep.\n\nKEY OFFLINE FEATURES:\n✓ 3-second quick expense/income entry with custom categories & tags\n✓ Monthly cash envelopes with optional unused-balance rollover & 80% alert bars\n✓ Recurring bills auto-entry, multi-wallet balances & clean spending trend charts\n✓ 100% offline SQLite + 1-tap encrypted Drive/iCloud backup & CSV export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Master every dollar without linking your bank account or creating a login.\n\nA fast 3-second expense logger and zero-based envelope budgeting system stored exclusively on your phone and your personal Google Drive/iCloud—no bank credentials, no subscriptions, no data mining.\n\nREAL-WORLD USE CASES:\n• Privacy-conscious households refusing to hand bank passwords to third-party aggregator apps.\n• Monthly paycheck budgeters allocating cash envelopes (Groceries, Rent, Dining, Fun) with rollover.\n• Reviewing clean monthly category pie charts and exporting annual CSVs for tax prep.\n\nKEY OFFLINE FEATURES:\n✓ 3-second quick expense/income entry with custom categories & tags\n✓ Monthly cash envelopes with optional unused-balance rollover & 80% alert bars\n✓ Recurring bills auto-entry, multi-wallet balances & clean spending trend charts\n✓ 100% offline SQLite + 1-tap encrypted Drive/iCloud backup & CSV export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "offline expense tracker",
       "envelope budget",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.medication_pill_logbook",
   "iosBundleId": "com.emperorsmartsolutions.medication-pill-logbook",
@@ -25,17 +26,27 @@
     "Doctor-ready PDF Medication List & Adherence Report + Drive/iCloud backup"
   ],
   "retentionHook": "Mission-critical daily dose reminders — ultra-high 12-month retention.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Accessible Care Blue",
@@ -75,7 +86,7 @@
     "playTitle": "Medication & Pill Reminder Log",
     "playShortDescription": "Reliable offline pill alarms, refill counter & caregiver PDF dose log.",
     "appStoreSubtitle": "Offline Med & Refill Tracker",
-    "fullDescription": "Never wonder 'Did I already take my morning pill?' again.\n\nA dependable, senior-friendly offline medication manager with large legible typography, multi-time/alternate-day schedules, Taken/Skipped timestamp confirmation, low-pill refill countdown alerts, and printable doctor-visit dose PDFs.\n\nREAL-WORLD USE CASES:\n• Daily prescription & supplement users confirming exact dose timestamps to avoid double-dosing.\n• Family caregivers tracking elderly parents' medications and exporting clean logs for doctor visits.\n• Automatic 'Only 5 pills left — Refill soon' local alerts before running out.\n\nKEY OFFLINE FEATURES:\n✓ Flexible schedules: daily, multiple times/day, specific weekdays, every N hours, or as-needed\n✓ Large clear Take / Skip / Snooze actions with exact timestamp audit trail\n✓ Automatic pill inventory counter & low-stock refill alerts\n✓ Doctor-ready PDF Medication List & Adherence Report + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Never wonder 'Did I already take my morning pill?' again.\n\nA dependable, senior-friendly offline medication manager with large legible typography, multi-time/alternate-day schedules, Taken/Skipped timestamp confirmation, low-pill refill countdown alerts, and printable doctor-visit dose PDFs.\n\nREAL-WORLD USE CASES:\n• Daily prescription & supplement users confirming exact dose timestamps to avoid double-dosing.\n• Family caregivers tracking elderly parents' medications and exporting clean logs for doctor visits.\n• Automatic 'Only 5 pills left — Refill soon' local alerts before running out.\n\nKEY OFFLINE FEATURES:\n✓ Flexible schedules: daily, multiple times/day, specific weekdays, every N hours, or as-needed\n✓ Large clear Take / Skip / Snooze actions with exact timestamp audit trail\n✓ Automatic pill inventory counter & low-stock refill alerts\n✓ Doctor-ready PDF Medication List & Adherence Report + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "pill reminder offline",
       "medication tracker",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

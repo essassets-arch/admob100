@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.vehicle_fuel_mpg_service_log",
   "iosBundleId": "com.emperorsmartsolutions.vehicle-fuel-mpg-service-log",
@@ -25,17 +26,27 @@
     "Export Vehicle Resale Service History PDF + encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Used at every gas station fill-up (2–4x/month) for years.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Automotive Dashboard Dark",
@@ -75,7 +86,7 @@
     "playTitle": "Fuel Log (MPG/kmpl) & Car Care",
     "playShortDescription": "Offline mileage tracker, cost-per-km charts & oil/tire/insurance service alerts.",
     "appStoreSubtitle": "Car Mileage & Maintenance Book",
-    "fullDescription": "Track true MPG/kmpl, spot fuel drops early, and never miss an oil change.\n\nA clean offline digital glovebox for cars, motorcycles, and small fleets: log fuel fill-ups at the pump in 10 seconds, monitor MPG / L-per-100km / kmpl efficiency trends, track oil/brakes/tires/insurance reminders by mileage or date, and export full resale maintenance history PDFs.\n\nREAL-WORLD USE CASES:\n• Commuters logging odometer & fuel fill-ups at the pump to monitor real-world mileage and cost/km.\n• Car owners keeping a complete timestamped service logbook that adds hundreds to resale value.\n• Getting local reminders before oil change km, tire rotation, or annual registration expires.\n\nKEY OFFLINE FEATURES:\n✓ 10-second fill-up entry supporting MPG (US/UK), L/100km, and km/L + partial fill handling\n✓ Maintenance service log (Oil, Brakes, Battery, Tires, Insurance, Inspection) with local reminders\n✓ Multi-vehicle garage + Cost-per-mile & monthly fuel spend charts\n✓ Export Vehicle Resale Service History PDF + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Track true MPG/kmpl, spot fuel drops early, and never miss an oil change.\n\nA clean offline digital glovebox for cars, motorcycles, and small fleets: log fuel fill-ups at the pump in 10 seconds, monitor MPG / L-per-100km / kmpl efficiency trends, track oil/brakes/tires/insurance reminders by mileage or date, and export full resale maintenance history PDFs.\n\nREAL-WORLD USE CASES:\n• Commuters logging odometer & fuel fill-ups at the pump to monitor real-world mileage and cost/km.\n• Car owners keeping a complete timestamped service logbook that adds hundreds to resale value.\n• Getting local reminders before oil change km, tire rotation, or annual registration expires.\n\nKEY OFFLINE FEATURES:\n✓ 10-second fill-up entry supporting MPG (US/UK), L/100km, and km/L + partial fill handling\n✓ Maintenance service log (Oil, Brakes, Battery, Tires, Insurance, Inspection) with local reminders\n✓ Multi-vehicle garage + Cost-per-mile & monthly fuel spend charts\n✓ Export Vehicle Resale Service History PDF + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "fuel log offline",
       "mpg tracker",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

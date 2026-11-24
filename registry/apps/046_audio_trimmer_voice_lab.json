@@ -6,6 +6,7 @@
   "category": "Everyday Utilities & Device Tools",
   "categoryIndex": 5,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.audio_trimmer_voice_lab",
   "iosBundleId": "com.emperorsmartsolutions.audio-trimmer-voice-lab",
@@ -25,6 +26,16 @@
     "Export clean M4A / WAV / MP3 locally with zero cloud upload"
   ],
   "retentionHook": "Saved edited clips library with direct share & ringtone set.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Audio Cutter & Ringtone Lab",
     "playShortDescription": "Offline waveform audio trimmer, clip merger, fade in/out & speed/pitch adjuster.",
     "appStoreSubtitle": "Offline Audio Cut & Merge",
-    "fullDescription": "Trim voice notes, merge clips, and craft crisp ringtones—100% offline.\n\nA nimble on-device waveform editor for trimming MP3/M4A/WAV clips to millisecond accuracy, merging multiple audio segments, applying smooth fade-in/fade-out, adjusting tempo/pitch, and exporting clean files.\n\nREAL-WORLD USE CASES:\n• Trimming dead silence from the start/end of recorded lectures and interviews.\n• Creating custom 30-second alarm and ringtone clips from local songs offline.\n• Merging multi-part voice notes into one clean audio file for WhatsApp or podcasts.\n\nKEY OFFLINE FEATURES:\n✓ Zoomable waveform trimmer with millisecond handles & loop preview\n✓ Merge & reorder multiple audio clips with optional crossfade\n✓ Fade In/Out, Volume Boost, Speed (0.5x–2.0x) & Pitch shift controls\n✓ Export clean M4A / WAV / MP3 locally with zero cloud upload\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Trim voice notes, merge clips, and craft crisp ringtones—100% offline.\n\nA nimble on-device waveform editor for trimming MP3/M4A/WAV clips to millisecond accuracy, merging multiple audio segments, applying smooth fade-in/fade-out, adjusting tempo/pitch, and exporting clean files.\n\nREAL-WORLD USE CASES:\n• Trimming dead silence from the start/end of recorded lectures and interviews.\n• Creating custom 30-second alarm and ringtone clips from local songs offline.\n• Merging multi-part voice notes into one clean audio file for WhatsApp or podcasts.\n\nKEY OFFLINE FEATURES:\n✓ Zoomable waveform trimmer with millisecond handles & loop preview\n✓ Merge & reorder multiple audio clips with optional crossfade\n✓ Fade In/Out, Volume Boost, Speed (0.5x–2.0x) & Pitch shift controls\n✓ Export clean M4A / WAV / MP3 locally with zero cloud upload\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "audio cutter offline",
       "mp3 trimmer",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

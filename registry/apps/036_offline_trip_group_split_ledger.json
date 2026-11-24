@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.offline_trip_group_split_ledger",
   "iosBundleId": "com.emperorsmartsolutions.offline-trip-group-split-ledger",
@@ -25,17 +26,27 @@
     "Multi-currency support per trip + 1-tap WhatsApp/Text & PDF settlement export"
   ],
   "retentionHook": "Reusable roommate & friend-group templates ready for every outing.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Vibrant Travel Coral",
@@ -75,7 +86,7 @@
     "playTitle": "Trip Split: Offline Bill App",
     "playShortDescription": "Unlimited offline group expense splitter—min transfers & PDF share, no login.",
     "appStoreSubtitle": "No-Limit Group Bill Splitter",
-    "fullDescription": "Split group trips, dinners, and roommate bills—no daily limits, no sign-up.\n\nThe frustration-free offline alternative to paywalled bill splitters: create unlimited trips and group expenses in Airplane Mode, handle unequal shares/percentages, calculate minimum settlement transfers, and share a crisp WhatsApp-ready PDF summary.\n\nREAL-WORLD USE CASES:\n• Friend groups on mountain road trips or international flights logging shared meals without internet.\n• Roommates splitting monthly rent, groceries, and utilities without forcing everyone to install an app.\n• Generating a clear 1-page settlement summary image/PDF showing 'Alice pays Bob $42'.\n\nKEY OFFLINE FEATURES:\n✓ Unlimited trips, participants, and expenses—zero daily entry cap\n✓ Equal, exact amounts, percentage, and share-ratio split modes\n✓ Smart Debt Simplification algorithm minimizing total number of transfers\n✓ Multi-currency support per trip + 1-tap WhatsApp/Text & PDF settlement export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Split group trips, dinners, and roommate bills—no daily limits, no sign-up.\n\nThe frustration-free offline alternative to paywalled bill splitters: create unlimited trips and group expenses in Airplane Mode, handle unequal shares/percentages, calculate minimum settlement transfers, and share a crisp WhatsApp-ready PDF summary.\n\nREAL-WORLD USE CASES:\n• Friend groups on mountain road trips or international flights logging shared meals without internet.\n• Roommates splitting monthly rent, groceries, and utilities without forcing everyone to install an app.\n• Generating a clear 1-page settlement summary image/PDF showing 'Alice pays Bob $42'.\n\nKEY OFFLINE FEATURES:\n✓ Unlimited trips, participants, and expenses—zero daily entry cap\n✓ Equal, exact amounts, percentage, and share-ratio split modes\n✓ Smart Debt Simplification algorithm minimizing total number of transfers\n✓ Multi-currency support per trip + 1-tap WhatsApp/Text & PDF settlement export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "splitwise offline",
       "bill splitter",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

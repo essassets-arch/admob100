@@ -6,6 +6,7 @@
   "category": "Productivity & Time Mastery",
   "categoryIndex": 6,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.visual_24h_day_time_blocker",
   "iosBundleId": "com.emperorsmartsolutions.visual-24h-day-time-blocker",
@@ -25,17 +26,27 @@
     "Daily planned-vs-actual reflection checkmarks + Drive/iCloud backup"
   ],
   "retentionHook": "Morning 7:30 AM 'Load Today's Blueprint' local reminder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Nordic Radial Warm",
@@ -74,7 +85,7 @@
     "playTitle": "24h Visual Day Time-Blocker",
     "playShortDescription": "Plan your day on a radial 24-hour clock & timeline with routine templates.",
     "appStoreSubtitle": "Radial 24-Hour Day Planner",
-    "fullDescription": "See your entire 24-hour day at a glance—spot wasted time immediately.\n\nCombines a stunning interactive 24-hour radial pie clock with a crisp drag-to-resize vertical timeline so you can block deep work, meals, workouts, and sleep offline—plus 1-tap reusable day templates.\n\nREAL-WORLD USE CASES:\n• Visual thinkers and neurodivergent planners fighting time-blindness with a proportional 24h pie view.\n• Switching between 'Workday', 'Study Weekend', and 'Recovery Day' templates in 1 tap.\n• Getting gentle local transition chimes 5 minutes before the next time block begins.\n\nKEY OFFLINE FEATURES:\n✓ Interactive 24-hour radial pie clock synced live with vertical schedule blocks\n✓ Reusable Day Blueprint templates (Weekday, Deep Focus, Weekend)\n✓ Local start/transition reminders & live countdown ring for current block\n✓ Daily planned-vs-actual reflection checkmarks + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "See your entire 24-hour day at a glance—spot wasted time immediately.\n\nCombines a stunning interactive 24-hour radial pie clock with a crisp drag-to-resize vertical timeline so you can block deep work, meals, workouts, and sleep offline—plus 1-tap reusable day templates.\n\nREAL-WORLD USE CASES:\n• Visual thinkers and neurodivergent planners fighting time-blindness with a proportional 24h pie view.\n• Switching between 'Workday', 'Study Weekend', and 'Recovery Day' templates in 1 tap.\n• Getting gentle local transition chimes 5 minutes before the next time block begins.\n\nKEY OFFLINE FEATURES:\n✓ Interactive 24-hour radial pie clock synced live with vertical schedule blocks\n✓ Reusable Day Blueprint templates (Weekday, Deep Focus, Weekend)\n✓ Local start/transition reminders & live countdown ring for current block\n✓ Daily planned-vs-actual reflection checkmarks + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "time blocking app",
       "visual day planner",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

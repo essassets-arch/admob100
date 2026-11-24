@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W1",
+  "engine": "expo",
   "status": "qa",
   "androidPackage": "com.emperorsmartsolutions.creator_teleprompter_studio",
   "iosBundleId": "com.emperorsmartsolutions.creator-teleprompter-studio",
@@ -25,26 +26,36 @@
     "Countdown cue (3-2-1), local script library, `.txt/.md` import & Drive/iCloud backup"
   ],
   "retentionHook": "Used before every video shoot with saved channel intro/outro scripts.",
+  "retentionProfile": {
+    "multiTabShellReady": true,
+    "interactiveOnboardingReady": true,
+    "actionSfxReady": true,
+    "dailyNotificationsReady": true,
+    "dailyRewardsReady": true,
+    "namesQueueReady": true,
+    "customizeStudioReady": true,
+    "levelsOrRanksReady": true
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Crisp White Editorial Studio + Zero-Glare Black Prompter",
     "primaryColor": "#111318",
     "secondaryColor": "#F5F5F2",
     "accentColor": "#D97706",
-    "surfaceTheme": "adaptive",
+    "surfaceTheme": "light",
     "iconMotif": "teleprompter-cam",
-    "navigationPattern": "Bottom App Bar (Scripts | + New Script | Rig) -> Pitch-Black Prompter"
+    "navigationPattern": "4-Tab Brand Shell (Scripts | Shoot Queue | + New | Studio/Takes | Rig) -> Pitch-Black Prompter"
   },
   "admob": {
     "formats": [
@@ -54,7 +65,7 @@
     ],
     "rewardedHook": "Watch 1 video to unlock Front-Camera Floating Script Overlay or unlimited saved scripts.",
     "interstitialTrigger": "Only after finishing a take & returning to script list (180s cooldown).",
-    "interstitialCooldownSec": 150,
+    "interstitialCooldownSec": 180,
     "mediationEnabled": false,
     "android": {
       "appId": "ca-app-pub-PLACEHOLDER~ANDROID_APP_ID",
@@ -75,7 +86,7 @@
     "playTitle": "Creator Teleprompter Offline",
     "playShortDescription": "Smooth WPM script scroller, rig mirror mode & camera overlay—zero watermark.",
     "appStoreSubtitle": "Offline Video Script Prompter",
-    "fullDescription": "Nail one-take YouTube, Reels, and pitch videos while keeping natural eye contact.\n\nAn offline creator teleprompter featuring silky 60fps WPM scrolling positioned right next to your front camera lens, hardware-rig horizontal/vertical Mirror Mode, script duration estimator, Bluetooth remote/tap pause, and local script library.\n\nREAL-WORLD USE CASES:\n• YouTubers, educators, and LinkedIn creators recording crisp talking-head videos in a single take.\n• Founders rehearsing 2-minute investor pitches or Zoom presentations with exact WPM pacing.\n• Placing the phone onto a physical beam-splitter teleprompter glass rig using Mirror Mode.\n\nKEY OFFLINE FEATURES:\n✓ Ultra-smooth WPM speed control, font size, margins, and eye-line focus marker\n✓ Horizontal & Vertical Mirror Mode for physical glass teleprompter rigs\n✓ Optional front-camera framing preview right behind transparent script overlay\n✓ Countdown cue (3-2-1), local script library, `.txt/.md` import & Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Nail one-take YouTube, Reels, and pitch videos while keeping natural eye contact.\n\nAn offline creator teleprompter featuring silky 60fps WPM scrolling positioned right next to your front camera lens, hardware-rig horizontal/vertical Mirror Mode, script duration estimator, Bluetooth remote/tap pause, and local script library.\n\nREAL-WORLD USE CASES:\n• YouTubers, educators, and LinkedIn creators recording crisp talking-head videos in a single take.\n• Founders rehearsing 2-minute investor pitches or Zoom presentations with exact WPM pacing.\n• Placing the phone onto a physical beam-splitter teleprompter glass rig using Mirror Mode.\n\nKEY OFFLINE FEATURES:\n✓ Ultra-smooth WPM speed control, font size, margins, and eye-line focus marker\n✓ Horizontal & Vertical Mirror Mode for physical glass teleprompter rigs\n✓ Optional front-camera framing preview right behind transparent script overlay\n✓ Countdown cue (3-2-1), local script library, `.txt/.md` import & Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "teleprompter offline",
       "video script prompter",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": true,
+    "aes256BackupReady": true,
+    "pageSize16kbVerified": true,
     "targetSdkVersion": 36
   },
   "release": {

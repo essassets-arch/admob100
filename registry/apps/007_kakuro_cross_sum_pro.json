@@ -6,6 +6,7 @@
   "category": "Brain, IQ & Logic Games",
   "categoryIndex": 1,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.kakuro_cross_sum_pro",
   "iosBundleId": "com.emperorsmartsolutions.kakuro-cross-sum-pro",
@@ -25,6 +26,16 @@
     "Clean print-style light theme + eye-friendly sepia & dark themes"
   ],
   "retentionHook": "Daily Cross-Sum challenge reminder and monthly mastery trophy cabinet.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Kakuro Cross-Sum Logic Pro",
     "playShortDescription": "Offline Japanese number-crossword puzzles with sum-combo helper & daily boards.",
     "appStoreSubtitle": "Number Crossword Puzzles",
-    "fullDescription": "The classic Japanese cross-sum puzzle, crafted for effortless phone play.\n\nA clean offline Kakuro engine with 800+ puzzles from quick 6x6 warmups to 13x13 master boards, plus an integrated sum-combination filter sheet.\n\nREAL-WORLD USE CASES:\n• Crossword and Sudoku fans looking for a fresh number-combination puzzle offline.\n• Seniors and commuters enjoying crisp, readable number clues without tiny print.\n• Daily brain challenge players building multi-week solve streaks.\n\nKEY OFFLINE FEATURES:\n✓ 800+ offline puzzles across 4 difficulty tiers and 5 board sizes\n✓ Built-in live sum-combination cheat sheet (auto-filters used digits)\n✓ Smart pencil marks, conflict highlighting, and infinite undo\n✓ Clean print-style light theme + eye-friendly sepia & dark themes\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "The classic Japanese cross-sum puzzle, crafted for effortless phone play.\n\nA clean offline Kakuro engine with 800+ puzzles from quick 6x6 warmups to 13x13 master boards, plus an integrated sum-combination filter sheet.\n\nREAL-WORLD USE CASES:\n• Crossword and Sudoku fans looking for a fresh number-combination puzzle offline.\n• Seniors and commuters enjoying crisp, readable number clues without tiny print.\n• Daily brain challenge players building multi-week solve streaks.\n\nKEY OFFLINE FEATURES:\n✓ 800+ offline puzzles across 4 difficulty tiers and 5 board sizes\n✓ Built-in live sum-combination cheat sheet (auto-filters used digits)\n✓ Smart pencil marks, conflict highlighting, and infinite undo\n✓ Clean print-style light theme + eye-friendly sepia & dark themes\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "kakuro",
       "cross sums",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

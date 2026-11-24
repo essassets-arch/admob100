@@ -38,6 +38,7 @@
     "category": { "type": "string" },
     "categoryIndex": { "type": "integer", "minimum": 1, "maximum": 10 },
     "wave": { "type": "string", "enum": ["W1", "W2", "W3", "W4", "W5"] },
+    "engine": { "type": "string", "enum": ["expo", "unity"] },
     "status": {
       "type": "string",
       "enum": [
@@ -70,6 +71,29 @@
       "items": { "type": "string", "minLength": 5 }
     },
     "retentionHook": { "type": "string", "minLength": 10 },
+    "retentionProfile": {
+      "type": "object",
+      "required": [
+        "multiTabShellReady",
+        "interactiveOnboardingReady",
+        "actionSfxReady",
+        "dailyNotificationsReady",
+        "dailyRewardsReady",
+        "namesQueueReady",
+        "customizeStudioReady",
+        "levelsOrRanksReady"
+      ],
+      "properties": {
+        "multiTabShellReady": { "type": "boolean" },
+        "interactiveOnboardingReady": { "type": "boolean" },
+        "actionSfxReady": { "type": "boolean" },
+        "dailyNotificationsReady": { "type": "boolean" },
+        "dailyRewardsReady": { "type": "boolean" },
+        "namesQueueReady": { "type": "boolean" },
+        "customizeStudioReady": { "type": "boolean" },
+        "levelsOrRanksReady": { "type": "boolean" }
+      }
+    },
     "optionalAiAddon": {
       "type": "object",
       "required": ["enabled", "description", "rewardedAdGated"],
@@ -182,6 +206,9 @@
         "playDataSafetyDone": { "type": "boolean" },
         "iosPrivacyNutritionDone": { "type": "boolean" },
         "keystoreBackedUp": { "type": "boolean" },
+        "gdprPrivacyOptionsReady": { "type": "boolean" },
+        "aes256BackupReady": { "type": "boolean" },
+        "pageSize16kbVerified": { "type": "boolean" },
         "targetSdkVersion": { "type": "integer", "minimum": 35 }
       }
     },

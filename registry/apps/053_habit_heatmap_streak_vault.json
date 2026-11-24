@@ -6,6 +6,7 @@
   "category": "Productivity & Time Mastery",
   "categoryIndex": 6,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.habit_heatmap_streak_vault",
   "iosBundleId": "com.emperorsmartsolutions.habit-heatmap-streak-vault",
@@ -25,17 +26,27 @@
     "Automatic OS backup + encrypted Drive/iCloud export & CSV data ownership"
   ],
   "retentionHook": "Evening streak-saver local notification ('2 habits left to keep your 19-day streak!').",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Developer Grid Mint",
@@ -75,7 +86,7 @@
     "playTitle": "Habit Heatmap: Offline Streaks",
     "playShortDescription": "GitHub-style yearly habit grid, flexible weekly goals & Drive backup—no account.",
     "appStoreSubtitle": "Yearly Habit Streak Heatmap",
-    "fullDescription": "See your entire year of consistency light up one square at a time.\n\nA visually addictive, login-free habit tracker featuring GitHub-style 365-day color heatmaps, flexible weekly frequencies (e.g., Gym 4x/week without breaking your streak on rest days), numeric habits (pages/glasses), and user-owned Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Building daily reading, meditation, and coding streaks without annoying social feeds or $60/year paywalls.\n• Tracking flexible 3x/week workouts where rest days don't unfairly destroy your streak.\n• Reviewing a full 365-day visual consistency grid at year-end.\n\nKEY OFFLINE FEATURES:\n✓ 365-day GitHub-style contribution heatmap per habit\n✓ Binary (Yes/No) + Measurable (e.g., 20 pages, 30 min) + Flexible X-times/week rules\n✓ Custom per-habit local notification reminders & quick-check daily list\n✓ Automatic OS backup + encrypted Drive/iCloud export & CSV data ownership\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "See your entire year of consistency light up one square at a time.\n\nA visually addictive, login-free habit tracker featuring GitHub-style 365-day color heatmaps, flexible weekly frequencies (e.g., Gym 4x/week without breaking your streak on rest days), numeric habits (pages/glasses), and user-owned Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Building daily reading, meditation, and coding streaks without annoying social feeds or $60/year paywalls.\n• Tracking flexible 3x/week workouts where rest days don't unfairly destroy your streak.\n• Reviewing a full 365-day visual consistency grid at year-end.\n\nKEY OFFLINE FEATURES:\n✓ 365-day GitHub-style contribution heatmap per habit\n✓ Binary (Yes/No) + Measurable (e.g., 20 pages, 30 min) + Flexible X-times/week rules\n✓ Custom per-habit local notification reminders & quick-check daily list\n✓ Automatic OS backup + encrypted Drive/iCloud export & CSV data ownership\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "habit tracker offline",
       "habit heatmap",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

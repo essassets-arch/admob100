@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W1",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.loan_mortgage_emi_pro",
   "iosBundleId": "com.emperorsmartsolutions.loan-mortgage-emi-pro",
@@ -25,6 +26,16 @@
     "Save multiple named loan scenarios + 1-tap clean PDF schedule export"
   ],
   "retentionHook": "Saved active mortgage/car loan tracker showing remaining principal countdown.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Loan, Mortgage & EMI Planner",
     "playShortDescription": "Compare loans side-by-side, simulate prepayments & export PDF schedules offline.",
     "appStoreSubtitle": "Mortgage, Auto & EMI Math",
-    "fullDescription": "See exactly how extra payments slash years off your mortgage or loan.\n\nA powerhouse offline lending calculator supporting Mortgage, Auto, Personal & Education loans with side-by-side Bank A vs. Bank B comparison, lump-sum prepayment savings simulator, and exportable PDF amortization tables.\n\nREAL-WORLD USE CASES:\n• Homebuyers comparing 15-year vs. 30-year mortgages with property tax, PMI, and HOA fees.\n• Borrowers simulating how paying $200 extra/month or 1 annual bonus cuts total interest paid.\n• Car buyers checking real dealer APR offers offline right inside the dealership.\n\nKEY OFFLINE FEATURES:\n✓ Side-by-side Loan A vs. Loan B total cost & interest comparator\n✓ Extra monthly & lump-sum prepayment simulator showing exact months & money saved\n✓ Full month-by-month & year-by-year amortization table + interactive charts\n✓ Save multiple named loan scenarios + 1-tap clean PDF schedule export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "See exactly how extra payments slash years off your mortgage or loan.\n\nA powerhouse offline lending calculator supporting Mortgage, Auto, Personal & Education loans with side-by-side Bank A vs. Bank B comparison, lump-sum prepayment savings simulator, and exportable PDF amortization tables.\n\nREAL-WORLD USE CASES:\n• Homebuyers comparing 15-year vs. 30-year mortgages with property tax, PMI, and HOA fees.\n• Borrowers simulating how paying $200 extra/month or 1 annual bonus cuts total interest paid.\n• Car buyers checking real dealer APR offers offline right inside the dealership.\n\nKEY OFFLINE FEATURES:\n✓ Side-by-side Loan A vs. Loan B total cost & interest comparator\n✓ Extra monthly & lump-sum prepayment simulator showing exact months & money saved\n✓ Full month-by-month & year-by-year amortization table + interactive charts\n✓ Save multiple named loan scenarios + 1-tap clean PDF schedule export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "mortgage calculator",
       "emi calculator",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

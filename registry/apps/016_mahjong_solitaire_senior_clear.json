@@ -6,6 +6,7 @@
   "category": "Offline Arcade & Board Games",
   "categoryIndex": 2,
   "wave": "W4",
+  "engine": "unity",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.mahjong_solitaire_senior_clear",
   "iosBundleId": "com.emperorsmartsolutions.mahjong-solitaire-senior-clear",
@@ -25,6 +26,16 @@
     "Daily relaxing layout with monthly completion calendar"
   ],
   "retentionHook": "Calm morning Daily Board notification + gentle streak badge.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Mahjong Clear: Big Tile Game",
     "playShortDescription": "Oversized high-contrast Mahjong Solitaire with guaranteed solvable boards.",
     "appStoreSubtitle": "Big-Tile Classic Mahjong",
-    "fullDescription": "Crystal-clear oversized tiles and guaranteed winnable Mahjong boards.\n\nPurpose-built for comfortable readability: extra-large crisp Mahjong tiles, 300+ classic layouts, guaranteed-solvable deal generation, gentle soundscapes, and zero frustrating time pressure.\n\nREAL-WORLD USE CASES:\n• Older adults (50+) frustrated by tiny cluttered tiles in typical Mahjong apps.\n• Evening relaxation players enjoying calm, untimed tile matching offline.\n• Tablets and phones alike with automatic tile-zoom scaling.\n\nKEY OFFLINE FEATURES:\n✓ Extra-Large High-Contrast tile art + Traditional ivory toggle\n✓ 300+ layouts with guaranteed-solvable deal engine\n✓ Free-tile highlight assist, unlimited undo, and no forced timer\n✓ Daily relaxing layout with monthly completion calendar\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Crystal-clear oversized tiles and guaranteed winnable Mahjong boards.\n\nPurpose-built for comfortable readability: extra-large crisp Mahjong tiles, 300+ classic layouts, guaranteed-solvable deal generation, gentle soundscapes, and zero frustrating time pressure.\n\nREAL-WORLD USE CASES:\n• Older adults (50+) frustrated by tiny cluttered tiles in typical Mahjong apps.\n• Evening relaxation players enjoying calm, untimed tile matching offline.\n• Tablets and phones alike with automatic tile-zoom scaling.\n\nKEY OFFLINE FEATURES:\n✓ Extra-Large High-Contrast tile art + Traditional ivory toggle\n✓ 300+ layouts with guaranteed-solvable deal engine\n✓ Free-tile highlight assist, unlimited undo, and no forced timer\n✓ Daily relaxing layout with monthly completion calendar\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "mahjong big tiles",
       "senior mahjong",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

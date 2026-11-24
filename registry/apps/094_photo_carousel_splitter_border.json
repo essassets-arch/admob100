@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.photo_carousel_splitter_border",
   "iosBundleId": "com.emperorsmartsolutions.photo-carousel-splitter-border",
@@ -25,6 +26,16 @@
     "Batch subtle text/PNG watermark tool — 100% offline lossless export"
   ],
   "retentionHook": "Go-to pre-posting finishing studio for photographers & creators.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Carousel Photo Splitter Pro",
     "playShortDescription": "Split panoramas into seamless IG/LinkedIn carousels, frames & watermarks.",
     "appStoreSubtitle": "Seamless Swipe Carousel Maker",
-    "fullDescription": "Turn wide shots into silky seamless swipe carousels in 3 taps.\n\nAn offline creator layout tool that slices panoramic or wide photos into pixel-perfect 2-to-10 slide Instagram/LinkedIn swipe carousels (4:5 portrait, 1:1 square), adds clean gallery matting borders (no-crop fit), and batch-applies subtle corner text/logo watermarks.\n\nREAL-WORLD USE CASES:\n• Photographers showcasing wide landscapes as seamless 3-slide swipeable Instagram carousels.\n• Designers adding uniform crisp white/dark museum borders to mixed-aspect-ratio portfolios.\n• Creators batch-stamping clean copyright handles on 15 shots offline before publishing.\n\nKEY OFFLINE FEATURES:\n✓ Seamless 2–10 slide Panorama Carousel Splitter (4:5 Portrait, 1:1 Square, 3:4)\n✓ Interactive live swipe preview before saving crisp numbered slides to gallery\n✓ Gallery Border / No-Crop Fit studio (custom aspect ratios & mat color)\n✓ Batch subtle text/PNG watermark tool — 100% offline lossless export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Turn wide shots into silky seamless swipe carousels in 3 taps.\n\nAn offline creator layout tool that slices panoramic or wide photos into pixel-perfect 2-to-10 slide Instagram/LinkedIn swipe carousels (4:5 portrait, 1:1 square), adds clean gallery matting borders (no-crop fit), and batch-applies subtle corner text/logo watermarks.\n\nREAL-WORLD USE CASES:\n• Photographers showcasing wide landscapes as seamless 3-slide swipeable Instagram carousels.\n• Designers adding uniform crisp white/dark museum borders to mixed-aspect-ratio portfolios.\n• Creators batch-stamping clean copyright handles on 15 shots offline before publishing.\n\nKEY OFFLINE FEATURES:\n✓ Seamless 2–10 slide Panorama Carousel Splitter (4:5 Portrait, 1:1 Square, 3:4)\n✓ Interactive live swipe preview before saving crisp numbered slides to gallery\n✓ Gallery Border / No-Crop Fit studio (custom aspect ratios & mat color)\n✓ Batch subtle text/PNG watermark tool — 100% offline lossless export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "panorama carousel splitter",
       "instagram grid split",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -1,0 +1,25 @@
+{
+  "name": "@emperor/core-ads-rn",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@emperor/core-ads": "workspace:*",
+    "@emperor/core-consent": "workspace:*"
+  },
+  "peerDependencies": {
+    "expo-tracking-transparency": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-google-mobile-ads": "*"
+  },
+  "devDependencies": {
+    "@types/react": "~19.0.0",
+    "typescript": "^5.7.2"
+  }
+}

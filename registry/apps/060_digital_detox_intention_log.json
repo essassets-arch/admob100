@@ -6,6 +6,7 @@
   "category": "Productivity & Time Mastery",
   "categoryIndex": 6,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.digital_detox_intention_log",
   "iosBundleId": "com.emperorsmartsolutions.digital-detox-intention-log",
@@ -25,17 +26,27 @@
     "30-day reclaimed-hours chart + encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Calm morning intention & bedtime wind-down local notifications.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "E-Ink Zen Monochrome",
@@ -74,7 +85,7 @@
     "playTitle": "Digital Detox & Daily Top-3",
     "playShortDescription": "Offline screen-free challenges, daily top-3 priorities & evening reflection.",
     "appStoreSubtitle": "Minimalist Screen-Free Log",
-    "fullDescription": "Reclaim quiet focus with daily screen-free blocks and 2-minute journaling.\n\nA serene, monochrome offline companion for cutting doomscrolling: start distraction-free offline focus contracts (30m–4h), write only your Top 3 intentions each morning, and close the day with a private 3-line evening journal.\n\nREAL-WORLD USE CASES:\n• Students and remote workers running a 2-hour evening 'phone-down' challenge before bed.\n• Writing a private, zero-cloud morning intention and evening gratitude log in 90 seconds.\n• Tracking total reclaimed screen-free hours over 30-day dopamine-reset challenges.\n\nKEY OFFLINE FEATURES:\n✓ Screen-Free Challenge countdown timer with gentle completion chime\n✓ Strict Daily Top-3 Priorities card (fights bloated 50-item to-do lists)\n✓ Private 3-line morning & evening reflection vault with mood tag\n✓ 30-day reclaimed-hours chart + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Reclaim quiet focus with daily screen-free blocks and 2-minute journaling.\n\nA serene, monochrome offline companion for cutting doomscrolling: start distraction-free offline focus contracts (30m–4h), write only your Top 3 intentions each morning, and close the day with a private 3-line evening journal.\n\nREAL-WORLD USE CASES:\n• Students and remote workers running a 2-hour evening 'phone-down' challenge before bed.\n• Writing a private, zero-cloud morning intention and evening gratitude log in 90 seconds.\n• Tracking total reclaimed screen-free hours over 30-day dopamine-reset challenges.\n\nKEY OFFLINE FEATURES:\n✓ Screen-Free Challenge countdown timer with gentle completion chime\n✓ Strict Daily Top-3 Priorities card (fights bloated 50-item to-do lists)\n✓ Private 3-line morning & evening reflection vault with mood tag\n✓ 30-day reclaimed-hours chart + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "digital detox",
       "dopamine detox",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

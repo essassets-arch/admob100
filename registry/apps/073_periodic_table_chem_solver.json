@@ -6,6 +6,7 @@
   "category": "Education & Exam Prep",
   "categoryIndex": 8,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.periodic_table_chem_solver",
   "iosBundleId": "com.emperorsmartsolutions.periodic-table-chem-solver",
@@ -25,6 +26,16 @@
     "Solubility rules table, Polyatomic ions cheat-sheet & Element Flash Quiz"
   ],
   "retentionHook": "Essential daily homework & lab tool throughout entire semesters.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Periodic Table & Molar Mass",
     "playShortDescription": "Interactive 118-element table, molar mass calc, equation balancer & solubility.",
     "appStoreSubtitle": "Offline Chemistry Reference",
-    "fullDescription": "Interactive periodic table, instant molar mass, and equation balancer offline.\n\nA rich offline chemistry companion for high-school and college STEM students: color-coded 118-element periodic table with electron shells & isotopes, instant formula Molar Mass calculator (`Ca(OH)2` → g/mol), offline chemical equation balancer, and solubility/pKa tables.\n\nREAL-WORLD USE CASES:\n• Chemistry students balancing tricky redox/stoichiometry equations offline while doing homework.\n• Lab students calculating exact molar mass & dilution (`C1V1 = C2V2`) right at the bench.\n• Quick lookup of electronegativity, oxidation states, and boiling points without Wi-Fi.\n\nKEY OFFLINE FEATURES:\n✓ Interactive zoomable 118-element Periodic Table with 35+ properties & shell diagrams\n✓ Chemical Formula Molar Mass & % Composition calculator (supports parentheses)\n✓ Offline Chemical Equation Balancer & Dilution/Molarity (`M1V1 = M2V2`) solver\n✓ Solubility rules table, Polyatomic ions cheat-sheet & Element Flash Quiz\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Interactive periodic table, instant molar mass, and equation balancer offline.\n\nA rich offline chemistry companion for high-school and college STEM students: color-coded 118-element periodic table with electron shells & isotopes, instant formula Molar Mass calculator (`Ca(OH)2` → g/mol), offline chemical equation balancer, and solubility/pKa tables.\n\nREAL-WORLD USE CASES:\n• Chemistry students balancing tricky redox/stoichiometry equations offline while doing homework.\n• Lab students calculating exact molar mass & dilution (`C1V1 = C2V2`) right at the bench.\n• Quick lookup of electronegativity, oxidation states, and boiling points without Wi-Fi.\n\nKEY OFFLINE FEATURES:\n✓ Interactive zoomable 118-element Periodic Table with 35+ properties & shell diagrams\n✓ Chemical Formula Molar Mass & % Composition calculator (supports parentheses)\n✓ Offline Chemical Equation Balancer & Dilution/Molarity (`M1V1 = M2V2`) solver\n✓ Solubility rules table, Polyatomic ions cheat-sheet & Element Flash Quiz\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "periodic table offline",
       "molar mass calculator",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

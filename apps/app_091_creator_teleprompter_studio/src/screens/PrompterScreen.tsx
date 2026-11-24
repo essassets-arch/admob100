@@ -36,6 +36,8 @@ interface Props {
   settings: PrompterSettings;
   cameraOverlayUnlocked: boolean;
   palette: MonitorPalette;
+  hudStyle?: string;
+  nextQueuedTitle?: string;
   onExit: () => void;
   onUpdateSettings: (patch: Partial<PrompterSettings>) => void;
   onUnlockCameraOverlay: () => void;
@@ -57,6 +59,8 @@ export const PrompterScreen: React.FC<Props> = ({
   settings,
   cameraOverlayUnlocked,
   palette,
+  hudStyle = "standard_hud",
+  nextQueuedTitle,
   onExit,
   onUpdateSettings,
   onUnlockCameraOverlay,
@@ -302,8 +306,10 @@ export const PrompterScreen: React.FC<Props> = ({
     setCountdown(null);
     playStudioSfx("take_saved", settings.soundEnabled);
     onTakeLogged(Math.max(1, takeElapsedSec || totalEstSec), wpm, mirrorX || mirrorY);
-    await tryShowPostTakeInterstitial();
-    onExit();
+    if (!nextQueuedTitle) {
+      await tryShowPostTakeInterstitial();
+      onExit();
+    }
   };
 
   // Bluetooth Pedal / External Keyboard Shortcuts on Web
@@ -416,20 +422,53 @@ export const PrompterScreen: React.FC<Props> = ({
         style={styles.stageWrap}
         onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
       >
-        {/* Glowing Tungsten Lens Eye-Line Focus Band */}
+        {/* Customizable Lens Eye-Line Focus Band (Standard / Broadcast Chevrons / Director Gold Rail) */}
         <View
           pointerEvents="none"
           style={[
             styles.eyeLineBand,
             {
               top: eyeLineTopPx,
-              borderColor: "rgba(245, 158, 11, 0.34)",
-              backgroundColor: "rgba(245, 158, 11, 0.06)"
+              borderColor:
+                hudStyle === "broadcast_chevrons"
+                  ? "rgba(56, 189, 248, 0.55)"
+                  : hudStyle === "gold_director"
+                    ? "rgba(250, 204, 21, 0.72)"
+                    : "rgba(245, 158, 11, 0.34)",
+              backgroundColor:
+                hudStyle === "broadcast_chevrons"
+                  ? "rgba(56, 189, 248, 0.08)"
+                  : hudStyle === "gold_director"
+                    ? "rgba(250, 204, 21, 0.11)"
+                    : "rgba(245, 158, 11, 0.06)"
             }
           ]}
         >
-          <View style={[styles.eyeArrowLeft, { backgroundColor: palette.tungsten }]} />
-          <View style={[styles.eyeArrowRight, { backgroundColor: palette.tungsten }]} />
+          {hudStyle === "broadcast_chevrons" ? (
+            <>
+              <Text style={{ position: "absolute", left: 6, top: 14, color: "#38BDF8", fontWeight: "800", fontSize: 16 }}>
+                ▶
+              </Text>
+              <Text style={{ position: "absolute", right: 6, top: 14, color: "#38BDF8", fontWeight: "800", fontSize: 16 }}>
+                ◀
+              </Text>
+            </>
+          ) : (
+            <>
+              <View
+                style={[
+                  styles.eyeArrowLeft,
+                  { backgroundColor: hudStyle === "gold_director" ? "#FACC15" : palette.tungsten }
+                ]}
+              />
+              <View
+                style={[
+                  styles.eyeArrowRight,
+                  { backgroundColor: hudStyle === "gold_director" ? "#FACC15" : palette.tungsten }
+                ]}
+              />
+            </>
+          )}
         </View>
 
         {/* Scrollable Script Container (Mirrors cleanly for Beam-Splitter Glass Rigs) */}
@@ -549,8 +588,8 @@ export const PrompterScreen: React.FC<Props> = ({
                 onPress={handleLogTakeAndExit}
                 style={[styles.finishBtn, { backgroundColor: "#F59E0B" }]}
               >
-                <Text style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: "#090702" }}>
-                  ✓ Log Take &amp; Done
+                <Text numberOfLines={1} style={{ fontFamily: STUDIO_FONTS.sansBold, fontSize: 12.5, color: "#090702" }}>
+                  {nextQueuedTitle ? `✓ Next: ${nextQueuedTitle} →` : "✓ Log Take & Done"}
                 </Text>
               </Pressable>
             </View>

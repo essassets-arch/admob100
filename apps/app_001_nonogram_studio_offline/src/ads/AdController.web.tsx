@@ -1,71 +1,43 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { BANNER_SAFETY_RULES, InterstitialCooldownGuard } from "@emperor/core-ads";
-import type { ConsentResult } from "@emperor/core-consent";
-import { TYPOGRAPHY, type KyotoPalette } from "../theme";
+import type { AdConfig } from "@emperor/core-ads";
+import { createAppAdController } from "@emperor/core-ads-rn";
+import type { KyotoPalette } from "../theme";
 
-export const interstitialGuard = new InterstitialCooldownGuard(150, 8);
+const AD_CONFIG: AdConfig = {
+  env: "development",
+  isDevRuntime: true,
+  platform: "android",
+  interstitialCooldownSec: 150,
+  appOpenCooldownSec: 300,
+  android: {
+    bannerUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+    interstitialUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+    rewardedUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+    appOpenUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+  },
+  ios: {
+    bannerUnitId: "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+    interstitialUnitId: "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+    rewardedUnitId: "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+    appOpenUnitId: "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+  }
+};
 
-export async function bootstrapConsentAndAds(): Promise<ConsentResult> {
-  return {
-    canRequestAds: true,
-    requestNonPersonalizedAdsOnly: true,
-    attStatus: "not_applicable",
-    umpPrivacyOptionsRequired: false
-  };
-}
-
-export async function tryShowPostWinInterstitial(): Promise<boolean> {
-  return false;
-}
-
-export async function showRewardedHintAd(): Promise<"rewarded" | "dismissed" | "offline_fallback"> {
-  return "offline_fallback";
-}
+export const adController = createAppAdController(AD_CONFIG);
+export const interstitialGuard = adController.interstitialGuard;
+export const bootstrapConsentAndAds = adController.bootstrapConsentAndAds;
+export const openPrivacyPreferences = adController.openPrivacyPreferences;
+export const tryShowPostWinInterstitial = adController.tryShowPreloadedInterstitial;
+export const showRewardedHintAd = adController.showRewardedAd;
 
 export const SafeAdBanner: React.FC<{ palette: KyotoPalette }> = ({ palette }) => (
-  <View
-    style={[
-      styles.bannerWrap,
-      {
-        marginTop: BANNER_SAFETY_RULES.minVerticalMarginPx,
-        borderTopColor: palette.border,
-        backgroundColor: palette.adBg
-      }
-    ]}
-  >
-    <View style={styles.fallbackSlot}>
-      <View style={[styles.dot, { backgroundColor: palette.success }]} />
-      <Text numberOfLines={1} style={[styles.fallbackText, { color: palette.inkMuted }]}>
-        100% Offline Studio · Zero-Guess Logic Engine
-      </Text>
-    </View>
-  </View>
+  <adController.SafeAdBanner
+    palette={{
+      border: palette.border,
+      background: palette.adBg,
+      mutedText: palette.inkMuted,
+      dotColor: palette.success
+    }}
+    offlineLabel="100% Offline Studio · Zero-Guess Logic Engine"
+  />
 );
-
-const styles = StyleSheet.create({
-  bannerWrap: {
-    width: "100%",
-    minHeight: 40,
-    borderTopWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 6
-  },
-  fallbackSlot: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 16
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 99
-  },
-  fallbackText: {
-    fontFamily: TYPOGRAPHY.mono,
-    fontSize: 10.5,
-    letterSpacing: 0.4
-  }
-});

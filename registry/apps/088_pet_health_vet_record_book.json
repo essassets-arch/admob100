@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.pet_health_vet_record_book",
   "iosBundleId": "com.emperorsmartsolutions.pet-health-vet-record-book",
@@ -25,17 +26,27 @@
     "1-tap Emergency / Pet-Sitter PDF Card + encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Monthly flea/tick prevention reminders & long-term pet health record.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Warm Care Terracotta",
@@ -75,7 +86,7 @@
     "playTitle": "Pet Health, Vaccine & Vet Book",
     "playShortDescription": "Offline dog/cat vaccine alerts, weight charts, microchip ID & vet PDF card.",
     "appStoreSubtitle": "Offline Pet Medical Logbook",
-    "fullDescription": "Every vaccine, microchip number, and vet note ready in your pocket.\n\nAn offline medical passport for dogs, cats, and small pets: tracks vaccination dates, flea/tick & deworming monthly alerts, weight curves, allergies, microchip numbers, vet contact cards, and generates a 1-tap Boarding/Emergency Pet Summary PDF.\n\nREAL-WORLD USE CASES:\n• Checking exact rabies/DHPP vaccine dates instantly when booking boarding kennels or groomers.\n• Monthly flea/heartworm medication local reminders so you never miss a dose.\n• Handing a crisp 1-page Pet Sitter & Emergency Vet PDF to a friend watching your dog.\n\nKEY OFFLINE FEATURES:\n✓ Multi-pet profiles (Dog, Cat, Bird, Rabbit) with Microchip #, Insurance & Vet phone\n✓ Vaccine, Deworming, Flea/Tick & Grooming reminders with complete date history\n✓ Weight trend graph, Allergy alerts & Medication dose log\n✓ 1-tap Emergency / Pet-Sitter PDF Card + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Every vaccine, microchip number, and vet note ready in your pocket.\n\nAn offline medical passport for dogs, cats, and small pets: tracks vaccination dates, flea/tick & deworming monthly alerts, weight curves, allergies, microchip numbers, vet contact cards, and generates a 1-tap Boarding/Emergency Pet Summary PDF.\n\nREAL-WORLD USE CASES:\n• Checking exact rabies/DHPP vaccine dates instantly when booking boarding kennels or groomers.\n• Monthly flea/heartworm medication local reminders so you never miss a dose.\n• Handing a crisp 1-page Pet Sitter & Emergency Vet PDF to a friend watching your dog.\n\nKEY OFFLINE FEATURES:\n✓ Multi-pet profiles (Dog, Cat, Bird, Rabbit) with Microchip #, Insurance & Vet phone\n✓ Vaccine, Deworming, Flea/Tick & Grooming reminders with complete date history\n✓ Weight trend graph, Allergy alerts & Medication dose log\n✓ 1-tap Emergency / Pet-Sitter PDF Card + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "pet vaccine tracker",
       "dog health log",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -1,3 +1,4 @@
+import type { EditorialPalette } from "@emperor/ui-kit";
 import type { MonitorThemeId } from "./engine/types";
 
 export interface MonitorPalette {
@@ -66,6 +67,38 @@ export const MONITOR_THEMES: Record<MonitorThemeId, MonitorPalette> = {
     successBg: "#DCFCE7",
     adBg: "#F5F5F2"
   },
+  editorial_sand: {
+    id: "editorial_sand",
+    name: "Editorial Sand",
+    shortName: "Sand",
+    description: "Warm newsroom parchment & espresso ink",
+    statusBarStyle: "dark",
+    canvas: "#F6F1E7",
+    surface: "#FFFDF9",
+    surfaceElevated: "#FFFFFF",
+    surfaceMuted: "#ECE3D3",
+    prompterBg: "#06070A",
+    prompterText: "#FFFBEB",
+    prompterHeading: "#F59E0B",
+    ink: "#1F1711",
+    inkMuted: "#6E5D4E",
+    hairline: "#E4D8C5",
+    cardShadow: "#2A1B10",
+    accent: "#B45309",
+    accentSoft: "#FEF3C7",
+    onAccent: "#FFFFFF",
+    tungsten: "#B45309",
+    onTungsten: "#FFFFFF",
+    tallyRed: "#DC2626",
+    onTally: "#FFFFFF",
+    secondaryBtnBg: "#ECE3D3",
+    secondaryBtnText: "#1F1711",
+    cueBg: "#FEF3C7",
+    cueText: "#92400E",
+    success: "#15803D",
+    successBg: "#DCFCE7",
+    adBg: "#F6F1E7"
+  },
   cinema: {
     id: "cinema",
     name: "Cinema Dark",
@@ -129,8 +162,62 @@ export const MONITOR_THEMES: Record<MonitorThemeId, MonitorPalette> = {
     success: "#4ADE80",
     successBg: "rgba(34, 197, 94, 0.16)",
     adBg: "#0A0A0C"
+  },
+  broadcast_mint: {
+    id: "broadcast_mint",
+    name: "Broadcast Mint",
+    shortName: "Mint",
+    description: "Crisp studio white with emerald producer accents",
+    statusBarStyle: "dark",
+    canvas: "#F2F7F5",
+    surface: "#FFFFFF",
+    surfaceElevated: "#FFFFFF",
+    surfaceMuted: "#E4EFEA",
+    prompterBg: "#040807",
+    prompterText: "#FFFFFF",
+    prompterHeading: "#34D399",
+    ink: "#0F1E18",
+    inkMuted: "#516B60",
+    hairline: "#DCE8E2",
+    cardShadow: "#0F1E18",
+    accent: "#047857",
+    accentSoft: "#D1FAE5",
+    onAccent: "#FFFFFF",
+    tungsten: "#059669",
+    onTungsten: "#FFFFFF",
+    tallyRed: "#E11D48",
+    onTally: "#FFFFFF",
+    secondaryBtnBg: "#E4EFEA",
+    secondaryBtnText: "#0F1E18",
+    cueBg: "#D1FAE5",
+    cueText: "#065F46",
+    success: "#047857",
+    successBg: "#D1FAE5",
+    adBg: "#F2F7F5"
   }
 };
+
+export function toStudioEditorialPalette(p: MonitorPalette): EditorialPalette {
+  const isDark = p.statusBarStyle === "light";
+  return {
+    canvas: p.canvas,
+    surface: p.surface,
+    surfaceSoft: p.surfaceMuted,
+    ink: p.ink,
+    inkSecondary: isDark ? "#D1D5DB" : "#374151",
+    inkMuted: p.inkMuted,
+    accent: p.accent,
+    accentSoft: p.accentSoft,
+    accentOn: p.onAccent,
+    success: p.success,
+    successSoft: p.successBg,
+    gold: p.tungsten,
+    goldSoft: p.cueBg,
+    danger: p.tallyRed,
+    dangerSoft: isDark ? "rgba(239, 68, 68, 0.16)" : "#FEF2F2",
+    hairline: p.hairline
+  };
+}
 
 export const STUDIO_FONTS = {
   display: "SpaceGrotesk_700Bold",

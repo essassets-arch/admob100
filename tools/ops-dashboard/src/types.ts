@@ -22,6 +22,7 @@ export interface AppRecord {
   category: string;
   categoryIndex: number;
   wave: "W1" | "W2" | "W3" | "W4" | "W5";
+  engine?: "expo" | "unity";
   status: string;
   androidPackage: string;
   iosBundleId: string;
@@ -32,6 +33,16 @@ export interface AppRecord {
   realUseCases: string[];
   coreFeatures: string[];
   retentionHook: string;
+  retentionProfile?: {
+    multiTabShellReady: boolean;
+    interactiveOnboardingReady: boolean;
+    actionSfxReady: boolean;
+    dailyNotificationsReady: boolean;
+    dailyRewardsReady: boolean;
+    namesQueueReady: boolean;
+    customizeStudioReady: boolean;
+    levelsOrRanksReady: boolean;
+  };
   optionalAiAddon: {
     enabled: boolean;
     description: string;
@@ -105,6 +116,9 @@ export interface AppRecord {
     playDataSafetyDone: boolean;
     iosPrivacyNutritionDone: boolean;
     keystoreBackedUp: boolean;
+    gdprPrivacyOptionsReady?: boolean;
+    aes256BackupReady?: boolean;
+    pageSize16kbVerified?: boolean;
     targetSdkVersion: number;
   };
   release: {

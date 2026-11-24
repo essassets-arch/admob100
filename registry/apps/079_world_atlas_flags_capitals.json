@@ -6,6 +6,7 @@
   "category": "Education & Exam Prep",
   "categoryIndex": 8,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.world_atlas_flags_capitals",
   "iosBundleId": "com.emperorsmartsolutions.world-atlas-flags-capitals",
@@ -25,6 +26,16 @@
     "Mastery tracker showing which countries you've mastered vs. need review"
   ],
   "retentionHook": "Daily 10-flag mastery sprint + 195/195 World Completion bar.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Offline World Atlas & Flags",
     "playShortDescription": "Explore 195+ countries offline: vector flags, capitals, currencies & quizzes.",
     "appStoreSubtitle": "Offline Atlas & Geography Quiz",
-    "fullDescription": "Master every flag, capital, border, and country fact—100% offline.\n\nAn illustrated offline world reference and adaptive geography quiz covering all 195+ UN countries & major territories with crisp vector flags, capitals, currencies, calling codes, population, continent filters, and spaced quiz modes.\n\nREAL-WORLD USE CASES:\n• Trivia lovers & geography buffs mastering all 195 world flags and capitals offline.\n• Students reviewing continent maps, currencies, and country facts for exams.\n• Travelers looking up calling codes, plug types, and emergency numbers without roaming.\n\nKEY OFFLINE FEATURES:\n✓ Complete 195+ countries reference with crisp SVG flags, capitals, currencies, dialing & ISO codes\n✓ Continent & Region explorer + Side-by-side Country Comparator\n✓ 4 Quiz modes: Flag-to-Country, Capital Sprint, Currency Match & Continent Survival\n✓ Mastery tracker showing which countries you've mastered vs. need review\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Master every flag, capital, border, and country fact—100% offline.\n\nAn illustrated offline world reference and adaptive geography quiz covering all 195+ UN countries & major territories with crisp vector flags, capitals, currencies, calling codes, population, continent filters, and spaced quiz modes.\n\nREAL-WORLD USE CASES:\n• Trivia lovers & geography buffs mastering all 195 world flags and capitals offline.\n• Students reviewing continent maps, currencies, and country facts for exams.\n• Travelers looking up calling codes, plug types, and emergency numbers without roaming.\n\nKEY OFFLINE FEATURES:\n✓ Complete 195+ countries reference with crisp SVG flags, capitals, currencies, dialing & ISO codes\n✓ Continent & Region explorer + Side-by-side Country Comparator\n✓ 4 Quiz modes: Flag-to-Country, Capital Sprint, Currency Match & Continent Survival\n✓ Mastery tracker showing which countries you've mastered vs. need review\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "world atlas offline",
       "flags quiz",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

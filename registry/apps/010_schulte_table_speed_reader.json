@@ -6,6 +6,7 @@
   "category": "Brain, IQ & Logic Games",
   "categoryIndex": 1,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.schulte_table_speed_reader",
   "iosBundleId": "com.emperorsmartsolutions.schulte-table-speed-reader",
@@ -25,6 +26,16 @@
     "Session speed history charts and personal best logs"
   ],
   "retentionHook": "Daily 5-minute focus & reading-speed workout reminder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Schulte Table & Speed Reading",
     "playShortDescription": "Peripheral vision Schulte grids & RSVP offline speed reader to boost focus.",
     "appStoreSubtitle": "Focus Grid & Rapid Reader",
-    "fullDescription": "Expand peripheral vision and read long articles faster offline.\n\nCombines classic psychological Schulte Table focus drills (3x3 to 7x7, numbers/letters/Gorbov red-black) with an offline RSVP speed reader for pasted text and plain documents.\n\nREAL-WORLD USE CASES:\n• Students warming up reading focus with 3 minutes of 5x5 Schulte grids before studying.\n• Professionals pasting long offline notes or articles into the RSVP reader at 400+ WPM.\n• Tracking peripheral scan-time reduction from 45 seconds down to under 20 seconds.\n\nKEY OFFLINE FEATURES:\n✓ Schulte Grids 3x3 to 7x7 (Numbers, Alphabet, Gorbov Dual-Color)\n✓ Offline RSVP Speed Reader with adjustable 150–900 WPM & chunk size\n✓ Focus fixation dot and eye-fatigue friendly sepia/dark themes\n✓ Session speed history charts and personal best logs\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Expand peripheral vision and read long articles faster offline.\n\nCombines classic psychological Schulte Table focus drills (3x3 to 7x7, numbers/letters/Gorbov red-black) with an offline RSVP speed reader for pasted text and plain documents.\n\nREAL-WORLD USE CASES:\n• Students warming up reading focus with 3 minutes of 5x5 Schulte grids before studying.\n• Professionals pasting long offline notes or articles into the RSVP reader at 400+ WPM.\n• Tracking peripheral scan-time reduction from 45 seconds down to under 20 seconds.\n\nKEY OFFLINE FEATURES:\n✓ Schulte Grids 3x3 to 7x7 (Numbers, Alphabet, Gorbov Dual-Color)\n✓ Offline RSVP Speed Reader with adjustable 150–900 WPM & chunk size\n✓ Focus fixation dot and eye-fatigue friendly sepia/dark themes\n✓ Session speed history charts and personal best logs\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "schulte table",
       "speed reading",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

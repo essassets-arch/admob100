@@ -6,6 +6,7 @@
   "category": "Productivity & Time Mastery",
   "categoryIndex": 6,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.pomodoro_offline_noise_mixer",
   "iosBundleId": "com.emperorsmartsolutions.pomodoro-offline-noise-mixer",
@@ -25,6 +26,16 @@
     "Daily & weekly focus hour analytics + encrypted local backup"
   ],
   "retentionHook": "Daily focus streak goal + saved go-to study soundscape.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Pomodoro Focus & Brown Noise",
     "playShortDescription": "Deep focus timer with layered offline brown noise, rain & fireplace sound mixer.",
     "appStoreSubtitle": "Offline Focus & Sound Mixer",
-    "fullDescription": "Block distractions with custom layered offline soundscapes & Pomodoro sprints.\n\nPairs a crisp customizable Pomodoro/Deep-Work timer with an embedded zero-streaming ambient audio mixer (Brown Noise, Heavy Rain, Distant Thunder, Fireplace, Library, Soft Fan) so you can mix your exact focus soundscape even on airplanes.\n\nREAL-WORLD USE CASES:\n• ADHD learners and programmers combining 45/10 focus sprints with continuous seamless brown noise.\n• Students studying in noisy cafes using layered rain + soft fan audio completely offline.\n• Tracking daily/weekly focused hours per project tag with clean heatmap charts.\n\nKEY OFFLINE FEATURES:\n✓ Customizable Pomodoro (25/5, 50/10, Flowtime) with project tags\n✓ Built-in seamless offline sound mixer (Brown/Pink/White Noise, Rain, Fire, Wind, Cafe)\n✓ Save custom soundscape presets + gentle Tibetan bell transition chimes\n✓ Daily & weekly focus hour analytics + encrypted local backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Block distractions with custom layered offline soundscapes & Pomodoro sprints.\n\nPairs a crisp customizable Pomodoro/Deep-Work timer with an embedded zero-streaming ambient audio mixer (Brown Noise, Heavy Rain, Distant Thunder, Fireplace, Library, Soft Fan) so you can mix your exact focus soundscape even on airplanes.\n\nREAL-WORLD USE CASES:\n• ADHD learners and programmers combining 45/10 focus sprints with continuous seamless brown noise.\n• Students studying in noisy cafes using layered rain + soft fan audio completely offline.\n• Tracking daily/weekly focused hours per project tag with clean heatmap charts.\n\nKEY OFFLINE FEATURES:\n✓ Customizable Pomodoro (25/5, 50/10, Flowtime) with project tags\n✓ Built-in seamless offline sound mixer (Brown/Pink/White Noise, Rain, Fire, Wind, Cafe)\n✓ Save custom soundscape presets + gentle Tibetan bell transition chimes\n✓ Daily & weekly focus hour analytics + encrypted local backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "pomodoro offline",
       "brown noise focus",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

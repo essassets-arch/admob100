@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.shop_cashbook_credit_ledger",
   "iosBundleId": "com.emperorsmartsolutions.shop-cashbook-credit-ledger",
@@ -25,17 +26,27 @@
     "PIN/Biometric lock + encrypted Google Drive / iCloud backup"
   ],
   "retentionHook": "Daily 9 PM closing-register tally reminder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Trusted Ledger Amber",
@@ -75,7 +86,7 @@
     "playTitle": "Shop Cashbook & Credit Ledger",
     "playShortDescription": "Offline daily cash-in/out book & customer credit ledger with PDF statements.",
     "appStoreSubtitle": "Offline Business Cashbook",
-    "fullDescription": "Simple daily cash register and customer credit book—100% private.\n\nA fast local cashbook and customer credit/debit (Udhaar) ledger for small shops, wholesalers, and sole proprietors with daily closing cash balance, customer statements, and encrypted personal Drive backup.\n\nREAL-WORLD USE CASES:\n• Local retail shops tracking daily Cash In / Cash Out and evening register tally offline.\n• Small wholesalers managing regular customer running credit balances and sending WhatsApp PDF reminders.\n• Contractors tracking petty-cash site expenses per project.\n\nKEY OFFLINE FEATURES:\n✓ Multi-book Cash In / Cash Out ledger with instant running balance\n✓ Customer Credit/Debit ledger with total receivable/payable dashboard\n✓ 1-tap WhatsApp-ready PDF customer balance statement\n✓ PIN/Biometric lock + encrypted Google Drive / iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Simple daily cash register and customer credit book—100% private.\n\nA fast local cashbook and customer credit/debit (Udhaar) ledger for small shops, wholesalers, and sole proprietors with daily closing cash balance, customer statements, and encrypted personal Drive backup.\n\nREAL-WORLD USE CASES:\n• Local retail shops tracking daily Cash In / Cash Out and evening register tally offline.\n• Small wholesalers managing regular customer running credit balances and sending WhatsApp PDF reminders.\n• Contractors tracking petty-cash site expenses per project.\n\nKEY OFFLINE FEATURES:\n✓ Multi-book Cash In / Cash Out ledger with instant running balance\n✓ Customer Credit/Debit ledger with total receivable/payable dashboard\n✓ 1-tap WhatsApp-ready PDF customer balance statement\n✓ PIN/Biometric lock + encrypted Google Drive / iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "cashbook offline",
       "shop ledger",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

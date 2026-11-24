@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.recipe_scaler_bakers_math",
   "iosBundleId": "com.emperorsmartsolutions.recipe-scaler-bakers-math",
@@ -25,17 +26,27 @@
     "Oven °F ↔ °C (with Fan/Convection adjust) + save favorite scaled formulas offline"
   ],
   "retentionHook": "Saved personal baking & pizza dough formulas opened every weekend.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Artisan Bakery Warm",
@@ -75,7 +86,7 @@
     "playTitle": "Recipe Scaler & Baker's Math",
     "playShortDescription": "Scale recipes 0.25x-10x, convert cups to grams & calculate sourdough math.",
     "appStoreSubtitle": "Recipe Scaling & Baker's Math",
-    "fullDescription": "Convert cups to exact grams by ingredient density and nail every bake.\n\nAn indispensable offline kitchen calculator for home cooks and serious bakers: scale multi-ingredient recipes cleanly (including fractional cups/teaspoons), convert volume ↔ weight using real ingredient density (1 cup flour ≠ 1 cup honey!), calculate Pan-Size scaling (8\" round → 9x13\" tray), and run Sourdough Baker's Percentage formulas.\n\nREAL-WORLD USE CASES:\n• Converting American cup recipes to exact digital-scale grams for 150+ real baking ingredients.\n• Scaling a 4-serving dinner recipe cleanly to 7 or 12 guests without messy fraction math.\n• Sourdough and pizza bakers calculating exact hydration %, starter %, and salt %.\n\nKEY OFFLINE FEATURES:\n✓ 150+ ingredient density database (All-Purpose Flour, Bread Flour, Brown Sugar, Butter, Honey, Oats)\n✓ Multi-line Recipe Scaler (0.25x to 10x) + Pan-Area Converter (Round/Square/Loaf)\n✓ Sourdough & Pizza Baker's Percentage / Hydration Calculator\n✓ Oven °F ↔ °C (with Fan/Convection adjust) + save favorite scaled formulas offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Convert cups to exact grams by ingredient density and nail every bake.\n\nAn indispensable offline kitchen calculator for home cooks and serious bakers: scale multi-ingredient recipes cleanly (including fractional cups/teaspoons), convert volume ↔ weight using real ingredient density (1 cup flour ≠ 1 cup honey!), calculate Pan-Size scaling (8\" round → 9x13\" tray), and run Sourdough Baker's Percentage formulas.\n\nREAL-WORLD USE CASES:\n• Converting American cup recipes to exact digital-scale grams for 150+ real baking ingredients.\n• Scaling a 4-serving dinner recipe cleanly to 7 or 12 guests without messy fraction math.\n• Sourdough and pizza bakers calculating exact hydration %, starter %, and salt %.\n\nKEY OFFLINE FEATURES:\n✓ 150+ ingredient density database (All-Purpose Flour, Bread Flour, Brown Sugar, Butter, Honey, Oats)\n✓ Multi-line Recipe Scaler (0.25x to 10x) + Pan-Area Converter (Round/Square/Loaf)\n✓ Sourdough & Pizza Baker's Percentage / Hydration Calculator\n✓ Oven °F ↔ °C (with Fan/Convection adjust) + save favorite scaled formulas offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "recipe scaler",
       "cups to grams",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

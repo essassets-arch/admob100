@@ -392,6 +392,7 @@ export const GameScreen: React.FC<Props> = ({
               palette={palette}
               activeHint={activeHint}
               revealed={session.completed}
+              hudStyle={profile.retention.customize.equippedHudId}
               onCellInteract={handleCellInteract}
             />
           </View>

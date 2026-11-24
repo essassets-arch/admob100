@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.offline_trip_itinerary_planner",
   "iosBundleId": "com.emperorsmartsolutions.offline-trip-itinerary-planner",
@@ -25,17 +26,27 @@
     "Trip budget summary + printable PDF itinerary export & Drive/iCloud backup"
   ],
   "retentionHook": "Reused for every weekend getaway and international trip.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Editorial Travel Atlas",
@@ -75,7 +86,7 @@
     "playTitle": "Offline Trip Itinerary & Docs",
     "playShortDescription": "Day-by-day travel schedule, booking refs, offline PDF tickets & trip budget.",
     "appStoreSubtitle": "Airplane-Mode Travel Planner",
-    "fullDescription": "Your flights, hotel confirmation codes, and day plans—zero roaming required.\n\nBuilt for travelers stepping off planes without local SIM cards: organize Day 1→Day N itineraries, store flight numbers, hotel addresses (in local language for taxi drivers!), confirmation codes, attached local PDF tickets, and a simple trip budget.\n\nREAL-WORLD USE CASES:\n• Pulling up hotel address & check-in confirmation code offline at foreign airport immigration.\n• Following a clean day-by-day city schedule with time slots and backup rainy-day spots.\n• Sharing a neat printable PDF itinerary with family back home before departure.\n\nKEY OFFLINE FEATURES:\n✓ Day-by-day timeline with Flights, Hotels, Transit, Dining & Activity cards\n✓ Offline Ticket/PDF & Confirmation Code quick-vault per trip\n✓ Large-text 'Show Taxi Driver' address card mode\n✓ Trip budget summary + printable PDF itinerary export & Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Your flights, hotel confirmation codes, and day plans—zero roaming required.\n\nBuilt for travelers stepping off planes without local SIM cards: organize Day 1→Day N itineraries, store flight numbers, hotel addresses (in local language for taxi drivers!), confirmation codes, attached local PDF tickets, and a simple trip budget.\n\nREAL-WORLD USE CASES:\n• Pulling up hotel address & check-in confirmation code offline at foreign airport immigration.\n• Following a clean day-by-day city schedule with time slots and backup rainy-day spots.\n• Sharing a neat printable PDF itinerary with family back home before departure.\n\nKEY OFFLINE FEATURES:\n✓ Day-by-day timeline with Flights, Hotels, Transit, Dining & Activity cards\n✓ Offline Ticket/PDF & Confirmation Code quick-vault per trip\n✓ Large-text 'Show Taxi Driver' address card mode\n✓ Trip budget summary + printable PDF itinerary export & Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "offline trip planner",
       "travel itinerary offline",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

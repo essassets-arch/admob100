@@ -6,6 +6,7 @@
   "category": "Offline Arcade & Board Games",
   "categoryIndex": 2,
   "wave": "W3",
+  "engine": "unity",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.strategy_classics_offline",
   "iosBundleId": "com.emperorsmartsolutions.strategy-classics-offline",
@@ -25,6 +26,16 @@
     "Rulebook quick cards & head-to-head win/loss stats"
   ],
   "retentionHook": "AI Master Ladder progression across all 4 board games.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Mancala, Reversi & Board AI",
     "playShortDescription": "Play Mancala, Reversi (Othello), Nine Men's Morris & Dots vs smart offline AI.",
     "appStoreSubtitle": "4 Timeless Strategy Boards",
-    "fullDescription": "Four centuries-old board games vs. tuned offline AI or pass-and-play.\n\nA handcrafted strategy board suite featuring Mancala, Reversi/Othello, Nine Men's Morris, and Dots & Boxes with 4 Minimax AI difficulty tiers and 2-player offline pass-and-play.\n\nREAL-WORLD USE CASES:\n• Couples, parents, and friends playing quick head-to-head strategy games on flights.\n• Solo strategy fans testing themselves against strong Alpha-Beta AI without internet.\n• Learning classic rules quickly with built-in interactive legal-move highlights.\n\nKEY OFFLINE FEATURES:\n✓ 4 deep classics: Mancala, Reversi, Nine Men's Morris, Dots & Boxes\n✓ 4 tuned offline AI strengths (Casual to Grandmaster Minimax)\n✓ 2-Player same-device Pass-and-Play with flip-board option\n✓ Rulebook quick cards & head-to-head win/loss stats\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Four centuries-old board games vs. tuned offline AI or pass-and-play.\n\nA handcrafted strategy board suite featuring Mancala, Reversi/Othello, Nine Men's Morris, and Dots & Boxes with 4 Minimax AI difficulty tiers and 2-player offline pass-and-play.\n\nREAL-WORLD USE CASES:\n• Couples, parents, and friends playing quick head-to-head strategy games on flights.\n• Solo strategy fans testing themselves against strong Alpha-Beta AI without internet.\n• Learning classic rules quickly with built-in interactive legal-move highlights.\n\nKEY OFFLINE FEATURES:\n✓ 4 deep classics: Mancala, Reversi, Nine Men's Morris, Dots & Boxes\n✓ 4 tuned offline AI strengths (Casual to Grandmaster Minimax)\n✓ 2-Player same-device Pass-and-Play with flip-board option\n✓ Rulebook quick cards & head-to-head win/loss stats\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "mancala offline",
       "reversi othello",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

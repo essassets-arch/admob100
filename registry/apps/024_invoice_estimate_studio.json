@@ -6,6 +6,7 @@
   "category": "Document, PDF & Office Tools",
   "categoryIndex": 3,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.invoice_estimate_studio",
   "iosBundleId": "com.emperorsmartsolutions.invoice-estimate-studio",
@@ -25,17 +26,27 @@
     "Automatic Drive/iCloud backup & encrypted `.essbackup` archive"
   ],
   "retentionHook": "Weekly unpaid invoice reminder + monthly revenue summary card.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Crisp Fintech Ledger",
@@ -75,7 +86,7 @@
     "playTitle": "Invoice & Estimate Maker PDF",
     "playShortDescription": "Create branded invoices, quotes & receipts offline with GST/VAT & client book.",
     "appStoreSubtitle": "Offline Billing & Estimates",
-    "fullDescription": "Send crisp branded PDF invoices in 30 seconds—no subscription.\n\nBuilt for freelancers, contractors, plumbers, tutors, and small shops: custom company logo, saved client/item catalogs, GST/VAT/Sales Tax math, paid/unpaid tracking, and instant PDF share.\n\nREAL-WORLD USE CASES:\n• Contractors and repair technicians sending a professional estimate PDF right from a client's driveway.\n• Freelancers tracking unpaid invoices and converting approved quotes to invoices in 1 tap.\n• Small shopkeepers exporting monthly sales CSV summaries for their accountant.\n\nKEY OFFLINE FEATURES:\n✓ Invoices, Estimates/Quotes, and Payment Receipts with 1-tap conversion\n✓ Custom business logo, signature stamp, bank/UPI payment notes & tax presets\n✓ Client directory, reusable item/service catalog, and overdue badge tracking\n✓ Automatic Drive/iCloud backup & encrypted `.essbackup` archive\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Send crisp branded PDF invoices in 30 seconds—no subscription.\n\nBuilt for freelancers, contractors, plumbers, tutors, and small shops: custom company logo, saved client/item catalogs, GST/VAT/Sales Tax math, paid/unpaid tracking, and instant PDF share.\n\nREAL-WORLD USE CASES:\n• Contractors and repair technicians sending a professional estimate PDF right from a client's driveway.\n• Freelancers tracking unpaid invoices and converting approved quotes to invoices in 1 tap.\n• Small shopkeepers exporting monthly sales CSV summaries for their accountant.\n\nKEY OFFLINE FEATURES:\n✓ Invoices, Estimates/Quotes, and Payment Receipts with 1-tap conversion\n✓ Custom business logo, signature stamp, bank/UPI payment notes & tax presets\n✓ Client directory, reusable item/service catalog, and overdue badge tracking\n✓ Automatic Drive/iCloud backup & encrypted `.essbackup` archive\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "invoice maker offline",
       "estimate generator",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

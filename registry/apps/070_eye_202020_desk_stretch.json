@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.eye_202020_desk_stretch",
   "iosBundleId": "com.emperorsmartsolutions.eye-202020-desk-stretch",
@@ -25,6 +26,16 @@
     "Daily healthy-breaks counter & eye-comfort journal"
   ],
   "retentionHook": "Recurring workday cadence built right into desk routines.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "20-20-20 Eye Care & Desk Break",
     "playShortDescription": "Screen eye-strain 20-20-20 timer + guided 2-minute neck, wrist & back stretches.",
     "appStoreSubtitle": "Desk Worker Eye & Neck Coach",
-    "fullDescription": "Protect your eyes and fix tech-neck in 2 minutes every hour.\n\nBuilt for developers, gamers, students, and office professionals: runs an automatic 20-20-20 eye-relaxation chime every 20 minutes and guides crisp 2-minute illustrated neck, wrist, shoulder, and lower-back mobility routines offline.\n\nREAL-WORLD USE CASES:\n• Programmers reducing evening eye dryness and headaches during 8-hour monitor sessions.\n• Running a 2-minute carpal-tunnel wrist & shoulder opener right next to your desk.\n• Setting work-hour boundaries (e.g., Mon–Fri 9 AM–6 PM) so chimes pause automatically after work.\n\nKEY OFFLINE FEATURES:\n✓ 20-20-20 Eye Rest timer (every 20m look 20ft away for 20s) with gentle chime\n✓ 12 guided 2-minute desk mobility micro-routines (Neck, Wrists, Thoracic, Hips)\n✓ Active workday schedule hours so alerts never fire at night or weekends\n✓ Daily healthy-breaks counter & eye-comfort journal\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Protect your eyes and fix tech-neck in 2 minutes every hour.\n\nBuilt for developers, gamers, students, and office professionals: runs an automatic 20-20-20 eye-relaxation chime every 20 minutes and guides crisp 2-minute illustrated neck, wrist, shoulder, and lower-back mobility routines offline.\n\nREAL-WORLD USE CASES:\n• Programmers reducing evening eye dryness and headaches during 8-hour monitor sessions.\n• Running a 2-minute carpal-tunnel wrist & shoulder opener right next to your desk.\n• Setting work-hour boundaries (e.g., Mon–Fri 9 AM–6 PM) so chimes pause automatically after work.\n\nKEY OFFLINE FEATURES:\n✓ 20-20-20 Eye Rest timer (every 20m look 20ft away for 20s) with gentle chime\n✓ 12 guided 2-minute desk mobility micro-routines (Neck, Wrists, Thoracic, Hips)\n✓ Active workday schedule hours so alerts never fire at night or weekends\n✓ Daily healthy-breaks counter & eye-comfort journal\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "20 20 20 eye rule",
       "eye strain timer",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

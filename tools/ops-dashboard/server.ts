@@ -27,36 +27,79 @@ function findManifestFile(id: string): string | null {
 
 function computeReadiness(manifest: any, cfg: any) {
   const isProdPub = !cfg.admob.publisherId.includes("XXXX");
-  const androidAdMob = !manifest.admob.android.appId.includes("PLACEHOLDER");
-  const iosAdMob = !manifest.admob.ios.appId.includes("PLACEHOLDER");
+  const androidAdMob =
+    !manifest.admob.android.appId.includes("PLACEHOLDER") &&
+    !manifest.admob.android.bannerUnitId.includes("PLACEHOLDER");
+  const iosAdMob =
+    !manifest.admob.ios.appId.includes("PLACEHOLDER") &&
+    !manifest.admob.ios.bannerUnitId.includes("PLACEHOLDER");
   const pngExists = fs.existsSync(path.join(REPO_ROOT, manifest.assets.iconPngPath));
   const privacyExists = fs.existsSync(path.join(SITE_DIST_DIR, "privacy", manifest.slug, "index.html"));
   const landingExists = fs.existsSync(path.join(SITE_DIST_DIR, "apps", manifest.slug, "index.html"));
-  const appScaffoldExists = fs.existsSync(
-    path.join(REPO_ROOT, "apps", `app_${manifest.id}_${manifest.slug.replace(/-/g, "_")}`)
-  );
+
+  const slugSnake = manifest.slug.replace(/-/g, "_");
+  const isUnity = manifest.engine === "unity";
+  const projectAbs = isUnity
+    ? path.join(REPO_ROOT, "unity", "games", `game_${manifest.id}_${slugSnake}`)
+    : path.join(REPO_ROOT, "apps", `app_${manifest.id}_${slugSnake}`);
+  const projectExists = fs.existsSync(projectAbs);
+
+  const rp = manifest.retentionProfile ?? {};
+  const fullDesc = String(manifest.storeListing?.fullDescription ?? "");
+  const claimsDirectDrive =
+    /direct google drive app folder/i.test(fullDesc) || /direct icloud drive sync/i.test(fullDesc);
+  const truthfulBackupCopy = !claimsDirectDrive || Boolean(manifest.backupStrategy?.directDriveAppData);
+
+  let noExactAlarm = true;
+  if (!isUnity && projectExists) {
+    const appCfgPath = path.join(projectAbs, "app.config.ts");
+    if (fs.existsSync(appCfgPath) && fs.readFileSync(appCfgPath, "utf8").includes("SCHEDULE_EXACT_ALARM")) {
+      noExactAlarm = false;
+    }
+  }
 
   const checks = [
-    { key: "iconPng", label: "1024px PNG Logo", ok: pngExists && manifest.assets.iconReady },
-    { key: "privacyHtml", label: "Privacy Policy HTML", ok: privacyExists },
-    { key: "landingHtml", label: "App Landing Page", ok: landingExists },
-    { key: "scaffold", label: "Expo App Scaffolded", ok: appScaffoldExists },
-    { key: "pubId", label: "Real AdMob Pub ID", ok: isProdPub },
-    { key: "androidAdMob", label: "Android AdMob IDs", ok: androidAdMob },
-    { key: "iosAdMob", label: "iOS AdMob IDs", ok: iosAdMob },
-    { key: "appAdsTxt", label: "app-ads.txt Verified", ok: Boolean(manifest.compliance.appAdsTxtVerified) },
-    { key: "ump", label: "UMP Consent Wired", ok: Boolean(manifest.compliance.umpConsentWired) },
-    { key: "att", label: "iOS ATT Wired", ok: Boolean(manifest.compliance.iosAttWired) },
+    // Brand & Daily Retention (8)
+    { key: "multiTabShell", label: "Multi-Tab Brand Shell", ok: Boolean(rp.multiTabShellReady) },
+    { key: "interactiveOnboarding", label: "Day-1 Onboarding", ok: Boolean(rp.interactiveOnboardingReady) },
+    { key: "actionSfx", label: "Action SFX + Haptics", ok: Boolean(rp.actionSfxReady) },
+    { key: "dailyNotifications", label: "Rolling 7-Day Notifications", ok: Boolean(rp.dailyNotificationsReady) && noExactAlarm },
+    { key: "dailyRewards", label: "Daily Login Rewards", ok: Boolean(rp.dailyRewardsReady) },
+    { key: "namesQueue", label: "Names in Queue", ok: Boolean(rp.namesQueueReady) },
+    { key: "customizeStudio", label: "Customize UI Studio", ok: Boolean(rp.customizeStudioReady) },
+    { key: "levelsOrRanks", label: "Levels / Mastery Ranks", ok: Boolean(rp.levelsOrRanksReady) },
+
+    // Compliance & Technical (8)
+    { key: "scaffold", label: isUnity ? "Unity 6 Project Scaffolded" : "Expo Project Scaffolded", ok: projectExists },
     { key: "offlineQa", label: "Offline QA Passed", ok: Boolean(manifest.compliance.offlineCoreVerified) },
-    { key: "featureGraphic", label: "Feature Graphic", ok: Boolean(manifest.assets.featureGraphicReady) },
-    { key: "androidShots", label: "Android Screenshots (6+)", ok: manifest.assets.androidScreenshotsCount >= 6 },
-    { key: "iosShots", label: "iOS Screenshots (6+)", ok: manifest.assets.iosScreenshotsCount >= 6 },
+    {
+      key: "umpAndAtt",
+      label: "UMP -> iOS ATT Wired",
+      ok: Boolean(manifest.compliance.umpConsentWired && manifest.compliance.iosAttWired)
+    },
+    { key: "gdprPrivacy", label: "GDPR Privacy Options Btn", ok: Boolean(manifest.compliance.gdprPrivacyOptionsReady) },
+    { key: "aes256Backup", label: "AES-256-GCM Backup v2", ok: Boolean(manifest.compliance.aes256BackupReady) },
+    { key: "truthfulBackup", label: "Truthful Backup Copy", ok: truthfulBackupCopy },
+    { key: "targetSdk36", label: "Target SDK 36 & Safe Alarms", ok: Number(manifest.compliance.targetSdkVersion) >= 36 && noExactAlarm },
+    { key: "pageSize16kb", label: "16 KB Page Size Verified", ok: Boolean(manifest.compliance.pageSize16kbVerified) },
+
+    // Store Console Assets & Signing (8)
+    { key: "iconPng", label: "1024px PNG & Adaptive Logo", ok: pngExists && manifest.assets.iconReady && manifest.assets.adaptiveIconReady },
+    { key: "compliancePages", label: "Privacy + Landing HTML", ok: privacyExists && landingExists },
+    { key: "admobIds", label: "Real AdMob Pub + Unit IDs", ok: isProdPub && androidAdMob && iosAdMob },
+    { key: "appAdsTxt", label: "app-ads.txt Verified", ok: Boolean(manifest.compliance.appAdsTxtVerified) },
+    { key: "featureGraphic", label: "Feature Graphic (1024x500)", ok: Boolean(manifest.assets.featureGraphicReady) },
+    {
+      key: "screenshotsBoth",
+      label: "Android + iOS Screenshots (6+)",
+      ok: manifest.assets.androidScreenshotsCount >= 6 && manifest.assets.iosScreenshotsCount >= 6
+    },
     {
       key: "storeForms",
       label: "Data Safety + iOS Privacy",
       ok: Boolean(manifest.compliance.playDataSafetyDone && manifest.compliance.iosPrivacyNutritionDone)
     },
-    { key: "keystore", label: "Keystore Backed Up", ok: Boolean(manifest.compliance.keystoreBackedUp) }
+    { key: "keystore", label: "Release Keystore Backed Up", ok: Boolean(manifest.compliance.keystoreBackedUp) }
   ];
 
   const passed = checks.filter((c) => c.ok).length;
@@ -85,8 +128,9 @@ app.use("/assets_store", express.static(ASSETS_STORE_DIR));
 // Serve generated emperorsmartsolutions.com static compliance site preview
 app.use("/site-preview", express.static(SITE_DIST_DIR));
 
-// Dynamically serve every exported Expo Web build under /play/<id>/ (e.g. /play/001/, /play/091/)
+// Dynamically serve every exported Expo Web build under /play/<id>/ with Referer-scoped /_expo & /assets routing
 const APPS_WORKSPACES_DIR = path.join(REPO_ROOT, "apps");
+const exportedAppDistMap = new Map<string, string>();
 if (fs.existsSync(APPS_WORKSPACES_DIR)) {
   for (const entry of fs.readdirSync(APPS_WORKSPACES_DIR)) {
     const match = entry.match(/^app_(\d{3})_/);
@@ -94,11 +138,55 @@ if (fs.existsSync(APPS_WORKSPACES_DIR)) {
     const appId = match[1];
     const distDir = path.join(APPS_WORKSPACES_DIR, entry, "dist");
     if (!fs.existsSync(distDir)) continue;
+    exportedAppDistMap.set(appId, distDir);
     app.use(`/play/${appId}`, express.static(distDir));
-    app.use("/_expo", express.static(path.join(distDir, "_expo")));
+  }
+}
+
+function serveScopedExpoAsset(prefix: string) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const referer = req.get("referer") ?? "";
+    const refMatch = referer.match(/\/play\/(\d{3})\b/);
+    const orderedDirs: string[] = [];
+    if (refMatch && exportedAppDistMap.has(refMatch[1])) {
+      orderedDirs.push(exportedAppDistMap.get(refMatch[1])!);
+    }
+    for (const dir of exportedAppDistMap.values()) {
+      if (!orderedDirs.includes(dir)) orderedDirs.push(dir);
+    }
+
+    const relSubPath = req.path.replace(/^\/+/, "");
+    for (const distDir of orderedDirs) {
+      const candidate = path.resolve(distDir, prefix, relSubPath);
+      if (candidate.startsWith(path.resolve(distDir)) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return res.sendFile(candidate);
+      }
+    }
+    return next();
+  };
+}
+
+app.use("/_expo", serveScopedExpoAsset("_expo"));
+app.use("/assets", serveScopedExpoAsset("assets"));
+
+// Dynamically serve Unity 6 WebGL builds under /play-unity/<id>/
+const UNITY_GAMES_DIR = path.join(REPO_ROOT, "unity", "games");
+if (fs.existsSync(UNITY_GAMES_DIR)) {
+  for (const entry of fs.readdirSync(UNITY_GAMES_DIR)) {
+    const match = entry.match(/^game_(\d{3})_/);
+    if (!match) continue;
+    const appId = match[1];
+    const webglDir = path.join(UNITY_GAMES_DIR, entry, "WebGLDist");
+    if (!fs.existsSync(webglDir)) continue;
     app.use(
-      "/assets/__node_modules",
-      express.static(path.join(distDir, "assets", "__node_modules"))
+      `/play-unity/${appId}`,
+      express.static(webglDir, {
+        setHeaders(res, filePath) {
+          if (filePath.endsWith(".wasm")) res.setHeader("Content-Type", "application/wasm");
+          if (filePath.endsWith(".br")) res.setHeader("Content-Encoding", "br");
+          if (filePath.endsWith(".gz")) res.setHeader("Content-Encoding", "gzip");
+        }
+      })
     );
   }
 }
@@ -133,8 +221,12 @@ app.patch("/api/apps/:id", (req, res) => {
 
     const updated = {
       ...current,
+      engine: body.engine === "expo" || body.engine === "unity" ? body.engine : current.engine,
       status: body.status ?? current.status,
       wave: body.wave ?? current.wave,
+      retentionProfile: body.retentionProfile
+        ? { ...(current.retentionProfile ?? {}), ...body.retentionProfile }
+        : current.retentionProfile,
       admob: body.admob
         ? {
             ...current.admob,
@@ -238,7 +330,6 @@ app.patch("/api/config", (req, res) => {
       current.domain = cleanDomain;
       current.websiteUrl = `https://${cleanDomain}`;
 
-      // Keep all 100 app manifests' privacyPolicyUrl & landingPageUrl synced to the new domain/subdomain
       const files = fs.readdirSync(APPS_DIR).filter((f) => f.endsWith(".json"));
       for (const file of files) {
         const full = path.join(APPS_DIR, file);
@@ -275,6 +366,7 @@ app.get("/api/export/earnings.csv", (_req, res) => {
   const apps = loadAllApps(cfg);
   const header = [
     "ID",
+    "Engine",
     "Name",
     "Category",
     "Wave",
@@ -295,6 +387,7 @@ app.get("/api/export/earnings.csv", (_req, res) => {
   const lines = apps.map((a: any) =>
     [
       a.id,
+      a.engine ?? "expo",
       `"${a.name.replace(/"/g, '""')}"`,
       `"${a.category.replace(/"/g, '""')}"`,
       a.wave,

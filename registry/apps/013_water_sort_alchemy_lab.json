@@ -6,6 +6,7 @@
   "category": "Offline Arcade & Board Games",
   "categoryIndex": 2,
   "wave": "W2",
+  "engine": "unity",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.water_sort_alchemy_lab",
   "iosBundleId": "com.emperorsmartsolutions.water-sort-alchemy-lab",
@@ -25,6 +26,16 @@
     "Unlockable flask shapes (beakers, potion vials, crystal tubes)"
   ],
   "retentionHook": "Daily special 10-color alchemy challenge + tube skin unlocks.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Water Sort Alchemy Offline",
     "playShortDescription": "1,500+ solvable color-pouring puzzles with ASMR physics & colorblind symbols.",
     "appStoreSubtitle": "Color Sorting Logic Lab",
-    "fullDescription": "Satisfying color-sorting chemistry with guaranteed solvable levels.\n\n1,500+ procedurally verified liquid-sorting puzzles with silky pour animations, optional colorblind symbol overlays, mystery-tube hard levels, and offline progression.\n\nREAL-WORLD USE CASES:\n• Relaxing one-handed puzzle play during commutes or waiting rooms.\n• Colorblind players enjoying accessible symbol-tagged tubes rarely offered by clones.\n• Hardcore sorters tackling 12-tube mystery-layer challenge levels offline.\n\nKEY OFFLINE FEATURES:\n✓ 1,500+ solver-verified offline levels (never impossible)\n✓ Colorblind-friendly symbol mode & soothing haptic pouring feedback\n✓ Mystery hidden-layer mode & timed rush mode\n✓ Unlockable flask shapes (beakers, potion vials, crystal tubes)\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Satisfying color-sorting chemistry with guaranteed solvable levels.\n\n1,500+ procedurally verified liquid-sorting puzzles with silky pour animations, optional colorblind symbol overlays, mystery-tube hard levels, and offline progression.\n\nREAL-WORLD USE CASES:\n• Relaxing one-handed puzzle play during commutes or waiting rooms.\n• Colorblind players enjoying accessible symbol-tagged tubes rarely offered by clones.\n• Hardcore sorters tackling 12-tube mystery-layer challenge levels offline.\n\nKEY OFFLINE FEATURES:\n✓ 1,500+ solver-verified offline levels (never impossible)\n✓ Colorblind-friendly symbol mode & soothing haptic pouring feedback\n✓ Mystery hidden-layer mode & timed rush mode\n✓ Unlockable flask shapes (beakers, potion vials, crystal tubes)\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "water sort offline",
       "color sort puzzle",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -6,6 +6,7 @@
   "category": "Brain, IQ & Logic Games",
   "categoryIndex": 1,
   "wave": "W2",
+  "engine": "unity",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.spatial_iq_matrix_trainer",
   "iosBundleId": "com.emperorsmartsolutions.spatial-iq-matrix-trainer",
@@ -25,6 +26,16 @@
     "5-axis cognitive radar chart tracking growth offline"
   ],
   "retentionHook": "Daily 5-question rapid aptitude test with percentile history chart.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Spatial IQ & Pattern Matrix",
     "playShortDescription": "Raven-style pattern matrices, 3D mental rotation & sequence reasoning offline.",
     "appStoreSubtitle": "Visual Reasoning & IQ Drills",
-    "fullDescription": "Sharpen abstract pattern recognition and 3D spatial reasoning.\n\nAn offline visual intelligence trainer offering procedural 3x3 pattern matrices, 3D cube-folding drills, number/shape sequences, and category radar reports.\n\nREAL-WORLD USE CASES:\n• Job seekers preparing for psychometric, aptitude, and cognitive reasoning assessments.\n• Architecture/engineering students practicing 3D mental rotation and orthographic views.\n• Brain-fitness users tracking reasoning speed across 5 visual intelligence domains.\n\nKEY OFFLINE FEATURES:\n✓ Procedural 3x3 Raven-style visual pattern matrices with explanations\n✓ 3D net-to-cube mental folding and rotated silhouette drills\n✓ Timed exam simulation mode vs. untimed explanation study mode\n✓ 5-axis cognitive radar chart tracking growth offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Sharpen abstract pattern recognition and 3D spatial reasoning.\n\nAn offline visual intelligence trainer offering procedural 3x3 pattern matrices, 3D cube-folding drills, number/shape sequences, and category radar reports.\n\nREAL-WORLD USE CASES:\n• Job seekers preparing for psychometric, aptitude, and cognitive reasoning assessments.\n• Architecture/engineering students practicing 3D mental rotation and orthographic views.\n• Brain-fitness users tracking reasoning speed across 5 visual intelligence domains.\n\nKEY OFFLINE FEATURES:\n✓ Procedural 3x3 Raven-style visual pattern matrices with explanations\n✓ 3D net-to-cube mental folding and rotated silhouette drills\n✓ Timed exam simulation mode vs. untimed explanation study mode\n✓ 5-axis cognitive radar chart tracking growth offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "iq test practice",
       "spatial reasoning",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

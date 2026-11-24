@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.migraine_trigger_diary",
   "iosBundleId": "com.emperorsmartsolutions.migraine-trigger-diary",
@@ -25,17 +26,27 @@
     "Clinical Doctor-Ready PDF export + encrypted personal Drive/iCloud backup"
   ],
   "retentionHook": "Indispensable medical log kept for years by chronic headache sufferers.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Photophobia-Safe Obsidian",
@@ -74,7 +85,7 @@
     "playTitle": "Migraine & Headache Diary PDF",
     "playShortDescription": "Dark-mode migraine log: track pain, triggers & relief, export neurologist PDF.",
     "appStoreSubtitle": "Eye-Safe Migraine Trigger Log",
-    "fullDescription": "Low-glare logging during attacks—spot your true triggers over time.\n\nDesigned specifically for light-sensitive eyes: defaults to ultra-low-glare dark mode for rapid 10-second logging of pain intensity, aura, head zone, suspected triggers (sleep, weather, foods, stress), and medication effectiveness—generating clinical PDF summaries for neurologists.\n\nREAL-WORLD USE CASES:\n• Logging a migraine attack in 3 quick low-brightness taps without staring at blinding white screens.\n• Discovering hidden trigger correlations (e.g., 75% of attacks follow <6h sleep + skipped lunch).\n• Handing a clean 90-day clinical PDF frequency & medication report directly to your doctor.\n\nKEY OFFLINE FEATURES:\n✓ Photophobia-safe ultra-low-glare dark mode with giant 1-tap logging\n✓ Pain scale (1–10), duration, head-zone map, aura, triggers & relief medication tracker\n✓ Offline trigger frequency ranking & monthly attack-days trend chart\n✓ Clinical Doctor-Ready PDF export + encrypted personal Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Low-glare logging during attacks—spot your true triggers over time.\n\nDesigned specifically for light-sensitive eyes: defaults to ultra-low-glare dark mode for rapid 10-second logging of pain intensity, aura, head zone, suspected triggers (sleep, weather, foods, stress), and medication effectiveness—generating clinical PDF summaries for neurologists.\n\nREAL-WORLD USE CASES:\n• Logging a migraine attack in 3 quick low-brightness taps without staring at blinding white screens.\n• Discovering hidden trigger correlations (e.g., 75% of attacks follow <6h sleep + skipped lunch).\n• Handing a clean 90-day clinical PDF frequency & medication report directly to your doctor.\n\nKEY OFFLINE FEATURES:\n✓ Photophobia-safe ultra-low-glare dark mode with giant 1-tap logging\n✓ Pain scale (1–10), duration, head-zone map, aura, triggers & relief medication tracker\n✓ Offline trigger frequency ranking & monthly attack-days trend chart\n✓ Clinical Doctor-Ready PDF export + encrypted personal Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "migraine diary offline",
       "headache tracker",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

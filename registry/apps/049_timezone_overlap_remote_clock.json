@@ -6,6 +6,7 @@
   "category": "Everyday Utilities & Device Tools",
   "categoryIndex": 5,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.timezone_overlap_remote_clock",
   "iosBundleId": "com.emperorsmartsolutions.timezone-overlap-remote-clock",
@@ -25,6 +26,16 @@
     "Built-in Unix Epoch & ISO-8601 developer timestamp converter"
   ],
   "retentionHook": "Saved pinned team cities checked daily before scheduling calls.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Timezone Overlap & Epoch Clock",
     "playShortDescription": "Visual 24h meeting slider across global cities + Unix epoch & ISO offline.",
     "appStoreSubtitle": "Remote Team Timezone Slider",
-    "fullDescription": "Find the perfect meeting hour across 5 continents in one swipe.\n\nBuilt for remote teams, freelancers, and global families: slide a single horizontal 24-hour ruler to see exact local hours, working-hour green overlap bands, DST offsets, and Unix Epoch timestamps—100% offline using bundled IANA timezone rules.\n\nREAL-WORLD USE CASES:\n• Remote engineers scheduling calls across New York, London, Bangalore, and Tokyo without mental math.\n• Freelancers copying formatted meeting invites ('Tue 9:00 AM EST / 2:00 PM GMT / 7:30 PM IST') in 1 tap.\n• Developers converting Unix Epoch milliseconds ↔ UTC ↔ Local ISO-8601 offline.\n\nKEY OFFLINE FEATURES:\n✓ Interactive 24h scrub slider highlighting shared green working-hour overlaps\n✓ Bundled offline IANA database with automatic Daylight Saving Time transitions\n✓ 1-tap Copy Multi-Zone Meeting Invite text for Slack/Email/WhatsApp\n✓ Built-in Unix Epoch & ISO-8601 developer timestamp converter\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Find the perfect meeting hour across 5 continents in one swipe.\n\nBuilt for remote teams, freelancers, and global families: slide a single horizontal 24-hour ruler to see exact local hours, working-hour green overlap bands, DST offsets, and Unix Epoch timestamps—100% offline using bundled IANA timezone rules.\n\nREAL-WORLD USE CASES:\n• Remote engineers scheduling calls across New York, London, Bangalore, and Tokyo without mental math.\n• Freelancers copying formatted meeting invites ('Tue 9:00 AM EST / 2:00 PM GMT / 7:30 PM IST') in 1 tap.\n• Developers converting Unix Epoch milliseconds ↔ UTC ↔ Local ISO-8601 offline.\n\nKEY OFFLINE FEATURES:\n✓ Interactive 24h scrub slider highlighting shared green working-hour overlaps\n✓ Bundled offline IANA database with automatic Daylight Saving Time transitions\n✓ 1-tap Copy Multi-Zone Meeting Invite text for Slack/Email/WhatsApp\n✓ Built-in Unix Epoch & ISO-8601 developer timestamp converter\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "timezone overlap",
       "world clock slider",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

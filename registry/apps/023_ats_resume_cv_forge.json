@@ -6,6 +6,7 @@
   "category": "Document, PDF & Office Tools",
   "categoryIndex": 3,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.ats_resume_cv_forge",
   "iosBundleId": "com.emperorsmartsolutions.ats-resume-cv-forge",
@@ -25,17 +26,27 @@
     "Instant vector text-selectable PDF export + Drive/iCloud backup"
   ],
   "retentionHook": "Job-application checklist + easy resume refresh every career milestone.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": true,
     "description": "Optional Rewarded-Ad gated Gemini Flash-Lite bullet-point enhancer & summary sharpener via Cloudflare Worker.",
     "rewardedAdGated": true
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Editorial Executive",
@@ -75,7 +86,7 @@
     "playTitle": "ATS Resume & CV Builder PDF",
     "playShortDescription": "Recruiter-tested ATS resume templates & instant offline PDF export—zero sign-up.",
     "appStoreSubtitle": "Offline ATS CV & Resume Maker",
-    "fullDescription": "Build clean, ATS-passing PDF resumes on your phone in 10 minutes.\n\nAn offline-first resume & cover-letter studio featuring 12 recruiter-approved ATS-parsable templates, live PDF preview, duplicate-profile tailoring per job, and optional rewarded-ad AI bullet polishing.\n\nREAL-WORLD USE CASES:\n• Fresh graduates and job switchers creating crisp single-column ATS resumes that pass HR parsers.\n• Maintaining 3 tailored resume versions (e.g., Frontend, Fullstack, Lead) stored privately offline.\n• Using optional Rewarded-Ad AI polish to turn weak duties into quantifiable impact bullets.\n\nKEY OFFLINE FEATURES:\n✓ 12 clean ATS-friendly templates (Harvard, Executive, Modern Tech, Minimal)\n✓ Multi-profile cloning so you can tailor resumes per job posting\n✓ Built-in ATS keyword checklist & action-verb offline library\n✓ Instant vector text-selectable PDF export + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nOPTIONAL AI ASSIST:\nOptional Rewarded-Ad gated Gemini Flash-Lite bullet-point enhancer & summary sharpener via Cloudflare Worker. Core app remains 100% offline.\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Build clean, ATS-passing PDF resumes on your phone in 10 minutes.\n\nAn offline-first resume & cover-letter studio featuring 12 recruiter-approved ATS-parsable templates, live PDF preview, duplicate-profile tailoring per job, and optional rewarded-ad AI bullet polishing.\n\nREAL-WORLD USE CASES:\n• Fresh graduates and job switchers creating crisp single-column ATS resumes that pass HR parsers.\n• Maintaining 3 tailored resume versions (e.g., Frontend, Fullstack, Lead) stored privately offline.\n• Using optional Rewarded-Ad AI polish to turn weak duties into quantifiable impact bullets.\n\nKEY OFFLINE FEATURES:\n✓ 12 clean ATS-friendly templates (Harvard, Executive, Modern Tech, Minimal)\n✓ Multi-profile cloning so you can tailor resumes per job posting\n✓ Built-in ATS keyword checklist & action-verb offline library\n✓ Instant vector text-selectable PDF export + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nOPTIONAL AI ASSIST:\nOptional Rewarded-Ad gated Gemini Flash-Lite bullet-point enhancer & summary sharpener via Cloudflare Worker. Core app remains 100% offline.\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "ats resume builder",
       "cv maker pdf",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

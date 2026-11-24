@@ -28,6 +28,20 @@ ios/
 *.ipa
 *.tsbuildinfo
 
+# Unity 6 transient caches & IDE project files (never commit)
+unity/games/*/Library/
+unity/games/*/Temp/
+unity/games/*/Obj/
+unity/games/*/Logs/
+unity/games/*/MemoryCaptures/
+unity/games/*/Recordings/
+unity/games/*/UserSettings/
+unity/games/*/WebGLDist/
+*.csproj
+*.sln
+*.unityproj
+*.userprefs
+
 # Logs & OS junk
 *.log
 .DS_Store

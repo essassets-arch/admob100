@@ -6,6 +6,7 @@
   "category": "Productivity & Time Mastery",
   "categoryIndex": 6,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.freelance_timesheet_stopwatch",
   "iosBundleId": "com.emperorsmartsolutions.freelance-timesheet-stopwatch",
@@ -25,17 +26,27 @@
     "1-tap Branded Weekly/Monthly PDF & CSV Timesheet export + Drive/iCloud backup"
   ],
   "retentionHook": "Daily active clock-in / clock-out workflow + Friday timesheet reminder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Precision Chronometer",
@@ -75,7 +86,7 @@
     "playTitle": "Work Hours & Timesheet Logger",
     "playShortDescription": "1-tap project stopwatch, hourly billing math & weekly PDF/CSV timesheets.",
     "appStoreSubtitle": "Offline Hours & Billing Log",
-    "fullDescription": "Clock in with one tap and send clean client timesheets every Friday.\n\nA dead-simple offline time-tracking stopwatch and hourly logbook for freelancers, consultants, tutors, and hourly tradespeople: assign hourly rates per client/project, log breaks, edit sessions, and export branded weekly/monthly PDF & CSV timesheets.\n\nREAL-WORLD USE CASES:\n• Freelance designers & devs clocking exact billable minutes across 4 client projects offline.\n• Hourly contractors verifying their employer's weekly payroll against their own private clock-in log.\n• Sending a crisp weekly itemized PDF timesheet directly from the phone every Friday afternoon.\n\nKEY OFFLINE FEATURES:\n✓ 1-tap Start/Pause/Break stopwatch with persistent live elapsed timer\n✓ Per-client hourly rate, overtime threshold & unpaid/billed status tags\n✓ Manual time-entry & rounding rules (nearest 6 or 15 minutes)\n✓ 1-tap Branded Weekly/Monthly PDF & CSV Timesheet export + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Clock in with one tap and send clean client timesheets every Friday.\n\nA dead-simple offline time-tracking stopwatch and hourly logbook for freelancers, consultants, tutors, and hourly tradespeople: assign hourly rates per client/project, log breaks, edit sessions, and export branded weekly/monthly PDF & CSV timesheets.\n\nREAL-WORLD USE CASES:\n• Freelance designers & devs clocking exact billable minutes across 4 client projects offline.\n• Hourly contractors verifying their employer's weekly payroll against their own private clock-in log.\n• Sending a crisp weekly itemized PDF timesheet directly from the phone every Friday afternoon.\n\nKEY OFFLINE FEATURES:\n✓ 1-tap Start/Pause/Break stopwatch with persistent live elapsed timer\n✓ Per-client hourly rate, overtime threshold & unpaid/billed status tags\n✓ Manual time-entry & rounding rules (nearest 6 or 15 minutes)\n✓ 1-tap Branded Weekly/Monthly PDF & CSV Timesheet export + Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "timesheet app offline",
       "work hours tracker",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

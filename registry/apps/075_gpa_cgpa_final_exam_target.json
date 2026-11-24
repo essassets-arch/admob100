@@ -6,6 +6,7 @@
   "category": "Education & Exam Prep",
   "categoryIndex": 8,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.gpa_cgpa_final_exam_target",
   "iosBundleId": "com.emperorsmartsolutions.gpa-cgpa-final-exam-target",
@@ -25,17 +26,27 @@
     "Encrypted Drive/iCloud backup of full multi-year transcript"
   ],
   "retentionHook": "Checked repeatedly during midterms and finals every semester.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Varsity Crimson & Cream",
@@ -74,7 +85,7 @@
     "playTitle": "GPA, CGPA & Final Exam Target",
     "playShortDescription": "Multi-scale GPA (4.0, 10.0, %) tracker + final exam target grade calculator.",
     "appStoreSubtitle": "College GPA & Final Grade Math",
-    "fullDescription": "Know the exact score you need on your final exam to keep your A.\n\nAn offline academic grade planner supporting US 4.0, Indian 10.0 CGPA, UK Honours, and custom university grade scales—featuring a weighted course gradebook, semester-by-semester CGPA projection, and the viral 'Final Exam Target' simulator.\n\nREAL-WORLD USE CASES:\n• College students calculating the exact minimum % needed on a 35%-weighted final exam to pass or hit an A-.\n• International grad-school applicants converting 10.0 CGPA or % transcripts to 4.0 GPA estimates.\n• Tracking cumulative credit hours and scholarship GPA thresholds across all 8 semesters.\n\nKEY OFFLINE FEATURES:\n✓ Final Exam Target Calculator (current grade + exam weight → exact score needed)\n✓ Multi-semester GPA & CGPA tracker (4.0, 5.0, 10.0 & Custom letter-grade scales)\n✓ Weighted assignment/midterm breakdown per class + What-If GPA simulator\n✓ Encrypted Drive/iCloud backup of full multi-year transcript\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Know the exact score you need on your final exam to keep your A.\n\nAn offline academic grade planner supporting US 4.0, Indian 10.0 CGPA, UK Honours, and custom university grade scales—featuring a weighted course gradebook, semester-by-semester CGPA projection, and the viral 'Final Exam Target' simulator.\n\nREAL-WORLD USE CASES:\n• College students calculating the exact minimum % needed on a 35%-weighted final exam to pass or hit an A-.\n• International grad-school applicants converting 10.0 CGPA or % transcripts to 4.0 GPA estimates.\n• Tracking cumulative credit hours and scholarship GPA thresholds across all 8 semesters.\n\nKEY OFFLINE FEATURES:\n✓ Final Exam Target Calculator (current grade + exam weight → exact score needed)\n✓ Multi-semester GPA & CGPA tracker (4.0, 5.0, 10.0 & Custom letter-grade scales)\n✓ Weighted assignment/midterm breakdown per class + What-If GPA simulator\n✓ Encrypted Drive/iCloud backup of full multi-year transcript\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "gpa calculator",
       "final grade calculator",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

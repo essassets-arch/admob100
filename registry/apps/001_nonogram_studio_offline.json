@@ -6,6 +6,7 @@
   "category": "Brain, IQ & Logic Games",
   "categoryIndex": 1,
   "wave": "W1",
+  "engine": "expo",
   "status": "qa",
   "androidPackage": "com.emperorsmartsolutions.nonogram_studio_offline",
   "iosBundleId": "com.emperorsmartsolutions.nonogram-studio-offline",
@@ -26,6 +27,16 @@
     "Encrypted backup & restore of solved puzzle history"
   ],
   "retentionHook": "Local daily puzzle unlocked notification + 30-day streak milestone badges.",
+  "retentionProfile": {
+    "multiTabShellReady": true,
+    "interactiveOnboardingReady": true,
+    "actionSfxReady": true,
+    "dailyNotificationsReady": true,
+    "dailyRewardsReady": true,
+    "namesQueueReady": true,
+    "customizeStudioReady": true,
+    "levelsOrRanksReady": true
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -39,13 +50,13 @@
     "icloudDriveSync": false
   },
   "designIdentity": {
-    "archetype": "Kyoto Paper & Sumi Ink",
-    "primaryColor": "#1D4E89",
-    "secondaryColor": "#161614",
-    "accentColor": "#D9482B",
-    "surfaceTheme": "adaptive",
+    "archetype": "Kyoto Editorial White & Sumi Ink",
+    "primaryColor": "#1D4ED8",
+    "secondaryColor": "#0F172A",
+    "accentColor": "#DC2626",
+    "surfaceTheme": "light",
     "iconMotif": "nonogram-grid",
-    "navigationPattern": "Kyoto Folio Home + Dedicated Puzzle Canvas + Settings/Backup Vault"
+    "navigationPattern": "4-Tab Brand Shell (Saga 1,050 Levels | Daily & Queue | Customize | Vault)"
   },
   "admob": {
     "formats": [
@@ -76,7 +87,7 @@
     "playTitle": "Nonogram Studio: Logic Picross",
     "playShortDescription": "1,000+ guaranteed solvable offline picross grids with daily streaks & dark mode.",
     "appStoreSubtitle": "Offline Logic Picture Puzzles",
-    "fullDescription": "Pure logic picross puzzles—zero guessing, 100% offline.\n\nA mathematically verified Nonogram/Picross puzzle studio featuring 1,000+ offline grids from 5x5 to 20x20, smart cross-fill assists, zoom controls, and daily streak challenges.\n\nREAL-WORLD USE CASES:\n• Commuters playing deep logic puzzles on subways or flights without Wi-Fi.\n• Puzzle enthusiasts solving guaranteed-solvable 15x15 and 20x20 picture grids without unfair guessing.\n• Daily brain warm-up routines tracking solve speed and monthly streak calendars.\n\nKEY OFFLINE FEATURES:\n✓ 1,000+ offline verified unique-solution puzzles (5x5, 10x10, 15x15, 20x20)\n✓ Auto-cross completed rows/columns and ergonomic touch/d-pad toggle\n✓ Custom color themes, OLED dark mode, and undo history stack\n✓ Daily calendar challenge archive with streak analytics\n✓ Encrypted backup & restore of solved puzzle history\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Pure logic picross puzzles—zero guessing, 100% offline.\n\nA mathematically verified Nonogram/Picross puzzle studio featuring 1,000+ offline grids from 5x5 to 20x20, smart cross-fill assists, zoom controls, and daily streak challenges.\n\nREAL-WORLD USE CASES:\n• Commuters playing deep logic puzzles on subways or flights without Wi-Fi.\n• Puzzle enthusiasts solving guaranteed-solvable 15x15 and 20x20 picture grids without unfair guessing.\n• Daily brain warm-up routines tracking solve speed and monthly streak calendars.\n\nKEY OFFLINE FEATURES:\n✓ 1,000+ offline verified unique-solution puzzles (5x5, 10x10, 15x15, 20x20)\n✓ Auto-cross completed rows/columns and ergonomic touch/d-pad toggle\n✓ Custom color themes, OLED dark mode, and undo history stack\n✓ Daily calendar challenge archive with streak analytics\n✓ Encrypted backup & restore of solved puzzle history\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "nonogram",
       "picross",
@@ -110,6 +121,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": true,
+    "aes256BackupReady": true,
+    "pageSize16kbVerified": true,
     "targetSdkVersion": 36
   },
   "release": {

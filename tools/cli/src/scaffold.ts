@@ -5,7 +5,7 @@ import { loadAllManifests, loadPortfolioConfig, REPO_ROOT } from "./catalog-data
 const cliArgs = process.argv.slice(2).filter((a) => a !== "--");
 const target = cliArgs[0];
 if (!target) {
-  console.error("Usage: pnpm run scaffold:app <id|slug>  (e.g., pnpm run scaffold:app 001)");
+  console.error("Usage: pnpm run scaffold:app <id|slug>  (e.g., pnpm run scaffold:app 001 or 011)");
   process.exit(1);
 }
 
@@ -20,6 +20,74 @@ if (!app) {
 }
 
 const pkgSlug = app.slug.replace(/-/g, "_");
+
+if (app.engine === "unity") {
+  const gameDir = path.join(REPO_ROOT, "unity", "games", `game_${app.id}_${pkgSlug}`);
+  if (fs.existsSync(gameDir)) {
+    console.error(`[scaffold] Unity project already exists: ${gameDir}`);
+    process.exit(1);
+  }
+
+  fs.mkdirSync(path.join(gameDir, "Assets", "Scripts"), { recursive: true });
+  fs.mkdirSync(path.join(gameDir, "Assets", "Scenes"), { recursive: true });
+  fs.mkdirSync(path.join(gameDir, "Assets", "Art"), { recursive: true });
+  fs.mkdirSync(path.join(gameDir, "Assets", "Audio"), { recursive: true });
+  fs.mkdirSync(path.join(gameDir, "Packages"), { recursive: true });
+  fs.mkdirSync(path.join(gameDir, "ProjectSettings"), { recursive: true });
+
+  const srcIcon = path.join(REPO_ROOT, app.assets.iconPngPath);
+  if (fs.existsSync(srcIcon)) {
+    fs.copyFileSync(srcIcon, path.join(gameDir, "Assets", "Art", "AppIcon_1024.png"));
+  }
+
+  const manifestJson = {
+    dependencies: {
+      "com.emperorsmartsolutions.core": "file:../../packages/com.emperorsmartsolutions.core",
+      "com.unity.2d.sprite": "1.0.0",
+      "com.unity.inputsystem": "1.11.2",
+      "com.unity.mobile.notifications": "2.3.2",
+      "com.unity.render-pipelines.universal": "17.0.3",
+      "com.unity.test-framework": "1.4.5",
+      "com.unity.ugui": "2.0.0"
+    }
+  };
+  fs.writeFileSync(path.join(gameDir, "Packages", "manifest.json"), JSON.stringify(manifestJson, null, 2) + "\n", "utf8");
+
+  const projectVersionTxt = `m_EditorVersion: 6000.0.48f1\nm_EditorVersionWithRevision: 6000.0.48f1 (unity6-lts)\n`;
+  fs.writeFileSync(path.join(gameDir, "ProjectSettings", "ProjectVersion.txt"), projectVersionTxt, "utf8");
+
+  const configJson = {
+    appId: app.id,
+    slug: app.slug,
+    displayName: app.name,
+    androidPackage: app.androidPackage,
+    iosBundleId: app.iosBundleId,
+    versionName: app.release.versionName,
+    versionCode: app.release.versionCode,
+    privacyPolicyUrl: app.storeListing.privacyPolicyUrl,
+    interstitialCooldownSec: app.admob.interstitialCooldownSec,
+    theme: app.designIdentity
+  };
+  fs.writeFileSync(path.join(gameDir, "Assets", "emperor_app_config.json"), JSON.stringify(configJson, null, 2) + "\n", "utf8");
+
+  const readmeMd = `# #${app.id} — ${app.name} (Unity 6.0 LTS)
+
+> ${app.tagline}
+
+- **Engine:** Unity 6.0 LTS (URP 2D/3D, IL2CPP ARM64 + ARMv7, Splash Screen Disabled)
+- **Android Package:** \`${app.androidPackage}\`
+- **iOS Bundle ID:** \`${app.iosBundleId}\`
+- **Shared UPM Core:** \`unity/packages/com.emperorsmartsolutions.core\`
+
+## Build & QA
+See [docs/UNITY_SETUP_GUIDE.md](../../../docs/UNITY_SETUP_GUIDE.md) and [docs/BUILD_AND_RELEASE_RUNBOOK.md](../../../docs/BUILD_AND_RELEASE_RUNBOOK.md).
+`;
+  fs.writeFileSync(path.join(gameDir, "README.md"), readmeMd, "utf8");
+  console.log(`[scaffold] Created Unity 6 game scaffold at ${gameDir}`);
+  process.exit(0);
+}
+
+// === EXPO SDK 53 TRACK ===
 const appDir = path.join(REPO_ROOT, "apps", `app_${app.id}_${pkgSlug}`);
 if (fs.existsSync(appDir)) {
   console.error(`[scaffold] Directory already exists: ${appDir}`);
@@ -37,7 +105,7 @@ if (fs.existsSync(srcIcon)) {
   fs.copyFileSync(srcIcon, path.join(appDir, "assets", "adaptive-icon.png"));
 }
 
-// 1. package.json
+// 1. package.json (Windows-safe gradlew.bat + full Brand Core packages)
 const pkgJson = {
   name: `@emperor/app-${app.id}-${app.slug}`,
   version: app.release.versionName,
@@ -45,18 +113,22 @@ const pkgJson = {
   main: "index.ts",
   scripts: {
     start: "expo start --dev-client",
-    "prebuild:android": "expo prebuild --platform android",
+    "prebuild:android": "expo prebuild --platform android --no-install",
     "android:local": "expo run:android",
-    "android:apk": "expo prebuild --platform android --no-install && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon",
-    "android:aab": "expo prebuild --platform android --no-install && cd android && ./gradlew bundleRelease --no-daemon",
-    "web:export": "expo export --platform web",
+    "android:apk":
+      "expo prebuild --platform android --no-install && cd android && gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon",
+    "android:aab":
+      "expo prebuild --platform android --no-install && cd android && gradlew.bat bundleRelease --no-daemon",
+    "web:export": "expo export --platform web --clear",
     "ios:eas": "eas build --platform ios --profile production",
     typecheck: "tsc --noEmit"
   },
   dependencies: {
     expo: "~53.0.0",
+    "expo-audio": "~0.4.0",
     "expo-build-properties": "~0.14.8",
     "expo-font": "~13.3.2",
+    "expo-haptics": "~14.1.0",
     "expo-status-bar": "~2.2.0",
     "expo-sqlite": "~15.2.0",
     "expo-notifications": "~0.31.0",
@@ -68,13 +140,18 @@ const pkgJson = {
     react: "19.0.0",
     "react-native": "0.79.0",
     "react-native-google-mobile-ads": "^15.8.0",
+    "react-native-safe-area-context": "5.4.0",
     "@emperor/core-ads": "workspace:*",
+    "@emperor/core-ads-rn": "workspace:*",
+    "@emperor/core-audio": "workspace:*",
     "@emperor/core-consent": "workspace:*",
     "@emperor/core-storage": "workspace:*",
     "@emperor/core-backup": "workspace:*",
     "@emperor/core-notifications": "workspace:*",
+    "@emperor/core-retention": "workspace:*",
     "@emperor/core-crosspromo": "workspace:*",
-    "@emperor/core-review": "workspace:*"
+    "@emperor/core-review": "workspace:*",
+    "@emperor/ui-kit": "workspace:*"
   },
   devDependencies: {
     "@types/react": "~19.0.0",
@@ -83,7 +160,8 @@ const pkgJson = {
 };
 fs.writeFileSync(path.join(appDir, "package.json"), JSON.stringify(pkgJson, null, 2) + "\n", "utf8");
 
-// 2. app.config.ts (Expo CNG with AdMob, ATT, Android Auto Backup, iCloud)
+// 2. app.config.ts (Expo CNG with AdMob, ATT, Android Auto Backup, iCloud, Release Signing)
+const splashBg = app.designIdentity.surfaceTheme === "dark" ? "#0C0E14" : "#F5F5F2";
 const appConfigTs = `import type { ExpoConfig } from "expo/config";
 
 const IS_PROD = process.env.APP_ENV === "production";
@@ -95,6 +173,10 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "${app.designIdentity.surfaceTheme === "adaptive" ? "automatic" : app.designIdentity.surfaceTheme}",
+  splash: {
+    backgroundColor: "${splashBg}",
+    resizeMode: "contain"
+  },
   ios: {
     bundleIdentifier: "${app.iosBundleId}",
     supportsTablet: true,
@@ -120,6 +202,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     ["./plugins/withShortCxxDir", { appId: "${app.id}" }],
+    ["../../tools/expo-plugins/withReleaseSigning", { appSlug: "${app.slug}", keystoreAlias: "${app.release.keystoreAlias}" }],
     "expo-font",
     "expo-sqlite",
     "expo-notifications",
@@ -261,7 +344,7 @@ const readmeMd = `# #${app.id} — ${app.name}
 
 > ${app.tagline}
 
-- **Category:** ${app.category} | **Wave:** ${app.wave}
+- **Engine:** Expo SDK 53 | **Category:** ${app.category} | **Wave:** ${app.wave}
 - **Android Package:** \`${app.androidPackage}\`
 - **iOS Bundle ID:** \`${app.iosBundleId}\`
 - **Design Archetype:** ${app.designIdentity.archetype} (\`${app.designIdentity.navigationPattern}\`)

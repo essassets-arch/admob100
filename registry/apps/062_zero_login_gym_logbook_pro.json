@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.zero_login_gym_logbook_pro",
   "iosBundleId": "com.emperorsmartsolutions.zero-login-gym-logbook-pro",
@@ -25,17 +26,27 @@
     "Muscle-group weekly sets chart + encrypted Drive/iCloud backup & CSV export"
   ],
   "retentionHook": "Core 3–6x/week gym habit + PR celebration moments.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Iron Forge Industrial",
@@ -75,7 +86,7 @@
     "playTitle": "Gym Workout & Overload Logbook",
     "playShortDescription": "Fast offline lifting log: auto rest timer, plate calculator, 1RM & PR charts.",
     "appStoreSubtitle": "Offline Weightlifting Tracker",
-    "fullDescription": "Log sets in 2 taps in basement gyms with zero signal and zero paywall.\n\nBuilt by lifters tired of $70/year gym subscriptions: instant previous-set autofill, auto rest countdown between sets, visual barbell plate math calculator, Epley 1RM estimator, weekly muscle-volume tracking, and Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Strength lifters tracking progressive overload in concrete basement gyms with zero Wi-Fi/LTE.\n• Using the built-in barbell plate loader to instantly see exact 45/25/10/5 lb or kg plates per side.\n• Tracking PR curves across Squat, Bench, Deadlift, and Pull-Ups over entire years.\n\nKEY OFFLINE FEATURES:\n✓ Preloaded 200+ exercises + custom exercise creator & PPL/Upper-Lower templates\n✓ 2-tap set logging showing previous workout weight/reps + auto rest timer\n✓ Visual Barbell Plate Calculator (lb/kg) & automatic 1RM / Volume PR badges\n✓ Muscle-group weekly sets chart + encrypted Drive/iCloud backup & CSV export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Log sets in 2 taps in basement gyms with zero signal and zero paywall.\n\nBuilt by lifters tired of $70/year gym subscriptions: instant previous-set autofill, auto rest countdown between sets, visual barbell plate math calculator, Epley 1RM estimator, weekly muscle-volume tracking, and Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Strength lifters tracking progressive overload in concrete basement gyms with zero Wi-Fi/LTE.\n• Using the built-in barbell plate loader to instantly see exact 45/25/10/5 lb or kg plates per side.\n• Tracking PR curves across Squat, Bench, Deadlift, and Pull-Ups over entire years.\n\nKEY OFFLINE FEATURES:\n✓ Preloaded 200+ exercises + custom exercise creator & PPL/Upper-Lower templates\n✓ 2-tap set logging showing previous workout weight/reps + auto rest timer\n✓ Visual Barbell Plate Calculator (lb/kg) & automatic 1RM / Volume PR badges\n✓ Muscle-group weekly sets chart + encrypted Drive/iCloud backup & CSV export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "gym log offline",
       "workout tracker free",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

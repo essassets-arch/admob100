@@ -6,6 +6,7 @@
   "category": "Productivity & Time Mastery",
   "categoryIndex": 6,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.countdown_workday_tracker",
   "iosBundleId": "com.emperorsmartsolutions.countdown-workday-tracker",
@@ -25,6 +26,16 @@
     "Shareable clean milestone countdown cards + encrypted backup"
   ],
   "retentionHook": "Exciting milestone local notifications + pinned upcoming events list.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Event & Workday Countdown Pro",
     "playShortDescription": "Track exams, vacations, weddings & project deadlines in days, workdays & %.",
     "appStoreSubtitle": "Deadlines & Workday Counter",
-    "fullDescription": "Count exact days, business workdays, and hours to every milestone.\n\nAn elegant offline countdown and count-up milestone tracker that calculates both calendar days and business working days (excluding weekends & custom holidays), showing visual progress bars and custom milestone alerts.\n\nREAL-WORLD USE CASES:\n• Students counting exact days left until Board Exams, MCAT, GRE, or SAT.\n• Project managers calculating exact remaining working days before a launch deadline.\n• Couples and travelers counting down to weddings, due dates, or dream trips—or days since quitting a habit.\n\nKEY OFFLINE FEATURES:\n✓ Calendar days, Business Workdays (custom weekend/holiday exclusions), Weeks & Hours\n✓ Countdown & Count-Up (Time Since) modes with visual % progress bars\n✓ Milestone local alerts (100 days, 30 days, 7 days, 1 day left)\n✓ Shareable clean milestone countdown cards + encrypted backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Count exact days, business workdays, and hours to every milestone.\n\nAn elegant offline countdown and count-up milestone tracker that calculates both calendar days and business working days (excluding weekends & custom holidays), showing visual progress bars and custom milestone alerts.\n\nREAL-WORLD USE CASES:\n• Students counting exact days left until Board Exams, MCAT, GRE, or SAT.\n• Project managers calculating exact remaining working days before a launch deadline.\n• Couples and travelers counting down to weddings, due dates, or dream trips—or days since quitting a habit.\n\nKEY OFFLINE FEATURES:\n✓ Calendar days, Business Workdays (custom weekend/holiday exclusions), Weeks & Hours\n✓ Countdown & Count-Up (Time Since) modes with visual % progress bars\n✓ Milestone local alerts (100 days, 30 days, 7 days, 1 day left)\n✓ Shareable clean milestone countdown cards + encrypted backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "countdown app offline",
       "workday counter",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

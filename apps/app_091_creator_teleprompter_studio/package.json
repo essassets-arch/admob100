@@ -14,16 +14,22 @@
     "ios:eas": "eas build --platform ios --profile production",
     "gen:sfx": "node scripts/gen-sfx.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
   },
   "dependencies": {
     "@emperor/core-ads": "workspace:*",
+    "@emperor/core-ads-rn": "workspace:*",
+    "@emperor/core-audio": "workspace:*",
     "@emperor/core-backup": "workspace:*",
     "@emperor/core-consent": "workspace:*",
     "@emperor/core-crosspromo": "workspace:*",
     "@emperor/core-notifications": "workspace:*",
+    "@emperor/core-retention": "workspace:*",
     "@emperor/core-review": "workspace:*",
     "@emperor/core-storage": "workspace:*",
+    "@emperor/ui-kit": "workspace:*",
     "@expo-google-fonts/jetbrains-mono": "^0.4.0",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.0",
     "@expo-google-fonts/space-grotesk": "^0.4.0",

@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.subtitle_srt_vtt_sync_editor",
   "iosBundleId": "com.emperorsmartsolutions.subtitle-srt-vtt-sync-editor",
@@ -25,6 +26,16 @@
     "Convert SRT ↔ VTT ↔ Plain Transcript TXT offline"
   ],
   "retentionHook": "Niche creator & movie-watcher lifesaver kept permanently in the utility folder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "SRT & VTT Subtitle Sync Editor",
     "playShortDescription": "Shift out-of-sync subtitles by ms, edit captions & convert SRT/VTT offline.",
     "appStoreSubtitle": "Offline Caption & SRT Fixer",
-    "fullDescription": "Shift out-of-sync movie or video subtitles cleanly in 5 seconds offline.\n\nA surgical niche tool with minimal store competition: open any `.srt` or `.vtt` caption file offline, batch-shift all timestamps forward/backward by exact milliseconds (or fix progressive drift via two anchor points), search/replace typos, check reading CPS limits, and export clean UTF-8 files.\n\nREAL-WORLD USE CASES:\n• Fixing movie subtitles that appear 2.4 seconds too early right on your phone before a flight.\n• Video creators editing auto-generated YouTube/TikTok `.srt` captions cleanly on mobile.\n• Converting cleanly between `.srt` and WebVTT (`.vtt`) with proper UTF-8 encoding.\n\nKEY OFFLINE FEATURES:\n✓ Global millisecond Time Shift (`+1500ms` / `-800ms`) & Linear Drift 2-point stretch fix\n✓ Fast cue-by-cue text & timestamp editor with Search & Replace\n✓ Characters-Per-Second (CPS) readability warning badge for creators\n✓ Convert SRT ↔ VTT ↔ Plain Transcript TXT offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Shift out-of-sync movie or video subtitles cleanly in 5 seconds offline.\n\nA surgical niche tool with minimal store competition: open any `.srt` or `.vtt` caption file offline, batch-shift all timestamps forward/backward by exact milliseconds (or fix progressive drift via two anchor points), search/replace typos, check reading CPS limits, and export clean UTF-8 files.\n\nREAL-WORLD USE CASES:\n• Fixing movie subtitles that appear 2.4 seconds too early right on your phone before a flight.\n• Video creators editing auto-generated YouTube/TikTok `.srt` captions cleanly on mobile.\n• Converting cleanly between `.srt` and WebVTT (`.vtt`) with proper UTF-8 encoding.\n\nKEY OFFLINE FEATURES:\n✓ Global millisecond Time Shift (`+1500ms` / `-800ms`) & Linear Drift 2-point stretch fix\n✓ Fast cue-by-cue text & timestamp editor with Search & Replace\n✓ Characters-Per-Second (CPS) readability warning badge for creators\n✓ Convert SRT ↔ VTT ↔ Plain Transcript TXT offline\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "srt editor",
       "subtitle sync shift",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

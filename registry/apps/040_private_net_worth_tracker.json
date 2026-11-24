@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.private_net_worth_tracker",
   "iosBundleId": "com.emperorsmartsolutions.private-net-worth-tracker",
@@ -25,17 +26,27 @@
     "Biometric/PIN privacy blur mode + encrypted Drive/iCloud backup & CSV export"
   ],
   "retentionHook": "1st-of-the-month local wealth check-in reminder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Obsidian Wealth Gold",
@@ -74,7 +85,7 @@
     "playTitle": "Private Net Worth & Assets Log",
     "playShortDescription": "Track cash, stocks, gold, property & debts monthly—100% offline biometric vault.",
     "appStoreSubtitle": "Offline Wealth & Asset Tracker",
-    "fullDescription": "Watch your total net worth grow without linking a single financial account.\n\nA calm, biometric-locked monthly wealth ledger for logging bank balances, index funds, gold, real estate, crypto, and loans completely offline—visualizing asset allocation pies and multi-year net worth growth.\n\nREAL-WORLD USE CASES:\n• Monthly wealth check-in ritual on the 1st of every month to track financial independence progress.\n• Visualizing liquid vs. illiquid asset allocation and debt-to-asset ratio privately.\n• Keeping a clean encrypted family balance sheet backed up to personal Drive/iCloud.\n\nKEY OFFLINE FEATURES:\n✓ Monthly snapshot workflow (clone last month's accounts & update balances in 2 minutes)\n✓ Asset class grouping (Cash, Equities, Gold, Real Estate, Business, Liabilities)\n✓ Interactive Net Worth line chart, Asset Allocation donut & YoY change metrics\n✓ Biometric/PIN privacy blur mode + encrypted Drive/iCloud backup & CSV export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Watch your total net worth grow without linking a single financial account.\n\nA calm, biometric-locked monthly wealth ledger for logging bank balances, index funds, gold, real estate, crypto, and loans completely offline—visualizing asset allocation pies and multi-year net worth growth.\n\nREAL-WORLD USE CASES:\n• Monthly wealth check-in ritual on the 1st of every month to track financial independence progress.\n• Visualizing liquid vs. illiquid asset allocation and debt-to-asset ratio privately.\n• Keeping a clean encrypted family balance sheet backed up to personal Drive/iCloud.\n\nKEY OFFLINE FEATURES:\n✓ Monthly snapshot workflow (clone last month's accounts & update balances in 2 minutes)\n✓ Asset class grouping (Cash, Equities, Gold, Real Estate, Business, Liabilities)\n✓ Interactive Net Worth line chart, Asset Allocation donut & YoY change metrics\n✓ Biometric/PIN privacy blur mode + encrypted Drive/iCloud backup & CSV export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "net worth tracker offline",
       "private wealth log",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

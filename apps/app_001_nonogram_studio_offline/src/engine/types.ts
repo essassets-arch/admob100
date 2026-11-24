@@ -1,6 +1,10 @@
+import type { RetentionState } from "@emperor/core-retention";
+
 export type CellState = 0 | 1 | 2; // 0 = empty, 1 = filled (ink), 2 = crossed (X)
 
-export type PackId = "warmup_5" | "classic_10" | "deep_15" | "daily";
+export type PackId = "warmup_5" | "classic_10" | "deep_15" | "grand_20" | "daily";
+
+export type ThemeId = "washi" | "cedar" | "matcha" | "obsidian" | "sakura";
 
 export interface NonogramPuzzle {
   id: string;
@@ -8,7 +12,7 @@ export interface NonogramPuzzle {
   title: string;
   subtitle: string;
   pack: PackId;
-  size: 5 | 10 | 15;
+  size: 5 | 10 | 15 | 20;
   difficulty: 1 | 2 | 3 | 4 | 5;
   revealColor: string;
   solution: number[][]; // 0 or 1
@@ -60,7 +64,7 @@ export interface MissionProgressStats {
 }
 
 export interface PlayerProfile {
-  themeId: "washi" | "obsidian" | "cedar";
+  themeId: ThemeId;
   assistMode: boolean; // true = 3-heart mistake highlight, false = pure logic
   autoCrossCompleted: boolean;
   soundEnabled: boolean;
@@ -78,4 +82,6 @@ export interface PlayerProfile {
   solvedDailyDates: string[];
   solvedRecords: Record<string, SolvedRecord>;
   activeSessions: Record<string, GameSession>;
+  /** Shared 4-pillar brand retention state (Daily Rewards, Soft Economy, Weekly Rival Queue, Customize UI) */
+  retention: RetentionState;
 }

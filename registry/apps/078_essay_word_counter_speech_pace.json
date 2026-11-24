@@ -6,6 +6,7 @@
   "category": "Education & Exam Prep",
   "categoryIndex": 8,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.essay_word_counter_speech_pace",
   "iosBundleId": "com.emperorsmartsolutions.essay-word-counter-speech-pace",
@@ -25,6 +26,16 @@
     "Local drafts vault + export clean TXT/PDF"
   ],
   "retentionHook": "Drafts library used for every essay, cover letter, and presentation.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": true,
     "description": "Optional Rewarded-Ad gated Gemini Flash-Lite grammar & conciseness review via Cloudflare Worker.",
@@ -74,7 +85,7 @@
     "playTitle": "Word Counter & Readability",
     "playShortDescription": "Live word/char count, Flesch grade, passive voice flags & speech WPM timer.",
     "appStoreSubtitle": "Writing & Speech Pace Analyzer",
-    "fullDescription": "Tighten essays, check reading grade, and time speeches to the second.\n\nAn offline writing & speech-prep workbench: counts words, sentences, paragraphs, and social/essay limits live; highlights passive voice, overused words, and Flesch-Kincaid grade level; times spoken presentations at slow/normal/fast WPM; plus optional rewarded-ad AI grammar polish.\n\nREAL-WORLD USE CASES:\n• College applicants checking 650-word personal statements and cutting passive filler offline.\n• Speakers and wedding toasters timing a 5-minute speech accurately before stepping on stage.\n• Writers optionally triggering 1 rewarded-ad AI clarity polish without paying for Grammarly Pro.\n\nKEY OFFLINE FEATURES:\n✓ Live Words, Characters (with/without spaces), Sentences, Paragraphs & Keyword Density\n✓ Flesch-Kincaid Reading Grade, Passive-Voice & Long-Sentence highlighter\n✓ Speech Time Estimator (110 / 135 / 160 WPM) + live rehearsal stopwatch\n✓ Local drafts vault + export clean TXT/PDF\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nOPTIONAL AI ASSIST:\nOptional Rewarded-Ad gated Gemini Flash-Lite grammar & conciseness review via Cloudflare Worker. Core app remains 100% offline.\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Tighten essays, check reading grade, and time speeches to the second.\n\nAn offline writing & speech-prep workbench: counts words, sentences, paragraphs, and social/essay limits live; highlights passive voice, overused words, and Flesch-Kincaid grade level; times spoken presentations at slow/normal/fast WPM; plus optional rewarded-ad AI grammar polish.\n\nREAL-WORLD USE CASES:\n• College applicants checking 650-word personal statements and cutting passive filler offline.\n• Speakers and wedding toasters timing a 5-minute speech accurately before stepping on stage.\n• Writers optionally triggering 1 rewarded-ad AI clarity polish without paying for Grammarly Pro.\n\nKEY OFFLINE FEATURES:\n✓ Live Words, Characters (with/without spaces), Sentences, Paragraphs & Keyword Density\n✓ Flesch-Kincaid Reading Grade, Passive-Voice & Long-Sentence highlighter\n✓ Speech Time Estimator (110 / 135 / 160 WPM) + live rehearsal stopwatch\n✓ Local drafts vault + export clean TXT/PDF\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nOPTIONAL AI ASSIST:\nOptional Rewarded-Ad gated Gemini Flash-Lite grammar & conciseness review via Cloudflare Worker. Core app remains 100% offline.\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "word counter offline",
       "readability checker",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

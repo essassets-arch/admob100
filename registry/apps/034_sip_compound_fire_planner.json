@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.sip_compound_fire_planner",
   "iosBundleId": "com.emperorsmartsolutions.sip-compound-fire-planner",
@@ -25,6 +26,16 @@
     "Save & compare unlimited retirement goals + PDF summary export"
   ],
   "retentionHook": "Quarterly net-worth milestone review reminder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Compound Interest, SIP & FIRE",
     "playShortDescription": "Step-up SIP, inflation-adjusted compound wealth & FIRE retirement calculator.",
     "appStoreSubtitle": "Wealth, SIP & FIRE Simulator",
-    "fullDescription": "Model real inflation-adjusted wealth and your exact FIRE number.\n\nGoes far beyond basic compound calculators: models annual Step-Up contributions, inflation purchasing-power erosion, capital gains tax drag, Coast-FIRE / Lean-FIRE / Fat-FIRE milestones, and 4% safe withdrawal.\n\nREAL-WORLD USE CASES:\n• Young professionals simulating how increasing monthly SIP/401k by 10% every year compounds over 20 years.\n• FIRE planners calculating Coast-FIRE age and real inflation-adjusted monthly retirement income.\n• Comparing lump-sum investing vs. monthly recurring deposits offline.\n\nKEY OFFLINE FEATURES:\n✓ Compound Interest, Step-Up SIP, Lump Sum, and SWR Retirement modes\n✓ Real (inflation-adjusted) vs. Nominal wealth toggle & tax-drag slider\n✓ Interactive year-by-year stacked Principal vs. Returns visual chart\n✓ Save & compare unlimited retirement goals + PDF summary export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Model real inflation-adjusted wealth and your exact FIRE number.\n\nGoes far beyond basic compound calculators: models annual Step-Up contributions, inflation purchasing-power erosion, capital gains tax drag, Coast-FIRE / Lean-FIRE / Fat-FIRE milestones, and 4% safe withdrawal.\n\nREAL-WORLD USE CASES:\n• Young professionals simulating how increasing monthly SIP/401k by 10% every year compounds over 20 years.\n• FIRE planners calculating Coast-FIRE age and real inflation-adjusted monthly retirement income.\n• Comparing lump-sum investing vs. monthly recurring deposits offline.\n\nKEY OFFLINE FEATURES:\n✓ Compound Interest, Step-Up SIP, Lump Sum, and SWR Retirement modes\n✓ Real (inflation-adjusted) vs. Nominal wealth toggle & tax-drag slider\n✓ Interactive year-by-year stacked Principal vs. Returns visual chart\n✓ Save & compare unlimited retirement goals + PDF summary export\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "compound interest calculator",
       "sip calculator",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

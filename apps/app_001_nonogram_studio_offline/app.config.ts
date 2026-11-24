@@ -8,11 +8,11 @@ const config: ExpoConfig = {
   version: "1.0.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
-  userInterfaceStyle: "automatic",
+  userInterfaceStyle: "light",
   splash: {
     image: "./assets/icon.png",
     resizeMode: "contain",
-    backgroundColor: "#F7F3EA"
+    backgroundColor: "#F5F5F2"
   },
   ios: {
     bundleIdentifier: "com.emperorsmartsolutions.nonogram-studio-offline",
@@ -39,6 +39,10 @@ const config: ExpoConfig = {
   },
   plugins: [
     ["./plugins/withShortCxxDir", { appId: "001" }],
+    [
+      "../../tools/expo-plugins/withReleaseSigning",
+      { appSlug: "nonogram-studio-offline", keystoreAlias: "emperor_001_nonogram_studio_offline" }
+    ],
     "expo-font",
     "expo-sqlite",
     "expo-notifications",

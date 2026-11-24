@@ -6,6 +6,7 @@
   "category": "Education & Exam Prep",
   "categoryIndex": 8,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.mental_math_exam_speed_lab",
   "iosBundleId": "com.emperorsmartsolutions.mental-math-exam-speed-lab",
@@ -25,6 +26,16 @@
     "Questions-per-minute (QPM) trend charts & daily 60-second benchmark"
   ],
   "retentionHook": "Daily 60-second QPM Speed Challenge + streak heatmap.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Mental Math & Speed Drill Lab",
     "playShortDescription": "Adaptive speed arithmetic, % & fractions drills for GMAT, GRE & interviews.",
     "appStoreSubtitle": "Competitive Speed Math Trainer",
-    "fullDescription": "Calculate percentages, multiplications, and ratios faster than a calculator.\n\nBuilt for high-schoolers, university students, and quant/consulting interview candidates: adaptive drills covering rapid multiplication, percentage shifts, fraction-to-decimal equivalents, squares/cubes, and Vedic shortcut guides.\n\nREAL-WORLD USE CASES:\n• MBA/consulting candidates preparing for McKinsey/BCG/Bain case math interviews.\n• GRE, GMAT, CAT, and quantitative trading applicants shaving seconds off mental arithmetic.\n• Everyday adults keeping rapid numeracy razor-sharp in 3-minute daily sprints.\n\nKEY OFFLINE FEATURES:\n✓ Targeted drills: Fast Multiply, % Changes, Fractions/Decimals, Powers & Mixed Sprint\n✓ Adaptive difficulty engine that targets your slowest operator pairs\n✓ Built-in Mental Math Shortcuts & Tricks interactive handbook\n✓ Questions-per-minute (QPM) trend charts & daily 60-second benchmark\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Calculate percentages, multiplications, and ratios faster than a calculator.\n\nBuilt for high-schoolers, university students, and quant/consulting interview candidates: adaptive drills covering rapid multiplication, percentage shifts, fraction-to-decimal equivalents, squares/cubes, and Vedic shortcut guides.\n\nREAL-WORLD USE CASES:\n• MBA/consulting candidates preparing for McKinsey/BCG/Bain case math interviews.\n• GRE, GMAT, CAT, and quantitative trading applicants shaving seconds off mental arithmetic.\n• Everyday adults keeping rapid numeracy razor-sharp in 3-minute daily sprints.\n\nKEY OFFLINE FEATURES:\n✓ Targeted drills: Fast Multiply, % Changes, Fractions/Decimals, Powers & Mixed Sprint\n✓ Adaptive difficulty engine that targets your slowest operator pairs\n✓ Built-in Mental Math Shortcuts & Tricks interactive handbook\n✓ Questions-per-minute (QPM) trend charts & daily 60-second benchmark\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "mental math trainer",
       "gmat case math",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -6,6 +6,7 @@
   "category": "Document, PDF & Office Tools",
   "categoryIndex": 3,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.csv_json_sheet_inspector",
   "iosBundleId": "com.emperorsmartsolutions.csv-json-sheet-inspector",
@@ -25,6 +26,16 @@
     "Convert cleanly between CSV, JSON, Markdown Table, and Print PDF"
   ],
   "retentionHook": "Pinned recent datasets & custom file-extension open-with integration.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "CSV & JSON Table Viewer Pro",
     "playShortDescription": "Open large CSV, TSV & JSON files offline—filter, sort, dedupe & convert to PDF.",
     "appStoreSubtitle": "Offline Data Table & Converter",
-    "fullDescription": "Inspect, filter, and clean messy CSV & JSON files right on your phone.\n\nHandles real-world structured data files cleanly on mobile: smooth virtualized table scrolling for 50,000+ rows, column sort/filter, duplicate removal, quick column sums, and CSV ↔ JSON ↔ PDF conversion.\n\nREAL-WORLD USE CASES:\n• Ops managers & developers opening emailed CSV exports on the go without Excel crashing.\n• Shop owners filtering supplier price lists and searching SKUs offline in warehouses.\n• Converting raw API JSON exports into readable tables or clean CSV files.\n\nKEY OFFLINE FEATURES:\n✓ High-speed virtualized viewer for CSV, TSV, and nested JSON arrays\n✓ Per-column sort, search filter, remove-duplicates & quick Sum/Avg/Min/Max bar\n✓ Edit individual cells and add/delete rows offline\n✓ Convert cleanly between CSV, JSON, Markdown Table, and Print PDF\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Inspect, filter, and clean messy CSV & JSON files right on your phone.\n\nHandles real-world structured data files cleanly on mobile: smooth virtualized table scrolling for 50,000+ rows, column sort/filter, duplicate removal, quick column sums, and CSV ↔ JSON ↔ PDF conversion.\n\nREAL-WORLD USE CASES:\n• Ops managers & developers opening emailed CSV exports on the go without Excel crashing.\n• Shop owners filtering supplier price lists and searching SKUs offline in warehouses.\n• Converting raw API JSON exports into readable tables or clean CSV files.\n\nKEY OFFLINE FEATURES:\n✓ High-speed virtualized viewer for CSV, TSV, and nested JSON arrays\n✓ Per-column sort, search filter, remove-duplicates & quick Sum/Avg/Min/Max bar\n✓ Edit individual cells and add/delete rows offline\n✓ Convert cleanly between CSV, JSON, Markdown Table, and Print PDF\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "csv viewer offline",
       "json table viewer",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

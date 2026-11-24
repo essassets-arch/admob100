@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.intermittent_fasting_companion",
   "iosBundleId": "com.emperorsmartsolutions.intermittent-fasting-companion",
@@ -25,17 +26,27 @@
     "Local start/end reminders + encrypted personal Drive/iCloud backup"
   ],
   "retentionHook": "Opened twice daily (start fast / end fast) with local window alerts.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Clean Metabolic Teal",
@@ -75,7 +86,7 @@
     "playTitle": "Intermittent Fasting Timer",
     "playShortDescription": "Offline 16:8, 18:6 & OMAD fasting timer, body stage guide & weight trend chart.",
     "appStoreSubtitle": "Clean 16:8 & OMAD Fasting Log",
-    "fullDescription": "Start your fast in one tap—no $60 paywall blocking basic timers.\n\nA refreshing, zero-subscription intermittent fasting tracker offering 14:10, 16:8, 18:6, 20:4, OMAD, and custom fasts with visual metabolic stage milestones, editable start/end times, weight/waist logs, and Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Daily 16:8 fasters wanting a clean timer without annoying subscription upsells on every screen.\n• Tracking fasting consistency alongside morning weight trends over 90 days.\n• Receiving a crisp local notification when the eating window opens and closes.\n\nKEY OFFLINE FEATURES:\n✓ Presets: 14:10, 16:8, 18:6, 20:4, OMAD, 36h & Custom fasting plans\n✓ Live metabolic stage progress arc (Blood Sugar Drop → Fat Burn → Ketosis)\n✓ Editable start/end times, weight & waist chart, and streak calendar\n✓ Local start/end reminders + encrypted personal Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Start your fast in one tap—no $60 paywall blocking basic timers.\n\nA refreshing, zero-subscription intermittent fasting tracker offering 14:10, 16:8, 18:6, 20:4, OMAD, and custom fasts with visual metabolic stage milestones, editable start/end times, weight/waist logs, and Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Daily 16:8 fasters wanting a clean timer without annoying subscription upsells on every screen.\n• Tracking fasting consistency alongside morning weight trends over 90 days.\n• Receiving a crisp local notification when the eating window opens and closes.\n\nKEY OFFLINE FEATURES:\n✓ Presets: 14:10, 16:8, 18:6, 20:4, OMAD, 36h & Custom fasting plans\n✓ Live metabolic stage progress arc (Blood Sugar Drop → Fat Burn → Ketosis)\n✓ Editable start/end times, weight & waist chart, and streak calendar\n✓ Local start/end reminders + encrypted personal Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "intermittent fasting free",
       "16 8 fasting timer",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

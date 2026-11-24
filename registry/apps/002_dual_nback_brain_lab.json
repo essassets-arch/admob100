@@ -6,6 +6,7 @@
   "category": "Brain, IQ & Logic Games",
   "categoryIndex": 1,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.dual_nback_brain_lab",
   "iosBundleId": "com.emperorsmartsolutions.dual-nback-brain-lab",
@@ -25,6 +26,16 @@
     "Configurable daily 20-round training sessions with quiet reminders"
   ],
   "retentionHook": "Daily 10-minute focus streak reminder + weekly cognitive gain summary.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Dual N-Back Working Memory Lab",
     "playShortDescription": "Science-backed working memory & focus trainer with adaptive N-levels offline.",
     "appStoreSubtitle": "Working Memory & Focus Drill",
-    "fullDescription": "Train working memory and sustained attention in 10 minutes a day.\n\nAn adaptive Dual & Triple N-Back cognitive training studio with bundled offline voice audio cues, spatial position grids, and session-by-session accuracy charts.\n\nREAL-WORLD USE CASES:\n• University students and programmers training sustained focus before deep study blocks.\n• Cognitive self-improvers tracking progression from 2-Back to 6-Back over 90 days.\n• Offline quick 3-minute attention reset sessions during work breaks.\n\nKEY OFFLINE FEATURES:\n✓ Adaptive Dual N-Back and Triple N-Back (Position + Audio + Color)\n✓ Offline synthesized clear voice cues with adjustable stimulus pace\n✓ Detailed hit/false-alarm analytics and 90-day N-level progress charts\n✓ Configurable daily 20-round training sessions with quiet reminders\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Train working memory and sustained attention in 10 minutes a day.\n\nAn adaptive Dual & Triple N-Back cognitive training studio with bundled offline voice audio cues, spatial position grids, and session-by-session accuracy charts.\n\nREAL-WORLD USE CASES:\n• University students and programmers training sustained focus before deep study blocks.\n• Cognitive self-improvers tracking progression from 2-Back to 6-Back over 90 days.\n• Offline quick 3-minute attention reset sessions during work breaks.\n\nKEY OFFLINE FEATURES:\n✓ Adaptive Dual N-Back and Triple N-Back (Position + Audio + Color)\n✓ Offline synthesized clear voice cues with adjustable stimulus pace\n✓ Detailed hit/false-alarm analytics and 90-day N-level progress charts\n✓ Configurable daily 20-round training sessions with quiet reminders\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "dual n back",
       "working memory",
@@ -109,6 +120,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

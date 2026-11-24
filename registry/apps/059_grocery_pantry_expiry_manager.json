@@ -6,6 +6,7 @@
   "category": "Productivity & Time Mastery",
   "categoryIndex": 6,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.grocery_pantry_expiry_manager",
   "iosBundleId": "com.emperorsmartsolutions.grocery-pantry-expiry-manager",
@@ -25,17 +26,27 @@
     "1-tap move from Pantry → Shopping List + encrypted backup"
   ],
   "retentionHook": "Opened twice weekly inside supermarkets + expiring-soon local notifications.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Fresh Market Sage",
@@ -74,7 +85,7 @@
     "playTitle": "Grocery List & Pantry Expiry",
     "playShortDescription": "Aisle-sorted offline grocery checklist + fridge/pantry expiry countdown alerts.",
     "appStoreSubtitle": "Smart Grocery & Zero Waste",
-    "fullDescription": "Shop faster by supermarket aisle and stop throwing away expired food.\n\nCombines a blazing-fast offline supermarket checklist (auto-grouped by Produce, Dairy, Bakery, Pantry with estimated basket total) and a Fridge/Pantry inventory that alerts you 3 days before food expires.\n\nREAL-WORLD USE CASES:\n• Weekly grocery shoppers breezing through aisles in order without backtracking or cell reception.\n• Families cutting $50+/month in wasted produce and dairy with local expiry alerts.\n• Tapping 'Used Up' in the pantry to automatically drop the item onto the next grocery run.\n\nKEY OFFLINE FEATURES:\n✓ Auto-aisle categorized grocery list with frequent-staples quick-add chips\n✓ Optional price-per-item basket estimator while walking the store\n✓ Fridge/Freezer/Pantry expiry tracker with 3-day local alert notifications\n✓ 1-tap move from Pantry → Shopping List + encrypted backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Shop faster by supermarket aisle and stop throwing away expired food.\n\nCombines a blazing-fast offline supermarket checklist (auto-grouped by Produce, Dairy, Bakery, Pantry with estimated basket total) and a Fridge/Pantry inventory that alerts you 3 days before food expires.\n\nREAL-WORLD USE CASES:\n• Weekly grocery shoppers breezing through aisles in order without backtracking or cell reception.\n• Families cutting $50+/month in wasted produce and dairy with local expiry alerts.\n• Tapping 'Used Up' in the pantry to automatically drop the item onto the next grocery run.\n\nKEY OFFLINE FEATURES:\n✓ Auto-aisle categorized grocery list with frequent-staples quick-add chips\n✓ Optional price-per-item basket estimator while walking the store\n✓ Fridge/Freezer/Pantry expiry tracker with 3-day local alert notifications\n✓ 1-tap move from Pantry → Shopping List + encrypted backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "grocery list offline",
       "pantry expiry tracker",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

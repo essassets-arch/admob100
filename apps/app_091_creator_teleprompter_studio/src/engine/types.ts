@@ -1,6 +1,8 @@
+import type { RetentionState } from "@emperor/core-retention";
+
 export type ScriptFolder = "youtube" | "reels" | "pitch" | "podcast" | "custom";
 
-export type MonitorThemeId = "studio" | "cinema" | "amber";
+export type MonitorThemeId = "studio" | "editorial_sand" | "cinema" | "amber" | "broadcast_mint";
 
 export interface TeleprompterScript {
   id: string;
@@ -46,9 +48,12 @@ export interface StudioProfile {
   lastOpenedScriptId: string | null;
   takesHistory: TakeRecord[];
   guideCompleted: boolean;
+  dailyReminderEnabled: boolean;
   cameraOverlayUnlockedUntilMs: number | null;
   installedAtMs: number;
   lastReviewPromptAtMs: number | null;
+  /** Shared 4-pillar brand retention state (Daily Rewards, Shoot Queue, Weekly Creator Queue, Customize HUD) */
+  retention: RetentionState;
 }
 
 export interface ParsedScriptLine {

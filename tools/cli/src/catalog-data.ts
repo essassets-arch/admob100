@@ -37,13 +37,27 @@ export function getManifestFilename(id: string, slug: string): string {
   return `${id}_${slug.replace(/-/g, "_")}.json`;
 }
 
+export const UNITY_GAME_IDS = new Set([
+  "006",
+  "011",
+  "012",
+  "013",
+  "014",
+  "015",
+  "016",
+  "017",
+  "018",
+  "019",
+  "020",
+  "093"
+]);
+
 export function buildFullDescription(seed: CatalogSeedInput, cfg: PortfolioConfig): string {
   const useCasesBlock = seed.realUseCases.map((u) => `• ${u}`).join("\n");
   const featuresBlock = seed.coreFeatures.map((f) => `✓ ${f}`).join("\n");
+  // Truthful Layers 1+2 store copy (OS Auto Backup + AES-256-GCM .essbackup) — zero unimplemented Layer-3 claims
   const backupLine =
-    seed.backupTier === "os_plus_export_plus_drive"
-      ? "Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive."
-      : "Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.";
+    "Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.";
 
   const aiLine = seed.optionalAi
     ? `\n\nOPTIONAL AI ASSIST:\n${seed.optionalAi.description} Core app remains 100% offline.`
@@ -85,6 +99,7 @@ export function seedToManifest(seed: CatalogSeedInput, cfg: PortfolioConfig): Ap
     category: seed.category,
     categoryIndex: seed.categoryIndex,
     wave: seed.wave,
+    engine: UNITY_GAME_IDS.has(seed.id) ? "unity" : "expo",
     status: "planned",
     androidPackage: `${cfg.packagePrefix}.${pkgSlug}`,
     iosBundleId: `${cfg.packagePrefix}.${seed.slug}`,
@@ -95,17 +110,27 @@ export function seedToManifest(seed: CatalogSeedInput, cfg: PortfolioConfig): Ap
     realUseCases: seed.realUseCases,
     coreFeatures: seed.coreFeatures,
     retentionHook: seed.retentionHook,
+    retentionProfile: {
+      multiTabShellReady: false,
+      interactiveOnboardingReady: false,
+      actionSfxReady: false,
+      dailyNotificationsReady: false,
+      dailyRewardsReady: false,
+      namesQueueReady: false,
+      customizeStudioReady: false,
+      levelsOrRanksReady: false
+    },
     optionalAiAddon: {
       enabled: Boolean(seed.optionalAi),
       description: seed.optionalAi?.description ?? "None — 100% local deterministic engine.",
       rewardedAdGated: Boolean(seed.optionalAi)
     },
     backupStrategy: {
-      tier: seed.backupTier,
+      tier: "os_plus_export",
       osAutoBackup: true,
       portableEncryptedExport: true,
-      directDriveAppData: seed.backupTier === "os_plus_export_plus_drive",
-      icloudDriveSync: seed.backupTier === "os_plus_export_plus_drive"
+      directDriveAppData: false,
+      icloudDriveSync: false
     },
     designIdentity: {
       archetype: seed.archetype,
@@ -168,6 +193,9 @@ export function seedToManifest(seed: CatalogSeedInput, cfg: PortfolioConfig): Ap
       playDataSafetyDone: false,
       iosPrivacyNutritionDone: false,
       keystoreBackedUp: false,
+      gdprPrivacyOptionsReady: false,
+      aes256BackupReady: false,
+      pageSize16kbVerified: false,
       targetSdkVersion: 36
     },
     release: {

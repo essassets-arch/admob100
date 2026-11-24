@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.private_period_vault_offline",
   "iosBundleId": "com.emperorsmartsolutions.private-period-vault-offline",
@@ -25,17 +26,27 @@
     "Zero server telemetry — 100% local SQLite + user-owned encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Trusted monthly cycle reminder & symptom logging habit.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Serene Botanical Plum",
@@ -75,7 +86,7 @@
     "playTitle": "Private Period & Cycle Vault",
     "playShortDescription": "100% offline biometric-locked period & symptom calendar—zero cloud, no login.",
     "appStoreSubtitle": "Zero-Cloud Cycle Calendar",
-    "fullDescription": "Your body's data stays strictly on your phone—never on our servers.\n\nAnswers massive global demand for genuinely private reproductive health tracking: smart cycle/ovulation prediction algorithms running 100% locally, symptom & mood logging, biometric/PIN lock, instant nuke-data option, and optional encrypted personal Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Women seeking accurate period & PMS predictions without health data ever touching third-party servers.\n• Tracking cramps, energy, migraines, and flow patterns to share clean printable summaries with OB-GYNs.\n• Discreet local reminders 2 days before predicted cycle start.\n\nKEY OFFLINE FEATURES:\n✓ Adaptive offline cycle length, period & fertile-window prediction engine\n✓ Quick symptom, flow, mood, sleep & notes calendar logger\n✓ PIN/Biometric app lock + Discreet notification text option\n✓ Zero server telemetry — 100% local SQLite + user-owned encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Your body's data stays strictly on your phone—never on our servers.\n\nAnswers massive global demand for genuinely private reproductive health tracking: smart cycle/ovulation prediction algorithms running 100% locally, symptom & mood logging, biometric/PIN lock, instant nuke-data option, and optional encrypted personal Drive/iCloud backup.\n\nREAL-WORLD USE CASES:\n• Women seeking accurate period & PMS predictions without health data ever touching third-party servers.\n• Tracking cramps, energy, migraines, and flow patterns to share clean printable summaries with OB-GYNs.\n• Discreet local reminders 2 days before predicted cycle start.\n\nKEY OFFLINE FEATURES:\n✓ Adaptive offline cycle length, period & fertile-window prediction engine\n✓ Quick symptom, flow, mood, sleep & notes calendar logger\n✓ PIN/Biometric app lock + Discreet notification text option\n✓ Zero server telemetry — 100% local SQLite + user-owned encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "private period tracker",
       "offline cycle calendar",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

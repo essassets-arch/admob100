@@ -25,16 +25,28 @@ for (const seed of FULL_CATALOG_SEEDS) {
     fs.writeFileSync(fullPath, JSON.stringify(fresh, null, 2) + "\n", "utf8");
     created++;
   } else {
-    const existing = JSON.parse(fs.readFileSync(fullPath, "utf8")) as AppManifest;
+    const existing = JSON.parse(fs.readFileSync(fullPath, "utf8")) as Partial<AppManifest>;
     const merged: AppManifest = {
       ...fresh,
-      status: existing.status,
-      admob: existing.admob,
-      assets: existing.assets,
-      compliance: existing.compliance,
-      release: existing.release,
-      metrics: existing.metrics
+      engine: existing.engine ?? fresh.engine,
+      status: existing.status ?? fresh.status,
+      designIdentity: existing.designIdentity ?? fresh.designIdentity,
+      retentionProfile: {
+        ...fresh.retentionProfile,
+        ...(existing.retentionProfile ?? {})
+      },
+      admob: existing.admob ?? fresh.admob,
+      assets: existing.assets ?? fresh.assets,
+      compliance: {
+        ...fresh.compliance,
+        ...(existing.compliance ?? {})
+      },
+      release: existing.release ?? fresh.release,
+      metrics: existing.metrics ?? fresh.metrics
     };
+    if (merged.id === "091" && merged.admob.interstitialCooldownSec < 180) {
+      merged.admob.interstitialCooldownSec = 180;
+    }
     fs.writeFileSync(fullPath, JSON.stringify(merged, null, 2) + "\n", "utf8");
     updated++;
   }

@@ -6,6 +6,7 @@
   "category": "Health, Fitness & Mindfulness",
   "categoryIndex": 7,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.box_breathing_calm_pacer",
   "iosBundleId": "com.emperorsmartsolutions.box-breathing-calm-pacer",
@@ -25,6 +26,16 @@
     "Calm minutes streak tracker & pre/post stress rating log"
   ],
   "retentionHook": "Optional evening wind-down & midday reset local reminder.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Box Breathing & 4-7-8 Pacer",
     "playShortDescription": "Visual & haptic breathing pacer (Box, 4-7-8, Coherent) for anxiety & sleep.",
     "appStoreSubtitle": "Haptic Calm & Sleep Breathing",
-    "fullDescription": "Calm racing thoughts in 2 minutes—even with your eyes closed.\n\nAn immediate, clutter-free breathing pacer built for panic moments, pre-meeting nerves, and insomnia: smooth expanding visual lung rings paired with distinct haptic vibration patterns so you can pace Box (4-4-4-4), 4-7-8 Sleep, and Coherent (5.5s) breathing eyes-closed.\n\nREAL-WORLD USE CASES:\n• De-escalating acute stress or panic attacks instantly with zero login screens in the way.\n• Eyes-closed 4-7-8 bedtime breathing guided purely by gentle phone vibrations.\n• Athletes and speakers running 3-minute Box Breathing before high-pressure moments.\n\nKEY OFFLINE FEATURES:\n✓ Box (4-4-4-4), 4-7-8 Sleep, Coherent HRV (5.5-5.5), Energizing & Custom ratios\n✓ Eyes-closed distinct haptic cues (Inhale / Hold / Exhale) + optional soft chimes\n✓ Instant SOS 2-minute Calm launch button\n✓ Calm minutes streak tracker & pre/post stress rating log\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Calm racing thoughts in 2 minutes—even with your eyes closed.\n\nAn immediate, clutter-free breathing pacer built for panic moments, pre-meeting nerves, and insomnia: smooth expanding visual lung rings paired with distinct haptic vibration patterns so you can pace Box (4-4-4-4), 4-7-8 Sleep, and Coherent (5.5s) breathing eyes-closed.\n\nREAL-WORLD USE CASES:\n• De-escalating acute stress or panic attacks instantly with zero login screens in the way.\n• Eyes-closed 4-7-8 bedtime breathing guided purely by gentle phone vibrations.\n• Athletes and speakers running 3-minute Box Breathing before high-pressure moments.\n\nKEY OFFLINE FEATURES:\n✓ Box (4-4-4-4), 4-7-8 Sleep, Coherent HRV (5.5-5.5), Energizing & Custom ratios\n✓ Eyes-closed distinct haptic cues (Inhale / Hold / Exhale) + optional soft chimes\n✓ Instant SOS 2-minute Calm launch button\n✓ Calm minutes streak tracker & pre/post stress rating log\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "box breathing",
       "4 7 8 breathing",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

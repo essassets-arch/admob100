@@ -13,6 +13,12 @@ importers:
       '@emperor/core-ads':
         specifier: workspace:*
         version: link:../../packages/core-ads
+      '@emperor/core-ads-rn':
+        specifier: workspace:*
+        version: link:../../packages/core-ads-rn
+      '@emperor/core-audio':
+        specifier: workspace:*
+        version: link:../../packages/core-audio
       '@emperor/core-backup':
         specifier: workspace:*
         version: link:../../packages/core-backup
@@ -25,12 +31,18 @@ importers:
       '@emperor/core-notifications':
         specifier: workspace:*
         version: link:../../packages/core-notifications
+      '@emperor/core-retention':
+        specifier: workspace:*
+        version: link:../../packages/core-retention
       '@emperor/core-review':
         specifier: workspace:*
         version: link:../../packages/core-review
       '@emperor/core-storage':
         specifier: workspace:*
         version: link:../../packages/core-storage
+      '@emperor/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
       '@expo-google-fonts/fraunces':
         specifier: ^0.4.0
         version: 0.4.1
@@ -125,6 +137,12 @@ importers:
       '@emperor/core-ads':
         specifier: workspace:*
         version: link:../../packages/core-ads
+      '@emperor/core-ads-rn':
+        specifier: workspace:*
+        version: link:../../packages/core-ads-rn
+      '@emperor/core-audio':
+        specifier: workspace:*
+        version: link:../../packages/core-audio
       '@emperor/core-backup':
         specifier: workspace:*
         version: link:../../packages/core-backup
@@ -137,12 +155,18 @@ importers:
       '@emperor/core-notifications':
         specifier: workspace:*
         version: link:../../packages/core-notifications
+      '@emperor/core-retention':
+        specifier: workspace:*
+        version: link:../../packages/core-retention
       '@emperor/core-review':
         specifier: workspace:*
         version: link:../../packages/core-review
       '@emperor/core-storage':
         specifier: workspace:*
         version: link:../../packages/core-storage
+      '@emperor/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
       '@expo-google-fonts/jetbrains-mono':
         specifier: ^0.4.0
         version: 0.4.1
@@ -244,6 +268,40 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.5)(lightningcss@1.27.0)(terser@5.51.4)
 
+  packages/core-ads-rn:
+    dependencies:
+      '@emperor/core-ads':
+        specifier: workspace:*
+        version: link:../core-ads
+      '@emperor/core-consent':
+        specifier: workspace:*
+        version: link:../core-consent
+      expo-tracking-transparency:
+        specifier: '*'
+        version: 5.2.4(expo@53.0.27(@babel/core@7.29.13)(@expo/metro-runtime@5.0.5(react-native@0.79.5(@babel/core@7.29.13)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.5(@babel/core@7.29.13)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native@0.79.5(@babel/core@7.29.13)(@types/react@19.0.14)(react@19.0.0))
+      react:
+        specifier: '*'
+        version: 19.0.0
+      react-native:
+        specifier: '*'
+        version: 0.79.5(@babel/core@7.29.13)(@types/react@19.0.14)(react@19.0.0)
+      react-native-google-mobile-ads:
+        specifier: '*'
+        version: 15.8.3(expo@53.0.27(@babel/core@7.29.13)(@expo/metro-runtime@5.0.5(react-native@0.79.5(@babel/core@7.29.13)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.5(@babel/core@7.29.13)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react@19.0.0)
+    devDependencies:
+      '@types/react':
+        specifier: ~19.0.0
+        version: 19.0.14
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/core-audio:
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
   packages/core-backup:
     devDependencies:
       typescript:
@@ -280,6 +338,15 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.5)(lightningcss@1.27.0)(terser@5.51.4)
 
+  packages/core-retention:
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.5)(lightningcss@1.27.0)(terser@5.51.4)
+
   packages/core-review:
     devDependencies:
       typescript:
@@ -297,6 +364,25 @@ importers:
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.5)(lightningcss@1.27.0)(terser@5.51.4)
+
+  packages/ui-kit:
+    dependencies:
+      '@emperor/core-retention':
+        specifier: workspace:*
+        version: link:../core-retention
+      react:
+        specifier: '*'
+        version: 19.0.0
+      react-native:
+        specifier: '*'
+        version: 0.79.5(@babel/core@7.29.13)(@types/react@19.0.14)(react@19.0.0)
+    devDependencies:
+      '@types/react':
+        specifier: ~19.0.0
+        version: 19.0.14
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
 
   tools/cli:
     dependencies:

@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.ice_emergency_offline_survival",
   "iosBundleId": "com.emperorsmartsolutions.ice-emergency-offline-survival",
@@ -25,6 +26,16 @@
     "International Emergency Numbers directory (195 countries offline)"
   ],
   "retentionHook": "Permanent peace-of-mind safety app kept on every family phone.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "ICE Card & Offline First-Aid",
     "playShortDescription": "Lock-screen ICE medical card, offline first-aid steps, SOS strobe & GPS compass.",
     "appStoreSubtitle": "Offline Emergency & ICE Kit",
-    "fullDescription": "Critical medical info, first-aid steps, and SOS tools when cell towers fail.\n\nA practical offline safety companion: generate a crisp lock-screen wallpaper ICE (In Case of Emergency) card displaying blood type, allergies, medications & emergency contacts; access clear step-by-step offline first-aid checklists (CPR, choking, burns, bleeding); plus an SOS Morse flashlight strobe, loud rescue whistle tone, and raw GPS lat/lon compass.\n\nREAL-WORLD USE CASES:\n• Hikers, cyclists, and solo travelers placing a clean ICE emergency medical card on their lock screen.\n• Reviewing clear, calm offline CPR, choking, or heatstroke steps during an outdoor emergency with zero signal.\n• Reading exact raw GPS coordinates (`lat/lon` + altitude) to relay to mountain rescue.\n\nKEY OFFLINE FEATURES:\n✓ Lock-Screen ICE Medical Card Wallpaper & Wallet PDF Generator (Blood type, Allergies, Meds, Contacts)\n✓ Offline First-Aid Quick Action Guides (CPR, Choking, Burns, Severe Bleeding, Stroke FAST, Fractures)\n✓ 1-tap SOS Morse Flashlight Strobe + High-dB Rescue Whistle Audio + Raw GPS Compass\n✓ International Emergency Numbers directory (195 countries offline)\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Critical medical info, first-aid steps, and SOS tools when cell towers fail.\n\nA practical offline safety companion: generate a crisp lock-screen wallpaper ICE (In Case of Emergency) card displaying blood type, allergies, medications & emergency contacts; access clear step-by-step offline first-aid checklists (CPR, choking, burns, bleeding); plus an SOS Morse flashlight strobe, loud rescue whistle tone, and raw GPS lat/lon compass.\n\nREAL-WORLD USE CASES:\n• Hikers, cyclists, and solo travelers placing a clean ICE emergency medical card on their lock screen.\n• Reviewing clear, calm offline CPR, choking, or heatstroke steps during an outdoor emergency with zero signal.\n• Reading exact raw GPS coordinates (`lat/lon` + altitude) to relay to mountain rescue.\n\nKEY OFFLINE FEATURES:\n✓ Lock-Screen ICE Medical Card Wallpaper & Wallet PDF Generator (Blood type, Allergies, Meds, Contacts)\n✓ Offline First-Aid Quick Action Guides (CPR, Choking, Burns, Severe Bleeding, Stroke FAST, Fractures)\n✓ 1-tap SOS Morse Flashlight Strobe + High-dB Rescue Whistle Audio + Raw GPS Compass\n✓ International Emergency Numbers directory (195 countries offline)\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "ice emergency card",
       "offline first aid",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

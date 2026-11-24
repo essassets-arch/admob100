@@ -1,5 +1,18 @@
 export type WaveId = "W1" | "W2" | "W3" | "W4" | "W5";
 
+export type AppEngine = "expo" | "unity";
+
+export interface RetentionProfile {
+  multiTabShellReady: boolean;
+  interactiveOnboardingReady: boolean;
+  actionSfxReady: boolean;
+  dailyNotificationsReady: boolean;
+  dailyRewardsReady: boolean;
+  namesQueueReady: boolean;
+  customizeStudioReady: boolean;
+  levelsOrRanksReady: boolean;
+}
+
 export type AppStatus =
   | "planned"
   | "spec"
@@ -34,6 +47,7 @@ export interface AppManifest {
   category: string;
   categoryIndex: number;
   wave: WaveId;
+  engine: AppEngine;
   status: AppStatus;
   androidPackage: string;
   iosBundleId: string;
@@ -44,6 +58,7 @@ export interface AppManifest {
   realUseCases: string[];
   coreFeatures: string[];
   retentionHook: string;
+  retentionProfile: RetentionProfile;
   optionalAiAddon: {
     enabled: boolean;
     description: string;
@@ -117,6 +132,9 @@ export interface AppManifest {
     playDataSafetyDone: boolean;
     iosPrivacyNutritionDone: boolean;
     keystoreBackedUp: boolean;
+    gdprPrivacyOptionsReady?: boolean;
+    aes256BackupReady?: boolean;
+    pageSize16kbVerified?: boolean;
     targetSdkVersion: number;
   };
   release: {

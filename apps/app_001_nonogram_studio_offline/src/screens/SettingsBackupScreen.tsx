@@ -15,21 +15,26 @@ import {
   selectCrossPromoRecommendations,
   type CrossPromoAppEntry
 } from "@emperor/core-crosspromo";
-import { adjustForQuietHours } from "@emperor/core-notifications";
+import { EDITORIAL_SHADOW, PrivacyOptionsRow } from "@emperor/ui-kit";
+import { openPrivacyPreferences } from "../ads/AdController";
 import { playSfx } from "../audio/soundEngine";
-import { PaperBackdrop } from "../components/PaperBackdrop";
 import type { PlayerProfile } from "../engine/types";
 import {
+  requestDailyReminderPermission,
+  syncRollingDailyNotifications
+} from "../notifications/scheduler";
+import {
   estimateBackupHealth,
-  parseNonogramBackup,
-  serializeNonogramBackup
+  parseNonogramBackupAsync,
+  serializeNonogramBackupAsync
 } from "../storage/nonogramStorage";
-import { KYOTO_THEMES, TYPOGRAPHY, type KyotoPalette, type ThemeId } from "../theme";
+import { toEditorialPalette, TYPOGRAPHY, type KyotoPalette } from "../theme";
 
 interface Props {
   profile: PlayerProfile;
   palette: KyotoPalette;
-  onBack: () => void;
+  onBack?: () => void;
+  embedded?: boolean;
   onUpdateProfile: (updater: (prev: PlayerProfile) => PlayerProfile) => void;
 }
 
@@ -37,13 +42,16 @@ export const SettingsBackupScreen: React.FC<Props> = ({
   profile,
   palette,
   onBack,
+  embedded = false,
   onUpdateProfile
 }) => {
   const [passphrase, setPassphrase] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [privacyMsg, setPrivacyMsg] = useState<string | null>(null);
   const [siblings, setSiblings] = useState<CrossPromoAppEntry[]>([]);
 
   const backupHealth = estimateBackupHealth(profile);
+  const edPalette = toEditorialPalette(palette);
 
   useEffect(() => {
     (async () => {
@@ -64,7 +72,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
   const handleExportBackup = async () => {
     playSfx("tap", profile.soundEnabled);
     try {
-      const content = serializeNonogramBackup(profile, passphrase.trim() || undefined);
+      const content = await serializeNonogramBackupAsync(profile, passphrase.trim() || undefined);
       const filename = `nonogram-studio-${new Date().toISOString().slice(0, 10)}.essbackup`;
 
       if (Platform.OS === "web") {
@@ -76,7 +84,9 @@ export const SettingsBackupScreen: React.FC<Props> = ({
         a.click();
         URL.revokeObjectURL(url);
         playSfx("line_complete", profile.soundEnabled);
-        setStatusMsg(`Exported ${filename} (${content.length} bytes). Save it to your Drive or iCloud!`);
+        setStatusMsg(
+          `Exported AES-256-GCM ${filename} (${content.length} bytes). Save it to your Drive or iCloud!`
+        );
         return;
       }
 
@@ -88,7 +98,7 @@ export const SettingsBackupScreen: React.FC<Props> = ({
         await Sharing.shareAsync(fileUri, { dialogTitle: "Save Encrypted Nonogram Backup" });
       }
       playSfx("line_complete", profile.soundEnabled);
-      setStatusMsg(`Backup ready: ${filename}`);
+      setStatusMsg(`AES-256-GCM Backup ready: ${filename}`);
     } catch (e: any) {
       playSfx("mistake", profile.soundEnabled);
       setStatusMsg(`Backup failed: ${e?.message ?? "Unknown error"}`);
@@ -99,7 +109,9 @@ export const SettingsBackupScreen: React.FC<Props> = ({
     playSfx("tap", profile.soundEnabled);
     try {
       if (Platform.OS === "web") {
-        setStatusMsg("On Android/iOS, this opens your Files, Google Drive, or iCloud picker to restore .essbackup.");
+        setStatusMsg(
+          "On Android/iOS, this opens your Files, Google Drive, or iCloud picker to verify & restore AES-256-GCM .essbackup archives."
+        );
         return;
       }
       const DocumentPicker = await import("expo-document-picker");
@@ -107,10 +119,10 @@ export const SettingsBackupScreen: React.FC<Props> = ({
       const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
       if (picked.canceled || !picked.assets?.[0]?.uri) return;
       const raw = await FileSystem.readAsStringAsync(picked.assets[0].uri);
-      const restored = parseNonogramBackup(raw, passphrase.trim() || undefined);
+      const restored = await parseNonogramBackupAsync(raw, passphrase.trim() || undefined);
       onUpdateProfile(() => restored);
       playSfx("victory", profile.soundEnabled);
-      setStatusMsg("Backup verified & restored cleanly!");
+      setStatusMsg("AES-256-GCM backup verified & restored cleanly!");
     } catch (e: any) {
       playSfx("mistake", profile.soundEnabled);
       setStatusMsg(`Restore error: ${e?.message ?? "Invalid file or wrong passphrase"}`);
@@ -119,31 +131,52 @@ export const SettingsBackupScreen: React.FC<Props> = ({
 
   const handleToggleDailyReminder = async (enabled: boolean) => {
     playSfx("tap", profile.soundEnabled);
-    onUpdateProfile((p) => ({ ...p, dailyReminderEnabled: enabled }));
-    if (Platform.OS === "web") return;
-    try {
-      const Notifications = await import("expo-notifications");
-      await Notifications.cancelAllScheduledNotificationsAsync();
-      if (enabled) {
-        const perm = await Notifications.requestPermissionsAsync();
-        if (perm.granted) {
-          const safeTime = adjustForQuietHours(new Date(new Date().setHours(9, 0, 0, 0)));
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: "Daily Kyoto Nonogram Ready",
-              body: "A fresh 10×10 zero-guess ink puzzle is waiting offline."
-            },
-            trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DAILY,
-              hour: safeTime.getHours(),
-              minute: safeTime.getMinutes()
-            }
-          });
-        }
-      }
-    } catch {
-      // Non-fatal on simulators without notification entitlements
+    if (!enabled) {
+      const next = {
+        ...profile,
+        dailyReminderEnabled: false,
+        retention: { ...profile.retention, notificationsEnabled: false }
+      };
+      onUpdateProfile(() => next);
+      await syncRollingDailyNotifications(next);
+      setStatusMsg("Daily reminders silenced.");
+      return;
     }
+
+    const granted = await requestDailyReminderPermission();
+    if (!granted) {
+      // Permission-denial rollback: NEVER leave switch stuck ON if OS denied permission!
+      onUpdateProfile((p) => ({
+        ...p,
+        dailyReminderEnabled: false,
+        retention: { ...p.retention, notificationsEnabled: false }
+      }));
+      setStatusMsg("Notification permission declined by OS — enable it in Device Settings anytime.");
+      return;
+    }
+
+    const enabledProfile: PlayerProfile = {
+      ...profile,
+      dailyReminderEnabled: true,
+      retention: { ...profile.retention, notificationsEnabled: true, notificationPrimed: true }
+    };
+    onUpdateProfile(() => enabledProfile);
+    const count = await syncRollingDailyNotifications(enabledProfile);
+    setStatusMsg(
+      Platform.OS === "web"
+        ? "Daily reminders enabled (native Android/iOS schedules rolling 7-day quiet-hours queue)."
+        : `Scheduled ${count} quiet-hours protected daily reminders (10 PM–8 AM silent).`
+    );
+  };
+
+  const handleManagePrivacy = async () => {
+    playSfx("tap", profile.soundEnabled);
+    const result = await openPrivacyPreferences();
+    setPrivacyMsg(
+      result.requestNonPersonalizedAdsOnly
+        ? "Consent saved: Non-personalized contextual ads active."
+        : "Consent saved: Ad preferences updated via Google UMP."
+    );
   };
 
   const toggleRows: Array<[string, string, boolean, (v: boolean) => void]> = [
@@ -184,244 +217,202 @@ export const SettingsBackupScreen: React.FC<Props> = ({
       }
     ],
     [
-      "Daily 9 AM Puzzle Reminder",
-      "Local offline reminder (quiet-hours protected)",
+      "Rolling 7-Day Daily Reminders",
+      "Morning drops, streak-guard & Sunday league alerts (quiet-hours safe)",
       profile.dailyReminderEnabled,
       handleToggleDailyReminder
     ]
   ];
 
-  return (
-    <View style={[styles.root, { backgroundColor: palette.canvas }]}>
-      <PaperBackdrop palette={palette} />
-
-      <View style={styles.shell}>
-        <View style={[styles.header, { borderBottomColor: palette.borderStrong }]}>
-          <Pressable
-            onPress={() => {
-              playSfx("tap", profile.soundEnabled);
-              onBack();
-            }}
+  const innerContent = (
+    <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <Text style={[styles.secTitle, { color: palette.inkMuted }]}>STUDIO &amp; REMINDERS</Text>
+      <View style={[styles.card, { backgroundColor: palette.surface }, EDITORIAL_SHADOW]}>
+        {toggleRows.map(([label, desc, val, onChange], idx) => (
+          <View
+            key={label}
             style={[
-              styles.backBtn,
-              {
-                borderColor: palette.secondaryBtnBorder,
-                backgroundColor: palette.secondaryBtnBg
-              }
+              styles.switchRow,
+              idx < toggleRows.length - 1
+                ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }
+                : { borderBottomWidth: 0, paddingBottom: 2 }
             ]}
           >
-            <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 13, color: palette.secondaryBtnText }}>
-              ← Back
-            </Text>
-          </Pressable>
-          <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>
-            Studio &amp; Backup
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 14, color: palette.ink }}>
+                {label}
+              </Text>
+              <Text style={{ fontFamily: TYPOGRAPHY.sans, fontSize: 12, color: palette.inkMuted, marginTop: 2 }}>
+                {desc}
+              </Text>
+            </View>
+            <Switch
+              value={val}
+              onValueChange={onChange}
+              trackColor={{ false: palette.border, true: palette.fillCell }}
+              thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
+            />
+          </View>
+        ))}
+      </View>
+
+      <Text style={[styles.secTitle, { color: palette.inkMuted }]}>AES-256-GCM BACKUP VAULT</Text>
+      <View style={[styles.card, { backgroundColor: palette.surface }, EDITORIAL_SHADOW]}>
+        <View style={[styles.statusBadge, { backgroundColor: palette.successBg }]}>
+          <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 12.5, color: palette.success }}>
+            ✓ Automatic OS Cloud Backup Active ({backupHealth.percentOfAndroidLimit}% of 25 MB)
           </Text>
-          <View style={{ width: 68 }} />
+        </View>
+        <Text
+          style={{
+            fontFamily: TYPOGRAPHY.sans,
+            fontSize: 12.5,
+            color: palette.inkMuted,
+            marginTop: 8,
+            lineHeight: 18
+          }}
+        >
+          Your solved artworks, coins, streak &amp; unlocks stay strictly on your device and your OS backup. Export an AES-256-GCM encrypted .essbackup file anytime to move across phones.
+        </Text>
+
+        <TextInput
+          value={passphrase}
+          onChangeText={setPassphrase}
+          placeholder="Optional AES-256 encryption passphrase..."
+          placeholderTextColor={palette.inkMuted}
+          secureTextEntry
+          style={[
+            styles.input,
+            {
+              borderColor: palette.border,
+              color: palette.ink,
+              backgroundColor: palette.surfaceMuted
+            }
+          ]}
+        />
+
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+          <Pressable
+            onPress={handleExportBackup}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              { backgroundColor: palette.fillCell, opacity: pressed ? 0.85 : 1 }
+            ]}
+          >
+            <Text style={[styles.actionBtnText, { color: palette.onPrimary }]}>Export .essbackup</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={handleRestoreBackup}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              { backgroundColor: palette.secondaryBtnBg, opacity: pressed ? 0.85 : 1 }
+            ]}
+          >
+            <Text style={[styles.actionBtnText, { color: palette.secondaryBtnText }]}>Restore Backup</Text>
+          </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-          {/* Theme Studio */}
-          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>PAPER &amp; INK THEME</Text>
-          <View style={{ flexDirection: "row", gap: 9, marginBottom: 20 }}>
-            {(Object.keys(KYOTO_THEMES) as ThemeId[]).map((tid) => {
-              const t = KYOTO_THEMES[tid];
-              const active = profile.themeId === tid;
-              return (
-                <Pressable
-                  key={tid}
-                  onPress={() => {
-                    playSfx("tap", profile.soundEnabled);
-                    onUpdateProfile((p) => ({ ...p, themeId: tid }));
-                  }}
-                  style={[
-                    styles.themeCard,
-                    {
-                      backgroundColor: t.canvas,
-                      borderColor: active ? palette.fillCell : palette.borderStrong,
-                      borderWidth: active ? 2.5 : 1.2
-                    }
-                  ]}
-                >
-                  <View style={{ flexDirection: "row", gap: 5, marginBottom: 8 }}>
-                    <View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: t.fillCell }} />
-                    <View style={{ width: 10, height: 20, borderRadius: 4, backgroundColor: t.sealBg }} />
-                  </View>
-                  <Text numberOfLines={2} style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 12.5, color: t.ink }}>
-                    {t.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* Gameplay & Feedback Controls */}
-          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>SOUND &amp; GAMEPLAY RULES</Text>
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderStrong,
-                shadowColor: palette.cardShadow
-              }
-            ]}
+        {statusMsg && (
+          <Text
+            style={{
+              fontFamily: TYPOGRAPHY.sansSemi,
+              fontSize: 12,
+              color: palette.fillCell,
+              marginTop: 10,
+              lineHeight: 17
+            }}
           >
-            {toggleRows.map(([label, desc, val, onChange], idx) => (
-              <View
-                key={label}
-                style={[
-                  styles.switchRow,
-                  idx < toggleRows.length - 1
-                    ? { borderBottomWidth: 1, borderBottomColor: palette.border }
-                    : { borderBottomWidth: 0, paddingBottom: 2 }
-                ]}
+            {statusMsg}
+          </Text>
+        )}
+      </View>
+
+      <Text style={[styles.secTitle, { color: palette.inkMuted }]}>PRIVACY &amp; AD CONSENT</Text>
+      <View style={[styles.card, { backgroundColor: palette.surface, gap: 10 }, EDITORIAL_SHADOW]}>
+        <PrivacyOptionsRow onPress={handleManagePrivacy} palette={edPalette} />
+        {privacyMsg ? (
+          <Text style={{ fontFamily: TYPOGRAPHY.sansSemi, fontSize: 12, color: palette.success }}>
+            {privacyMsg}
+          </Text>
+        ) : null}
+        <Pressable
+          onPress={() => {
+            playSfx("tap", profile.soundEnabled);
+            void Linking.openURL("https://emperorsmartsolutions.com/privacy/nonogram-studio-offline/");
+          }}
+          style={{ paddingVertical: 4 }}
+        >
+          <Text style={{ fontFamily: TYPOGRAPHY.sansSemi, fontSize: 13, color: palette.fillCell }}>
+            Privacy Policy &amp; Data Ownership ↗
+          </Text>
+        </Pressable>
+      </View>
+
+      {siblings.length > 0 && (
+        <>
+          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>MORE EMPEROR OFFLINE STUDIOS</Text>
+          <View style={[styles.card, { backgroundColor: palette.surface }, EDITORIAL_SHADOW]}>
+            {siblings.map((app, i) => (
+              <Pressable
+                key={app.id}
+                onPress={() => {
+                  playSfx("tap", profile.soundEnabled);
+                  void Linking.openURL(Platform.OS === "ios" ? app.appStoreUrl : app.playStoreUrl);
+                }}
+                style={{
+                  paddingVertical: 10,
+                  borderBottomWidth: i < siblings.length - 1 ? StyleSheet.hairlineWidth : 0,
+                  borderBottomColor: palette.border
+                }}
               >
-                <View style={{ flex: 1, paddingRight: 12 }}>
-                  <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 13.5, color: palette.ink }}>
-                    {label}
-                  </Text>
-                  <Text style={{ fontFamily: TYPOGRAPHY.sans, fontSize: 12, color: palette.inkMuted, marginTop: 2 }}>
-                    {desc}
-                  </Text>
-                </View>
-                <Switch
-                  value={val}
-                  onValueChange={onChange}
-                  trackColor={{ false: palette.border, true: palette.fillCell }}
-                  thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
-                />
-              </View>
+                <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 13.5, color: palette.ink }}>
+                  {app.name}
+                </Text>
+                <Text style={{ fontFamily: TYPOGRAPHY.sans, fontSize: 12, color: palette.inkMuted }}>
+                  {app.tagline}
+                </Text>
+              </Pressable>
             ))}
           </View>
+        </>
+      )}
 
-          {/* 3-Layer User-Owned Personal Backup Vault */}
-          <Text style={[styles.secTitle, { color: palette.inkMuted }]}>PERSONAL BACKUP VAULT</Text>
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.borderStrong,
-                shadowColor: palette.cardShadow
-              }
-            ]}
-          >
-            <View style={[styles.statusBadge, { backgroundColor: palette.successBg }]}>
-              <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 12.5, color: palette.success }}>
-                ✓ Automatic OS Cloud Backup Active ({backupHealth.percentOfAndroidLimit}% of 25 MB)
-              </Text>
-            </View>
-            <Text style={{ fontFamily: TYPOGRAPHY.sans, fontSize: 12.5, color: palette.inkMuted, marginTop: 8, lineHeight: 18 }}>
-              Your solved artworks stay strictly on your device and your own Android Google Drive or iOS iCloud backup. Export an encrypted .essbackup file anytime to move progress between phones.
-            </Text>
+      <Text style={{ fontFamily: TYPOGRAPHY.mono, fontSize: 11, color: palette.inkMuted, textAlign: "center", marginTop: 4 }}>
+        Emperor Smart Solutions · v2.0 Brand Edition · 100% Offline
+      </Text>
+    </ScrollView>
+  );
 
-            <TextInput
-              value={passphrase}
-              onChangeText={setPassphrase}
-              placeholder="Optional encryption passphrase..."
-              placeholderTextColor={palette.inkMuted}
-              secureTextEntry
-              style={[
-                styles.input,
-                {
-                  borderColor: palette.borderStrong,
-                  color: palette.ink,
-                  backgroundColor: palette.surfaceMuted
-                }
-              ]}
-            />
+  if (embedded) {
+    return <View style={{ flex: 1 }}>{innerContent}</View>;
+  }
 
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-              <Pressable
-                onPress={handleExportBackup}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  {
-                    backgroundColor: palette.fillCell,
-                    borderColor: palette.fillCellDeep,
-                    borderWidth: 1.5,
-                    opacity: pressed ? 0.85 : 1
-                  }
-                ]}
-              >
-                <Text style={[styles.actionBtnText, { color: palette.onPrimary }]}>
-                  Export .essbackup
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleRestoreBackup}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  {
-                    backgroundColor: palette.secondaryBtnBg,
-                    borderColor: palette.secondaryBtnBorder,
-                    borderWidth: 1.5,
-                    opacity: pressed ? 0.85 : 1
-                  }
-                ]}
-              >
-                <Text style={[styles.actionBtnText, { color: palette.secondaryBtnText }]}>
-                  Restore Backup
-                </Text>
-              </Pressable>
-            </View>
-
-            {statusMsg && (
-              <Text style={{ fontFamily: TYPOGRAPHY.sansSemi, fontSize: 12, color: palette.fillCell, marginTop: 10, lineHeight: 17 }}>
-                {statusMsg}
-              </Text>
-            )}
-          </View>
-
-          {/* Cross-Promo Emperor Smart Solutions */}
-          {siblings.length > 0 && (
-            <>
-              <Text style={[styles.secTitle, { color: palette.inkMuted }]}>MORE FREE OFFLINE APPS BY EMPEROR</Text>
-              <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-                {siblings.map((app, i) => (
-                  <Pressable
-                    key={app.id}
-                    onPress={() => {
-                      playSfx("tap", profile.soundEnabled);
-                      void Linking.openURL(Platform.OS === "ios" ? app.appStoreUrl : app.playStoreUrl);
-                    }}
-                    style={{
-                      paddingVertical: 9,
-                      borderBottomWidth: i < siblings.length - 1 ? 1 : 0,
-                      borderBottomColor: palette.border
-                    }}
-                  >
-                    <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 13.5, color: palette.ink }}>
-                      {app.name}
-                    </Text>
-                    <Text style={{ fontFamily: TYPOGRAPHY.sans, fontSize: 12, color: palette.inkMuted }}>
-                      {app.tagline}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          )}
-
-          {/* Legal & Privacy Footer (Generous Bottom Safe Space, Zero Clipping) */}
-          <View style={styles.footer}>
+  return (
+    <View style={[styles.root, { backgroundColor: palette.canvas }]}>
+      <View style={styles.shell}>
+        <View style={[styles.header, { borderBottomColor: palette.border }]}>
+          {onBack ? (
             <Pressable
               onPress={() => {
                 playSfx("tap", profile.soundEnabled);
-                void Linking.openURL("https://emperorsmartsolutions.com/privacy/nonogram-studio-offline/");
+                onBack();
               }}
+              style={[styles.backBtn, { backgroundColor: palette.surfaceMuted }]}
             >
-              <Text style={{ fontFamily: TYPOGRAPHY.sansSemi, fontSize: 13, color: palette.fillCell }}>
-                Privacy Policy &amp; Data Ownership ↗
+              <Text style={{ fontFamily: TYPOGRAPHY.sansBold, fontSize: 13, color: palette.ink }}>
+                ← Back
               </Text>
             </Pressable>
-            <Text style={{ fontFamily: TYPOGRAPHY.mono, fontSize: 11, color: palette.inkMuted, textAlign: "center" }}>
-              Emperor Smart Solutions · v1.0.0 · 100% Offline Engine
-            </Text>
-          </View>
-        </ScrollView>
+          ) : (
+            <View style={{ width: 64 }} />
+          )}
+          <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>
+            Studio Vault
+          </Text>
+          <View style={{ width: 64 }} />
+        </View>
+        {innerContent}
       </View>
     </View>
   );
@@ -434,24 +425,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: 1.5
+    borderBottomWidth: StyleSheet.hairlineWidth
   },
-  backBtn: { borderWidth: 1.4, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 7 },
+  backBtn: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
   title: { fontFamily: TYPOGRAPHY.display, fontSize: 20, textAlign: "center", flex: 1 },
-  body: { padding: 16, paddingBottom: 56 },
-  secTitle: { fontFamily: TYPOGRAPHY.monoBold, fontSize: 11, letterSpacing: 1, marginBottom: 9 },
-  themeCard: { flex: 1, borderRadius: 13, padding: 11 },
+  body: { padding: 16, paddingBottom: 32 },
+  secTitle: { fontFamily: TYPOGRAPHY.monoBold, fontSize: 11, letterSpacing: 0.9, marginBottom: 8, marginTop: 4 },
   card: {
-    borderWidth: 1.6,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 20,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 16
   },
   switchRow: {
     flexDirection: "row",
@@ -459,13 +444,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10
   },
   statusBadge: {
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8
   },
   input: {
-    borderWidth: 1.2,
-    borderRadius: 10,
+    borderWidth: 1,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginTop: 12,
@@ -474,20 +459,14 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     flex: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     alignItems: "center",
     justifyContent: "center"
   },
   actionBtnText: {
     fontFamily: TYPOGRAPHY.sansBold,
     fontSize: 13
-  },
-  footer: {
-    alignItems: "center",
-    paddingTop: 8,
-    paddingBottom: 20,
-    gap: 8
   }
 });

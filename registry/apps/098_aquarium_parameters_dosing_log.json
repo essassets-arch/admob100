@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.aquarium_parameters_dosing_log",
   "iosBundleId": "com.emperorsmartsolutions.aquarium-parameters-dosing-log",
@@ -25,17 +26,27 @@
     "Recurring maintenance reminders + encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Weekly water-test & water-change ritual for loyal long-term hobbyists.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Deep Reef Aqua",
@@ -75,7 +86,7 @@
     "playTitle": "Aquarium Water & Dosing Log",
     "playShortDescription": "Track freshwater/reef pH, NH3, NO2, NO3 trends, water changes & dosing math.",
     "appStoreSubtitle": "Freshwater & Reef Tank Tracker",
-    "fullDescription": "Keep crystal-clear water parameters and thriving fish/corals offline.\n\nServes the deeply passionate freshwater planted-tank and saltwater reef hobby: log pH, Ammonia, Nitrite, Nitrate, GH/KH, Salinity, Calcium, Alkalinity, and Magnesium; view safe-zone parameter trend graphs; schedule water-change reminders; and calculate exact tank volume & fertilizer/medication dosing.\n\nREAL-WORLD USE CASES:\n• Planted-tank and reef keepers logging weekly API/Salifert test results and spotting nitrate creep early.\n• Calculating exact net water volume (minus substrate/rock displacement) before dosing fish meds.\n• Setting recurring Sunday 30% water-change and filter-media rinse reminders across multiple tanks.\n\nKEY OFFLINE FEATURES:\n✓ Freshwater, Planted, and Saltwater/Reef parameter presets with Safe-Range bands\n✓ Multi-parameter trend charts (pH, NH3, NO2, NO3, GH/KH, Salinity, Ca/Alk/Mg)\n✓ Tank Volume, Water-Change % & Dosing Calculator + livestock/plant log\n✓ Recurring maintenance reminders + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Keep crystal-clear water parameters and thriving fish/corals offline.\n\nServes the deeply passionate freshwater planted-tank and saltwater reef hobby: log pH, Ammonia, Nitrite, Nitrate, GH/KH, Salinity, Calcium, Alkalinity, and Magnesium; view safe-zone parameter trend graphs; schedule water-change reminders; and calculate exact tank volume & fertilizer/medication dosing.\n\nREAL-WORLD USE CASES:\n• Planted-tank and reef keepers logging weekly API/Salifert test results and spotting nitrate creep early.\n• Calculating exact net water volume (minus substrate/rock displacement) before dosing fish meds.\n• Setting recurring Sunday 30% water-change and filter-media rinse reminders across multiple tanks.\n\nKEY OFFLINE FEATURES:\n✓ Freshwater, Planted, and Saltwater/Reef parameter presets with Safe-Range bands\n✓ Multi-parameter trend charts (pH, NH3, NO2, NO3, GH/KH, Salinity, Ca/Alk/Mg)\n✓ Tank Volume, Water-Change % & Dosing Calculator + livestock/plant log\n✓ Recurring maintenance reminders + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "aquarium log",
       "reef parameter tracker",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

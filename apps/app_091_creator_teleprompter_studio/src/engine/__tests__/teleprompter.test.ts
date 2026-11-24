@@ -124,5 +124,6 @@ Eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twen
     expect(restored.settings.defaultWpm).toBe(165);
     expect(restored.scripts.length).toBe(profile.scripts.length);
     expect(restored.takesHistory[0].durationSec).toBe(64);
+    expect(restored.retention.domainQueue.items.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W5",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.color_palette_wcag_contrast",
   "iosBundleId": "com.emperorsmartsolutions.color-palette-wcag-contrast",
@@ -25,6 +26,16 @@
     "1-tap export to CSS Variables, Tailwind Config, JSON & Shareable Swatch PNG"
   ],
   "retentionHook": "Saved personal brand & project palette library.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Color Picker & WCAG Contrast",
     "playShortDescription": "Extract palettes from photos, check WCAG AA/AAA contrast & export CSS/Tailwind.",
     "appStoreSubtitle": "Palette Studio & Contrast Lab",
-    "fullDescription": "Capture real-world color palettes and verify accessibility contrast offline.\n\nA sleek studio tool for UI designers, decorators, painters, and frontend developers: sample exact Hex/RGB/HSL/CMYK values from photos, generate harmonious palettes (Complementary, Analogous, Triadic, Tint/Shade scales), run instant WCAG AA/AAA contrast checks with colorblind simulation, and copy CSS/Tailwind/Flutter tokens.\n\nREAL-WORLD USE CASES:\n• UI designers checking text-on-background WCAG AA/AAA contrast ratios in seconds.\n• Interior decorators extracting harmonious 5-color palettes from inspiration photos.\n• Developers copying ready-to-paste Tailwind/CSS custom property blocks offline.\n\nKEY OFFLINE FEATURES:\n✓ Photo color picker + 5-color auto-palette extractor\n✓ Live WCAG 2.1 AA/AAA Contrast Checker (Normal & Large text) + Colorblindness preview\n✓ Harmony generator (Complementary, Split, Triadic, 50–950 Shade Ramp)\n✓ 1-tap export to CSS Variables, Tailwind Config, JSON & Shareable Swatch PNG\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Capture real-world color palettes and verify accessibility contrast offline.\n\nA sleek studio tool for UI designers, decorators, painters, and frontend developers: sample exact Hex/RGB/HSL/CMYK values from photos, generate harmonious palettes (Complementary, Analogous, Triadic, Tint/Shade scales), run instant WCAG AA/AAA contrast checks with colorblind simulation, and copy CSS/Tailwind/Flutter tokens.\n\nREAL-WORLD USE CASES:\n• UI designers checking text-on-background WCAG AA/AAA contrast ratios in seconds.\n• Interior decorators extracting harmonious 5-color palettes from inspiration photos.\n• Developers copying ready-to-paste Tailwind/CSS custom property blocks offline.\n\nKEY OFFLINE FEATURES:\n✓ Photo color picker + 5-color auto-palette extractor\n✓ Live WCAG 2.1 AA/AAA Contrast Checker (Normal & Large text) + Colorblindness preview\n✓ Harmony generator (Complementary, Split, Triadic, 50–950 Shade Ramp)\n✓ 1-tap export to CSS Variables, Tailwind Config, JSON & Shareable Swatch PNG\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "color palette generator",
       "wcag contrast checker",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

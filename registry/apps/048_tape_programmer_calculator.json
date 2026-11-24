@@ -6,6 +6,7 @@
   "category": "Everyday Utilities & Device Tools",
   "categoryIndex": 5,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.tape_programmer_calculator",
   "iosBundleId": "com.emperorsmartsolutions.tape-programmer-calculator",
@@ -25,6 +26,16 @@
     "Haptic tactile keys with zero animation lag"
   ],
   "retentionHook": "Replaces the barebones stock calculator permanently.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Tape, Scientific & Hex Calc",
     "playShortDescription": "Editable receipt-style history tape, scientific trig & Hex/Bin/Oct bitwise math.",
     "appStoreSubtitle": "Editable Tape & Dev Calculator",
-    "fullDescription": "Edit any past line on your calculation tape and watch totals update live.\n\nThree precision calculators in one ultra-responsive offline shell: an Accountant's Editable Paper Tape (change line #3 and everything recalculates!), Full Scientific mode, and a Programmer Bitwise/Hex/Binary/Octal deck.\n\nREAL-WORLD USE CASES:\n• Shopkeepers and bookkeepers tallying 30 receipts on an editable tape with line comments and PDF export.\n• Embedded/backend developers converting Hex ↔ Binary and testing bit-shifts (AND/OR/XOR/LSH).\n• Students solving multi-step scientific expressions without losing track of previous steps.\n\nKEY OFFLINE FEATURES:\n✓ Editable Paper Tape: tap any past number to fix it & recalculate entire chain\n✓ Add text labels to tape lines & export tape as clean PDF/TXT receipt\n✓ Scientific mode (trig, logs, powers, constants) + Programmer mode (HEX/DEC/OCT/BIN + 64-bit toggles)\n✓ Haptic tactile keys with zero animation lag\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Edit any past line on your calculation tape and watch totals update live.\n\nThree precision calculators in one ultra-responsive offline shell: an Accountant's Editable Paper Tape (change line #3 and everything recalculates!), Full Scientific mode, and a Programmer Bitwise/Hex/Binary/Octal deck.\n\nREAL-WORLD USE CASES:\n• Shopkeepers and bookkeepers tallying 30 receipts on an editable tape with line comments and PDF export.\n• Embedded/backend developers converting Hex ↔ Binary and testing bit-shifts (AND/OR/XOR/LSH).\n• Students solving multi-step scientific expressions without losing track of previous steps.\n\nKEY OFFLINE FEATURES:\n✓ Editable Paper Tape: tap any past number to fix it & recalculate entire chain\n✓ Add text labels to tape lines & export tape as clean PDF/TXT receipt\n✓ Scientific mode (trig, logs, powers, constants) + Programmer mode (HEX/DEC/OCT/BIN + 64-bit toggles)\n✓ Haptic tactile keys with zero animation lag\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "tape calculator",
       "accounting calculator",
@@ -106,6 +117,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

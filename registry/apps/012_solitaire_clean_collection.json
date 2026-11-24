@@ -6,6 +6,7 @@
   "category": "Offline Arcade & Board Games",
   "categoryIndex": 2,
   "wave": "W2",
+  "engine": "unity",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.solitaire_clean_collection",
   "iosBundleId": "com.emperorsmartsolutions.solitaire-clean-collection",
@@ -25,6 +26,16 @@
     "Win rate, fastest deal, and fewest-moves tracking per variant"
   ],
   "retentionHook": "Daily guaranteed-winnable deal crown collection.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Solitaire Clean: Klondike Trio",
     "playShortDescription": "Ultra-fast Klondike, Spider & FreeCell with winnable deals & crisp large cards.",
     "appStoreSubtitle": "Clean Classic Card Trio",
-    "fullDescription": "Klondike, Spider, and FreeCell—fast, readable, and zero bloat.\n\nA distraction-free classic card suite combining Klondike (Draw 1 & 3), Spider (1/2/4 suits), and FreeCell with guaranteed-winnable deals, left-handed layout, and jumbo-print cards.\n\nREAL-WORLD USE CASES:\n• Daily Solitaire players sick of bloated casino-themed apps with loud popups.\n• Seniors wanting clean jumbo-print cards and forgiving single-tap auto-move.\n• Travelers switching between Klondike, FreeCell, and Spider completely offline.\n\nKEY OFFLINE FEATURES:\n✓ 3 classic games in one crisp engine: Klondike, Spider, and FreeCell\n✓ Guaranteed-winnable deal pool + random Vegas scoring mode\n✓ Left-handed mode, jumbo-print cards, and one-tap smart autocomplete\n✓ Win rate, fastest deal, and fewest-moves tracking per variant\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Klondike, Spider, and FreeCell—fast, readable, and zero bloat.\n\nA distraction-free classic card suite combining Klondike (Draw 1 & 3), Spider (1/2/4 suits), and FreeCell with guaranteed-winnable deals, left-handed layout, and jumbo-print cards.\n\nREAL-WORLD USE CASES:\n• Daily Solitaire players sick of bloated casino-themed apps with loud popups.\n• Seniors wanting clean jumbo-print cards and forgiving single-tap auto-move.\n• Travelers switching between Klondike, FreeCell, and Spider completely offline.\n\nKEY OFFLINE FEATURES:\n✓ 3 classic games in one crisp engine: Klondike, Spider, and FreeCell\n✓ Guaranteed-winnable deal pool + random Vegas scoring mode\n✓ Left-handed mode, jumbo-print cards, and one-tap smart autocomplete\n✓ Win rate, fastest deal, and fewest-moves tracking per variant\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "clean solitaire",
       "offline klondike",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

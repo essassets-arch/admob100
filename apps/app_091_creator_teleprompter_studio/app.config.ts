@@ -8,11 +8,11 @@ const config: ExpoConfig = {
   version: "1.0.0",
   orientation: "default",
   icon: "./assets/icon.png",
-  userInterfaceStyle: "dark",
+  userInterfaceStyle: "light",
   splash: {
     image: "./assets/icon.png",
     resizeMode: "contain",
-    backgroundColor: "#090A0D"
+    backgroundColor: "#F5F5F2"
   },
   ios: {
     bundleIdentifier: "com.emperorsmartsolutions.creator-teleprompter-studio",
@@ -41,6 +41,10 @@ const config: ExpoConfig = {
   },
   plugins: [
     ["./plugins/withShortCxxDir", { appId: "091" }],
+    [
+      "../../tools/expo-plugins/withReleaseSigning",
+      { appSlug: "creator-teleprompter-studio", keystoreAlias: "emperor_091_creator_teleprompter_studio" }
+    ],
     "expo-font",
     "expo-sqlite",
     "expo-notifications",

@@ -6,6 +6,7 @@
   "category": "Education & Exam Prep",
   "categoryIndex": 8,
   "wave": "W1",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.spaced_repetition_cards_sm2",
   "iosBundleId": "com.emperorsmartsolutions.spaced-repetition-cards-sm2",
@@ -25,17 +26,27 @@
     "Retention forecast graph, daily streak heatmap + encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Daily '18 cards due today' local study reminder — elite multi-year retention.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Academic Crisp Cobalt",
@@ -75,7 +86,7 @@
     "playTitle": "Spaced Repetition Cards (SM-2)",
     "playShortDescription": "Modern offline Anki-style SM-2 flashcards with CSV import, cloze & streak stats.",
     "appStoreSubtitle": "Offline SM-2 Flashcard Studio",
-    "fullDescription": "Remember everything you study—modern UI, proven SM-2 algorithm, 100% offline.\n\nDelivers Anki-grade SM-2 spaced repetition inside a gorgeous, effortless modern mobile UI: supports text, cloze deletions, image cards, CSV/TSV deck import/export, cram mode before exams, and encrypted Drive/iCloud sync.\n\nREAL-WORLD USE CASES:\n• Medical, law, and engineering students memorizing thousands of terms offline on commutes.\n• Language learners importing custom CSV vocabulary decks and drilling 25 due cards daily.\n• Certification candidates (AWS, CFA, USMLE) using Cloze deletion cards to lock in facts.\n\nKEY OFFLINE FEATURES:\n✓ True SM-2 Spaced Repetition engine (Again / Hard / Good / Easy intervals)\n✓ Basic Q&A, Cloze-Deletion (`{{c1::answer}}`) & Image-backed flashcards\n✓ 1-tap CSV / TSV deck import & export (bring existing Quizlet/Anki lists easily)\n✓ Retention forecast graph, daily streak heatmap + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Remember everything you study—modern UI, proven SM-2 algorithm, 100% offline.\n\nDelivers Anki-grade SM-2 spaced repetition inside a gorgeous, effortless modern mobile UI: supports text, cloze deletions, image cards, CSV/TSV deck import/export, cram mode before exams, and encrypted Drive/iCloud sync.\n\nREAL-WORLD USE CASES:\n• Medical, law, and engineering students memorizing thousands of terms offline on commutes.\n• Language learners importing custom CSV vocabulary decks and drilling 25 due cards daily.\n• Certification candidates (AWS, CFA, USMLE) using Cloze deletion cards to lock in facts.\n\nKEY OFFLINE FEATURES:\n✓ True SM-2 Spaced Repetition engine (Again / Hard / Good / Easy intervals)\n✓ Basic Q&A, Cloze-Deletion (`{{c1::answer}}`) & Image-backed flashcards\n✓ 1-tap CSV / TSV deck import & export (bring existing Quizlet/Anki lists easily)\n✓ Retention forecast graph, daily streak heatmap + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "spaced repetition",
       "sm2 flashcards",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

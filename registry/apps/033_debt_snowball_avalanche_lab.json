@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W2",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.debt_snowball_avalanche_lab",
   "iosBundleId": "com.emperorsmartsolutions.debt-snowball-avalanche-lab",
@@ -25,17 +26,27 @@
     "Payment check-off log + encrypted backup to personal Drive/iCloud"
   ],
   "retentionHook": "Monthly payment due-date local reminders + celebratory paid-off card milestones.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Clear Horizon Slate",
@@ -75,7 +86,7 @@
     "playTitle": "Debt Snowball & Avalanche Plan",
     "playShortDescription": "Compare Snowball vs Avalanche payoff dates, log payments & beat card debt.",
     "appStoreSubtitle": "Debt-Free & Payoff Planner",
-    "fullDescription": "Turn overwhelming balances into a clear, exact debt-free date.\n\nEnter credit cards, personal loans, and student debts offline to instantly compare Snowball (smallest balance first) vs. Avalanche (highest APR first), showing exact payoff calendar and interest saved.\n\nREAL-WORLD USE CASES:\n• Households juggling 4–8 credit cards who want a step-by-step monthly payoff roadmap.\n• Comparing how much faster Avalanche saves money vs. Snowball's psychological quick wins.\n• Logging monthly payments and watching the countdown to Debt-Free Day drop.\n\nKEY OFFLINE FEATURES:\n✓ Instant Snowball vs. Avalanche vs. Custom Order payoff comparison\n✓ Exact Debt-Free Month banner + total interest saved visual curve\n✓ Monthly extra-budget slider & lump-sum windfall impact simulator\n✓ Payment check-off log + encrypted backup to personal Drive/iCloud\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Turn overwhelming balances into a clear, exact debt-free date.\n\nEnter credit cards, personal loans, and student debts offline to instantly compare Snowball (smallest balance first) vs. Avalanche (highest APR first), showing exact payoff calendar and interest saved.\n\nREAL-WORLD USE CASES:\n• Households juggling 4–8 credit cards who want a step-by-step monthly payoff roadmap.\n• Comparing how much faster Avalanche saves money vs. Snowball's psychological quick wins.\n• Logging monthly payments and watching the countdown to Debt-Free Day drop.\n\nKEY OFFLINE FEATURES:\n✓ Instant Snowball vs. Avalanche vs. Custom Order payoff comparison\n✓ Exact Debt-Free Month banner + total interest saved visual curve\n✓ Monthly extra-budget slider & lump-sum windfall impact simulator\n✓ Payment check-off log + encrypted backup to personal Drive/iCloud\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "debt snowball",
       "debt avalanche",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

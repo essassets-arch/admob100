@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.freelancer_rate_margin_suite",
   "iosBundleId": "com.emperorsmartsolutions.freelancer-rate-margin-suite",
@@ -25,6 +26,16 @@
     "Save reusable client quote scenarios + shareable breakdown card"
   ],
   "retentionHook": "Saved pricing benchmarks referenced before every new client proposal.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Freelance Rate & Profit Margin",
     "playShortDescription": "Calculate hourly rates, profit margin vs markup, break-even & tax reserves.",
     "appStoreSubtitle": "Pricing, Margin & Tax Suite",
-    "fullDescription": "Price projects profitably and never confuse markup with margin.\n\nA practical offline business math toolkit for freelancers, Etsy/Shopify sellers, and agency owners: Target-Income Hourly Rate builder, Gross Margin vs. Markup converter, Break-Even calculator, and Quarterly Tax Vault estimator.\n\nREAL-WORLD USE CASES:\n• Freelancers calculating exact hourly/day rates factoring in taxes, vacation weeks, and non-billable hours.\n• E-commerce & resellers calculating exact landed cost, platform fees, profit margin, and break-even units.\n• Contractors quoting fixed-price projects with built-in buffer and tax reserve.\n\nKEY OFFLINE FEATURES:\n✓ Freelance Hourly & Day Rate calculator (factors billable utilization, overhead & tax)\n✓ Profit Margin, Markup, Discount & Marketplace Fee calculator\n✓ Project Break-Even & Monthly Tax Set-Aside estimator\n✓ Save reusable client quote scenarios + shareable breakdown card\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Price projects profitably and never confuse markup with margin.\n\nA practical offline business math toolkit for freelancers, Etsy/Shopify sellers, and agency owners: Target-Income Hourly Rate builder, Gross Margin vs. Markup converter, Break-Even calculator, and Quarterly Tax Vault estimator.\n\nREAL-WORLD USE CASES:\n• Freelancers calculating exact hourly/day rates factoring in taxes, vacation weeks, and non-billable hours.\n• E-commerce & resellers calculating exact landed cost, platform fees, profit margin, and break-even units.\n• Contractors quoting fixed-price projects with built-in buffer and tax reserve.\n\nKEY OFFLINE FEATURES:\n✓ Freelance Hourly & Day Rate calculator (factors billable utilization, overhead & tax)\n✓ Profit Margin, Markup, Discount & Marketplace Fee calculator\n✓ Project Break-Even & Monthly Tax Set-Aside estimator\n✓ Save reusable client quote scenarios + shareable breakdown card\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "profit margin calculator",
       "freelance hourly rate",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

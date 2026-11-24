@@ -6,6 +6,7 @@
   "category": "Document, PDF & Office Tools",
   "categoryIndex": 3,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.exact_kb_image_compressor",
   "iosBundleId": "com.emperorsmartsolutions.exact-kb-image-compressor",
@@ -25,6 +26,16 @@
     "Side-by-side before/after zoom comparison"
   ],
   "retentionHook": "Saved one-tap portal presets (Passport 50KB, WebP Blog, Email 1MB).",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Image Compressor: Exact KB Pro",
     "playShortDescription": "Shrink photos to exact KB (20KB, 50KB, 200KB), bulk resize & convert WebP/JPG.",
     "appStoreSubtitle": "Exact KB Photo Resizer",
-    "fullDescription": "Hit exact 50KB or 200KB upload limits on the first try—offline.\n\nSolves the #1 headache of exam, visa, banking, and government portals: binary-searches compression quality locally to hit your exact target KB size while preserving sharpness, plus bulk WebP/JPG/PNG conversion.\n\nREAL-WORLD USE CASES:\n• Students shrinking admit-card photos and signatures to strictly under 20KB or 50KB.\n• Bloggers and e-commerce sellers batch-converting heavy phone photos to crisp WebP under 150KB.\n• Reclaiming gigabytes of phone storage by shrinking old screenshot folders locally.\n\nKEY OFFLINE FEATURES:\n✓ Exact Target KB mode (e.g., 20KB, 50KB, 100KB, 500KB) via smart local binary search\n✓ Batch compress & resize by pixels, percentage, or aspect ratio\n✓ Format converter: HEIC / PNG / JPG / WebP with optional EXIF metadata strip\n✓ Side-by-side before/after zoom comparison\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Hit exact 50KB or 200KB upload limits on the first try—offline.\n\nSolves the #1 headache of exam, visa, banking, and government portals: binary-searches compression quality locally to hit your exact target KB size while preserving sharpness, plus bulk WebP/JPG/PNG conversion.\n\nREAL-WORLD USE CASES:\n• Students shrinking admit-card photos and signatures to strictly under 20KB or 50KB.\n• Bloggers and e-commerce sellers batch-converting heavy phone photos to crisp WebP under 150KB.\n• Reclaiming gigabytes of phone storage by shrinking old screenshot folders locally.\n\nKEY OFFLINE FEATURES:\n✓ Exact Target KB mode (e.g., 20KB, 50KB, 100KB, 500KB) via smart local binary search\n✓ Batch compress & resize by pixels, percentage, or aspect ratio\n✓ Format converter: HEIC / PNG / JPG / WebP with optional EXIF metadata strip\n✓ Side-by-side before/after zoom comparison\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "compress image to kb",
       "photo resizer kb",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

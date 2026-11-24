@@ -1,54 +1,43 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { BANNER_SAFETY_RULES, InterstitialCooldownGuard } from "@emperor/core-ads";
-import type { ConsentResult } from "@emperor/core-consent";
-import { STUDIO_FONTS, type MonitorPalette } from "../theme";
+import type { AdConfig } from "@emperor/core-ads";
+import { createAppAdController } from "@emperor/core-ads-rn";
+import type { MonitorPalette } from "../theme";
 
-export const interstitialGuard = new InterstitialCooldownGuard(180, 6);
+const AD_CONFIG: AdConfig = {
+  env: "development",
+  isDevRuntime: true,
+  platform: "android",
+  interstitialCooldownSec: 180,
+  appOpenCooldownSec: 300,
+  android: {
+    bannerUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_BANNER",
+    interstitialUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_INTERSTITIAL",
+    rewardedUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_REWARDED",
+    appOpenUnitId: "ca-app-pub-PLACEHOLDER/ANDROID_APP_OPEN"
+  },
+  ios: {
+    bannerUnitId: "ca-app-pub-PLACEHOLDER/IOS_BANNER",
+    interstitialUnitId: "ca-app-pub-PLACEHOLDER/IOS_INTERSTITIAL",
+    rewardedUnitId: "ca-app-pub-PLACEHOLDER/IOS_REWARDED",
+    appOpenUnitId: "ca-app-pub-PLACEHOLDER/IOS_APP_OPEN"
+  }
+};
 
-export async function bootstrapConsentAndAds(): Promise<ConsentResult> {
-  return {
-    canRequestAds: true,
-    requestNonPersonalizedAdsOnly: true,
-    attStatus: "not_applicable",
-    umpPrivacyOptionsRequired: false
-  };
-}
-
-export async function tryShowPostTakeInterstitial(): Promise<boolean> {
-  return false;
-}
-
-export async function showRewardedCameraUnlockAd(): Promise<"rewarded" | "dismissed" | "offline_fallback"> {
-  return "offline_fallback";
-}
+export const adController = createAppAdController(AD_CONFIG);
+export const interstitialGuard = adController.interstitialGuard;
+export const bootstrapConsentAndAds = adController.bootstrapConsentAndAds;
+export const openPrivacyPreferences = adController.openPrivacyPreferences;
+export const tryShowPostTakeInterstitial = adController.tryShowPreloadedInterstitial;
+export const showRewardedCameraUnlockAd = adController.showRewardedAd;
 
 export const SafeAdBanner: React.FC<{ palette: MonitorPalette }> = ({ palette }) => (
-  <View
-    style={[
-      styles.bannerWrap,
-      {
-        marginTop: BANNER_SAFETY_RULES.minVerticalMarginPx - 12,
-        backgroundColor: palette.adBg
-      }
-    ]}
-  >
-    <Text numberOfLines={1} style={[styles.text, { color: palette.inkMuted }]}>
-      Offline Studio · Zero Watermark · Zero Ads While Filming
-    </Text>
-  </View>
+  <adController.SafeAdBanner
+    palette={{
+      border: palette.hairline,
+      background: palette.adBg,
+      mutedText: palette.inkMuted,
+      dotColor: palette.success
+    }}
+    offlineLabel="100% Offline Studio · Zero Ads During Live Playback"
+  />
 );
-
-const styles = StyleSheet.create({
-  bannerWrap: {
-    width: "100%",
-    paddingVertical: 6,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  text: {
-    fontFamily: STUDIO_FONTS.sansMedium,
-    fontSize: 11,
-    opacity: 0.75
-  }
-});

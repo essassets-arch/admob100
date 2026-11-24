@@ -6,6 +6,7 @@
   "category": "Education & Exam Prep",
   "categoryIndex": 8,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.offline_dev_cheat_sheets_regex",
   "iosBundleId": "com.emperorsmartsolutions.offline-dev-cheat-sheets-regex",
@@ -25,6 +26,16 @@
     "Clean syntax-highlighted dark IDE theme"
   ],
   "retentionHook": "Pinned quick reference opened regularly by students & developers.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Dev Cheat Sheets & Regex Lab",
     "playShortDescription": "Live offline Regex tester + Git, Linux, SQL, Docker, Python & HTTP quick sheets.",
     "appStoreSubtitle": "Offline Regex & Dev Reference",
-    "fullDescription": "Test regular expressions and look up Git/SQL/Docker flags completely offline.\n\nA clean developer pocket reference bundling a live interactive Regex tester (with match highlighting, capture groups, and plain-English token guide) alongside crisp searchable cheat sheets for Git, Linux/Bash, SQL, Docker, Python, JS/TS, Vim, and HTTP status codes.\n\nREAL-WORLD USE CASES:\n• Developers debugging a tricky regex pattern or checking `tar`/`git rebase` flags on flights or restricted networks.\n• CS students reviewing SQL joins, Big-O complexity, and Linux permissions before technical interviews.\n• Bookmarking personal frequently-forgotten commands in a pinned offline snippet list.\n\nKEY OFFLINE FEATURES:\n✓ Live interactive Regex Tester with flags (`g, i, m, s`), match highlights & capture groups\n✓ 10 curated offline cheat sheets: Git, Linux, SQL, Docker, Python, JS/TS, Vim, CSS Grid/Flex, HTTP, Big-O\n✓ Instant fuzzy search across every command + Copy button + Personal Favorites\n✓ Clean syntax-highlighted dark IDE theme\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Test regular expressions and look up Git/SQL/Docker flags completely offline.\n\nA clean developer pocket reference bundling a live interactive Regex tester (with match highlighting, capture groups, and plain-English token guide) alongside crisp searchable cheat sheets for Git, Linux/Bash, SQL, Docker, Python, JS/TS, Vim, and HTTP status codes.\n\nREAL-WORLD USE CASES:\n• Developers debugging a tricky regex pattern or checking `tar`/`git rebase` flags on flights or restricted networks.\n• CS students reviewing SQL joins, Big-O complexity, and Linux permissions before technical interviews.\n• Bookmarking personal frequently-forgotten commands in a pinned offline snippet list.\n\nKEY OFFLINE FEATURES:\n✓ Live interactive Regex Tester with flags (`g, i, m, s`), match highlights & capture groups\n✓ 10 curated offline cheat sheets: Git, Linux, SQL, Docker, Python, JS/TS, Vim, CSS Grid/Flex, HTTP, Big-O\n✓ Instant fuzzy search across every command + Copy button + Personal Favorites\n✓ Clean syntax-highlighted dark IDE theme\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "regex tester offline",
       "git cheat sheet",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

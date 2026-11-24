@@ -6,6 +6,7 @@
   "category": "Everyday Utilities & Device Tools",
   "categoryIndex": 5,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.universal_unit_engineering_pro",
   "iosBundleId": "com.emperorsmartsolutions.universal-unit-engineering-pro",
@@ -25,6 +26,16 @@
     "Pinned favorite pairs + custom precision decimal control"
   ],
   "retentionHook": "Fastest-on-phone pinned favorites list used weekly.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Unit Converter: Engineer Pro",
     "playShortDescription": "Instant live table for 45+ unit types: length, torque, pressure & cooking.",
     "appStoreSubtitle": "All-in-One Offline Converter",
-    "fullDescription": "Type once, see every matching unit update live—zero lag, zero internet.\n\nA clean, instant-typing unit converter covering 45+ everyday and technical categories (Length, Weight, Temperature, Torque, Pressure, Flow, Data Storage, Cooking, Shoe/Clothing Sizes, Fuel Economy) with pinned favorites and live comparison tables.\n\nREAL-WORLD USE CASES:\n• Engineers & machinists converting PSI ↔ Bar ↔ kPa or Nm ↔ ft-lbs on the shop floor offline.\n• International shoppers & travelers converting clothing/shoe sizes and Celsius ↔ Fahrenheit instantly.\n• Home cooks converting grams ↔ ounces and mL ↔ fl oz without cluttered ads.\n\nKEY OFFLINE FEATURES:\n✓ 45+ everyday, STEM, cooking, and engineering conversion categories\n✓ Live all-units table (type one number, see every unit in that category simultaneously)\n✓ Built-in inline expression evaluator (e.g. `12.5 * 3 + 4`)\n✓ Pinned favorite pairs + custom precision decimal control\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Type once, see every matching unit update live—zero lag, zero internet.\n\nA clean, instant-typing unit converter covering 45+ everyday and technical categories (Length, Weight, Temperature, Torque, Pressure, Flow, Data Storage, Cooking, Shoe/Clothing Sizes, Fuel Economy) with pinned favorites and live comparison tables.\n\nREAL-WORLD USE CASES:\n• Engineers & machinists converting PSI ↔ Bar ↔ kPa or Nm ↔ ft-lbs on the shop floor offline.\n• International shoppers & travelers converting clothing/shoe sizes and Celsius ↔ Fahrenheit instantly.\n• Home cooks converting grams ↔ ounces and mL ↔ fl oz without cluttered ads.\n\nKEY OFFLINE FEATURES:\n✓ 45+ everyday, STEM, cooking, and engineering conversion categories\n✓ Live all-units table (type one number, see every unit in that category simultaneously)\n✓ Built-in inline expression evaluator (e.g. `12.5 * 3 + 4`)\n✓ Pinned favorite pairs + custom precision decimal control\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "unit converter offline",
       "engineering converter",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

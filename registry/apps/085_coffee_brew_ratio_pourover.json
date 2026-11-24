@@ -6,6 +6,7 @@
   "category": "Home, Cooking & DIY Tools",
   "categoryIndex": 9,
   "wave": "W3",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.coffee_brew_ratio_pourover",
   "iosBundleId": "com.emperorsmartsolutions.coffee-brew-ratio-pourover",
@@ -25,17 +26,27 @@
     "Custom recipe builder + encrypted Drive/iCloud backup"
   ],
   "retentionHook": "Opened every single morning at the coffee scale — elite daily retention!",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
-    "tier": "os_plus_export_plus_drive",
+    "tier": "os_plus_export",
     "osAutoBackup": true,
     "portableEncryptedExport": true,
-    "directDriveAppData": true,
-    "icloudDriveSync": true
+    "directDriveAppData": false,
+    "icloudDriveSync": false
   },
   "designIdentity": {
     "archetype": "Roastery Espresso Cream",
@@ -74,7 +85,7 @@
     "playTitle": "Coffee Ratio & Pour-Over Timer",
     "playShortDescription": "V60, AeroPress, Chemex, French Press & Espresso timers, ratios & bean log.",
     "appStoreSubtitle": "Pour-Over Timer & Bean Journal",
-    "fullDescription": "Dial in café-quality pour-over and espresso every single morning.\n\nCrafted for specialty coffee lovers: live water-to-coffee ratio calculator (e.g., 1:16), step-by-step guided bloom & pour timers (V60, Hoffmann, 4:6 Kasuya, AeroPress, Chemex, French Press, Cold Brew), and an offline bean & grind-setting journal.\n\nREAL-WORLD USE CASES:\n• Brewing a consistent morning V60 or AeroPress with exact bloom grams and audio pour cues.\n• Logging roast date, grinder click setting, water temp, and tasting notes for each new bag of beans.\n• Scaling a 1-cup pour-over recipe cleanly to a 3-cup carafe without guessing water grams.\n\nKEY OFFLINE FEATURES:\n✓ Guided bloom/pour timers for V60, AeroPress, Chemex, Kalita, French Press & Cold Brew\n✓ Live Coffee:Water ratio calculator (1:14 to 1:18) + Espresso yield/time logger\n✓ Offline Bean Library: roaster, origin, grind click setting, star rating & flavor tags\n✓ Custom recipe builder + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud), 1-tap encrypted .essbackup export/import, plus optional direct backup to your own Google Drive App Folder / iCloud Drive.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Dial in café-quality pour-over and espresso every single morning.\n\nCrafted for specialty coffee lovers: live water-to-coffee ratio calculator (e.g., 1:16), step-by-step guided bloom & pour timers (V60, Hoffmann, 4:6 Kasuya, AeroPress, Chemex, French Press, Cold Brew), and an offline bean & grind-setting journal.\n\nREAL-WORLD USE CASES:\n• Brewing a consistent morning V60 or AeroPress with exact bloom grams and audio pour cues.\n• Logging roast date, grinder click setting, water temp, and tasting notes for each new bag of beans.\n• Scaling a 1-cup pour-over recipe cleanly to a 3-cup carafe without guessing water grams.\n\nKEY OFFLINE FEATURES:\n✓ Guided bloom/pour timers for V60, AeroPress, Chemex, Kalita, French Press & Cold Brew\n✓ Live Coffee:Water ratio calculator (1:14 to 1:18) + Espresso yield/time logger\n✓ Offline Bean Library: roaster, origin, grind click setting, star rating & flavor tags\n✓ Custom recipe builder + encrypted Drive/iCloud backup\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "pour over timer",
       "v60 coffee timer",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

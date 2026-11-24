@@ -6,6 +6,7 @@
   "category": "Personal Finance & Calculators",
   "categoryIndex": 4,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.travel_currency_tip_wallet",
   "iosBundleId": "com.emperorsmartsolutions.travel-currency-tip-wallet",
@@ -25,6 +26,16 @@
     "Works 100% offline with built-in math expression keypad"
   ],
   "retentionHook": "Pinned travel currency dashboard used 10x/day during every trip.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -74,7 +85,7 @@
     "playTitle": "Offline Currency & Tip Wallet",
     "playShortDescription": "160+ offline currencies, custom airport-cash rates, VAT tax-back & tip math.",
     "appStoreSubtitle": "Airplane-Ready Currency Tool",
-    "fullDescription": "Convert prices, custom cash-exchange rates, and tips—even offline abroad.\n\nBuilt specifically for real international travel: caches 160+ exchange rates offline before takeoff, lets you lock your actual airport/card exchange rate, shows an instant pocket cheat-table (10/20/50/100), and calculates local tips + VAT refunds.\n\nREAL-WORLD USE CASES:\n• Tourists in street markets checking prices instantly with zero roaming data.\n• Comparing card FX markup vs. local cash exchange booths with custom locked rates.\n• Quick restaurant bill tip & group split with local country tipping norms guide.\n\nKEY OFFLINE FEATURES:\n✓ 160+ world currencies with offline cached rates & timestamp badge\n✓ Multi-currency live list (view 5 currencies simultaneously) + Custom Rate Override\n✓ Built-in pocket price cheat-sheet & Tip + Tax-Back calculator\n✓ Works 100% offline with built-in math expression keypad\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Convert prices, custom cash-exchange rates, and tips—even offline abroad.\n\nBuilt specifically for real international travel: caches 160+ exchange rates offline before takeoff, lets you lock your actual airport/card exchange rate, shows an instant pocket cheat-table (10/20/50/100), and calculates local tips + VAT refunds.\n\nREAL-WORLD USE CASES:\n• Tourists in street markets checking prices instantly with zero roaming data.\n• Comparing card FX markup vs. local cash exchange booths with custom locked rates.\n• Quick restaurant bill tip & group split with local country tipping norms guide.\n\nKEY OFFLINE FEATURES:\n✓ 160+ world currencies with offline cached rates & timestamp badge\n✓ Multi-currency live list (view 5 currencies simultaneously) + Custom Rate Override\n✓ Built-in pocket price cheat-sheet & Tip + Tax-Back calculator\n✓ Works 100% offline with built-in math expression keypad\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "offline currency converter",
       "travel money calculator",
@@ -106,6 +117,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

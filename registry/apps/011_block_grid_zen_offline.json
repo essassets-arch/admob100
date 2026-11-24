@@ -6,7 +6,8 @@
   "category": "Offline Arcade & Board Games",
   "categoryIndex": 2,
   "wave": "W1",
-  "status": "planned",
+  "engine": "unity",
+  "status": "building",
   "androidPackage": "com.emperorsmartsolutions.block_grid_zen_offline",
   "iosBundleId": "com.emperorsmartsolutions.block-grid-zen-offline",
   "tier1Potential": "High",
@@ -25,6 +26,16 @@
     "4 curated visual skins (Natural Walnut, Slate Neon, Paper, Deep Forest)"
   ],
   "retentionHook": "Daily target board challenge + high-score chase.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Block Grid Zen: Offline Puzzle",
     "playShortDescription": "Crisp 9x9 & 10x10 block-fitting strategy game with combo physics—zero Wi-Fi.",
     "appStoreSubtitle": "Relaxing 9x9 Block Strategy",
-    "fullDescription": "Crisp tactile block combos built for zero-lag offline play.\n\nA silky-smooth 60fps 9x9 Woodoku & 10x10 Classic block-placement strategy game with combo streak multipliers, daily target boards, haptics, and zero intrusive mid-move popups.\n\nREAL-WORLD USE CASES:\n• Unwinding after work with satisfying tactile row/column/3x3 block clears.\n• Playing long flights with zero battery drain and instant resume mid-board.\n• Chasing personal high scores and daily hand-crafted clear challenges.\n\nKEY OFFLINE FEATURES:\n✓ 9x9 Woodoku-style & 10x10 Classic infinite strategy modes\n✓ Tactile haptics, combo chain multipliers, and piece-rotate power-up\n✓ Daily Challenge boards with monthly badge collection\n✓ 4 curated visual skins (Natural Walnut, Slate Neon, Paper, Deep Forest)\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Crisp tactile block combos built for zero-lag offline play.\n\nA silky-smooth 60fps 9x9 Woodoku & 10x10 Classic block-placement strategy game with combo streak multipliers, daily target boards, haptics, and zero intrusive mid-move popups.\n\nREAL-WORLD USE CASES:\n• Unwinding after work with satisfying tactile row/column/3x3 block clears.\n• Playing long flights with zero battery drain and instant resume mid-board.\n• Chasing personal high scores and daily hand-crafted clear challenges.\n\nKEY OFFLINE FEATURES:\n✓ 9x9 Woodoku-style & 10x10 Classic infinite strategy modes\n✓ Tactile haptics, combo chain multipliers, and piece-rotate power-up\n✓ Daily Challenge boards with monthly badge collection\n✓ 4 curated visual skins (Natural Walnut, Slate Neon, Paper, Deep Forest)\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "block puzzle offline",
       "wood block game",
@@ -94,7 +105,7 @@
     "iconPngPath": "assets_store/011_block_grid_zen_offline/icon-1024.png",
     "iconSvgPath": "assets_store/011_block_grid_zen_offline/icon.svg",
     "iconReady": true,
-    "adaptiveIconReady": false,
+    "adaptiveIconReady": true,
     "featureGraphicReady": false,
     "androidScreenshotsCount": 0,
     "iosScreenshotsCount": 0
@@ -102,12 +113,15 @@
   "compliance": {
     "targetAudience13Plus": true,
     "offlineCoreVerified": false,
-    "umpConsentWired": false,
-    "iosAttWired": false,
+    "umpConsentWired": true,
+    "iosAttWired": true,
     "appAdsTxtVerified": false,
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": true,
+    "aes256BackupReady": true,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

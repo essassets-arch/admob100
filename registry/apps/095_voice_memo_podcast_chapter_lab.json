@@ -6,6 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W4",
+  "engine": "expo",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.voice_memo_podcast_chapter_lab",
   "iosBundleId": "com.emperorsmartsolutions.voice-memo-podcast-chapter-lab",
@@ -25,6 +26,16 @@
     "Export audio + formatted Markdown/YouTube timestamp chapter list"
   ],
   "retentionHook": "Organized lecture & interview library accessed weekly.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Voice Recorder & Live Chapters",
     "playShortDescription": "High-bitrate WAV/M4A offline recorder with live tap chapter markers & trimming.",
     "appStoreSubtitle": "Pro Audio & Chapter Recorder",
-    "fullDescription": "Tap to drop live timestamp chapters while recording lectures, interviews, or ideas.\n\nFixes the #1 flaw of standard voice memo apps: while recording crisp offline WAV or M4A audio, tap 'Mark Chapter' anytime to drop labeled timestamps—making it effortless to jump straight to key quotes, trim dead air, and export chapter timestamp lists.\n\nREAL-WORLD USE CASES:\n• Students marking 'Exam Tip!' timestamps live during 90-minute university lectures.\n• Journalists & podcasters bookmarking golden soundbites mid-interview offline.\n• Songwriters & founders capturing riff/idea voice memos grouped into clean project folders.\n\nKEY OFFLINE FEATURES:\n✓ Selectable quality: Lossless WAV (44.1/48kHz) or space-saving M4A/AAC\n✓ Live 1-tap Chapter & Bookmark Markers with custom labels during recording\n✓ Instant jump-to-chapter playback, 0.5x–2x speed & non-destructive trim\n✓ Export audio + formatted Markdown/YouTube timestamp chapter list\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Tap to drop live timestamp chapters while recording lectures, interviews, or ideas.\n\nFixes the #1 flaw of standard voice memo apps: while recording crisp offline WAV or M4A audio, tap 'Mark Chapter' anytime to drop labeled timestamps—making it effortless to jump straight to key quotes, trim dead air, and export chapter timestamp lists.\n\nREAL-WORLD USE CASES:\n• Students marking 'Exam Tip!' timestamps live during 90-minute university lectures.\n• Journalists & podcasters bookmarking golden soundbites mid-interview offline.\n• Songwriters & founders capturing riff/idea voice memos grouped into clean project folders.\n\nKEY OFFLINE FEATURES:\n✓ Selectable quality: Lossless WAV (44.1/48kHz) or space-saving M4A/AAC\n✓ Live 1-tap Chapter & Bookmark Markers with custom labels during recording\n✓ Instant jump-to-chapter playback, 0.5x–2x speed & non-destructive trim\n✓ Export audio + formatted Markdown/YouTube timestamp chapter list\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "voice recorder chapters",
       "lecture recorder markers",
@@ -107,6 +118,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

@@ -6,6 +6,7 @@ import { claimMissionReward, computeStudioMissions, recordMissionDelta } from ".
 import { CURATED_PUZZLES, getPuzzlesByPack } from "../puzzles";
 import { computeLineClues, findSmartDeductiveHint, solveByLineLogic } from "../solver";
 import { createDefaultProfile } from "../../storage/nonogramStorage.web";
+import { getSagaPuzzle, SAGA_CHAPTERS, TOTAL_SAGA_LEVELS } from "../sagaCatalog";
 
 describe("Nonogram Studio Offline — Mathematical & End-to-End Engine Suite", () => {
   it("computes exact Nikoli clues including empty rows and split runs", () => {
@@ -149,5 +150,21 @@ describe("Nonogram Studio Offline — Mathematical & End-to-End Engine Suite", (
     const nextDayInk = nextDay.daily.find((m) => m.id === "daily_ink_2026-11-25");
     expect(nextDayInk?.current).toBe(0);
     expect(nextDayInk?.completed).toBe(false);
+  });
+
+  it("delivers 1,050 multi-chapter Saga levels including zero-guess verified 20x20 Grandmaster boards", () => {
+    expect(TOTAL_SAGA_LEVELS).toBe(1050);
+    expect(SAGA_CHAPTERS.length).toBe(10);
+
+    const sampleLevels = [1, 50, 75, 220, 520, 810, 960, 1050];
+    for (const lvl of sampleLevels) {
+      const p = getSagaPuzzle(lvl);
+      expect(p.number).toBe(lvl);
+      const check = solveByLineLogic(p.rowClues, p.colClues);
+      expect(check.solved).toBe(true);
+    }
+
+    const grand20 = getSagaPuzzle(810);
+    expect(grand20.size).toBe(20);
   });
 });

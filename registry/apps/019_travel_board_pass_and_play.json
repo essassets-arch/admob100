@@ -6,6 +6,7 @@
   "category": "Offline Arcade & Board Games",
   "categoryIndex": 2,
   "wave": "W5",
+  "engine": "unity",
   "status": "planned",
   "androidPackage": "com.emperorsmartsolutions.travel_board_pass_and_play",
   "iosBundleId": "com.emperorsmartsolutions.travel-board-pass-and-play",
@@ -25,6 +26,16 @@
     "Fair cryptographic dice RNG with tactile roll animations"
   ],
   "retentionHook": "Family tournament scoreboard tracking wins across trips.",
+  "retentionProfile": {
+    "multiTabShellReady": false,
+    "interactiveOnboardingReady": false,
+    "actionSfxReady": false,
+    "dailyNotificationsReady": false,
+    "dailyRewardsReady": false,
+    "namesQueueReady": false,
+    "customizeStudioReady": false,
+    "levelsOrRanksReady": false
+  },
   "optionalAiAddon": {
     "enabled": false,
     "description": "None — 100% local deterministic engine.",
@@ -75,7 +86,7 @@
     "playTitle": "Pass & Play Offline Board Pack",
     "playShortDescription": "2-4 player offline Ludo, Snakes & Ladders, Checkers & Ultimate Tic-Tac-Toe.",
     "appStoreSubtitle": "Family Road-Trip Board Pack",
-    "fullDescription": "Turn one phone into a 4-player family game table anywhere.\n\nA road-trip and airplane essential packing Ludo, Snakes & Ladders, Checkers, and Ultimate 9x9 Tic-Tac-Toe for 2 to 4 local players or offline smart bots.\n\nREAL-WORLD USE CASES:\n• Families and friends keeping entertained on long car rides, trains, and flights without Wi-Fi.\n• Power-outage or camping evenings with 4 players sharing one tablet or phone.\n• Solo practice against responsive offline bot opponents.\n\nKEY OFFLINE FEATURES:\n✓ 4 local multiplayer classics: Ludo, Snakes & Ladders, Checkers, Ultimate TTT\n✓ Mix human players and smart bots (1 to 4 seats)\n✓ Auto-save mid-match so you never lose progress on boarding calls\n✓ Fair cryptographic dice RNG with tactile roll animations\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS backup (Android Google Drive & iOS iCloud) plus 1-tap portable encrypted .essbackup export and restore.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
+    "fullDescription": "Turn one phone into a 4-player family game table anywhere.\n\nA road-trip and airplane essential packing Ludo, Snakes & Ladders, Checkers, and Ultimate 9x9 Tic-Tac-Toe for 2 to 4 local players or offline smart bots.\n\nREAL-WORLD USE CASES:\n• Families and friends keeping entertained on long car rides, trains, and flights without Wi-Fi.\n• Power-outage or camping evenings with 4 players sharing one tablet or phone.\n• Solo practice against responsive offline bot opponents.\n\nKEY OFFLINE FEATURES:\n✓ 4 local multiplayer classics: Ludo, Snakes & Ladders, Checkers, Ultimate TTT\n✓ Mix human players and smart bots (1 to 4 seats)\n✓ Auto-save mid-match so you never lose progress on boarding calls\n✓ Fair cryptographic dice RNG with tactile roll animations\n\nPRIVACY & YOUR DATA BACKUP:\n• 100% Offline-First — works reliably in Airplane Mode with zero mandatory sign-up.\n• Automatic OS cloud backup (Android Google Drive & iOS iCloud) plus 1-tap portable AES-256 encrypted .essbackup export and restore across phones.\n• Your personal records stay strictly on your device and your own cloud backup — never sold or stored on our servers.\n\n\nCrafted by Emperor Smart Solutions (https://emperorsmartsolutions.com).\nSupport: support@emperorsmartsolutions.com",
     "keywords": [
       "offline ludo",
       "2 player offline games",
@@ -108,6 +119,9 @@
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
     "keystoreBackedUp": false,
+    "gdprPrivacyOptionsReady": false,
+    "aes256BackupReady": false,
+    "pageSize16kbVerified": false,
     "targetSdkVersion": 36
   },
   "release": {

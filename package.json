@@ -5,6 +5,7 @@
   "description": "Emperor Smart Solutions — 100 Offline-First Mobile App Factory (Expo + AdMob)",
   "packageManager": "pnpm@10.0.0",
   "scripts": {
+    "seed": "pnpm --filter @emperor/cli run seed",
     "validate": "pnpm --filter @emperor/cli run validate",
     "gen:logos": "pnpm --filter @emperor/cli run gen:logos",
     "gen:site": "pnpm --filter @emperor/cli run gen:site",
