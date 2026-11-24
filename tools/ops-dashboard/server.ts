@@ -85,6 +85,17 @@ app.use("/assets_store", express.static(ASSETS_STORE_DIR));
 // Serve generated emperorsmartsolutions.com static compliance site preview
 app.use("/site-preview", express.static(SITE_DIST_DIR));
 
+// Serve real exported Expo Web build of App #001 so it is playable right inside browser!
+const APP_001_WEB_DIST = path.join(REPO_ROOT, "apps", "app_001_nonogram_studio_offline", "dist");
+if (fs.existsSync(APP_001_WEB_DIST)) {
+  app.use("/play/001", express.static(APP_001_WEB_DIST));
+  app.use("/_expo", express.static(path.join(APP_001_WEB_DIST, "_expo")));
+  app.use(
+    "/assets/__node_modules",
+    express.static(path.join(APP_001_WEB_DIST, "assets", "__node_modules"))
+  );
+}
+
 // Main portfolio payload
 app.get("/api/portfolio", (_req, res) => {
   try {

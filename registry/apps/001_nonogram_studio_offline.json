@@ -6,7 +6,7 @@
   "category": "Brain, IQ & Logic Games",
   "categoryIndex": 1,
   "wave": "W1",
-  "status": "planned",
+  "status": "qa",
   "androidPackage": "com.emperorsmartsolutions.nonogram_studio_offline",
   "iosBundleId": "com.emperorsmartsolutions.nonogram-studio-offline",
   "tier1Potential": "High",
@@ -39,13 +39,13 @@
     "icloudDriveSync": false
   },
   "designIdentity": {
-    "archetype": "Swiss Tactile Grid",
-    "primaryColor": "#1E293B",
-    "secondaryColor": "#334155",
-    "accentColor": "#38BDF8",
+    "archetype": "Kyoto Paper & Sumi Ink",
+    "primaryColor": "#1D4E89",
+    "secondaryColor": "#161614",
+    "accentColor": "#D9482B",
     "surfaceTheme": "adaptive",
     "iconMotif": "nonogram-grid",
-    "navigationPattern": "Bottom tabs (Daily, Packs, Stats, Themes)"
+    "navigationPattern": "Kyoto Folio Home + Dedicated Puzzle Canvas + Settings/Backup Vault"
   },
   "admob": {
     "formats": [
@@ -96,16 +96,16 @@
     "iconPngPath": "assets_store/001_nonogram_studio_offline/icon-1024.png",
     "iconSvgPath": "assets_store/001_nonogram_studio_offline/icon.svg",
     "iconReady": true,
-    "adaptiveIconReady": false,
+    "adaptiveIconReady": true,
     "featureGraphicReady": false,
     "androidScreenshotsCount": 0,
     "iosScreenshotsCount": 0
   },
   "compliance": {
     "targetAudience13Plus": true,
-    "offlineCoreVerified": false,
-    "umpConsentWired": false,
-    "iosAttWired": false,
+    "offlineCoreVerified": true,
+    "umpConsentWired": true,
+    "iosAttWired": true,
     "appAdsTxtVerified": false,
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
