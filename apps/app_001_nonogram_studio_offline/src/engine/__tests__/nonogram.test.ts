@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createPortableBackup, restorePortableBackup } from "@emperor/core-backup";
 import { generateDailyPuzzle } from "../dailyGenerator";
 import { applyCellTap, applyUndo, createGameSession } from "../gameState";
+import { claimMissionReward, computeStudioMissions, recordMissionDelta } from "../missions";
 import { CURATED_PUZZLES, getPuzzlesByPack } from "../puzzles";
 import { computeLineClues, findSmartDeductiveHint, solveByLineLogic } from "../solver";
+import { createDefaultProfile } from "../../storage/nonogramStorage.web";
 
 describe("Nonogram Studio Offline — Mathematical & End-to-End Engine Suite", () => {
   it("computes exact Nikoli clues including empty rows and split runs", () => {
@@ -118,5 +120,34 @@ describe("Nonogram Studio Offline — Mathematical & End-to-End Engine Suite", (
       passphrase: "kyoto-secret"
     });
     expect(restored.data).toEqual({ hintsBalance: 8, currentStreak: 12 });
+  });
+
+  it("tracks Candy-Crush-style starter & daily missions, prevents double claims, and rolls over daily progress cleanly", () => {
+    let profile = createDefaultProfile(1763980000000);
+    profile.missionProgress.dailyDateKey = "2026-11-24";
+
+    // Stamp 20 ink cells, 8 cross marks, 5 lines, 1 hint, and 1 flawless win on Day 1
+    profile = recordMissionDelta(
+      profile,
+      { inkStamped: 20, crossPlaced: 8, linesCompleted: 5, hintUsed: 1, flawlessWin: 1 },
+      "2026-11-24"
+    );
+
+    const state = computeStudioMissions(profile, "2026-11-24");
+    expect(state.claimableCount).toBe(5); // cross_master, use_hint, flawless, daily_ink, daily_lines
+
+    const firstClaim = claimMissionReward(profile, "starter_flawless", "2026-11-24");
+    expect(firstClaim.awardedHints).toBe(3);
+    expect(firstClaim.profile.hintsBalance).toBe(profile.hintsBalance + 3);
+
+    // Double-claiming same mission grants 0
+    const dupClaim = claimMissionReward(firstClaim.profile, "starter_flawless", "2026-11-24");
+    expect(dupClaim.awardedHints).toBe(0);
+
+    // Next calendar day resets daily quest counters automatically while keeping starter progress
+    const nextDay = computeStudioMissions(firstClaim.profile, "2026-11-25");
+    const nextDayInk = nextDay.daily.find((m) => m.id === "daily_ink_2026-11-25");
+    expect(nextDayInk?.current).toBe(0);
+    expect(nextDayInk?.completed).toBe(false);
   });
 });

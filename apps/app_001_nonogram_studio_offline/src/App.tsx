@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -9,7 +9,10 @@ import { JetBrainsMono_600SemiBold, JetBrainsMono_700Bold } from "@expo-google-f
 import { shouldPromptForStoreReview } from "@emperor/core-review";
 import { bootstrapConsentAndAds } from "./ads/AdController";
 import { playSfx, warmUpSoundEngine } from "./audio/soundEngine";
+import { InteractiveTutorialModal } from "./components/InteractiveTutorialModal";
+import { MissionsDrawerModal } from "./components/MissionsDrawerModal";
 import { getTodayDateKey } from "./engine/dailyGenerator";
+import { claimMissionReward, computeStudioMissions, recordMissionDelta } from "./engine/missions";
 import { getPuzzlesByPack } from "./engine/puzzles";
 import type { NonogramPuzzle, PlayerProfile } from "./engine/types";
 import { GameScreen } from "./screens/GameScreen";
@@ -42,6 +45,8 @@ export default function App() {
   const [profile, setProfile] = useState<PlayerProfile>(() => createDefaultProfile());
   const [hydrated, setHydrated] = useState(false);
   const [route, setRoute] = useState<Route>({ name: "home" });
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [showMissions, setShowMissions] = useState(false);
 
   useEffect(() => {
     warmUpSoundEngine();
@@ -49,6 +54,10 @@ export default function App() {
       const loaded = await loadPlayerProfile();
       setProfile(loaded);
       setHydrated(true);
+      // Automatically guide brand-new players through the 3-step interactive tutorial
+      if (!loaded.tutorialCompleted && Object.keys(loaded.solvedRecords).length === 0) {
+        setShowTutorial(true);
+      }
       await bootstrapConsentAndAds();
     })();
   }, []);
@@ -74,6 +83,29 @@ export default function App() {
   const handleSelectTheme = useCallback(
     (themeId: ThemeId) => {
       updateProfile((prev) => ({ ...prev, themeId }));
+    },
+    [updateProfile]
+  );
+
+  const handleCompleteTutorial = useCallback(
+    (grantStarterBonus: boolean) => {
+      setShowTutorial(false);
+      updateProfile((prev) => ({
+        ...prev,
+        tutorialCompleted: true,
+        hintsBalance: grantStarterBonus ? prev.hintsBalance + 2 : prev.hintsBalance,
+        claimedMissionIds:
+          grantStarterBonus && !prev.claimedMissionIds.includes("starter_tutorial")
+            ? [...prev.claimedMissionIds, "starter_tutorial"]
+            : prev.claimedMissionIds
+      }));
+    },
+    [updateProfile]
+  );
+
+  const handleClaimMission = useCallback(
+    (missionId: string) => {
+      updateProfile((prev) => claimMissionReward(prev, missionId).profile);
     },
     [updateProfile]
   );
@@ -119,7 +151,7 @@ export default function App() {
           lastPromptedAtMs: prev.lastReviewPromptAtMs
         });
 
-        return {
+        const withWin: PlayerProfile = {
           ...prev,
           currentStreak,
           longestStreak,
@@ -128,6 +160,8 @@ export default function App() {
           solvedRecords: nextSolvedRecords,
           lastReviewPromptAtMs: shouldAskReview ? Date.now() : prev.lastReviewPromptAtMs
         };
+
+        return mistakes === 0 ? recordMissionDelta(withWin, { flawlessWin: 1 }, today) : withWin;
       });
 
       if (shouldAskReview && Platform.OS !== "web") {
@@ -145,6 +179,7 @@ export default function App() {
   );
 
   const palette = KYOTO_THEMES[profile.themeId] ?? KYOTO_THEMES.washi;
+  const missionState = useMemo(() => computeStudioMissions(profile), [profile]);
 
   if (!hydrated || (!fontsLoaded && Platform.OS !== "web")) {
     return (
@@ -172,6 +207,8 @@ export default function App() {
             palette={palette}
             onStartPuzzle={(puzzle) => setRoute({ name: "game", puzzle })}
             onOpenSettings={() => setRoute({ name: "settings" })}
+            onOpenTutorial={() => setShowTutorial(true)}
+            onOpenMissions={() => setShowMissions(true)}
             onToggleSound={handleToggleSound}
             onSelectTheme={handleSelectTheme}
           />
@@ -193,6 +230,7 @@ export default function App() {
             palette={palette}
             onBack={() => setRoute({ name: "home" })}
             onToggleSound={handleToggleSound}
+            onOpenTutorial={() => setShowTutorial(true)}
             onNextPuzzle={(() => {
               const nxt = findNextInPack(route.puzzle);
               return nxt ? () => setRoute({ name: "game", puzzle: nxt }) : undefined;
@@ -201,6 +239,29 @@ export default function App() {
             onPuzzleSolved={handlePuzzleSolved}
           />
         )}
+
+        {/* Interactive 3-Step Hands-On Nonogram Training */}
+        <InteractiveTutorialModal
+          visible={showTutorial}
+          palette={palette}
+          soundEnabled={profile.soundEnabled}
+          alreadyCompleted={profile.tutorialCompleted}
+          onFinish={handleCompleteTutorial}
+          onClose={() => setShowTutorial(false)}
+        />
+
+        {/* Candy-Crush / Subway-Surfers-Style Quests & Rank Sheet */}
+        <MissionsDrawerModal
+          visible={showMissions}
+          palette={palette}
+          soundEnabled={profile.soundEnabled}
+          starter={missionState.starter}
+          daily={missionState.daily}
+          rank={missionState.rank}
+          onClaim={handleClaimMission}
+          onStartTutorial={() => setShowTutorial(true)}
+          onClose={() => setShowMissions(false)}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   );

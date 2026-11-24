@@ -28,6 +28,7 @@ import {
   createGameSession,
   formatDuration
 } from "../engine/gameState";
+import { recordMissionDelta } from "../engine/missions";
 import { findSmartDeductiveHint } from "../engine/solver";
 import type {
   CellState,
@@ -44,6 +45,7 @@ interface Props {
   palette: KyotoPalette;
   onBack: () => void;
   onToggleSound: () => void;
+  onOpenTutorial: () => void;
   onNextPuzzle?: () => void;
   onUpdateProfile: (updater: (prev: PlayerProfile) => PlayerProfile) => void;
   onPuzzleSolved: (puzzle: NonogramPuzzle, elapsedSec: number, mistakes: number) => void;
@@ -67,6 +69,7 @@ export const GameScreen: React.FC<Props> = ({
   palette,
   onBack,
   onToggleSound,
+  onOpenTutorial,
   onNextPuzzle,
   onUpdateProfile,
   onPuzzleSolved
@@ -141,6 +144,12 @@ export const GameScreen: React.FC<Props> = ({
     }
 
     if (res.outcome === "completed") {
+      onUpdateProfile((prev) =>
+        recordMissionDelta(prev, {
+          inkStamped: nextCell === 1 ? 1 : 0,
+          linesCompleted: res.lineCompleted ? 1 : 0
+        })
+      );
       playSfx("victory", profile.soundEnabled);
       triggerHaptic(profile.hapticsEnabled, "success");
       onPuzzleSolved(puzzle, res.session.elapsedSec, res.session.mistakes);
@@ -148,15 +157,24 @@ export const GameScreen: React.FC<Props> = ({
       playSfx("mistake", profile.soundEnabled);
       triggerHaptic(profile.hapticsEnabled, "error");
     } else if (res.lineCompleted) {
+      onUpdateProfile((prev) =>
+        recordMissionDelta(prev, {
+          inkStamped: nextCell === 1 ? 1 : 0,
+          crossPlaced: nextCell === 2 ? 1 : 0,
+          linesCompleted: 1
+        })
+      );
       playSfx("line_complete", profile.soundEnabled);
       triggerHaptic(profile.hapticsEnabled, "success");
     } else if (nextCell === 0 && prevCell !== 0) {
       playSfx("erase", profile.soundEnabled);
       triggerHaptic(profile.hapticsEnabled, "light");
     } else if (nextCell === 2) {
+      onUpdateProfile((prev) => recordMissionDelta(prev, { crossPlaced: 1 }));
       playSfx("cross", profile.soundEnabled, streakStep);
       triggerHaptic(profile.hapticsEnabled, "light");
     } else {
+      onUpdateProfile((prev) => recordMissionDelta(prev, { inkStamped: 1 }));
       playSfx("fill", profile.soundEnabled, streakStep);
       triggerHaptic(profile.hapticsEnabled, "light");
     }
@@ -172,7 +190,12 @@ export const GameScreen: React.FC<Props> = ({
     const hint = findSmartDeductiveHint(session.board, puzzle.solution, puzzle.rowClues, puzzle.colClues);
     if (!hint) return;
     setActiveHint(hint);
-    onUpdateProfile((prev) => ({ ...prev, hintsBalance: Math.max(0, prev.hintsBalance - 1) }));
+    onUpdateProfile((prev) =>
+      recordMissionDelta(
+        { ...prev, hintsBalance: Math.max(0, prev.hintsBalance - 1) },
+        { hintUsed: 1 }
+      )
+    );
     playSfx("hint", profile.soundEnabled);
     triggerHaptic(profile.hapticsEnabled, "light");
   };
@@ -292,6 +315,23 @@ export const GameScreen: React.FC<Props> = ({
               {session.completed ? puzzle.title : "Mystery Ink Study"}
             </Text>
           </View>
+
+          <Pressable
+            onPress={() => {
+              playSfx("tap", profile.soundEnabled);
+              onOpenTutorial();
+            }}
+            accessibilityLabel="How to Play"
+            style={[
+              styles.soundBtn,
+              {
+                backgroundColor: palette.surfaceElevated,
+                borderColor: palette.border
+              }
+            ]}
+          >
+            <Text style={{ fontFamily: TYPOGRAPHY.monoBold, fontSize: 13.5, color: palette.ink }}>?</Text>
+          </Pressable>
 
           <Pressable
             onPress={onToggleSound}
