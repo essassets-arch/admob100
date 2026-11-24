@@ -85,15 +85,22 @@ app.use("/assets_store", express.static(ASSETS_STORE_DIR));
 // Serve generated emperorsmartsolutions.com static compliance site preview
 app.use("/site-preview", express.static(SITE_DIST_DIR));
 
-// Serve real exported Expo Web build of App #001 so it is playable right inside browser!
-const APP_001_WEB_DIST = path.join(REPO_ROOT, "apps", "app_001_nonogram_studio_offline", "dist");
-if (fs.existsSync(APP_001_WEB_DIST)) {
-  app.use("/play/001", express.static(APP_001_WEB_DIST));
-  app.use("/_expo", express.static(path.join(APP_001_WEB_DIST, "_expo")));
-  app.use(
-    "/assets/__node_modules",
-    express.static(path.join(APP_001_WEB_DIST, "assets", "__node_modules"))
-  );
+// Dynamically serve every exported Expo Web build under /play/<id>/ (e.g. /play/001/, /play/091/)
+const APPS_WORKSPACES_DIR = path.join(REPO_ROOT, "apps");
+if (fs.existsSync(APPS_WORKSPACES_DIR)) {
+  for (const entry of fs.readdirSync(APPS_WORKSPACES_DIR)) {
+    const match = entry.match(/^app_(\d{3})_/);
+    if (!match) continue;
+    const appId = match[1];
+    const distDir = path.join(APPS_WORKSPACES_DIR, entry, "dist");
+    if (!fs.existsSync(distDir)) continue;
+    app.use(`/play/${appId}`, express.static(distDir));
+    app.use("/_expo", express.static(path.join(distDir, "_expo")));
+    app.use(
+      "/assets/__node_modules",
+      express.static(path.join(distDir, "assets", "__node_modules"))
+    );
+  }
 }
 
 // Main portfolio payload

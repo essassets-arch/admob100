@@ -6,7 +6,7 @@
   "category": "Creator & Niche Micro-Studios",
   "categoryIndex": 10,
   "wave": "W1",
-  "status": "planned",
+  "status": "qa",
   "androidPackage": "com.emperorsmartsolutions.creator_teleprompter_studio",
   "iosBundleId": "com.emperorsmartsolutions.creator-teleprompter-studio",
   "tier1Potential": "High",
@@ -38,13 +38,13 @@
     "icloudDriveSync": true
   },
   "designIdentity": {
-    "archetype": "Broadcast Studio Slate",
-    "primaryColor": "#0F172A",
-    "secondaryColor": "#1E293B",
-    "accentColor": "#EF4444",
+    "archetype": "Cinema Director Monitor (Anamorphic HUD)",
+    "primaryColor": "#090B0F",
+    "secondaryColor": "#12161F",
+    "accentColor": "#F59E0B",
     "surfaceTheme": "dark",
     "iconMotif": "teleprompter-cam",
-    "navigationPattern": "Scripts shelf -> Full-screen prompter playback"
+    "navigationPattern": "Scripts Shelf -> Editor -> Full-Screen Director Prompter Monitor"
   },
   "admob": {
     "formats": [
@@ -94,16 +94,16 @@
     "iconPngPath": "assets_store/091_creator_teleprompter_studio/icon-1024.png",
     "iconSvgPath": "assets_store/091_creator_teleprompter_studio/icon.svg",
     "iconReady": true,
-    "adaptiveIconReady": false,
+    "adaptiveIconReady": true,
     "featureGraphicReady": false,
     "androidScreenshotsCount": 0,
     "iosScreenshotsCount": 0
   },
   "compliance": {
     "targetAudience13Plus": true,
-    "offlineCoreVerified": false,
-    "umpConsentWired": false,
-    "iosAttWired": false,
+    "offlineCoreVerified": true,
+    "umpConsentWired": true,
+    "iosAttWired": true,
     "appAdsTxtVerified": false,
     "playDataSafetyDone": false,
     "iosPrivacyNutritionDone": false,
