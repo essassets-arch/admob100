@@ -1,0 +1,12 @@
+{
+  "name": "@emperor/duel-qa-harness",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Live 2-Player WebSocket QA Harness for #011 Block Grid Zen (Apple Arcade Tactile Studio UI wired to local Cloudflare Worker + D1 + Durable Objects)",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "typecheck": "node --check server.mjs"
+  }
+}

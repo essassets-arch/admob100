@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>#001 Nonogram Duel Studio — 10-Screen Apple Arcade Master UI Board</title>
+  <link rel="icon" type="image/png" href="/studio-assets/icons_3d/icon_duel_crest.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F6F7FA;
+      --surface: #FFFFFF;
+      --tray: #DFE6F1;
+      --tray-border: #CBD5E1;
+      --cobalt: #2563EB;
+      --cobalt-lip: #1D47B8;
+      --emerald: #059669;
+      --emerald-lip: #047857;
+      --gold: #F59E0B;
+      --gold-lip: #B45309;
+      --coral: #F43F5E;
+      --coral-lip: #BE123C;
+      --ink: #0F172A;
+      --ink-muted: #64748B;
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 28px -8px rgba(15, 23, 42, 0.10);
+      --shadow-phone: 0 24px 60px -16px rgba(15, 23, 42, 0.28), 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, sans-serif;
+      background: #E9EEF6;
+      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    /* Figma-style Studio Top Bar */
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      color: #F8FAFC;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+    .studio-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .studio-brand img { width: 34px; height: 34px; object-fit: contain; }
+    .studio-title { font-family: "Outfit", sans-serif; font-weight: 800; font-size: 16px; letter-spacing: -0.02em; }
+    .studio-sub { font-size: 11px; color: #94A3B8; font-weight: 600; }
+    .bar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill-btn {
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
+      color: #F8FAFC;
+      padding: 7px 13px;
+      border-radius: 10px;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.14s ease;
+    }
+    .pill-btn:hover, .pill-btn.active { background: #2563EB; border-color: #3B82F6; }
+    .pill-btn.play-cta {
+      background: linear-gradient(180deg, #10B981, #059669);
+      border-color: #34D399;
+      box-shadow: 0 3px 0 #047857;
+    }
+    .pill-btn.play-cta:hover { filter: brightness(1.08); }
+
+    .canvas-wrap {
+      padding: 28px 28px 64px;
+      transform-origin: top left;
+      transition: transform 0.2s ease;
+    }
+
+    /* Section 0: Design System & Tokens Board */
+    .tokens-board {
+      background: var(--bg-canvas);
+      border-radius: 28px;
+      padding: 28px;
+      border: 2px solid #CBD5E1;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 36px;
+      max-width: 1960px;
+    }
+    .board-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cobalt);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .board-h1 {
+      font-family: "Outfit", sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      letter-spacing: -0.03em;
+      margin-bottom: 20px;
+    }
+    .tokens-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .token-panel {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 18px;
+      border: 1px solid #E2E8F0;
+      box-shadow: var(--shadow-card);
+    }
+    .token-panel h3 {
+      font-family: "Outfit", sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      color: var(--ink);
+    }
+    .swatch-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .swatch {
+      border-radius: 12px;
+      padding: 8px;
+      border: 1px solid #E2E8F0;
+      background: #FFF;
+      text-align: center;
+    }
+    .swatch-chip { height: 34px; border-radius: 8px; margin-bottom: 6px; border: 1px solid rgba(15,23,42,0.08); }
+    .swatch-name { font-size: 10px; font-weight: 700; color: var(--ink); }
+    .swatch-hex { font-family: "JetBrains Mono", monospace; font-size: 9px; color: var(--ink-muted); }
+
+    .icon-showcase {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+    .icon-box {
+      background: linear-gradient(135deg, #F8FAFC, #EDF2F9);
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    .icon-box img { width: 42px; height: 42px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(15,23,42,0.16)); }
+    .icon-box span { font-size: 9px; font-weight: 700; color: var(--ink-muted); text-align: center; }
+
+    .tile-showcase { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .tile-card {
+      background: var(--tray);
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+    }
+    .tile-card img { width: 58px; height: 58px; border-radius: 10px; box-shadow: 0 6px 12px rgba(15,23,42,0.18); display: block; margin: 0 auto 6px; }
+    .tile-card span { font-size: 10px; font-weight: 800; color: var(--ink); }
+
+    /* 10-Screen Mobile Artboards Grid */
+    .screens-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, 390px);
+      gap: 36px;
+      align-items: start;
+    }
+    .artboard-col { width: 390px; }
+    .artboard-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding: 0 4px;
+    }
+    .artboard-name {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #1E293B;
+    }
+    .policy-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+    .policy-tag.zero-ad { background: #D1FAE5; color: #065F46; }
+    .policy-tag.lobby-ad { background: #FEF3C7; color: #92400E; }
+
+    /* iPhone 390x844 Device Frame */
+    .phone {
+      width: 390px;
+      height: 844px;
+      border-radius: 40px;
+      background: var(--bg-canvas);
+      border: 6px solid #0F172A;
+      box-shadow: var(--shadow-phone);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .phone.dark-stage {
+      background: radial-gradient(circle at 50% 28%, #1E3A8A 0%, #0F172A 65%, #090D16 100%);
+      color: #F8FAFC;
+    }
+    .status-bar {
+      height: 36px;
+      padding: 10px 22px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .notch {
+      width: 92px;
+      height: 20px;
+      background: #0F172A;
+      border-radius: 99px;
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .screen-body {
+      flex: 1;
+      padding: 12px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    /* Tactile Studio Components */
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .player-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #FFF;
+      padding: 5px 12px 5px 5px;
+      border-radius: 99px;
+      box-shadow: var(--shadow-card);
+      border: 1px solid #E2E8F0;
+    }
+    .avatar-ring {
+      width: 38px;
+      height: 38px;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 2.5px solid #2563EB;
+      background: #FFF5EB;
+      flex-shrink: 0;
+    }
+    .avatar-ring img { width: 100%; height: 100%; object-fit: cover; }
+    .elo-label { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+    .arena-sub { font-size: 10px; font-weight: 700; color: var(--cobalt); }
+    .streak-chip {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: #FFF1F2;
+      color: #BE123C;
+      padding: 3px 7px;
+      border-radius: 99px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .streak-chip img { width: 15px; height: 15px; object-fit: contain; }
+
+    .coin-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #FFF;
+      padding: 6px 12px 6px 7px;
+      border-radius: 99px;
+      box-shadow: var(--shadow-card);
+      border: 1px solid #E2E8F0;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .coin-pill img { width: 22px; height: 22px; object-fit: contain; }
+
+    .ceramic-card {
+      background: #FFF;
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: var(--shadow-card);
+      border: 1px solid #E2E8F0;
+    }
+
+    /* Tactile 3D Bevel CTA Buttons */
+    .btn-3d {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.01em;
+      color: #FFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+    .btn-3d.cobalt {
+      background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+      box-shadow: 0 5px 0 #1D47B8, 0 12px 24px -6px rgba(37, 99, 235, 0.45);
+    }
+    .btn-3d.emerald {
+      background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+      box-shadow: 0 5px 0 #047857, 0 10px 20px -6px rgba(5, 150, 105, 0.42);
+    }
+    .btn-3d.gold {
+      background: linear-gradient(180deg, #FBBF24 0%, #F59E0B 100%);
+      color: #451A03;
+      box-shadow: 0 5px 0 #B45309, 0 10px 20px -6px rgba(245, 158, 11, 0.42);
+    }
+    .btn-3d.porcelain {
+      background: #FFFFFF;
+      color: var(--ink);
+      border: 1.5px solid #CBD5E1;
+      box-shadow: 0 4px 0 #CBD5E1;
+    }
+    .btn-3d img { width: 24px; height: 24px; object-fit: contain; }
+
+    /* Hero Duel Card on Screen 01 */
+    .hero-duel-card {
+      background: linear-gradient(145deg, #EFF6FF 0%, #FFFFFF 55%, #FEF9EB 100%);
+      border: 2px solid #BFDBFE;
+      border-radius: 26px;
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .hero-char-stage {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hero-portrait {
+      width: 78px;
+      height: 78px;
+      border-radius: 22px;
+      border: 3px solid #FFF;
+      box-shadow: 0 10px 20px -6px rgba(37, 99, 235, 0.32);
+      object-fit: cover;
+    }
+    .hero-h2 { font-family: "Outfit", sans-serif; font-weight: 900; font-size: 22px; line-height: 1.05; letter-spacing: -0.02em; }
+    .hero-meta { font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-top: 3px; }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #DBEAFE;
+      color: #1D4ED8;
+      padding: 4px 9px;
+      border-radius: 99px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .live-dot { width: 7px; height: 7px; border-radius: 99px; background: #10B981; }
+
+    /* 4-Slot Win Chests */
+    .chest-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .chest-slot {
+      background: #FFF;
+      border-radius: 16px;
+      padding: 8px 4px;
+      border: 1.5px solid #E2E8F0;
+      text-align: center;
+      box-shadow: 0 3px 0 #E2E8F0;
+    }
+    .chest-slot.ready {
+      background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+      border-color: #F59E0B;
+      box-shadow: 0 3px 0 #D97706;
+    }
+    .chest-slot.empty {
+      background: #EDF2F9;
+      border: 1.5px dashed #CBD5E1;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 92px;
+    }
+    .chest-slot img { width: 44px; height: 44px; object-fit: contain; margin: 0 auto 4px; display: block; }
+    .chest-tag { font-family: "Outfit", sans-serif; font-size: 10px; font-weight: 800; }
+    .chest-time { font-family: "JetBrains Mono", monospace; font-size: 9px; font-weight: 700; color: var(--ink-muted); }
+    .chest-slot.ready .chest-time { color: #B45309; }
+
+    /* Bottom Nav + Lobby Banner */
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #FFF;
+      border-top: 1px solid #E2E8F0;
+      padding: 8px 10px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .nav-item.active { background: #EFF6FF; }
+    .nav-item img { width: 24px; height: 24px; object-fit: contain; }
+    .nav-item span { font-size: 10px; font-weight: 800; color: var(--ink-muted); }
+    .nav-item.active span { color: var(--cobalt); }
+    .ad-banner-slot {
+      height: 50px;
+      background: #E2E8F0;
+      border-top: 1px solid #CBD5E1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #475569;
+      flex-shrink: 0;
+    }
+
+    /* Screen 02a: Counter-Directional Scrolling Reels */
+    .reel-stage {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+      padding: 8px 0;
+    }
+    .reel-col {
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 22px;
+      border: 2px solid rgba(255,255,255,0.12);
+      overflow: hidden;
+      position: relative;
+      height: 540px;
+    }
+    .reel-col.left { border-color: rgba(59, 130, 246, 0.65); box-shadow: inset 0 0 28px rgba(37, 99, 235, 0.25); }
+    .reel-col.right { border-color: rgba(244, 63, 94, 0.65); box-shadow: inset 0 0 28px rgba(244, 63, 94, 0.25); }
+    .reel-track {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 10px;
+    }
+    .reel-track.scroll-down { animation: reelDown 5.5s linear infinite; }
+    .reel-track.scroll-up { animation: reelUp 4.2s linear infinite; }
+    @keyframes reelDown {
+      0% { transform: translateY(-480px); }
+      100% { transform: translateY(0px); }
+    }
+    @keyframes reelUp {
+      0% { transform: translateY(0px); }
+      100% { transform: translateY(-480px); }
+    }
+    .reel-card {
+      background: rgba(255,255,255,0.96);
+      border-radius: 18px;
+      padding: 8px;
+      color: var(--ink);
+      text-align: center;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.35);
+    }
+    .reel-card img { width: 100%; height: 112px; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 5px; }
+    .reel-card .rname { font-family: "Outfit", sans-serif; font-weight: 800; font-size: 12px; }
+    .reel-card .rtier { font-family: "JetBrains Mono", monospace; font-size: 9px; font-weight: 700; color: var(--cobalt); }
+    .reel-dir-badge {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .reel-col.left .reel-dir-badge { background: #2563EB; color: #FFF; }
+    .reel-col.right .reel-dir-badge { background: #E11D48; color: #FFF; }
+    .scan-bar {
+      position: absolute;
+      left: -4px;
+      right: -4px;
+      top: 50%;
+      height: 158px;
+      transform: translateY(-50%);
+      border-top: 3px solid #FBBF24;
+      border-bottom: 3px solid #FBBF24;
+      background: rgba(251, 191, 36, 0.08);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .vs-orb-mid {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      width: 66px;
+      height: 66px;
+      border-radius: 99px;
+      background: radial-gradient(circle, #FBBF24 0%, #D97706 100%);
+      border: 4px solid #FFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Outfit", sans-serif;
+      font-weight: 900;
+      font-size: 24px;
+      color: #0F172A;
+      box-shadow: 0 0 32px rgba(251, 191, 36, 0.85);
+    }
+
+    /* Screen 02b: Diagonal VS Slam Lock */
+    .vs-clash-bg {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+      background: linear-gradient(128deg, #1E40AF 0%, #2563EB 47%, #FBBF24 49%, #FBBF24 51%, #E11D48 53%, #9F1239 100%);
+    }
+    .fighter-card {
+      background: rgba(255,255,255,0.96);
+      color: var(--ink);
+      border-radius: 24px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 18px 36px rgba(0,0,0,0.35);
+      border: 3px solid #FFF;
+    }
+    .fighter-card.right { flex-direction: row-reverse; text-align: right; }
+    .fighter-card img.portrait { width: 104px; height: 104px; border-radius: 20px; object-fit: cover; border: 3px solid #2563EB; }
+    .fighter-card.right img.portrait { border-color: #E11D48; }
+    .vs-crest-center {
+      align-self: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .vs-crest-center img { width: 108px; height: 108px; filter: drop-shadow(0 0 24px rgba(251,191,36,0.9)); }
+    .vs-title-slam {
+      font-family: "Outfit", sans-serif;
+      font-weight: 900;
+      font-size: 38px;
+      letter-spacing: 0.04em;
+      color: #FFF;
+      text-shadow: 0 4px 0 #0F172A, 0 0 24px rgba(251, 191, 36, 0.9);
+      line-height: 1;
+    }
+
+    /* Screen 03: Live 1v1 Nonogram Board (ZERO BANNER) */
+    .duel-hud {
+      background: #FFF;
+      border-radius: 20px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-card);
+      border: 1px solid #E2E8F0;
+    }
+    .duel-fighters {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .mini-f { display: flex; align-items: center; gap: 7px; }
+    .mini-f.r { flex-direction: row-reverse; text-align: right; }
+    .mini-f img { width: 38px; height: 38px; border-radius: 12px; object-fit: cover; border: 2px solid #2563EB; }
+    .mini-f.r img { border-color: #F43F5E; }
+    .duel-timer {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      font-size: 16px;
+      background: #0F172A;
+      color: #F8FAFC;
+      padding: 5px 10px;
+      border-radius: 10px;
+    }
+    .tug-bar {
+      height: 10px;
+      border-radius: 99px;
+      background: #FFE4E6;
+      overflow: hidden;
+      display: flex;
+    }
+    .tug-fill-a { width: 58%; background: linear-gradient(90deg, #2563EB, #38BDF8); }
+    .tug-fill-b { width: 42%; background: linear-gradient(90deg, #FB7185, #E11D48); }
+
+    .rival-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      border-radius: 14px;
+      padding: 7px 12px;
+    }
+    .mini-sil {
+      display: grid;
+      grid-template-columns: repeat(10, 5px);
+      gap: 1.5px;
+      padding: 4px;
+      background: #FFF;
+      border-radius: 6px;
+      border: 1px solid #CBD5E1;
+    }
+    .mini-sil span { width: 5px; height: 5px; border-radius: 1px; background: #E2E8F0; }
+    .mini-sil span.on { background: #F43F5E; }
+
+    /* Recessed Ceramic 10x10 Nonogram Board */
+    .nono-tray {
+      background: var(--tray);
+      border-radius: 20px;
+      padding: 10px;
+      box-shadow: inset 0 3px 8px rgba(15, 23, 42, 0.14);
+      border: 1.5px solid #CBD5E1;
+    }
+    .nono-layout {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      grid-template-rows: 42px 1fr;
+      gap: 4px;
+    }
+    .nono-col-clues {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 2px;
+      align-items: end;
+    }
+    .clue-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1.05;
+      color: #334155;
+      padding-bottom: 2px;
+    }
+    .clue-col.done { color: #94A3B8; }
+    .nono-row-clues {
+      display: grid;
+      grid-template-rows: repeat(10, 1fr);
+      gap: 2px;
+    }
+    .clue-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 3px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      font-weight: 800;
+      color: #334155;
+      padding-right: 4px;
+    }
+    .clue-row.done { color: #94A3B8; }
+    .nono-cells {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 2px;
+      background: #94A3B8;
+      padding: 2px;
+      border-radius: 10px;
+    }
+    .ncell {
+      aspect-ratio: 1;
+      background: #FFFFFF;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .ncell.filled img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ncell.cross {
+      background: #F8FAFC;
+      color: #F43F5E;
+      font-family: "Outfit", sans-serif;
+      font-weight: 900;
+      font-size: 13px;
+    }
+
+    .tool-dock {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-top: auto;
+    }
+    .tool-btn {
+      background: #FFF;
+      border: 2px solid #E2E8F0;
+      border-radius: 18px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 4px 0 #CBD5E1;
+    }
+    .tool-btn.active {
+      background: #EFF6FF;
+      border-color: #2563EB;
+      box-shadow: 0 4px 0 #1D47B8;
+    }
+    .tool-btn img { width: 32px; height: 32px; object-fit: contain; }
+    .tool-btn span { font-family: "Outfit", sans-serif; font-size: 11px; font-weight: 800; }
+
+    /* Screen 05: All 20 Characters Grid */
+    .roster-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .roster-tile {
+      background: #FFF;
+      border-radius: 12px;
+      padding: 4px;
+      border: 1.5px solid #E2E8F0;
+      text-align: center;
+    }
+    .roster-tile.legendary { border-color: #F59E0B; background: #FFFBEB; }
+    .roster-tile.epic { border-color: #8B5CF6; background: #F5F3FF; }
+    .roster-tile.rare { border-color: #3B82F6; background: #EFF6FF; }
+    .roster-tile img { width: 100%; aspect-ratio: 1; border-radius: 8px; object-fit: cover; display: block; margin-bottom: 3px; }
+    .roster-tile .rn { font-size: 8.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Saga Nodes */
+    .saga-path {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 12px;
+      background: linear-gradient(180deg, #ECFDF5, #EFF6FF);
+      border-radius: 20px;
+      border: 1.5px solid #BFDBFE;
+    }
+    .saga-node {
+      height: 54px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Outfit", sans-serif;
+      font-weight: 900;
+      font-size: 14px;
+      background: #FFF;
+      border: 2px solid #CBD5E1;
+      box-shadow: 0 4px 0 #CBD5E1;
+    }
+    .saga-node.cleared { background: #059669; color: #FFF; border-color: #047857; box-shadow: 0 4px 0 #065F46; }
+    .saga-node.current { background: #2563EB; color: #FFF; border-color: #1D47B8; box-shadow: 0 4px 0 #1E3A8A; }
+    .saga-node small { font-family: "JetBrains Mono", monospace; font-size: 8px; opacity: 0.85; }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 14px;
+      background: #FFF;
+      border: 1px solid #E2E8F0;
+      margin-bottom: 6px;
+    }
+    .lb-row.me { background: #EFF6FF; border-color: #2563EB; }
+    .lb-row img { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
+
+    .season-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .tier-box {
+      background: #FFF;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 8px 4px;
+      text-align: center;
+    }
+    .tier-box.gold { border-color: #F59E0B; background: #FFFBEB; }
+    .tier-box img { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; margin: 0 auto 4px; display: block; }
+  </style>
+</head>
+<body>
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="Duel Crest" />
+      <div>
+        <div class="studio-title">#001 Nonogram Duel Studio — Apple Arcade Master UI Board</div>
+        <div class="studio-sub">Porcelain Alabaster #F6F7FA · Outfit + Plus Jakarta Sans + JetBrains Mono · 34 Bespoke 3D Assets · Zero Emojis · Zero Gameplay Banners</div>
+      </div>
+    </div>
+    <div class="bar-controls">
+      <button class="pill-btn active" onclick="setZoom(1)">100%</button>
+      <button class="pill-btn" onclick="setZoom(0.8)">80%</button>
+      <button class="pill-btn" onclick="setZoom(0.65)">65%</button>
+      <button class="pill-btn" onclick="playSfxDemo()">Test VS Clash SFX</button>
+      <a class="pill-btn play-cta" href="/">Play Live 2-Player 1v1 Duel Arena &rarr;</a>
+    </div>
+  </header>
+
+  <main class="canvas-wrap" id="canvasWrap">
+    <!-- 00 DESIGN SYSTEM & TOKENS -->
+    <section class="tokens-board">
+      <div class="board-kicker">00_DESIGN_SYSTEM_&_TOKENS · EMPEROR GLOBAL UI DIRECTOR COMPLIANT</div>
+      <div class="board-h1">Apple Arcade Tactile Studio System — Zero Unicode Emojis · Zero Flat Wireframes</div>
+      <div class="tokens-grid">
+        <div class="token-panel">
+          <h3>Color Palette &amp; Tactile Surfaces</h3>
+          <div class="swatch-row">
+            <div class="swatch"><div class="swatch-chip" style="background:#F6F7FA"></div><div class="swatch-name">Porcelain</div><div class="swatch-hex">#F6F7FA</div></div>
+            <div class="swatch"><div class="swatch-chip" style="background:#DFE6F1"></div><div class="swatch-name">Grid Tray</div><div class="swatch-hex">#DFE6F1</div></div>
+            <div class="swatch"><div class="swatch-chip" style="background:#2563EB"></div><div class="swatch-name">Cobalt CTA</div><div class="swatch-hex">#2563EB</div></div>
+            <div class="swatch"><div class="swatch-chip" style="background:#059669"></div><div class="swatch-name">Kyoto Jade</div><div class="swatch-hex">#059669</div></div>
+            <div class="swatch"><div class="swatch-chip" style="background:#F59E0B"></div><div class="swatch-name">Kintsugi</div><div class="swatch-hex">#F59E0B</div></div>
+            <div class="swatch"><div class="swatch-chip" style="background:#F43F5E"></div><div class="swatch-name">Rival Coral</div><div class="swatch-hex">#F43F5E</div></div>
+            <div class="swatch"><div class="swatch-chip" style="background:#0F172A"></div><div class="swatch-name">Deep Ink</div><div class="swatch-hex">#0F172A</div></div>
+            <div class="swatch"><div class="swatch-chip" style="background:#64748B"></div><div class="swatch-name">Slate Mute</div><div class="swatch-hex">#64748B</div></div>
+          </div>
+        </div>
+
+        <div class="token-panel">
+          <h3>10 Glossy 3D Sculpted HUD &amp; Tool Icons (Transparent PNG)</h3>
+          <div class="icon-showcase">
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_coin_gold.png" alt="Coin" /><span>Gold Coin</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_chest_emperor.png" alt="Emperor Chest" /><span>Emperor Chest</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_chest_bronze.png" alt="Bronze Chest" /><span>Bronze Chest</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="Duel Crest" /><span>Duel Crest</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="Flame Aura" /><span>Fire Aura</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" alt="Crown" /><span>Kintsugi Crown</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="Stamp Brush" /><span>Ink Stamp</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_cross_mark.png" alt="Cross Mark" /><span>Cross Mark</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_hint_crystal.png" alt="Hint Crystal" /><span>Hint Crystal</span></div>
+            <div class="icon-box"><img src="/studio-assets/icons_3d/icon_trophy_arena.png" alt="Arena Trophy" /><span>Arena Trophy</span></div>
+          </div>
+        </div>
+
+        <div class="token-panel">
+          <h3>4 Top-Down Sculpted 3D Ceramic &amp; Wood Puzzle Tiles</h3>
+          <div class="tile-showcase">
+            <div class="tile-card"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="Cobalt" /><span>Cobalt Glaze</span></div>
+            <div class="tile-card"><img src="/studio-assets/tiles_3d/tile_kyoto_jade.png" alt="Jade" /><span>Kyoto Jade</span></div>
+            <div class="tile-card"><img src="/studio-assets/tiles_3d/tile_gold_kintsugi.png" alt="Kintsugi" /><span>24K Kintsugi</span></div>
+            <div class="tile-card"><img src="/studio-assets/tiles_3d/tile_hinoki_wood.png" alt="Hinoki" /><span>Hinoki Wood</span></div>
+          </div>
+          <div style="margin-top:12px;font-size:11px;color:#475569;line-height:1.45">
+            <strong>Typography Lock:</strong> <span style="font-family:Outfit;font-weight:800">Outfit Display</span> ·
+            <span style="font-weight:700">Plus Jakarta Sans UI</span> ·
+            <span style="font-family:'JetBrains Mono',monospace;font-weight:700">JetBrains Mono 01:30</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 MOBILE SCREENS (390x844) -->
+    <section class="screens-grid">
+      <!-- 01 HOME BATTLE HUB -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">01_Home_Battle_Hub</span>
+          <span class="policy-tag lobby-ad">LOBBY BANNER OK</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:41</span><span>5G 100%</span></div>
+          <div class="screen-body">
+            <!-- Strictly 2 Header Clusters -->
+            <div class="hud-header">
+              <div class="player-pill">
+                <div class="avatar-ring"><img src="/studio-assets/characters/char_01_kitsune_hiro.png" alt="Kitsune Hiro" /></div>
+                <div>
+                  <div class="elo-label">1,420 ELO</div>
+                  <div class="arena-sub">Emerald Arena</div>
+                </div>
+                <div class="streak-chip"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="Streak" />4</div>
+              </div>
+              <div class="coin-pill"><img src="/studio-assets/icons_3d/icon_coin_gold.png" alt="Coins" />1,250</div>
+            </div>
+
+            <!-- Hero Live 1v1 Card -->
+            <div class="hero-duel-card">
+              <div class="hero-top">
+                <span class="live-badge"><span class="live-dot"></span>LIVE 1v1 · 90s SAME SEED</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#B45309">ARENA III</span>
+              </div>
+              <div class="hero-char-stage">
+                <img class="hero-portrait" src="/studio-assets/characters/char_01_kitsune_hiro.png" alt="Kitsune Hiro" />
+                <div>
+                  <div class="hero-h2">Nonogram Duel</div>
+                  <div class="hero-meta">Kitsune Hiro · Cobalt Spark Trail</div>
+                  <div style="margin-top:6px;display:flex;gap:6px">
+                    <span style="font-size:10px;font-weight:800;background:#ECFDF5;color:#047857;padding:3px 8px;border-radius:8px">Win Streak +20%</span>
+                    <span style="font-size:10px;font-weight:800;background:#EFF6FF;color:#1D4ED8;padding:3px 8px;border-radius:8px">5s Match</span>
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:14px">
+                <button class="btn-3d cobalt"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" />PLAY 1v1 DUEL</button>
+              </div>
+            </div>
+
+            <!-- Solo Saga + Daily Split -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="ceramic-card" style="padding:12px">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                  <img src="/studio-assets/icons_3d/icon_stamp_brush.png" style="width:28px;height:28px" alt="" />
+                  <div>
+                    <div style="font-family:Outfit;font-weight:800;font-size:14px">Kyoto Saga</div>
+                    <div style="font-size:10px;color:#64748B;font-weight:700">Lv. 42 / 1,050</div>
+                  </div>
+                </div>
+                <div style="height:6px;background:#E2E8F0;border-radius:99px;overflow:hidden"><div style="width:42%;height:100%;background:#059669"></div></div>
+              </div>
+              <div class="ceramic-card" style="padding:12px;background:linear-gradient(135deg,#FFFBEB,#FFF)">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                  <img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" style="width:28px;height:28px" alt="" />
+                  <div>
+                    <div style="font-family:Outfit;font-weight:800;font-size:14px">Daily 10x10</div>
+                    <div style="font-size:10px;color:#B45309;font-weight:700">Day 5 · +150</div>
+                  </div>
+                </div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#059669">ZERO-GUESS READY</div>
+              </div>
+            </div>
+
+            <!-- 4-Slot Win Chests -->
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+                <span style="font-family:Outfit;font-weight:800;font-size:13px">WIN CHEST SLOTS (3/4)</span>
+                <span style="font-size:10px;font-weight:700;color:#2563EB">1 Ready to Open!</span>
+              </div>
+              <div class="chest-row">
+                <div class="chest-slot ready">
+                  <img src="/studio-assets/icons_3d/icon_chest_emperor.png" alt="Emperor" />
+                  <div class="chest-tag">EMPEROR</div>
+                  <div class="chest-time">OPEN NOW</div>
+                </div>
+                <div class="chest-slot">
+                  <img src="/studio-assets/icons_3d/icon_chest_bronze.png" alt="Bronze" />
+                  <div class="chest-tag">BRONZE</div>
+                  <div class="chest-time">12m 40s</div>
+                </div>
+                <div class="chest-slot">
+                  <img src="/studio-assets/icons_3d/icon_chest_bronze.png" alt="Silver" />
+                  <div class="chest-tag">SILVER</div>
+                  <div class="chest-time">LOCKED</div>
+                </div>
+                <div class="chest-slot empty">
+                  <div style="font-family:Outfit;font-weight:800;font-size:10px;color:#475569">WIN DUEL</div>
+                  <div style="font-size:9px;color:#475569">Empty Slot</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Friend Duel Bar -->
+            <div class="ceramic-card" style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:10px">
+                <img src="/studio-assets/icons_3d/icon_trophy_arena.png" style="width:28px;height:28px" alt="" />
+                <div>
+                  <div style="font-family:Outfit;font-weight:800;font-size:13px">Play With Friends</div>
+                  <div style="font-size:10px;color:#64748B;font-weight:600">Create 6-char room code</div>
+                </div>
+              </div>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;background:#EFF6FF;color:#2563EB;padding:6px 10px;border-radius:10px">NONO-48K</span>
+            </div>
+          </div>
+          <nav class="bottom-nav">
+            <div class="nav-item active"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" /><span>Duel</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" /><span>Saga</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" alt="" /><span>Masters</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_trophy_arena.png" alt="" /><span>League</span></div>
+          </nav>
+          <div class="ad-banner-slot">ADMOB ADAPTIVE BANNER SAFE ZONE (LOBBY ONLY)</div>
+        </div>
+      </div>
+
+      <!-- 02a MATCH REEL SPINNING (COUNTER-DIRECTIONAL BOTH WAYS) -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">02a_Match_Reel_Spinning</span>
+          <span class="policy-tag zero-ad">ZERO BANNER</span>
+        </div>
+        <div class="phone dark-stage">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:41</span><span>MATCHING</span></div>
+          <div class="screen-body" style="gap:10px">
+            <div style="text-align:center">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#38BDF8;letter-spacing:0.1em">EMERALD ARENA · 10x10 RANKED</div>
+              <div style="font-family:Outfit;font-weight:900;font-size:23px;margin-top:2px">Finding Rival Master...</div>
+            </div>
+            <div class="reel-stage">
+              <div class="scan-bar"></div>
+              <div class="vs-orb-mid">VS</div>
+              <!-- LEFT REEL SCROLLS DOWN -->
+              <div class="reel-col left">
+                <div class="reel-dir-badge">YOU &darr; SCROLL DOWN</div>
+                <div class="reel-track scroll-down">
+                  <div class="reel-card"><img src="/studio-assets/characters/char_04_bento_shiba.png" alt="" /><div class="rname">Bento Shiba</div><div class="rtier">COMMON</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_14_kintsugi_fox.png" alt="" /><div class="rname">Kintsugi Fox</div><div class="rtier">EPIC</div></div>
+                  <div class="reel-card" style="border:2.5px solid #2563EB"><img src="/studio-assets/characters/char_01_kitsune_hiro.png" alt="" /><div class="rname">Kitsune Hiro</div><div class="rtier">EQUIPPED</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_10_panda_bao.png" alt="" /><div class="rname">Bamboo Bao</div><div class="rtier">RARE</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_04_bento_shiba.png" alt="" /><div class="rname">Bento Shiba</div><div class="rtier">COMMON</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_14_kintsugi_fox.png" alt="" /><div class="rname">Kintsugi Fox</div><div class="rtier">EPIC</div></div>
+                </div>
+              </div>
+              <!-- RIGHT REEL SCROLLS UP -->
+              <div class="reel-col right">
+                <div class="reel-dir-badge">RIVAL &uarr; SCROLL UP</div>
+                <div class="reel-track scroll-up">
+                  <div class="reel-card"><img src="/studio-assets/characters/char_09_daruma_ken.png" alt="" /><div class="rname">Daruma Ken</div><div class="rtier">1,410 ELO</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_13_tengu_raijin.png" alt="" /><div class="rname">Tengu Raijin</div><div class="rtier">1,455 ELO</div></div>
+                  <div class="reel-card" style="border:2.5px solid #E11D48"><img src="/studio-assets/characters/char_08_sakura_yuki.png" alt="" /><div class="rname">Sakura Yuki</div><div class="rtier">1,435 ELO</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_18_emperor_ryu.png" alt="" /><div class="rname">Emperor Ryu</div><div class="rtier">1,920 ELO</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_09_daruma_ken.png" alt="" /><div class="rname">Daruma Ken</div><div class="rtier">1,410 ELO</div></div>
+                  <div class="reel-card"><img src="/studio-assets/characters/char_13_tengu_raijin.png" alt="" /><div class="rname">Tengu Raijin</div><div class="rtier">1,455 ELO</div></div>
+                </div>
+              </div>
+            </div>
+            <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:12px 14px;text-align:center">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#FBBF24">SYNCED SFX: sfx_reel_tick.wav (PITCH RAMP)</div>
+              <div style="font-size:11px;color:#CBD5E1;margin-top:3px">Queue Time 0:02 · Zero Dead Lobby (5s Ghost Safety)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 02b MATCH VS SLAM LOCK -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">02b_Match_VS_Slam_Lock</span>
+          <span class="policy-tag zero-ad">ZERO BANNER</span>
+        </div>
+        <div class="phone dark-stage">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:41</span><span>LOCKED</span></div>
+          <div class="vs-clash-bg">
+            <div style="text-align:center;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;color:#FEF08A;letter-spacing:0.12em">MATCH LOCKED · SAME-SEED ZERO-GUESS</div>
+
+            <div class="fighter-card">
+              <img class="portrait" src="/studio-assets/characters/char_01_kitsune_hiro.png" alt="Kitsune Hiro" />
+              <div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#2563EB">YOU · LOCKED &darr;</div>
+                <div style="font-family:Outfit;font-weight:900;font-size:21px;line-height:1.1">Kitsune Hiro</div>
+                <div style="font-size:12px;font-weight:700;color:#475569;margin-top:2px">1,420 ELO · Emerald</div>
+                <div class="streak-chip" style="display:inline-flex;margin-top:6px"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="" />4 WIN FIRE AURA</div>
+              </div>
+            </div>
+
+            <div class="vs-crest-center">
+              <img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="VS Crest" />
+              <div class="vs-title-slam">VS</div>
+              <div style="background:rgba(15,23,42,0.85);padding:5px 14px;border-radius:99px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;color:#FBBF24;border:1px solid #F59E0B">SFX: sfx_vs_clash_gong.wav</div>
+            </div>
+
+            <div class="fighter-card right">
+              <img class="portrait" src="/studio-assets/characters/char_08_sakura_yuki.png" alt="Sakura Yuki" />
+              <div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#E11D48">RIVAL · LOCKED &uarr;</div>
+                <div style="font-family:Outfit;font-weight:900;font-size:21px;line-height:1.1">Sakura Yuki</div>
+                <div style="font-size:12px;font-weight:700;color:#475569;margin-top:2px">1,435 ELO · Emerald</div>
+                <div style="display:inline-flex;margin-top:6px;background:#FDF2F8;color:#BE185D;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:800">RARE · Blossom Trail</div>
+              </div>
+            </div>
+
+            <div style="background:rgba(15,23,42,0.82);border-radius:16px;padding:11px;text-align:center;border:1px solid rgba(255,255,255,0.2)">
+              <div style="font-family:Outfit;font-weight:800;font-size:14px;color:#FFF">STAKES: +28 ELO &middot; WINNER WINS GOLD CHEST</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#34D399;margin-top:3px">ENTERING 10x10 BOARD IN 3... 2... 1...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 03 LIVE 1v1 NONOGRAM BOARD (ZERO BANNER) -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">03_Live_1v1_Nonogram_Board</span>
+          <span class="policy-tag zero-ad">ZERO BANNER STRICT</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:41</span><span>1v1 LIVE</span></div>
+          <div class="screen-body" style="gap:9px">
+            <div class="duel-hud">
+              <div class="duel-fighters">
+                <div class="mini-f">
+                  <img src="/studio-assets/characters/char_01_kitsune_hiro.png" alt="" />
+                  <div>
+                    <div style="font-family:Outfit;font-weight:800;font-size:12px">You</div>
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#2563EB">64%</div>
+                  </div>
+                </div>
+                <div class="duel-timer">01:14</div>
+                <div class="mini-f r">
+                  <img src="/studio-assets/characters/char_08_sakura_yuki.png" alt="" />
+                  <div>
+                    <div style="font-family:Outfit;font-weight:800;font-size:12px">Sakura</div>
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#E11D48">51%</div>
+                  </div>
+                </div>
+              </div>
+              <div class="tug-bar"><div class="tug-fill-a"></div><div class="tug-fill-b"></div></div>
+            </div>
+
+            <div class="rival-strip">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="mini-sil" id="miniSilPreview"></div>
+                <div>
+                  <div style="font-family:Outfit;font-weight:800;font-size:11px;color:#1E1B4B">Rival Silhouette Live</div>
+                  <div style="font-size:10px;color:#4338CA;font-weight:700">Cross-Clear Charged: Ink Splash!</div>
+                </div>
+              </div>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;background:#2563EB;color:#FFF;padding:4px 8px;border-radius:8px">COMBO x4</span>
+            </div>
+
+            <!-- 10x10 Ceramic Nonogram Grid -->
+            <div class="nono-tray">
+              <div class="nono-layout">
+                <div style="display:flex;align-items:center;justify-content:center">
+                  <img src="/studio-assets/icons_3d/icon_duel_crest.png" style="width:28px;height:28px" alt="" />
+                </div>
+                <div class="nono-col-clues" id="demoColClues"></div>
+                <div class="nono-row-clues" id="demoRowClues"></div>
+                <div class="nono-cells" id="demoCells"></div>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:14px;padding:8px 12px">
+              <span style="font-size:11px;font-weight:800;color:#065F46">Row 4 + Col 5 Cross-Cleared! Ink Splash Sent!</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;color:#059669">+140</span>
+            </div>
+
+            <div class="tool-dock">
+              <div class="tool-btn active"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" /><span>INK STAMP</span></div>
+              <div class="tool-btn"><img src="/studio-assets/icons_3d/icon_cross_mark.png" alt="" /><span>CROSS X</span></div>
+              <div class="tool-btn"><img src="/studio-assets/icons_3d/icon_hint_crystal.png" alt="" /><span>HINT (3)</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 04 VICTORY / REMATCH PODIUM -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">04_Victory_Defeat_Rematch</span>
+          <span class="policy-tag zero-ad">ZERO BANNER</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:42</span><span>VICTORY</span></div>
+          <div class="screen-body" style="align-items:center;text-align:center;gap:12px">
+            <img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" style="width:62px;height:62px;margin-top:4px" alt="Crown" />
+            <div>
+              <div style="font-family:Outfit;font-weight:900;font-size:30px;color:#0F172A;line-height:1">VICTORY!</div>
+              <div style="font-size:12px;font-weight:700;color:#059669;margin-top:4px">"Folded to perfection!" &mdash; Kitsune Hiro</div>
+            </div>
+
+            <div style="position:relative">
+              <img src="/studio-assets/characters/char_01_kitsune_hiro.png" style="width:142px;height:142px;border-radius:30px;border:4px solid #F59E0B;box-shadow:0 16px 32px -8px rgba(245,158,11,0.45)" alt="" />
+              <div style="position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);background:#0F172A;color:#FBBF24;padding:4px 12px;border-radius:99px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;white-space:nowrap">100% vs 84% &middot; 01:08</div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:100%;margin-top:6px">
+              <div class="ceramic-card" style="padding:10px 6px">
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:16px;color:#2563EB">+28</div>
+                <div style="font-size:10px;font-weight:700;color:#64748B">ELO (1,448)</div>
+              </div>
+              <div class="ceramic-card" style="padding:10px 6px">
+                <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+                  <img src="/studio-assets/icons_3d/icon_coin_gold.png" style="width:18px;height:18px" alt="" />
+                  <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:16px">+140</span>
+                </div>
+                <div style="font-size:10px;font-weight:700;color:#64748B">Coins Won</div>
+              </div>
+              <div class="ceramic-card" style="padding:10px 6px">
+                <div style="display:flex;align-items:center;justify-content:center;gap:4px">
+                  <img src="/studio-assets/icons_3d/icon_flame_aura.png" style="width:18px;height:18px" alt="" />
+                  <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:16px;color:#E11D48">5</span>
+                </div>
+                <div style="font-size:10px;font-weight:700;color:#64748B">Win Streak</div>
+              </div>
+            </div>
+
+            <div class="ceramic-card" style="width:100%;display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#FFFBEB,#FFF);border-color:#FCD34D;text-align:left">
+              <img src="/studio-assets/icons_3d/icon_chest_emperor.png" style="width:54px;height:54px" alt="" />
+              <div>
+                <div style="font-family:Outfit;font-weight:900;font-size:15px;color:#92400E">EMPEROR CHEST EARNED!</div>
+                <div style="font-size:11px;font-weight:600;color:#78350F">Added to Slot #4 &middot; Chance for Legendary Character!</div>
+              </div>
+            </div>
+
+            <div style="width:100%;display:flex;flex-direction:column;gap:10px;margin-top:auto">
+              <button class="btn-3d cobalt"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" />1-TAP REMATCH (8s)</button>
+              <button class="btn-3d emerald"><img src="/studio-assets/icons_3d/icon_coin_gold.png" alt="" />2x COINS (+280) &middot; WATCH AD</button>
+              <button class="btn-3d porcelain" style="padding:10px">Back to Battle Hub</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 05 20 INK MASTERS CHARACTER GALLERY -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">05_Character_Roster_Gallery</span>
+          <span class="policy-tag lobby-ad">LOBBY BANNER OK</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:42</span><span>20 MASTERS</span></div>
+          <div class="screen-body" style="gap:10px">
+            <div class="hud-header">
+              <div style="font-family:Outfit;font-weight:900;font-size:21px">Ink Masters (20)</div>
+              <div class="coin-pill"><img src="/studio-assets/icons_3d/icon_coin_gold.png" alt="" />1,250</div>
+            </div>
+
+            <!-- Spotlight Character -->
+            <div class="ceramic-card" style="display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#ECFDF5,#FFFBEB);border-color:#F59E0B;padding:12px">
+              <img src="/studio-assets/characters/char_18_emperor_ryu.png" style="width:82px;height:82px;border-radius:18px;border:3px solid #F59E0B;object-fit:cover" alt="" />
+              <div style="flex:1">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:800;background:#F59E0B;color:#451A03;padding:2px 7px;border-radius:99px">LEGENDARY &middot; COSMETIC ONLY</span>
+                <div style="font-family:Outfit;font-weight:900;font-size:18px;margin-top:3px">Emperor Ryu</div>
+                <div style="font-size:10px;color:#475569;font-weight:600">"Bow to the Grand Grid!"</div>
+                <div style="font-size:10px;color:#059669;font-weight:800;margin-top:4px">Imperial Jade Trail &middot; Fanfare Chime</div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:6px">
+              <span style="font-size:10px;font-weight:800;background:#2563EB;color:#FFF;padding:4px 9px;border-radius:99px">All 20</span>
+              <span style="font-size:10px;font-weight:800;background:#FFF;border:1px solid #CBD5E1;padding:4px 9px;border-radius:99px">Common 6</span>
+              <span style="font-size:10px;font-weight:800;background:#EFF6FF;color:#1D4ED8;padding:4px 9px;border-radius:99px">Rare 6</span>
+              <span style="font-size:10px;font-weight:800;background:#F5F3FF;color:#6D28D9;padding:4px 9px;border-radius:99px">Epic 5</span>
+              <span style="font-size:10px;font-weight:800;background:#FFFBEB;color:#B45309;padding:4px 9px;border-radius:99px">Leg. 3</span>
+            </div>
+
+            <!-- Dynamic All-20 Roster Grid -->
+            <div class="roster-mini-grid" id="all20RosterGrid"></div>
+          </div>
+          <nav class="bottom-nav">
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" /><span>Duel</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" /><span>Saga</span></div>
+            <div class="nav-item active"><img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" alt="" /><span>Masters</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_trophy_arena.png" alt="" /><span>League</span></div>
+          </nav>
+          <div class="ad-banner-slot">ADMOB ADAPTIVE BANNER SAFE ZONE</div>
+        </div>
+      </div>
+
+      <!-- 06 SOLO SAGA & DAILY FOLIO -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">06_Solo_Saga_&_Daily</span>
+          <span class="policy-tag lobby-ad">LOBBY BANNER OK</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:42</span><span>OFFLINE OK</span></div>
+          <div class="screen-body">
+            <div class="hud-header">
+              <div style="font-family:Outfit;font-weight:900;font-size:21px">Kyoto Solo Saga</div>
+              <div class="streak-chip"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="" />12 DAYS</div>
+            </div>
+
+            <div class="ceramic-card" style="background:linear-gradient(135deg,#EFF6FF,#FFF);border-color:#93C5FD">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div>
+                  <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#2563EB">TODAY'S ZERO-GUESS DAILY</div>
+                  <div style="font-family:Outfit;font-weight:900;font-size:19px">10x10 Autumn Lantern</div>
+                  <div style="font-size:11px;color:#475569;font-weight:600">100% Offline Solvable &middot; +150 Coins</div>
+                </div>
+                <img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" style="width:44px;height:44px" alt="" />
+              </div>
+              <button class="btn-3d emerald" style="margin-top:10px;padding:10px;font-size:14px">PLAY DAILY PUZZLE</button>
+            </div>
+
+            <div class="ceramic-card" style="padding:12px">
+              <div style="font-family:Outfit;font-weight:800;font-size:13px;margin-bottom:8px">7-DAY STREAK REWARD CALENDAR</div>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center">
+                <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:6px 2px"><div style="font-size:9px;font-weight:800;color:#059669">D1</div><div style="font-size:9px;font-weight:800">OK</div></div>
+                <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:6px 2px"><div style="font-size:9px;font-weight:800;color:#059669">D2</div><div style="font-size:9px;font-weight:800">OK</div></div>
+                <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:6px 2px"><div style="font-size:9px;font-weight:800;color:#059669">D3</div><div style="font-size:9px;font-weight:800">OK</div></div>
+                <div style="background:#ECFDF5;border:1px solid #10B981;border-radius:10px;padding:6px 2px"><div style="font-size:9px;font-weight:800;color:#059669">D4</div><div style="font-size:9px;font-weight:800">OK</div></div>
+                <div style="background:#FEF3C7;border:2px solid #F59E0B;border-radius:10px;padding:6px 2px"><div style="font-size:9px;font-weight:900;color:#B45309">D5</div><div style="font-size:9px;font-weight:900">150</div></div>
+                <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:6px 2px"><div style="font-size:9px;font-weight:700;color:#64748B">D6</div><div style="font-size:9px;font-weight:700">210</div></div>
+                <div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:6px 2px"><div style="font-size:9px;font-weight:800;color:#1D4ED8">D7</div><div style="font-size:9px;font-weight:800">CHEST</div></div>
+              </div>
+            </div>
+
+            <div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                <span style="font-family:Outfit;font-weight:800;font-size:13px">SAGA PATH (1,050 LEVELS)</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#059669">CHAPTER 3: BAMBOO</span>
+              </div>
+              <div class="saga-path">
+                <div class="saga-node cleared">39<small>5x5</small></div>
+                <div class="saga-node cleared">40<small>10x10</small></div>
+                <div class="saga-node cleared">41<small>10x10</small></div>
+                <div class="saga-node current">42<small>PLAY</small></div>
+                <div class="saga-node">43<small>10x10</small></div>
+                <div class="saga-node">44<small>15x15</small></div>
+                <div class="saga-node">45<small>BOSS</small></div>
+                <div class="saga-node">46<small>15x15</small></div>
+              </div>
+            </div>
+          </div>
+          <nav class="bottom-nav">
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" /><span>Duel</span></div>
+            <div class="nav-item active"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" /><span>Saga</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" alt="" /><span>Masters</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_trophy_arena.png" alt="" /><span>League</span></div>
+          </nav>
+          <div class="ad-banner-slot">ADMOB ADAPTIVE BANNER SAFE ZONE</div>
+        </div>
+      </div>
+
+      <!-- 07 LEAGUES & FRIEND ROOM -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">07_Leagues_&_Friend_Room</span>
+          <span class="policy-tag lobby-ad">LOBBY BANNER OK</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:42</span><span>ARENA III</span></div>
+          <div class="screen-body">
+            <div class="ceramic-card" style="display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#EFF6FF,#FFFBEB)">
+              <img src="/studio-assets/icons_3d/icon_trophy_arena.png" style="width:54px;height:54px" alt="" />
+              <div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#059669">PROMOTION ZONE &middot; TOP 10</div>
+                <div style="font-family:Outfit;font-weight:900;font-size:20px">Emerald Arena</div>
+                <div style="font-size:11px;color:#475569;font-weight:700">1,420 ELO &middot; 230 to Obsidian Arena</div>
+              </div>
+            </div>
+
+            <div class="ceramic-card" style="padding:12px">
+              <div style="font-family:Outfit;font-weight:800;font-size:13px;margin-bottom:8px">PRIVATE FRIEND ROOM</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;background:#F1F5F9;border-radius:14px;padding:10px 14px;margin-bottom:8px">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:800;letter-spacing:0.12em;color:#2563EB">NONO-48K</span>
+                <span style="font-size:11px;font-weight:800;background:#2563EB;color:#FFF;padding:6px 10px;border-radius:10px">SHARE</span>
+              </div>
+              <div style="font-size:10px;color:#64748B;font-weight:600">Zero-latency same-seed room &middot; Both-way VS reel clash enabled</div>
+            </div>
+
+            <div style="flex:1;overflow:hidden">
+              <div style="font-family:Outfit;font-weight:800;font-size:13px;margin-bottom:6px">WEEKLY LADDER (30 PLAYERS)</div>
+              <div class="lb-row">
+                <div style="display:flex;align-items:center;gap:8px"><strong style="font-family:'JetBrains Mono',monospace;color:#D97706">#1</strong><img src="/studio-assets/characters/char_18_emperor_ryu.png" alt="" /><span style="font-weight:800;font-size:12px">Kenji Master</span></div>
+                <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:12px">1,610</span>
+              </div>
+              <div class="lb-row">
+                <div style="display:flex;align-items:center;gap:8px"><strong style="font-family:'JetBrains Mono',monospace;color:#64748B">#2</strong><img src="/studio-assets/characters/char_14_kintsugi_fox.png" alt="" /><span style="font-weight:800;font-size:12px">Maya Kintsugi</span></div>
+                <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:12px">1,540</span>
+              </div>
+              <div class="lb-row me">
+                <div style="display:flex;align-items:center;gap:8px"><strong style="font-family:'JetBrains Mono',monospace;color:#2563EB">#3</strong><img src="/studio-assets/characters/char_01_kitsune_hiro.png" alt="" /><span style="font-weight:800;font-size:12px">You (Kitsune)</span></div>
+                <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:12px;color:#2563EB">1,420</span>
+              </div>
+              <div class="lb-row">
+                <div style="display:flex;align-items:center;gap:8px"><strong style="font-family:'JetBrains Mono',monospace;color:#64748B">#4</strong><img src="/studio-assets/characters/char_08_sakura_yuki.png" alt="" /><span style="font-weight:800;font-size:12px">Sakura Yuki</span></div>
+                <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:12px">1,408</span>
+              </div>
+            </div>
+          </div>
+          <nav class="bottom-nav">
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" /><span>Duel</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" /><span>Saga</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" alt="" /><span>Masters</span></div>
+            <div class="nav-item active"><img src="/studio-assets/icons_3d/icon_trophy_arena.png" alt="" /><span>League</span></div>
+          </nav>
+          <div class="ad-banner-slot">ADMOB ADAPTIVE BANNER SAFE ZONE</div>
+        </div>
+      </div>
+
+      <!-- 08 SEASON PASS & TILE SKIN CUSTOMIZE -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">08_Season_Pass_&_Customize</span>
+          <span class="policy-tag lobby-ad">LOBBY BANNER OK</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:42</span><span>SEASON 1</span></div>
+          <div class="screen-body">
+            <div class="ceramic-card" style="background:linear-gradient(135deg,#0F172A,#1E3A8A);color:#FFF">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#FBBF24">100% FREE 30-TIER SEASON TRACK</div>
+              <div style="font-family:Outfit;font-weight:900;font-size:21px;margin-top:2px">Season 1: Kyoto Porcelain</div>
+              <div style="font-size:11px;color:#CBD5E1;margin-top:4px">Tier 14 / 30 &middot; 1,680 / 3,600 XP &middot; Zero Pay-To-Win</div>
+              <div style="height:8px;background:rgba(255,255,255,0.16);border-radius:99px;margin-top:8px;overflow:hidden"><div style="width:48%;height:100%;background:#FBBF24"></div></div>
+            </div>
+
+            <div class="season-row">
+              <div class="tier-box"><img src="/studio-assets/characters/char_10_panda_bao.png" alt="" /><div style="font-size:9px;font-weight:800">TIER 8</div><div style="font-size:8px;color:#059669;font-weight:800">CLAIMED</div></div>
+              <div class="tier-box gold"><img src="/studio-assets/tiles_3d/tile_gold_kintsugi.png" alt="" /><div style="font-size:9px;font-weight:800">TIER 13</div><div style="font-size:8px;color:#B45309;font-weight:800">CLAIM!</div></div>
+              <div class="tier-box"><img src="/studio-assets/characters/char_14_kintsugi_fox.png" alt="" /><div style="font-size:9px;font-weight:800">TIER 18</div><div style="font-size:8px;color:#64748B;font-weight:700">Kintsugi</div></div>
+              <div class="tier-box gold"><img src="/studio-assets/characters/char_20_grandmaster_sumi.png" alt="" /><div style="font-size:9px;font-weight:800">TIER 30</div><div style="font-size:8px;color:#B45309;font-weight:800">SUMI</div></div>
+            </div>
+
+            <div class="ceramic-card" style="padding:12px">
+              <div style="font-family:Outfit;font-weight:800;font-size:13px;margin-bottom:8px">3D TILE MATERIAL STUDIO</div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center">
+                <div style="border:2px solid #2563EB;border-radius:12px;padding:6px;background:#EFF6FF"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" style="width:46px;height:46px;border-radius:8px;display:block;margin:0 auto 4px" alt="" /><div style="font-size:9px;font-weight:800">Cobalt</div></div>
+                <div style="border:1.5px solid #E2E8F0;border-radius:12px;padding:6px"><img src="/studio-assets/tiles_3d/tile_kyoto_jade.png" style="width:46px;height:46px;border-radius:8px;display:block;margin:0 auto 4px" alt="" /><div style="font-size:9px;font-weight:800">Jade</div></div>
+                <div style="border:1.5px solid #E2E8F0;border-radius:12px;padding:6px"><img src="/studio-assets/tiles_3d/tile_gold_kintsugi.png" style="width:46px;height:46px;border-radius:8px;display:block;margin:0 auto 4px" alt="" /><div style="font-size:9px;font-weight:800">Kintsugi</div></div>
+                <div style="border:1.5px solid #E2E8F0;border-radius:12px;padding:6px"><img src="/studio-assets/tiles_3d/tile_hinoki_wood.png" style="width:46px;height:46px;border-radius:8px;display:block;margin:0 auto 4px" alt="" /><div style="font-size:9px;font-weight:800">Hinoki</div></div>
+              </div>
+            </div>
+
+            <div class="ceramic-card" style="padding:12px;display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-family:Outfit;font-weight:800;font-size:13px">Encrypted Vault (.essbackup)</div>
+                <div style="font-size:10px;color:#059669;font-weight:700">AES-256-GCM + Google/Apple Cloud Link</div>
+              </div>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;background:#ECFDF5;color:#047857;padding:5px 9px;border-radius:8px">SYNCED</span>
+            </div>
+          </div>
+          <nav class="bottom-nav">
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" /><span>Duel</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" /><span>Saga</span></div>
+            <div class="nav-item"><img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" alt="" /><span>Masters</span></div>
+            <div class="nav-item active"><img src="/studio-assets/icons_3d/icon_trophy_arena.png" alt="" /><span>Studio</span></div>
+          </nav>
+          <div class="ad-banner-slot">ADMOB ADAPTIVE BANNER SAFE ZONE</div>
+        </div>
+      </div>
+
+      <!-- 09 CANDY-CRUSH STYLE INTERACTIVE HOW-TO-PLAY & STARTER QUESTS -->
+      <div class="artboard-col">
+        <div class="artboard-label">
+          <span class="artboard-name">09_Interactive_How_To_Play</span>
+          <span class="policy-tag zero-ad">ZERO BANNER</span>
+        </div>
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="status-bar"><span>9:42</span><span>TUTORIAL</span></div>
+          <div class="screen-body">
+            <div class="ceramic-card" style="display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#FFF5EB,#FFF)">
+              <img src="/studio-assets/characters/char_01_kitsune_hiro.png" style="width:66px;height:66px;border-radius:18px;border:2.5px solid #F97316" alt="" />
+              <div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#EA580C">STEP 1 OF 3 &middot; 25-SECOND GUIDE</div>
+                <div style="font-family:Outfit;font-weight:900;font-size:18px">Read Numbers, Stamp Ink!</div>
+                <div style="font-size:11px;color:#475569;font-weight:600">Clue "5" on a 5-square row means fill all 5 tiles.</div>
+              </div>
+            </div>
+
+            <!-- Interactive 5x5 Guided Mini-Board -->
+            <div class="nono-tray" style="padding:14px">
+              <div style="display:grid;grid-template-columns:36px repeat(5,1fr);gap:5px;align-items:center;text-align:center">
+                <div></div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:11px">1</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:11px">3</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:11px">5</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:11px">3</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:11px">1</div>
+
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:11px;color:#2563EB">5</div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="" /></div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="" /></div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="" /></div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="" /></div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="" /></div>
+
+                <div style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:11px">3</div>
+                <div class="ncell cross" style="height:44px;border-radius:8px">X</div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_kyoto_jade.png" alt="" /></div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_kyoto_jade.png" alt="" /></div>
+                <div class="ncell filled" style="height:44px;border-radius:8px"><img src="/studio-assets/tiles_3d/tile_kyoto_jade.png" alt="" /></div>
+                <div class="ncell cross" style="height:44px;border-radius:8px">X</div>
+              </div>
+            </div>
+
+            <div class="ceramic-card" style="padding:12px">
+              <div style="font-family:Outfit;font-weight:800;font-size:13px;margin-bottom:8px">STARTER QUESTS (SUBWAY SURFERS STYLE)</div>
+              <div style="display:flex;flex-direction:column;gap:7px;font-size:11px;font-weight:700">
+                <div style="display:flex;justify-content:space-between;background:#ECFDF5;padding:7px 10px;border-radius:10px;color:#065F46"><span>1. Stamp your first full row</span><span>+40 COINS</span></div>
+                <div style="display:flex;justify-content:space-between;background:#EFF6FF;padding:7px 10px;border-radius:10px;color:#1D4ED8"><span>2. Mark 3 empty cells with X</span><span>+50 COINS</span></div>
+                <div style="display:flex;justify-content:space-between;background:#FFFBEB;padding:7px 10px;border-radius:10px;color:#B45309"><span>3. Win your first 1v1 Duel</span><span>CHEST!</span></div>
+              </div>
+            </div>
+
+            <button class="btn-3d cobalt" style="margin-top:auto"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" />GOT IT &mdash; START DUEL!</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Populate 10x10 Demo Nonogram Board on Screen 03 (Japanese Fox Emblem)
+    const demoGrid = [
+      [0,1,0,0,0,0,0,0,1,0],
+      [0,1,1,0,0,0,0,1,1,0],
+      [0,1,1,1,1,1,1,1,1,0],
+      [0,1,1,2,1,1,2,1,1,0],
+      [0,1,1,1,1,1,1,1,1,0],
+      [0,0,1,1,0,0,1,1,0,0],
+      [0,0,0,1,1,1,1,0,0,0],
+      [0,0,0,0,1,1,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0],
+      [0,0,0,0,0,0,0,0,0,0]
+    ];
+    const rowClues = ["1 1","2 2","8","2 2 2","8","2 2","4","2","2","4"];
+    const colClues = [["0"],["5"],["5"],["1","2","1"],["2","3"],["2","3"],["1","2","1"],["5"],["5"],["0"]];
+
+    const colWrap = document.getElementById("demoColClues");
+    colClues.forEach((arr, idx) => {
+      const d = document.createElement("div");
+      d.className = "clue-col" + (idx === 0 || idx === 9 ? " done" : "");
+      d.innerHTML = arr.map(v => `<span>${v}</span>`).join("");
+      colWrap.appendChild(d);
+    });
+    const rowWrap = document.getElementById("demoRowClues");
+    rowClues.forEach((txt, idx) => {
+      const d = document.createElement("div");
+      d.className = "clue-row" + (idx < 5 ? " done" : "");
+      d.textContent = txt;
+      rowWrap.appendChild(d);
+    });
+    const cellsWrap = document.getElementById("demoCells");
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        const v = demoGrid[r][c];
+        const cell = document.createElement("div");
+        cell.className = "ncell" + (v === 1 ? " filled" : v === 2 ? " cross" : "");
+        if (v === 1) cell.innerHTML = `<img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="" />`;
+        else if (v === 2) cell.textContent = "X";
+        cellsWrap.appendChild(cell);
+      }
+    }
+
+    // Populate Rival Mini Silhouette
+    const sil = document.getElementById("miniSilPreview");
+    for (let i = 0; i < 40; i++) {
+      const s = document.createElement("span");
+      if (i % 3 === 0 || i % 7 === 1) s.className = "on";
+      sil.appendChild(s);
+    }
+
+    // Load all 20 Ink Masters into Screen 05 Roster Gallery
+    fetch("/studio-assets/characters_catalog.json")
+      .then(r => r.json())
+      .then(cat => {
+        const grid = document.getElementById("all20RosterGrid");
+        cat.characters.forEach(ch => {
+          const el = document.createElement("div");
+          el.className = `roster-tile ${ch.rarity}`;
+          el.innerHTML = `<img src="/studio-assets/${ch.portraitPath}" alt="${ch.name}" /><div class="rn">${ch.name}</div>`;
+          grid.appendChild(el);
+        });
+      });
+
+    function setZoom(z) {
+      document.getElementById("canvasWrap").style.transform = `scale(${z})`;
+      document.querySelectorAll(".bar-controls .pill-btn").forEach(b => b.classList.remove("active"));
+      event.target.classList.add("active");
+    }
+
+    function playSfxDemo() {
+      const seq = [
+        { file: "sfx_reel_tick.wav", delay: 0 },
+        { file: "sfx_reel_tick.wav", delay: 110 },
+        { file: "sfx_reel_tick.wav", delay: 250 },
+        { file: "sfx_reel_lock_left.wav", delay: 420 },
+        { file: "sfx_reel_slam_right.wav", delay: 680 },
+        { file: "sfx_vs_clash_gong.wav", delay: 860 },
+      ];
+      seq.forEach(s => {
+        setTimeout(() => {
+          const a = new Audio(`/studio-assets/audio/${s.file}`);
+          a.play().catch(() => {});
+        }, s.delay);
+      });
+    }
+  </script>
+</body>
+</html>

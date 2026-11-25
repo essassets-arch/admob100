@@ -1,0 +1,230 @@
+/**
+ * Procedural Studio Foley & Audio Synthesizer for #001 Nonogram Duel Studio
+ * Generates 18 mastered 44.1kHz 16-bit mono PCM `.wav` cues covering:
+ * - Both-way scrolling matchmaking reels (tick, whoosh, lock-left, slam-right, VS gong, countdown go)
+ * - Nonogram gameplay (ink stamp, bamboo cross, brush erase, line chime, attack fire, attack hit, gentle knock)
+ * - Progression & character gacha (victory fanfare, chest rattle, chest burst, legendary character unlock, UI pop)
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const OUT_DIR = path.resolve(__dirname, "../audio");
+fs.mkdirSync(OUT_DIR, { recursive: true });
+
+const SR = 44100;
+
+function writeWav(filename, samples) {
+  const numSamples = samples.length;
+  const buffer = Buffer.alloc(44 + numSamples * 2);
+  buffer.write("RIFF", 0);
+  buffer.writeUInt32LE(36 + numSamples * 2, 4);
+  buffer.write("WAVE", 8);
+  buffer.write("fmt ", 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20); // PCM
+  buffer.writeUInt16LE(1, 22); // Mono
+  buffer.writeUInt32LE(SR, 24);
+  buffer.writeUInt32LE(SR * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36);
+  buffer.writeUInt32LE(numSamples * 2, 40);
+
+  // Peak normalize safely to -1.5 dB ceiling
+  let peak = 0.001;
+  for (let i = 0; i < numSamples; i++) {
+    const a = Math.abs(samples[i]);
+    if (a > peak) peak = a;
+  }
+  const scale = Math.min(1, 0.85 / peak);
+
+  for (let i = 0; i < numSamples; i++) {
+    const v = Math.max(-1, Math.min(1, samples[i] * scale));
+    buffer.writeInt16LE(Math.round(v * 32767), 44 + i * 2);
+  }
+  fs.writeFileSync(path.join(OUT_DIR, filename), buffer);
+  return buffer.length;
+}
+
+function makeBuf(sec) {
+  return new Float64Array(Math.floor(SR * sec));
+}
+
+function addTone(buf, startSec, durSec, freqStart, freqEnd, amp, shape = "sine", decay = 6.5) {
+  const s0 = Math.floor(startSec * SR);
+  const len = Math.floor(durSec * SR);
+  let phase = 0;
+  for (let i = 0; i < len && s0 + i < buf.length; i++) {
+    const t = i / SR;
+    const p = i / Math.max(1, len);
+    const freq = freqStart + (freqEnd - freqStart) * p;
+    phase += (2 * Math.PI * freq) / SR;
+    const attack = Math.min(1, i / (0.004 * SR));
+    const env = attack * Math.exp(-decay * p) * (1 - Math.pow(p, 8));
+    let w = Math.sin(phase);
+    if (shape === "triangle") w = (2 / Math.PI) * Math.asin(Math.sin(phase));
+    else if (shape === "koto") w = Math.sin(phase) + 0.45 * Math.sin(2 * phase) + 0.2 * Math.sin(3 * phase);
+    else if (shape === "wood") w = Math.sin(phase) + 0.35 * Math.sin(2.76 * phase);
+    buf[s0 + i] += w * amp * env;
+  }
+}
+
+function addNoiseBurst(buf, startSec, durSec, amp, cutoffAlpha = 0.2, decay = 8) {
+  const s0 = Math.floor(startSec * SR);
+  const len = Math.floor(durSec * SR);
+  let lp = 0;
+  let seed = 1337 + s0;
+  for (let i = 0; i < len && s0 + i < buf.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const raw = (seed / 4294967296) * 2 - 1;
+    lp += cutoffAlpha * (raw - lp);
+    const p = i / Math.max(1, len);
+    const attack = Math.min(1, i / (0.003 * SR));
+    buf[s0 + i] += lp * amp * attack * Math.exp(-decay * p);
+  }
+}
+
+const specs = [
+  // === BOTH-WAY MATCHMAKING REELS & CLASH (6) ===
+  ["sfx_reel_tick.wav", () => {
+    const b = makeBuf(0.055);
+    addTone(b, 0, 0.045, 920, 620, 0.75, "wood", 11);
+    addNoiseBurst(b, 0, 0.02, 0.22, 0.45, 16);
+    return b;
+  }],
+  ["sfx_reel_whoosh.wav", () => {
+    const b = makeBuf(0.32);
+    addNoiseBurst(b, 0, 0.3, 0.45, 0.14, 3.5);
+    addTone(b, 0, 0.28, 190, 520, 0.38, "sine", 3.2);
+    return b;
+  }],
+  ["sfx_reel_lock_left.wav", () => {
+    const b = makeBuf(0.24);
+    addTone(b, 0, 0.16, 440, 440, 0.55, "koto", 5.5);
+    addTone(b, 0.03, 0.2, 659.25, 659.25, 0.65, "koto", 5.0);
+    addTone(b, 0, 0.07, 180, 95, 0.45, "sine", 9);
+    return b;
+  }],
+  ["sfx_reel_slam_right.wav", () => {
+    const b = makeBuf(0.38);
+    addTone(b, 0, 0.26, 155, 52, 0.9, "sine", 5.2);
+    addTone(b, 0, 0.12, 540, 260, 0.45, "wood", 9);
+    addNoiseBurst(b, 0, 0.14, 0.42, 0.32, 10);
+    addTone(b, 0.02, 0.32, 523.25, 523.25, 0.32, "koto", 4.5);
+    return b;
+  }],
+  ["sfx_vs_clash_gong.wav", () => {
+    const b = makeBuf(0.95);
+    addTone(b, 0, 0.55, 130.8, 55, 0.9, "sine", 3.8);
+    addTone(b, 0, 0.85, 261.63, 258, 0.45, "koto", 2.8);
+    addTone(b, 0, 0.85, 392.0, 389, 0.4, "koto", 2.9);
+    addTone(b, 0.04, 0.75, 523.25, 525, 0.35, "sine", 3.2);
+    addTone(b, 0.08, 0.65, 783.99, 784, 0.3, "triangle", 3.8);
+    addNoiseBurst(b, 0, 0.22, 0.38, 0.35, 7);
+    return b;
+  }],
+  ["sfx_countdown_go.wav", () => {
+    const b = makeBuf(0.42);
+    addTone(b, 0, 0.16, 587.33, 587.33, 0.55, "koto", 5.5);
+    addTone(b, 0.07, 0.34, 880, 880, 0.7, "koto", 4.2);
+    addTone(b, 0.07, 0.3, 1174.66, 1174.66, 0.35, "sine", 4.8);
+    return b;
+  }],
+
+  // === NONOGRAM GAMEPLAY FOLEY (7) ===
+  ["sfx_ink_stamp.wav", () => {
+    const b = makeBuf(0.095);
+    addTone(b, 0, 0.08, 340, 210, 0.7, "wood", 9.5);
+    addTone(b, 0, 0.06, 680, 520, 0.35, "triangle", 11);
+    addNoiseBurst(b, 0, 0.025, 0.2, 0.38, 15);
+    return b;
+  }],
+  ["sfx_cross_bamboo.wav", () => {
+    const b = makeBuf(0.07);
+    addTone(b, 0, 0.06, 1180, 840, 0.65, "wood", 12);
+    addNoiseBurst(b, 0, 0.018, 0.18, 0.55, 18);
+    return b;
+  }],
+  ["sfx_erase_brush.wav", () => {
+    const b = makeBuf(0.11);
+    addNoiseBurst(b, 0, 0.1, 0.45, 0.22, 6);
+    addTone(b, 0, 0.08, 420, 260, 0.25, "sine", 9);
+    return b;
+  }],
+  ["sfx_line_chime.wav", () => {
+    const b = makeBuf(0.46);
+    addTone(b, 0.0, 0.28, 523.25, 523.25, 0.45, "koto", 4.6);
+    addTone(b, 0.06, 0.32, 659.25, 659.25, 0.48, "koto", 4.4);
+    addTone(b, 0.12, 0.34, 783.99, 783.99, 0.52, "koto", 4.2);
+    addTone(b, 0.18, 0.28, 1046.5, 1046.5, 0.45, "sine", 4.5);
+    return b;
+  }],
+  ["sfx_attack_fire.wav", () => {
+    const b = makeBuf(0.42);
+    addNoiseBurst(b, 0, 0.36, 0.5, 0.28, 4.2);
+    addTone(b, 0, 0.32, 260, 880, 0.55, "triangle", 4.5);
+    addTone(b, 0.12, 0.25, 520, 1240, 0.35, "sine", 5.5);
+    return b;
+  }],
+  ["sfx_attack_hit.wav", () => {
+    const b = makeBuf(0.32);
+    addTone(b, 0, 0.22, 190, 68, 0.85, "sine", 5.5);
+    addNoiseBurst(b, 0, 0.24, 0.48, 0.18, 6.5);
+    return b;
+  }],
+  ["sfx_mistake_knock.wav", () => {
+    const b = makeBuf(0.18);
+    addTone(b, 0, 0.12, 210, 145, 0.65, "wood", 8.5);
+    addTone(b, 0.06, 0.11, 165, 120, 0.55, "wood", 9.0);
+    return b;
+  }],
+
+  // === PROGRESSION, CHESTS & CHARACTER UNLOCKS (5) ===
+  ["sfx_victory_fanfare.wav", () => {
+    const b = makeBuf(1.05);
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      addTone(b, idx * 0.095, 0.48, f, f, 0.46, "koto", 3.6);
+      addTone(b, idx * 0.095, 0.45, f * 0.5, f * 0.5, 0.22, "sine", 3.8);
+    });
+    return b;
+  }],
+  ["sfx_chest_rattle.wav", () => {
+    const b = makeBuf(0.35);
+    addTone(b, 0.0, 0.07, 480, 320, 0.5, "wood", 10);
+    addTone(b, 0.09, 0.07, 560, 390, 0.55, "wood", 10);
+    addTone(b, 0.18, 0.09, 640, 440, 0.62, "wood", 9);
+    return b;
+  }],
+  ["sfx_chest_burst.wav", () => {
+    const b = makeBuf(0.75);
+    addTone(b, 0, 0.2, 180, 80, 0.75, "sine", 6);
+    addNoiseBurst(b, 0, 0.22, 0.32, 0.4, 8);
+    addTone(b, 0.05, 0.45, 587.33, 587.33, 0.45, "koto", 3.8);
+    addTone(b, 0.12, 0.5, 880, 880, 0.52, "koto", 3.6);
+    addTone(b, 0.2, 0.52, 1174.66, 1174.66, 0.5, "sine", 3.5);
+    return b;
+  }],
+  ["sfx_character_unlock.wav", () => {
+    const b = makeBuf(1.15);
+    addTone(b, 0, 0.28, 196, 392, 0.5, "sine", 4.0);
+    const chord = [523.25, 659.25, 783.99, 987.77, 1046.5, 1567.98];
+    chord.forEach((f, idx) => {
+      addTone(b, 0.12 + idx * 0.07, 0.62, f, f, 0.42, "koto", 3.0);
+    });
+    return b;
+  }],
+  ["sfx_ui_pop.wav", () => {
+    const b = makeBuf(0.05);
+    addTone(b, 0, 0.045, 620, 860, 0.55, "sine", 13);
+    return b;
+  }]
+];
+
+let totalBytes = 0;
+for (const [name, gen] of specs) {
+  totalBytes += writeWav(name, gen());
+}
+console.log(`[sfx] Synthesized ${specs.length} tactile audio cues into ${OUT_DIR} (${(totalBytes / 1024).toFixed(1)} KB total)`);

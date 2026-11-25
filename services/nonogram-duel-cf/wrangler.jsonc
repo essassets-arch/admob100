@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "emperor-nonogram-duel-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-03-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "APP_ENV": "development",
+    "MATCH_DURATION_SEC": "90",
+    "GHOST_FALLBACK_MS": "5000",
+    "ALLOWED_ORIGIN": "*"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "emperor_nonogram_duel_db",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MATCHMAKER_DO",
+        "class_name": "NonogramMatchmakerDO"
+      },
+      {
+        "name": "MATCH_ROOM_DO",
+        "class_name": "NonogramMatchRoomDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["NonogramMatchmakerDO", "NonogramMatchRoomDO"]
+    }
+  ]
+}

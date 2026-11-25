@@ -32,10 +32,14 @@ d:\projects\admob100\
 │   ├── app_001_nonogram_studio_offline/    # Flagship Brain/Logic Studio (Expo + 4-tab Brand Shell + 1,000+ levels)
 │   └── app_091_creator_teleprompter_studio/# Flagship Creator Studio (Crisp White Editorial + Shoot Queue + Takes)
 ├── unity/                                  # Unity 6.0 LTS Track (12 high-juice Physics/3D/Saga Games — strictly on D:\)
-│   ├── packages/com.emperorsmartsolutions.core/ # Shared C# UPM package mirroring Retention, Rewards, Queue, Ads & Backup
-│   └── games/game_011_block_grid_zen/      # Flagship Unity 6 Game (#011 Block Grid Zen Offline)
+│   ├── packages/com.emperorsmartsolutions.core/ # Shared C# UPM package (Retention, Chests, Season, CloudSync, LiveDuelWS, Ads & Backup)
+│   └── games/game_011_block_grid_zen_offline/   # Flagship Unity 6 Game (#011 Block Grid Zen: Live 1v1 Battle + Solo Saga)
+├── services/
+│   └── game-server-cf/                     # Cloudflare Workers + Durable Objects (WebSockets) + D1 + R2 Live 1v1 Backend
+├── .agents/skills/                         # Custom Studio Skills (`emperor-global-ui-director`, `emperor-game-psychology`)
 └── tools/
     ├── cli/                                # Seed, Ajv validate, 24-point Brand+Store audit, logo/site gen, scaffolder
+    ├── duel-qa-harness/                    # Live 2-Player WebSocket Split-Screen QA Harness (http://127.0.0.1:4173)
     ├── expo-plugins/                       # Shared Expo config plugins (withShortCxxDir, withReleaseSigning)
     └── ops-dashboard/                      # Local Node + Vite Command Center (http://localhost:4100 + /play/<id>/)
 ```

@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Block Grid Zen: Live 1v1 Battle — 2-Player WebSocket QA Harness</title>
+  <style>
+    :root {
+      --canvas: #F6F7FA;
+      --surface: #FFFFFF;
+      --tray: #DFE6F1;
+      --cell: #EFF3F9;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --cobalt: #2563EB;
+      --cobalt-lip: #1E40AF;
+      --jade: #059669;
+      --gold: #D97706;
+      --coral: #F43F5E;
+      --font-display: "Outfit", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+      --font-body: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      background: var(--canvas);
+      color: var(--ink);
+    }
+    .header {
+      background: #fff;
+      border-bottom: 1px solid #E2E8F0;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(180deg, #3B82F6, #2563EB);
+      box-shadow: 0 4px 0 #1E40AF;
+      display: flex; align-items: center; justify-content: center; color: #fff;
+    }
+    h1 { font-family: var(--font-display); font-weight: 900; font-size: 18px; margin: 0; letter-spacing: -0.02em; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    input[type="text"] {
+      border: 1px solid #CBD5E1; border-radius: 10px; padding: 7px 10px;
+      font-family: var(--font-mono); font-size: 12px; color: var(--ink); background: #F8FAFC;
+    }
+    button {
+      border: 0; cursor: pointer; font-family: var(--font-display); font-weight: 800;
+      border-radius: 12px; padding: 8px 14px; font-size: 12.5px; transition: transform 80ms ease;
+    }
+    button:active { transform: translateY(2px); }
+    .btn-cobalt {
+      background: linear-gradient(180deg, #3B82F6, #2563EB); color: #fff;
+      box-shadow: 0 4px 0 #1E40AF, 0 8px 18px rgba(37,99,235,0.22);
+    }
+    .btn-emerald {
+      background: linear-gradient(180deg, #10B981, #059669); color: #fff;
+      box-shadow: 0 3px 0 #047857;
+    }
+    .btn-ceramic {
+      background: #fff; color: var(--ink); border: 1px solid #CBD5E1;
+      box-shadow: 0 2px 0 #CBD5E1;
+    }
+    .btn-dark { background: #0F172A; color: #fff; }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: #94A3B8; margin-right: 6px; }
+    .status-dot.ok { background: #10B981; }
+
+    .layout {
+      max-width: 1420px; margin: 20px auto; padding: 0 20px 40px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 22px;
+    }
+    .player-panel {
+      background: #fff; border: 1px solid #E2E8F0; border-radius: 26px;
+      padding: 18px; box-shadow: 0 12px 32px rgba(15,23,42,0.06);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .panel-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 700;
+      font-family: var(--font-mono);
+    }
+    .pill-gold { background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; }
+    .pill-blue { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+    .pill-green { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .pill-slate { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
+
+    .hud-box {
+      background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 18px; padding: 12px;
+    }
+    .hud-row { display: flex; align-items: center; justify-content: space-between; }
+    .score-num { font-family: var(--font-mono); font-size: 24px; font-weight: 800; }
+    .clock-pill {
+      background: #0F172A; color: #fff; font-family: var(--font-mono); font-weight: 800;
+      font-size: 14px; padding: 6px 14px; border-radius: 12px;
+    }
+    .tow-track {
+      height: 10px; border-radius: 99px; background: #FFE4E6; overflow: hidden; margin-top: 8px;
+    }
+    .tow-fill {
+      height: 100%; background: linear-gradient(90deg, #3B82F6, #2563EB);
+      transition: width 220ms ease;
+    }
+    .mini-grid {
+      width: 44px; height: 44px; border-radius: 8px; background: #E2E8F0; padding: 3px;
+      display: grid; grid-template-columns: repeat(9, 1fr); gap: 1px;
+    }
+    .mini-cell { border-radius: 1px; background: #F8FAFC; }
+    .mini-cell.on { background: #F43F5E; }
+
+    /* Sculpted 9x9 Grid */
+    .board-tray {
+      background: var(--tray); border: 1.5px solid #CBD5E1; border-radius: 18px;
+      padding: 8px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px;
+      aspect-ratio: 1; user-select: none;
+    }
+    .cell {
+      background: var(--cell); border-radius: 7px; cursor: pointer; position: relative;
+      transition: transform 90ms ease, background 120ms ease;
+    }
+    .cell.sub-alt { background: #E7ECF4; }
+    .cell.preview-ok { background: #BFDBFE; outline: 2px solid #2563EB; }
+    .cell.preview-bad { background: #FECDD3; outline: 2px solid #F43F5E; }
+    .cell.filled::before, .cell.stone::before, .p-cell::before {
+      content: ""; position: absolute; top: 2px; left: 3px; right: 3px; height: 22%;
+      border-radius: 99px; background: rgba(255,255,255,0.34); pointer-events: none;
+    }
+    .cell.filled {
+      background: linear-gradient(180deg, #F0CFA0, #D6A15C);
+      box-shadow: inset 0 -3px 0 #A87433, 0 2px 4px rgba(15,23,42,0.14);
+    }
+    body[data-skin="kyoto_jade"] .cell.filled,
+    body[data-skin="kyoto_jade"] .p-cell {
+      background: linear-gradient(180deg, #34D399, #059669);
+      box-shadow: inset 0 -3px 0 #065F46;
+    }
+    body[data-skin="gold_kintsugi"] .cell.filled,
+    body[data-skin="gold_kintsugi"] .p-cell {
+      background: linear-gradient(135deg, #FFFBEB 46%, #F59E0B 50%, #EFE1C2 54%);
+      box-shadow: inset 0 -3px 0 #B45309;
+    }
+    body[data-skin="obsidian_gem"] .board-tray { background: #1E293B; border-color: #334155; }
+    body[data-skin="obsidian_gem"] .cell { background: #0F172A; }
+    body[data-skin="obsidian_gem"] .cell.sub-alt { background: #162033; }
+    body[data-skin="obsidian_gem"] .cell.filled,
+    body[data-skin="obsidian_gem"] .p-cell {
+      background: linear-gradient(180deg, #60A5FA, #1E3A8A);
+      box-shadow: inset 0 -3px 0 #0F172A;
+    }
+    .cell.stone {
+      background: linear-gradient(180deg, #94A3B8, #475569);
+      box-shadow: inset 0 -3px 0 #1E293B;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .tray-row {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 16px; padding: 10px;
+    }
+    .piece-slot {
+      min-height: 78px; border-radius: 12px; border: 2px solid transparent;
+      background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; padding: 6px; gap: 4px;
+    }
+    .piece-slot.selected { border-color: #2563EB; background: #EFF6FF; }
+    .piece-slot.used { opacity: 0.3; cursor: default; }
+    .piece-grid { display: grid; gap: 2px; }
+    .p-cell {
+      width: 14px; height: 14px; border-radius: 4px; position: relative;
+      background: linear-gradient(180deg, #F0CFA0, #D6A15C);
+      box-shadow: inset 0 -2px 0 #A87433;
+    }
+    .p-empty { width: 14px; height: 14px; }
+
+    .event-log {
+      font-family: var(--font-mono); font-size: 11px; color: #334155;
+      background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px;
+      padding: 8px 10px; height: 105px; overflow-y: auto; line-height: 1.5;
+    }
+    .chest-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .chest-card {
+      border: 1px solid #E2E8F0; border-radius: 12px; padding: 8px 6px; text-align: center;
+      background: #F8FAFC; font-size: 11px;
+    }
+    .chest-card.ready { background: #ECFDF5; border-color: #10B981; cursor: pointer; }
+  </style>
+</head>
+<body data-skin="hinoki_alabaster">
+  <header class="header">
+    <div class="brand">
+      <div class="brand-badge">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/></svg>
+      </div>
+      <div>
+        <h1>Block Grid Zen — Live 2-Player Cloudflare Durable Objects QA Harness</h1>
+        <div class="sub"><span id="serverDot" class="status-dot"></span><span id="serverStatus">Checking Cloudflare Worker API...</span></div>
+      </div>
+    </div>
+    <div class="controls">
+      <input id="apiUrlInput" type="text" value="http://127.0.0.1:8787" style="width:190px" />
+      <select id="skinSelect" onchange="document.body.dataset.skin=this.value" style="padding:7px 10px;border-radius:10px;border:1px solid #CBD5E1;font-weight:700;font-size:12px;">
+        <option value="hinoki_alabaster">Skin: Hinoki Alabaster</option>
+        <option value="kyoto_jade">Skin: Kyoto Jade</option>
+        <option value="gold_kintsugi">Skin: Gold Kintsugi</option>
+        <option value="obsidian_gem">Skin: Obsidian Gem</option>
+      </select>
+      <button class="btn-cobalt" onclick="launchInstantTwoPlayerDuel()">Start Live 1v1 Duel (P1 vs P2)</button>
+      <button class="btn-emerald" onclick="launchGhostFallbackDuel()">Test 5s Ghost Fallback (P1 Solo)</button>
+      <button class="btn-ceramic" onclick="refreshLeaderboard()">Refresh D1 Leaderboard</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="player-panel" id="panelA"></section>
+    <section class="player-panel" id="panelB"></section>
+    <section class="player-panel" style="grid-column: 1 / -1;">
+      <div class="panel-top">
+        <div style="font-family:var(--font-display);font-weight:900;font-size:16px;">Cloudflare D1 Global ELO Leaderboard &amp; Friend Room Flow</div>
+        <div class="controls">
+          <button class="btn-ceramic" onclick="createFriendRoomP1()">P1 Create 6-Char Room</button>
+          <input id="friendCodeInput" type="text" placeholder="ZEN-48K" style="width:110px;text-transform:uppercase" />
+          <button class="btn-dark" onclick="joinFriendRoomP2()">P2 Join Room Code</button>
+        </div>
+      </div>
+      <div id="leaderboardMount" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;"></div>
+    </section>
+  </main>
+
+  <script>
+    const PIECE_LIBRARY = [
+      { id: "dot", cells: [[0,0]] },
+      { id: "bar2h", cells: [[0,0],[0,1]] },
+      { id: "bar3h", cells: [[0,0],[0,1],[0,2]] },
+      { id: "bar4h", cells: [[0,0],[0,1],[0,2],[0,3]] },
+      { id: "bar3v", cells: [[0,0],[1,0],[2,0]] },
+      { id: "sq2", cells: [[0,0],[0,1],[1,0],[1,1]] },
+      { id: "l3", cells: [[0,0],[1,0],[1,1]] },
+      { id: "l4", cells: [[0,0],[1,0],[2,0],[2,1]] },
+      { id: "t4", cells: [[0,0],[0,1],[0,2],[1,1]] },
+      { id: "z4", cells: [[0,0],[0,1],[1,1],[1,2]] },
+      { id: "sq3", cells: [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]] },
+      { id: "plus5", cells: [[0,1],[1,0],[1,1],[1,2],[2,1]] },
+    ];
+
+    function rotateCells(cells, turns) {
+      let cur = cells.map(([r,c]) => [r,c]);
+      for (let t = 0; t < ((turns % 4) + 4) % 4; t++) {
+        const maxR = Math.max(...cur.map(([r]) => r));
+        const rot = cur.map(([r,c]) => [c, maxR - r]);
+        const minR = Math.min(...rot.map(([r]) => r));
+        const minC = Math.min(...rot.map(([,c]) => c));
+        cur = rot.map(([r,c]) => [r - minR, c - minC]);
+      }
+      return cur;
+    }
+
+    function decodeMiniHex(hex) {
+      const out = new Array(81).fill(0);
+      for (let i = 0; i < 81; i += 4) {
+        const n = parseInt(hex[i >> 2] || "0", 16) || 0;
+        for (let b = 0; b < 4 && i + b < 81; b++) out[i + b] = (n & (1 << b)) ? 1 : 0;
+      }
+      return out;
+    }
+
+    function createClientState(slotKey, defaultName) {
+      return {
+        slotKey,
+        name: defaultName,
+        token: "",
+        profile: null,
+        ws: null,
+        roomId: "",
+        matchSeed: "",
+        status: "idle",
+        opponent: null,
+        grid: new Array(81).fill(0),
+        trayIndex: 0,
+        trayPieces: [null, null, null],
+        selectedSlot: 0,
+        rotations: 0,
+        hoverCell: null,
+        score: 0,
+        combo: 0,
+        opponentScore: 0,
+        opponentMini: new Array(81).fill(0),
+        endsAtMs: 0,
+        lastResult: null,
+        logs: [],
+      };
+    }
+
+    const clients = {
+      A: createClientState("A", "Karan (P1)"),
+      B: createClientState("B", "Kenji (P2)"),
+    };
+
+    function apiBase() {
+      return document.getElementById("apiUrlInput").value.trim().replace(/\/$/, "");
+    }
+
+    function wsBase() {
+      return apiBase().replace(/^https:/, "wss:").replace(/^http:/, "ws:");
+    }
+
+    function addLog(c, line) {
+      const ts = new Date().toTimeString().slice(0, 8);
+      c.logs.unshift(`[${ts}] ${line}`);
+      c.logs = c.logs.slice(0, 25);
+    }
+
+    async function ensureAuth(c) {
+      if (c.token) return;
+      const res = await fetch(`${apiBase()}/v1/auth/guest`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: c.name }),
+      });
+      const data = await res.json();
+      c.token = data.token;
+      c.profile = data.profile;
+      addLog(c, `Authenticated Guest (${c.profile.user.displayName}, ELO ${c.profile.user.eloRating})`);
+    }
+
+    async function refreshProfile(c) {
+      if (!c.token) return;
+      const res = await fetch(`${apiBase()}/v1/profile`, { headers: { Authorization: `Bearer ${c.token}` } });
+      if (res.ok) {
+        const d = await res.json();
+        c.profile = d.profile;
+      }
+    }
+
+    function connectRoom(c, roomId) {
+      if (c.ws) { try { c.ws.close(); } catch {} }
+      c.roomId = roomId;
+      c.lastResult = null;
+      const url = `${wsBase()}/v1/rooms/${roomId}/ws?token=${encodeURIComponent(c.token)}`;
+      const ws = new WebSocket(url);
+      c.ws = ws;
+
+      ws.onopen = () => {
+        addLog(c, `WSS connected to room ${roomId}`);
+        renderAll();
+      };
+      ws.onmessage = async (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === "ROOM_STATE") {
+          c.status = msg.status;
+          c.matchSeed = msg.matchSeed;
+          c.opponent = msg.opponent;
+          c.grid = msg.grid;
+          c.trayIndex = msg.trayIndex;
+          c.trayPieces = msg.trayPieces;
+          c.score = msg.score;
+          c.opponentScore = msg.opponentScore;
+          c.opponentMini = decodeMiniHex(msg.opponentMiniGridHex || "");
+        } else if (msg.type === "MATCH_START" || msg.type === "REMATCH_STARTED") {
+          c.status = "active";
+          c.matchSeed = msg.matchSeed;
+          c.endsAtMs = msg.endsAtMs;
+          c.trayIndex = msg.trayIndex;
+          c.trayPieces = msg.trayPieces;
+          c.selectedSlot = 0;
+          c.rotations = 0;
+          c.lastResult = null;
+          if (msg.grid) c.grid = msg.grid;
+          if (msg.opponent) c.opponent = msg.opponent;
+          c.score = 0;
+          c.opponentScore = 0;
+          c.opponentMini = new Array(81).fill(0);
+          addLog(c, `${msg.type} · Seed=${msg.matchSeed.slice(0, 12)} · Tray=${JSON.stringify(msg.trayPieces)}`);
+        } else if (msg.type === "MOVE_ACK") {
+          if (msg.accepted) {
+            c.grid = msg.grid;
+            c.score = msg.score;
+            c.combo = msg.comboStreak;
+            c.trayIndex = msg.trayIndex;
+            c.trayPieces = msg.trayPieces;
+            c.rotations = 0;
+            const nextAvail = c.trayPieces.findIndex((p) => p !== null);
+            c.selectedSlot = nextAvail >= 0 ? nextAvail : 0;
+            addLog(c, `Placed (+${msg.pointsEarned} pts${msg.attackStonesSent ? ` · SENT ${msg.attackStonesSent} STONE ATTACK!` : ""})`);
+          } else {
+            addLog(c, `Move rejected: ${msg.reason}`);
+          }
+        } else if (msg.type === "OPPONENT_STATE") {
+          c.opponentScore = msg.score;
+          c.opponentMini = decodeMiniHex(msg.miniGridHex || "");
+        } else if (msg.type === "ATTACK_CRACKED_STONE") {
+          c.grid = msg.grid;
+          addLog(c, `INCOMING ATTACK! +${msg.count} Cracked Stone(s) injected onto board!`);
+        } else if (msg.type === "EMOTE") {
+          addLog(c, `Rival emote: [${msg.emote.toUpperCase()}]`);
+        } else if (msg.type === "MATCH_END") {
+          c.status = "finished";
+          c.lastResult = msg;
+          addLog(c, `MATCH END: ${msg.winnerId === c.profile.user.id ? "VICTORY" : msg.isDraw ? "DRAW" : "DEFEAT"} (${msg.eloDelta >= 0 ? "+" : ""}${msg.eloDelta} ELO, +${msg.coinsEarned} coins)`);
+          await refreshProfile(c);
+          await refreshLeaderboard();
+        } else if (msg.type === "REMATCH_STATUS") {
+          addLog(c, `Rematch requested (${msg.requestedByUserIds.length}/2 ready)`);
+        }
+        renderAll();
+      };
+      ws.onclose = () => addLog(c, "WSS closed");
+    }
+
+    async function launchInstantTwoPlayerDuel() {
+      await Promise.all([ensureAuth(clients.A), ensureAuth(clients.B)]);
+      await fetch(`${apiBase()}/v1/matchmaking/join`, { method: "POST", headers: { Authorization: `Bearer ${clients.A.token}` } });
+      const r2 = await fetch(`${apiBase()}/v1/matchmaking/join`, { method: "POST", headers: { Authorization: `Bearer ${clients.B.token}` } });
+      const d2 = await r2.json();
+      if (d2.roomId) {
+        connectRoom(clients.A, d2.roomId);
+        connectRoom(clients.B, d2.roomId);
+      }
+      renderAll();
+    }
+
+    async function launchGhostFallbackDuel() {
+      await ensureAuth(clients.A);
+      await fetch(`${apiBase()}/v1/matchmaking/join`, { method: "POST", headers: { Authorization: `Bearer ${clients.A.token}` } });
+      const r = await fetch(`${apiBase()}/v1/matchmaking/poll?forceGhost=1`, { headers: { Authorization: `Bearer ${clients.A.token}` } });
+      const d = await r.json();
+      if (d.roomId) {
+        addLog(clients.A, `5s Ghost Fallback paired with ${d.opponent.displayName} (ELO ${d.opponent.eloRating})`);
+        connectRoom(clients.A, d.roomId);
+      }
+      renderAll();
+    }
+
+    async function createFriendRoomP1() {
+      await ensureAuth(clients.A);
+      const res = await fetch(`${apiBase()}/v1/rooms/create`, { method: "POST", headers: { Authorization: `Bearer ${clients.A.token}` } });
+      const data = await res.json();
+      document.getElementById("friendCodeInput").value = data.roomCode;
+      addLog(clients.A, `Created 6-Char Friend Room: ${data.roomCode}`);
+      connectRoom(clients.A, data.roomId);
+      renderAll();
+    }
+
+    async function joinFriendRoomP2() {
+      await ensureAuth(clients.B);
+      const code = document.getElementById("friendCodeInput").value.trim();
+      const res = await fetch(`${apiBase()}/v1/rooms/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${clients.B.token}` },
+        body: JSON.stringify({ roomCode: code }),
+      });
+      const data = await res.json();
+      if (!res.ok) { addLog(clients.B, `Join error: ${data.error}`); renderAll(); return; }
+      addLog(clients.B, `Joined Friend Room ${data.roomCode}`);
+      connectRoom(clients.B, data.roomId);
+      renderAll();
+    }
+
+    async function openChest(slotKey, chestSlot, rewarded) {
+      const c = clients[slotKey];
+      const res = await fetch(`${apiBase()}/v1/chests/${chestSlot}/open`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
+        body: JSON.stringify({ instantRewardedAd: rewarded }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        c.profile = data.profile;
+        addLog(c, `Opened ${data.rarity.toUpperCase()} Chest: +${data.coinsAwarded} Coins!`);
+      } else {
+        addLog(c, `Chest: ${data.error}`);
+      }
+      renderAll();
+    }
+
+    function selectPiece(slotKey, pieceSlot) {
+      const c = clients[slotKey];
+      if (c.trayPieces[pieceSlot] === null) return;
+      c.selectedSlot = pieceSlot;
+      c.rotations = 0;
+      renderPanel(c);
+    }
+
+    function rotateSelected(slotKey) {
+      const c = clients[slotKey];
+      c.rotations = (c.rotations + 1) % 4;
+      renderPanel(c);
+    }
+
+    function sendMove(slotKey, r, col) {
+      const c = clients[slotKey];
+      if (c.status !== "active" || !c.ws || c.ws.readyState !== 1) return;
+      if (c.trayPieces[c.selectedSlot] === null) return;
+      c.ws.send(JSON.stringify({
+        type: "MOVE",
+        trayIndex: c.trayIndex,
+        pieceSlot: c.selectedSlot,
+        row: r,
+        col,
+        rotations: c.rotations,
+      }));
+    }
+
+    function sendWsAction(slotKey, payload) {
+      const c = clients[slotKey];
+      if (c.ws && c.ws.readyState === 1) c.ws.send(JSON.stringify(payload));
+    }
+
+    function canPlacePreview(grid, cells, originR, originC) {
+      for (const [dr, dc] of cells) {
+        const r = originR + dr, col = originC + dc;
+        if (r < 0 || r >= 9 || col < 0 || col >= 9) return false;
+        if (grid[r * 9 + col] !== 0) return false;
+      }
+      return true;
+    }
+
+    function renderPanel(c) {
+      const mount = document.getElementById(c.slotKey === "A" ? "panelA" : "panelB");
+      const user = c.profile?.user;
+      const wallet = c.profile?.wallet;
+      const chests = c.profile?.chests || [];
+      const remSec = c.status === "active" && c.endsAtMs ? Math.max(0, Math.ceil((c.endsAtMs - Date.now()) / 1000)) : 90;
+      const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+      const ss = String(remSec % 60).padStart(2, "0");
+      const tot = Math.max(1, c.score + c.opponentScore);
+      const pct = c.score === c.opponentScore ? 50 : Math.max(12, Math.min(88, Math.round((c.score / tot) * 100)));
+
+      const activePieceIdx = c.trayPieces[c.selectedSlot];
+      const activeCells = activePieceIdx !== null && activePieceIdx !== undefined
+        ? rotateCells(PIECE_LIBRARY[activePieceIdx].cells, c.rotations)
+        : [];
+      const previewSet = new Set();
+      let previewOk = false;
+      if (c.hoverCell && activeCells.length > 0 && c.status === "active") {
+        previewOk = canPlacePreview(c.grid, activeCells, c.hoverCell[0], c.hoverCell[1]);
+        for (const [dr, dc] of activeCells) {
+          const r = c.hoverCell[0] + dr, col = c.hoverCell[1] + dc;
+          if (r >= 0 && r < 9 && col >= 0 && col < 9) previewSet.add(r * 9 + col);
+        }
+      }
+
+      const chestSlots = [0, 1, 2, 3].map((idx) => {
+        const ch = chests.find((x) => x.slot_index === idx);
+        if (!ch) return `<div class="chest-card"><div style="font-weight:700;color:#94A3B8">Empty</div><div style="font-size:10px;color:#94A3B8">Win 1v1</div></div>`;
+        const isReady = ch.status === "ready";
+        return `
+          <div class="chest-card ${isReady ? "ready" : ""}" onclick="openChest('${c.slotKey}', ${idx}, ${!isReady})">
+            <div style="font-weight:800;text-transform:uppercase">${ch.rarity}</div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:${isReady ? "#047857" : "#B45309"}">${isReady ? "OPEN NOW" : "AD OPEN"}</div>
+          </div>`;
+      }).join("");
+
+      mount.innerHTML = `
+        <div class="panel-top">
+          <div>
+            <div style="font-family:var(--font-display);font-weight:900;font-size:17px;">${user ? user.displayName : c.name}</div>
+            <div class="sub">${user ? `${user.eloRating} ELO · ${user.divisionName} · Streak ${user.winStreak}` : "Click Start Live 1v1 Duel to auto-authenticate"}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="pill pill-gold">${wallet ? wallet.coins : 0} Coins</span>
+            <span class="pill ${c.status === "active" ? "pill-green" : "pill-slate"}">${c.status.toUpperCase()}</span>
+          </div>
+        </div>
+
+        <div class="hud-box">
+          <div class="hud-row">
+            <div>
+              <div style="font-size:10px;font-weight:700;color:#2563EB">YOU</div>
+              <div class="score-num">${c.score}</div>
+            </div>
+            <div class="clock-pill">${mm}:${ss}</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="text-align:right">
+                <div style="font-size:10px;font-weight:700;color:#F43F5E">${c.opponent ? c.opponent.displayName : "WAITING"}</div>
+                <div class="score-num" style="font-size:20px;color:#64748B">${c.opponentScore}</div>
+              </div>
+              <div class="mini-grid">
+                ${c.opponentMini.map((v) => `<span class="mini-cell ${v ? "on" : ""}"></span>`).join("")}
+              </div>
+            </div>
+          </div>
+          <div class="tow-track"><div class="tow-fill" style="width:${pct}%"></div></div>
+        </div>
+
+        <div class="board-tray" onmouseleave="clients['${c.slotKey}'].hoverCell=null; renderPanel(clients['${c.slotKey}']);">
+          ${c.grid.map((val, i) => {
+            const r = Math.floor(i / 9), col = i % 9;
+            const subAlt = ((Math.floor(r / 3) + Math.floor(col / 3)) % 2) === 1;
+            const cls = [
+              "cell",
+              subAlt ? "sub-alt" : "",
+              val === 1 ? "filled" : val === 2 ? "stone" : "",
+              previewSet.has(i) ? (previewOk ? "preview-ok" : "preview-bad") : "",
+            ].join(" ");
+            const crackSvg = val === 2 ? `<svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="#0F172A" stroke-width="2"><path d="M4 3L9 8L7 12L13 15"/><path d="M13 4L9 8"/></svg>` : "";
+            return `<div class="${cls}" onmouseenter="clients['${c.slotKey}'].hoverCell=[${r},${col}]; renderPanel(clients['${c.slotKey}']);" onclick="sendMove('${c.slotKey}', ${r}, ${col})">${crackSvg}</div>`;
+          }).join("")}
+        </div>
+
+        <div class="tray-row">
+          ${[0, 1, 2].map((slot) => {
+            const pidx = c.trayPieces[slot];
+            if (pidx === null || pidx === undefined) {
+              return `<div class="piece-slot used"><span style="font-size:11px;color:#94A3B8">Used</span></div>`;
+            }
+            const cells = rotateCells(PIECE_LIBRARY[pidx].cells, c.selectedSlot === slot ? c.rotations : 0);
+            const maxR = Math.max(...cells.map(([r]) => r)) + 1;
+            const maxC = Math.max(...cells.map(([,col]) => col)) + 1;
+            const set = new Set(cells.map(([r,col]) => `${r},${col}`));
+            let cellsHtml = "";
+            for (let r = 0; r < maxR; r++) {
+              for (let col = 0; col < maxC; col++) {
+                cellsHtml += set.has(`${r},${col}`) ? `<div class="p-cell"></div>` : `<div class="p-empty"></div>`;
+              }
+            }
+            return `
+              <div class="piece-slot ${c.selectedSlot === slot ? "selected" : ""}" onclick="selectPiece('${c.slotKey}', ${slot})">
+                <div class="piece-grid" style="grid-template-columns:repeat(${maxC}, 14px)">${cellsHtml}</div>
+                <span style="font-family:var(--font-mono);font-size:10px;color:#64748B">${PIECE_LIBRARY[pidx].id}</span>
+              </div>`;
+          }).join("")}
+        </div>
+
+        <div class="controls" style="justify-content:space-between;">
+          <div class="controls">
+            <button class="btn-ceramic" onclick="rotateSelected('${c.slotKey}')">Rotate Piece</button>
+            <button class="btn-ceramic" onclick="sendWsAction('${c.slotKey}', {type:'EMOTE', emote:'fire'})">Emote: Fire</button>
+          </div>
+          <div class="controls">
+            ${c.status === "active" ? `<button class="btn-dark" onclick="sendWsAction('${c.slotKey}', {type:'FINISH_NOW'})">Finish Match</button>` : ""}
+            ${c.status === "finished" ? `<button class="btn-cobalt" onclick="sendWsAction('${c.slotKey}', {type:'REQUEST_REMATCH'})">1-TAP REMATCH</button>` : ""}
+          </div>
+        </div>
+
+        <div class="chest-row">${chestSlots}</div>
+        <div class="event-log">${c.logs.join("<br>") || "Ready. Start a Live 1v1 Duel or Friend Room above."}</div>
+      `;
+    }
+
+    function renderAll() {
+      renderPanel(clients.A);
+      renderPanel(clients.B);
+    }
+
+    async function refreshLeaderboard() {
+      try {
+        const res = await fetch(`${apiBase()}/v1/leaderboard`);
+        const data = await res.json();
+        const mount = document.getElementById("leaderboardMount");
+        mount.innerHTML = (data.entries || []).slice(0, 12).map((e) => `
+          <div style="border:1px solid #E2E8F0;border-radius:14px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;background:#F8FAFC;">
+            <div>
+              <div style="font-family:var(--font-display);font-weight:800;font-size:13px;">#${e.rank} ${e.displayName}</div>
+              <div style="font-size:11px;color:#64748B">${e.divisionName} · ${e.totalWins} Wins · Streak ${e.winStreak}</div>
+            </div>
+            <span class="pill pill-blue">${e.eloRating} ELO</span>
+          </div>`).join("") || `<div class="sub">No matches committed to D1 yet — finish a 1v1 match to populate live rankings.</div>`;
+      } catch {
+        // ignore if server offline
+      }
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${apiBase()}/v1/health`);
+        if (res.ok) {
+          const h = await res.json();
+          document.getElementById("serverDot").classList.add("ok");
+          document.getElementById("serverStatus").textContent = `Connected to Cloudflare Worker (${h.service} · ${h.matchDurationSec}s Duel · ${h.ghostFallbackMs}ms Ghost Fallback)`;
+          refreshLeaderboard();
+          return;
+        }
+      } catch {}
+      document.getElementById("serverDot").classList.remove("ok");
+      document.getElementById("serverStatus").textContent = "Worker offline — run `pnpm --filter @emperor/game-server-cf run dev` on port 8787";
+    }
+
+    setInterval(() => {
+      if (clients.A.status === "active" || clients.B.status === "active") renderAll();
+    }, 1000);
+
+    renderAll();
+    checkHealth();
+  </script>
+</body>
+</html>

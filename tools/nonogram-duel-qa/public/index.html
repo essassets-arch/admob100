@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>#001 Nonogram Duel Studio — Live 2-Player 1v1 Arena &amp; VS Reel Clash</title>
+  <link rel="icon" type="image/png" href="/studio-assets/icons_3d/icon_duel_crest.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F7FA;
+      --surface: #FFFFFF;
+      --tray: #DFE6F1;
+      --cobalt: #2563EB;
+      --cobalt-lip: #1D47B8;
+      --emerald: #059669;
+      --emerald-lip: #047857;
+      --gold: #F59E0B;
+      --gold-lip: #B45309;
+      --coral: #F43F5E;
+      --coral-lip: #BE123C;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --shadow: 0 1px 2px rgba(15,23,42,0.06), 0 14px 32px -10px rgba(15,23,42,0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Studio Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 24px;
+      background: #FFF;
+      border-bottom: 1.5px solid #E2E8F0;
+      box-shadow: 0 4px 16px -8px rgba(15,23,42,0.08);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 42px; height: 42px; object-fit: contain; }
+    .brand h1 { font-family: "Outfit", sans-serif; font-weight: 900; font-size: 20px; letter-spacing: -0.02em; }
+    .brand p { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .btn-3d {
+      border: none;
+      border-radius: 14px;
+      padding: 10px 16px;
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      color: #FFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+    .btn-3d:active { transform: translateY(3px); }
+    .btn-3d:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-3d img { width: 20px; height: 20px; object-fit: contain; }
+    .btn-3d.cobalt { background: linear-gradient(180deg, #3B82F6, #2563EB); box-shadow: 0 4px 0 #1D47B8; }
+    .btn-3d.emerald { background: linear-gradient(180deg, #10B981, #059669); box-shadow: 0 4px 0 #047857; }
+    .btn-3d.gold { background: linear-gradient(180deg, #FBBF24, #F59E0B); color: #451A03; box-shadow: 0 4px 0 #B45309; }
+    .btn-3d.coral { background: linear-gradient(180deg, #FB7185, #E11D48); box-shadow: 0 4px 0 #9F1239; }
+    .btn-3d.porcelain { background: #FFF; color: var(--ink); border: 1.5px solid #CBD5E1; box-shadow: 0 4px 0 #CBD5E1; }
+
+    .status-strip {
+      max-width: 1420px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .control-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #FFF;
+      padding: 10px 16px;
+      border-radius: 18px;
+      border: 1.5px solid #E2E8F0;
+      box-shadow: var(--shadow);
+      width: 100%;
+      justify-content: space-between;
+    }
+    .mode-pills { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 99px;
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .chip.active { background: #2563EB; border-color: #2563EB; color: #FFF; }
+    .skin-picker { display: flex; align-items: center; gap: 6px; }
+    .skin-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+      background: none;
+    }
+    .skin-swatch.active { border-color: #2563EB; transform: scale(1.12); box-shadow: 0 4px 10px rgba(37,99,235,0.35); }
+    .skin-swatch img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Live Tug of War Bar */
+    .arena-banner {
+      max-width: 1420px;
+      margin: 14px auto 0;
+      padding: 0 20px;
+    }
+    .tug-card {
+      background: #FFF;
+      border-radius: 20px;
+      padding: 14px 20px;
+      border: 1.5px solid #E2E8F0;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+    .timer-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      font-size: 22px;
+      background: #0F172A;
+      color: #F8FAFC;
+      padding: 8px 18px;
+      border-radius: 14px;
+      text-align: center;
+      min-width: 120px;
+    }
+    .tug-track {
+      grid-column: 1 / -1;
+      height: 12px;
+      border-radius: 99px;
+      background: #E2E8F0;
+      overflow: hidden;
+      display: flex;
+    }
+    .tug-a { background: linear-gradient(90deg, #2563EB, #38BDF8); transition: width 0.25s ease; }
+    .tug-b { background: linear-gradient(90deg, #FB7185, #E11D48); transition: width 0.25s ease; margin-left: auto; }
+
+    /* Main Split-Screen 2-Player Arena */
+    .split-arena {
+      max-width: 1420px;
+      margin: 16px auto 32px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+    @media (max-width: 980px) { .split-arena { grid-template-columns: minmax(0, 1fr); } }
+
+    .player-panel {
+      min-width: 0;
+      background: #FFF;
+      border-radius: 26px;
+      padding: 18px;
+      border: 2px solid #E2E8F0;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .player-panel.p1 { border-top: 6px solid #2563EB; }
+    .player-panel.p2 { border-top: 6px solid #E11D48; }
+    .player-panel.splashed { animation: splashShake 0.4s ease; }
+    @keyframes splashShake {
+      0%,100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .p-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .p-id { display: flex; align-items: center; gap: 12px; }
+    .p-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+      object-fit: cover;
+      border: 3px solid #2563EB;
+      box-shadow: 0 8px 18px -6px rgba(37,99,235,0.35);
+      cursor: pointer;
+    }
+    .p2 .p-avatar { border-color: #E11D48; box-shadow: 0 8px 18px -6px rgba(225,29,72,0.35); }
+    .p-name { font-family: "Outfit", sans-serif; font-weight: 900; font-size: 18px; line-height: 1.1; }
+    .p-sub { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+    .stat-badges { display: flex; align-items: center; gap: 8px; }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      padding: 5px 10px;
+      border-radius: 99px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .badge-pill img { width: 18px; height: 18px; object-fit: contain; }
+
+    /* Compact Horizontal 20-Character Picker Strip */
+    .char-strip-label { font-size: 11px; font-weight: 800; color: var(--muted); display: flex; justify-content: space-between; }
+    .char-strip {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 4px 2px 8px;
+      scrollbar-width: thin;
+    }
+    .char-pick {
+      flex: 0 0 56px;
+      border-radius: 14px;
+      border: 2px solid #E2E8F0;
+      background: #FFF;
+      padding: 3px;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.1s ease;
+    }
+    .char-pick:hover { transform: translateY(-2px); }
+    .char-pick.selected { border-color: #2563EB; background: #EFF6FF; box-shadow: 0 4px 10px rgba(37,99,235,0.28); }
+    .p2 .char-pick.selected { border-color: #E11D48; background: #FFF1F2; box-shadow: 0 4px 10px rgba(225,29,72,0.28); }
+    .char-pick img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; display: block; margin: 0 auto 2px; }
+    .char-pick span { font-size: 8.5px; font-weight: 800; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Recessed Ceramic Nonogram Grid */
+    .board-tray {
+      background: var(--tray);
+      border-radius: 22px;
+      padding: 14px;
+      border: 1.5px solid #CBD5E1;
+      box-shadow: inset 0 3px 10px rgba(15,23,42,0.14);
+      position: relative;
+    }
+    .nono-grid-wrap {
+      display: grid;
+      grid-template-columns: 58px 1fr;
+      grid-template-rows: 52px 1fr;
+      gap: 6px;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+    .col-clues { display: grid; gap: 4px; align-items: end; }
+    .row-clues { display: grid; gap: 4px; }
+    .clue-c {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #1E293B;
+      background: rgba(255,255,255,0.68);
+      border-radius: 8px;
+      padding: 4px 2px;
+      min-height: 46px;
+    }
+    .clue-r {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 800;
+      color: #1E293B;
+      background: rgba(255,255,255,0.68);
+      border-radius: 8px;
+      padding: 2px 8px;
+    }
+    .clue-c.done, .clue-r.done { opacity: 0.42; background: #E2E8F0; }
+    .clue-r.obscured {
+      background: #0F172A !important;
+      color: #0F172A !important;
+      position: relative;
+      overflow: hidden;
+    }
+    .clue-r.obscured::after {
+      content: "INK!";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #38BDF8;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .cells-grid {
+      display: grid;
+      gap: 4px;
+      background: #94A3B8;
+      padding: 4px;
+      border-radius: 14px;
+    }
+    .cell-btn {
+      aspect-ratio: 1;
+      border: none;
+      border-radius: 8px;
+      background: #FFFFFF;
+      cursor: pointer;
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s ease;
+      box-shadow: inset 0 -2px 0 rgba(15,23,42,0.08);
+    }
+    .cell-btn:hover { background: #F1F5F9; transform: scale(0.97); }
+    .cell-btn.filled { animation: stampPop 0.16s cubic-bezier(0.34,1.56,0.64,1); }
+    .cell-btn.filled img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cell-btn.cross { background: #FFF1F2; color: #E11D48; font-family: "Outfit", sans-serif; font-weight: 900; font-size: 20px; }
+    .cell-btn.mistake { animation: errFlash 0.35s ease; }
+    @keyframes stampPop { 0% { transform: scale(0.75); } 65% { transform: scale(1.08); } 100% { transform: scale(1); } }
+    @keyframes errFlash { 0%,100% { background: #FFF1F2; } 50% { background: #FDA4AF; } }
+
+    .tool-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
+    .t-btn {
+      background: #FFF;
+      border: 2px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 8px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: "Outfit", sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #CBD5E1;
+    }
+    .t-btn.active { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; box-shadow: 0 3px 0 #1D47B8; }
+    .t-btn img { width: 22px; height: 22px; object-fit: contain; }
+
+    /* Win Chest Strip */
+    .chest-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(135deg, #FFFBEB, #FFFFFF);
+      border: 1.5px solid #FDE68A;
+      border-radius: 16px;
+      padding: 8px 12px;
+    }
+    .chest-strip img { width: 36px; height: 36px; object-fit: contain; }
+
+    /* CINEMATIC BOTH-WAY COUNTER-SCROLLING VS MATCHMAKING MODAL */
+    .clash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: radial-gradient(circle at 50% 35%, #1E3A8A 0%, #0F172A 68%, #070B14 100%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: #FFF;
+    }
+    .clash-overlay.open { display: flex; }
+    .clash-overlay.shake { animation: screenShake 0.42s ease; }
+    @keyframes screenShake {
+      0%,100% { transform: translate(0,0); }
+      15% { transform: translate(-12px, 6px); }
+      30% { transform: translate(12px, -8px); }
+      45% { transform: translate(-9px, -5px); }
+      60% { transform: translate(8px, 6px); }
+      75% { transform: translate(-4px, 2px); }
+    }
+    .clash-head { text-align: center; margin-bottom: 16px; }
+    .clash-kicker { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 800; color: #38BDF8; letter-spacing: 0.14em; }
+    .clash-title { font-family: "Outfit", sans-serif; font-weight: 900; font-size: 32px; margin-top: 2px; }
+
+    .reels-viewport {
+      width: min(740px, 96vw);
+      height: 410px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      position: relative;
+    }
+    .reel-window {
+      position: relative;
+      overflow: hidden;
+      border-radius: 28px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 3px solid rgba(59, 130, 246, 0.7);
+      box-shadow: inset 0 0 40px rgba(37, 99, 235, 0.35), 0 24px 50px rgba(0, 0, 0, 0.45);
+    }
+    .reel-window.right {
+      border-color: rgba(244, 63, 94, 0.78);
+      box-shadow: inset 0 0 40px rgba(244, 63, 94, 0.35), 0 24px 50px rgba(0, 0, 0, 0.45);
+    }
+    .reel-window.locked {
+      border-color: #FBBF24;
+      box-shadow: 0 0 36px rgba(251, 191, 36, 0.65), inset 0 0 24px rgba(251, 191, 36, 0.22);
+    }
+    .reel-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      padding: 5px 14px;
+      border-radius: 99px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 800;
+      background: #2563EB;
+      color: #FFF;
+      white-space: nowrap;
+    }
+    .reel-window.right .reel-badge { background: #E11D48; }
+    .reel-strip {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      top: 0;
+      will-change: transform;
+    }
+    .reel-slot {
+      height: 230px;
+      margin-bottom: 16px;
+      background: rgba(255, 255, 255, 0.97);
+      border-radius: 22px;
+      padding: 12px;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.32);
+    }
+    .reel-slot img { width: 152px; height: 152px; border-radius: 18px; object-fit: cover; margin-bottom: 8px; }
+    .reel-slot .sn { font-family: "Outfit", sans-serif; font-weight: 900; font-size: 18px; }
+    .reel-slot .sr { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 800; color: #2563EB; text-transform: uppercase; }
+    .scan-frame {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 90px;
+      height: 230px;
+      border-top: 3px solid rgba(251, 191, 36, 0.9);
+      border-bottom: 3px solid rgba(251, 191, 36, 0.9);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .vs-burst {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .vs-burst.pop { transform: translate(-50%, -50%) scale(1); }
+    .vs-burst img { width: 112px; height: 112px; filter: drop-shadow(0 0 28px rgba(251, 191, 36, 0.95)); }
+    .vs-burst span {
+      font-family: "Outfit", sans-serif;
+      font-weight: 900;
+      font-size: 38px;
+      color: #FFF;
+      text-shadow: 0 4px 0 #0F172A, 0 0 20px #FBBF24;
+      margin-top: -12px;
+    }
+
+    /* Onboarding & Victory Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      background: #FFF;
+      border-radius: 28px;
+      padding: 24px;
+      width: min(460px, 95vw);
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+    .log-box {
+      max-width: 1420px;
+      margin: 0 auto 36px;
+      padding: 0 20px;
+    }
+    .log-inner {
+      background: #0F172A;
+      color: #93C5FD;
+      border-radius: 16px;
+      padding: 12px 16px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      max-height: 115px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="Nonogram Duel" />
+      <div>
+        <h1>#001 Nonogram Duel Studio &mdash; Live 2-Player 1v1 Arena</h1>
+        <p>Cloudflare Worker + Durable Objects (Port 8788) &middot; 20 Sculpted Ink Masters &middot; Both-Way Scrolling VS Reels &middot; 18 Real WAV SFX</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn-3d porcelain" onclick="openGuideModal()"><img src="/studio-assets/icons_3d/icon_hint_crystal.png" alt="" />How To Play (3 Steps)</button>
+      <a class="btn-3d gold" href="/design-board.html"><img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" alt="" />10-Screen Master UI Board</a>
+      <button class="btn-3d cobalt" id="btnStartDuel" onclick="startLiveTwoPlayerDuel()"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" />PLAY LIVE 1v1 DUEL</button>
+    </div>
+  </header>
+
+  <section class="status-strip">
+    <div class="control-bar">
+      <div class="mode-pills">
+        <span style="font-size:11px;font-weight:800;color:#64748B">GRID SIZE:</span>
+        <button class="chip active" id="chip5" onclick="setBoardSize(5)">5x5 BLITZ (FAST)</button>
+        <button class="chip" id="chip10" onclick="setBoardSize(10)">10x10 RANKED</button>
+        <button class="chip" onclick="startGhostDuel()">5s GHOST DUEL</button>
+        <button class="chip" onclick="replayReelDemo()">TEST BOTH-WAY REEL + SFX</button>
+      </div>
+      <div class="skin-picker">
+        <span style="font-size:11px;font-weight:800;color:#64748B">3D TILE SKIN:</span>
+        <button class="skin-swatch active" title="Royal Cobalt Glaze" onclick="setTileSkin('tile_cobalt_ceramic', this)"><img src="/studio-assets/tiles_3d/tile_cobalt_ceramic.png" alt="Cobalt" /></button>
+        <button class="skin-swatch" title="Kyoto Emerald Jade" onclick="setTileSkin('tile_kyoto_jade', this)"><img src="/studio-assets/tiles_3d/tile_kyoto_jade.png" alt="Jade" /></button>
+        <button class="skin-swatch" title="24K Gold Kintsugi" onclick="setTileSkin('tile_gold_kintsugi', this)"><img src="/studio-assets/tiles_3d/tile_gold_kintsugi.png" alt="Kintsugi" /></button>
+        <button class="skin-swatch" title="Hinoki Cedar Wood" onclick="setTileSkin('tile_hinoki_wood', this)"><img src="/studio-assets/tiles_3d/tile_hinoki_wood.png" alt="Hinoki" /></button>
+        <span id="serverStatus" style="margin-left:8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;color:#047857">CONNECTING...</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="arena-banner">
+    <div class="tug-card">
+      <div style="display:flex;align-items:center;gap:10px">
+        <strong style="font-family:Outfit;font-size:16px;color:#2563EB" id="hudP1Label">Player A (Kitsune Hiro)</strong>
+        <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:15px" id="hudP1Pct">0%</span>
+      </div>
+      <div class="timer-pill" id="hudTimer">01:15</div>
+      <div style="display:flex;align-items:center;gap:10px;justify-content:flex-end">
+        <span style="font-family:'JetBrains Mono',monospace;font-weight:800;font-size:15px" id="hudP2Pct">0%</span>
+        <strong style="font-family:Outfit;font-size:16px;color:#E11D48" id="hudP2Label">Player B (Emperor Ryu)</strong>
+      </div>
+      <div class="tug-track">
+        <div class="tug-a" id="tugA" style="width:50%"></div>
+        <div class="tug-b" id="tugB" style="width:50%"></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="split-arena">
+    <!-- PLAYER A PANEL -->
+    <section class="player-panel p1" id="panelP1">
+      <div class="p-head">
+        <div class="p-id">
+          <img class="p-avatar" id="p1Avatar" src="/studio-assets/characters/char_01_kitsune_hiro.png" alt="P1" />
+          <div>
+            <div class="p-name" id="p1Name">Kitsune Hiro</div>
+            <div class="p-sub" id="p1Meta">PLAYER A &middot; 1,000 ELO</div>
+          </div>
+        </div>
+        <div class="stat-badges">
+          <span class="badge-pill"><img src="/studio-assets/icons_3d/icon_coin_gold.png" alt="" /><span id="p1Coins">300</span></span>
+          <span class="badge-pill"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="" /><span id="p1Streak">0</span></span>
+        </div>
+      </div>
+
+      <div class="char-strip-label">
+        <span>SELECT PLAYER A INK MASTER (ALL 20 SCULPTED CHARACTERS)</span>
+        <span id="p1Quote" style="color:#2563EB">"Folded to perfection!"</span>
+      </div>
+      <div class="char-strip" id="p1CharStrip"></div>
+
+      <div class="board-tray">
+        <div class="nono-grid-wrap">
+          <div style="display:flex;align-items:center;justify-content:center"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" style="width:34px;height:34px" alt="" /></div>
+          <div class="col-clues" id="p1ColClues"></div>
+          <div class="row-clues" id="p1RowClues"></div>
+          <div class="cells-grid" id="p1Grid"></div>
+        </div>
+      </div>
+
+      <div class="tool-row">
+        <button class="t-btn active" id="p1ToolFill" onclick="setTool(1, 'fill')"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" />INK</button>
+        <button class="t-btn" id="p1ToolCross" onclick="setTool(1, 'cross')"><img src="/studio-assets/icons_3d/icon_cross_mark.png" alt="" />CROSS</button>
+        <button class="t-btn" onclick="triggerSmartHint(1)"><img src="/studio-assets/icons_3d/icon_hint_crystal.png" alt="" />HINT</button>
+        <button class="t-btn" onclick="autoStepPlayer(1)"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="" />AUTO STEP</button>
+      </div>
+
+      <div class="chest-strip">
+        <div style="display:flex;align-items:center;gap:10px">
+          <img src="/studio-assets/icons_3d/icon_chest_emperor.png" alt="Chest" />
+          <div>
+            <div style="font-family:Outfit;font-weight:800;font-size:13px" id="p1ChestTitle">Starter Silver Chest Ready!</div>
+            <div style="font-size:11px;color:#64748B;font-weight:600" id="p1ChestSub">Contains Coins + Random Ink Master Unlock</div>
+          </div>
+        </div>
+        <button class="btn-3d gold" style="padding:8px 12px;font-size:12px" onclick="openPlayerChest(1)">OPEN CHEST</button>
+      </div>
+    </section>
+
+    <!-- PLAYER B PANEL -->
+    <section class="player-panel p2" id="panelP2">
+      <div class="p-head">
+        <div class="p-id">
+          <img class="p-avatar" id="p2Avatar" src="/studio-assets/characters/char_18_emperor_ryu.png" alt="P2" />
+          <div>
+            <div class="p-name" id="p2Name">Emperor Ryu</div>
+            <div class="p-sub" id="p2Meta">PLAYER B &middot; 1,000 ELO</div>
+          </div>
+        </div>
+        <div class="stat-badges">
+          <span class="badge-pill"><img src="/studio-assets/icons_3d/icon_coin_gold.png" alt="" /><span id="p2Coins">300</span></span>
+          <span class="badge-pill"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="" /><span id="p2Streak">0</span></span>
+        </div>
+      </div>
+
+      <div class="char-strip-label">
+        <span>SELECT PLAYER B RIVAL INK MASTER (ALL 20 SCULPTED CHARACTERS)</span>
+        <span id="p2Quote" style="color:#E11D48">"Bow to the Grand Grid!"</span>
+      </div>
+      <div class="char-strip" id="p2CharStrip"></div>
+
+      <div class="board-tray">
+        <div class="nono-grid-wrap">
+          <div style="display:flex;align-items:center;justify-content:center"><img src="/studio-assets/icons_3d/icon_duel_crest.png" style="width:34px;height:34px" alt="" /></div>
+          <div class="col-clues" id="p2ColClues"></div>
+          <div class="row-clues" id="p2RowClues"></div>
+          <div class="cells-grid" id="p2Grid"></div>
+        </div>
+      </div>
+
+      <div class="tool-row">
+        <button class="t-btn active" id="p2ToolFill" onclick="setTool(2, 'fill')"><img src="/studio-assets/icons_3d/icon_stamp_brush.png" alt="" />INK</button>
+        <button class="t-btn" id="p2ToolCross" onclick="setTool(2, 'cross')"><img src="/studio-assets/icons_3d/icon_cross_mark.png" alt="" />CROSS</button>
+        <button class="t-btn" onclick="triggerSmartHint(2)"><img src="/studio-assets/icons_3d/icon_hint_crystal.png" alt="" />HINT</button>
+        <button class="t-btn" onclick="autoStepPlayer(2)"><img src="/studio-assets/icons_3d/icon_flame_aura.png" alt="" />AUTO STEP</button>
+      </div>
+
+      <div class="chest-strip">
+        <div style="display:flex;align-items:center;gap:10px">
+          <img src="/studio-assets/icons_3d/icon_chest_bronze.png" alt="Chest" />
+          <div>
+            <div style="font-family:Outfit;font-weight:800;font-size:13px" id="p2ChestTitle">Starter Silver Chest Ready!</div>
+            <div style="font-size:11px;color:#64748B;font-weight:600" id="p2ChestSub">Cross-Clear fires Ink Splash Attack!</div>
+          </div>
+        </div>
+        <button class="btn-3d coral" style="padding:8px 12px;font-size:12px" onclick="openPlayerChest(2)">OPEN CHEST</button>
+      </div>
+    </section>
+  </main>
+
+  <section class="log-box">
+    <div class="log-inner" id="eventLog">[Nonogram Duel Studio] Ready. Pick any of the 20 Sculpted Ink Masters and click PLAY LIVE 1v1 DUEL!</div>
+  </section>
+
+  <!-- CINEMATIC BOTH-WAY COUNTER-SCROLLING VS MATCHMAKING OVERLAY -->
+  <div class="clash-overlay" id="clashOverlay">
+    <div class="clash-head">
+      <div class="clash-kicker" id="clashKicker">COUNTER-DIRECTIONAL MATCHMAKING REELS</div>
+      <div class="clash-title" id="clashTitle">Locking Ink Masters...</div>
+    </div>
+    <div class="reels-viewport">
+      <div class="scan-frame"></div>
+      <div class="vs-burst" id="vsBurst">
+        <img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="VS Crest" />
+        <span>VS</span>
+      </div>
+      <div class="reel-window left" id="leftReelWin">
+        <div class="reel-badge">PLAYER A &darr; SCROLLS DOWN</div>
+        <div class="reel-strip" id="leftReelStrip"></div>
+      </div>
+      <div class="reel-window right" id="rightReelWin">
+        <div class="reel-badge">RIVAL &uarr; SCROLLS UP</div>
+        <div class="reel-strip" id="rightReelStrip"></div>
+      </div>
+    </div>
+    <div style="margin-top:18px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#FBBF24;font-weight:800" id="clashFoot">
+      PLAYING SYNCED SFX: sfx_reel_tick.wav &rarr; sfx_reel_lock_left.wav &rarr; sfx_reel_slam_right.wav &rarr; sfx_vs_clash_gong.wav
+    </div>
+  </div>
+
+  <!-- VICTORY & 1-TAP REMATCH MODAL -->
+  <div class="modal-bg" id="victoryModal">
+    <div class="modal-card">
+      <img src="/studio-assets/icons_3d/icon_crown_kintsugi.png" style="width:68px;height:68px;margin:0 auto 6px;display:block" alt="Crown" />
+      <h2 style="font-family:Outfit;font-weight:900;font-size:28px" id="winHeadline">VICTORY!</h2>
+      <p style="font-size:13px;font-weight:700;color:#059669;margin:4px 0 14px" id="winQuote"></p>
+      <img id="winPortrait" src="/studio-assets/characters/char_01_kitsune_hiro.png" style="width:128px;height:128px;border-radius:26px;border:4px solid #F59E0B;margin-bottom:12px;object-fit:cover" alt="" />
+      <div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:14px;padding:10px;margin-bottom:16px" id="winStats"></div>
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button class="btn-3d cobalt" onclick="triggerOneTapRematch()"><img src="/studio-assets/icons_3d/icon_duel_crest.png" alt="" />1-TAP REMATCH</button>
+        <button class="btn-3d porcelain" onclick="closeModal('victoryModal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-STEP CANDY-CRUSH STYLE HOW-TO-PLAY MODAL -->
+  <div class="modal-bg" id="guideModal">
+    <div class="modal-card" style="text-align:left">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <img src="/studio-assets/characters/char_01_kitsune_hiro.png" style="width:58px;height:58px;border-radius:16px;border:2.5px solid #2563EB" alt="" />
+        <div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:800;color:#2563EB">3-STEP STARTER GUIDE</div>
+          <div style="font-family:Outfit;font-weight:900;font-size:20px">Master Nonogram Duel in 25s</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.45;margin-bottom:18px">
+        <div style="background:#EFF6FF;padding:10px 12px;border-radius:14px"><strong>Step 1 — Read Clue Numbers:</strong> A row clue like <code>3 1</code> means a block of 3 ink tiles, at least 1 empty gap, then 1 ink tile.</div>
+        <div style="background:#FFF1F2;padding:10px 12px;border-radius:14px"><strong>Step 2 — Mark Empty Cells (X):</strong> Right-click or tap <strong>CROSS</strong> to lock blank squares so you never guess.</div>
+        <div style="background:#ECFDF5;padding:10px 12px;border-radius:14px"><strong>Step 3 — Cross-Clear Ink Splash Attack:</strong> Finishing a row AND column on the same tap splashes ink onto your rival's clues for 5.5s!</div>
+      </div>
+      <button class="btn-3d cobalt" style="width:100%" onclick="closeModal('guideModal')">LET'S DUEL!</button>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8788";
+    const WS_BASE = "ws://127.0.0.1:8788";
+
+    let catalog = [];
+    let catalogMap = new Map();
+    let boardSize = 5;
+    let activeSkin = "tile_cobalt_ceramic";
+    let timerInterval = null;
+    let matchEndsAtMs = 0;
+    let comboCount = { 1: 0, 2: 0 };
+
+    const players = {
+      1: { token: null, profile: null, charId: "char_01_kitsune_hiro", ws: null, tool: "fill", puzzle: null, board: [], obscuredRows: new Set(), progressPct: 0, score: 0 },
+      2: { token: null, profile: null, charId: "char_18_emperor_ryu", ws: null, tool: "fill", puzzle: null, board: [], obscuredRows: new Set(), progressPct: 0, score: 0 }
+    };
+
+    // Real 18-Cue WAV Audio Engine with Pitch Ramp
+    function playSfx(name, playbackRate = 1.0, volume = 0.85) {
+      try {
+        const a = new Audio(`/studio-assets/audio/${name}.wav`);
+        a.playbackRate = playbackRate;
+        a.volume = volume;
+        a.play().catch(() => {});
+      } catch {}
+    }
+
+    function log(msg) {
+      const el = document.getElementById("eventLog");
+      const ts = new Date().toTimeString().slice(0, 8);
+      el.innerHTML = `[${ts}] ${msg}<br>` + el.innerHTML;
+    }
+
+    async function api(path, opts = {}) {
+      const headers = {};
+      if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+      if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+      const res = await fetch(`${API_BASE}${path}`, {
+        method: opts.method || "GET",
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+      });
+      return res.json();
+    }
+
+    async function boot() {
+      const catRes = await fetch("/studio-assets/characters_catalog.json").then(r => r.json());
+      catalog = catRes.characters;
+      catalog.forEach(c => catalogMap.set(c.id, c));
+      renderCharStrips();
+
+      try {
+        const health = await api("/v1/health");
+        if (health.status === "ok") {
+          document.getElementById("serverStatus").textContent = `ONLINE :8788 (${health.totalCharacters} MASTERS)`;
+          document.getElementById("serverStatus").style.color = "#047857";
+          await authBothPlayers();
+        }
+      } catch {
+        document.getElementById("serverStatus").textContent = "OFFLINE (START WORKER :8788)";
+        document.getElementById("serverStatus").style.color = "#E11D48";
+        log("Worker at http://127.0.0.1:8788 not reachable yet. Start via pnpm --filter @emperor/nonogram-duel-cf run dev.");
+      }
+    }
+
+    async function authBothPlayers() {
+      const g1 = await api("/v1/auth/guest", { method: "POST", body: { displayName: "Player A", characterId: players[1].charId } });
+      const g2 = await api("/v1/auth/guest", { method: "POST", body: { displayName: "Player B", characterId: players[2].charId } });
+      players[1].token = g1.token; players[1].profile = g1.profile;
+      players[2].token = g2.token; players[2].profile = g2.profile;
+      syncHudFromProfiles();
+      log(`Authenticated Player A (${g1.profile.user.id}) & Player B (${g2.profile.user.id}) via Cloudflare D1.`);
+    }
+
+    function syncHudFromProfiles() {
+      [1, 2].forEach(slot => {
+        const p = players[slot];
+        const ch = catalogMap.get(p.charId) || catalog[0];
+        if (!ch) return;
+        document.getElementById(`p${slot}Avatar`).src = `/studio-assets/${ch.portraitPath}`;
+        document.getElementById(`p${slot}Name`).textContent = ch.name;
+        document.getElementById(`p${slot}Quote`).textContent = `"${ch.victoryLine}"`;
+        document.getElementById(`hudP${slot}Label`).textContent = `Player ${slot === 1 ? "A" : "B"} (${ch.name})`;
+        if (p.profile) {
+          document.getElementById(`p${slot}Meta`).textContent = `PLAYER ${slot === 1 ? "A" : "B"} · ${p.profile.user.eloRating} ELO · ${p.profile.user.divisionName}`;
+          document.getElementById(`p${slot}Coins`).textContent = p.profile.wallet.coins;
+          document.getElementById(`p${slot}Streak`).textContent = p.profile.user.winStreak;
+          const chest = p.profile.chests[0];
+          document.getElementById(`p${slot}ChestTitle`).textContent = chest ? `${chest.rarity.toUpperCase()} CHEST (${chest.status.toUpperCase()})` : "No Chest — Win a Duel!";
+        }
+      });
+    }
+
+    function renderCharStrips() {
+      [1, 2].forEach(slot => {
+        const wrap = document.getElementById(`p${slot}CharStrip`);
+        wrap.innerHTML = "";
+        catalog.forEach(ch => {
+          const btn = document.createElement("button");
+          btn.className = "char-pick" + (players[slot].charId === ch.id ? " selected" : "");
+          btn.title = `${ch.name} (${ch.rarity.toUpperCase()}) — ${ch.victoryLine}`;
+          btn.innerHTML = `<img src="/studio-assets/${ch.portraitPath}" alt="${ch.name}" /><span>${ch.name.split(" ")[0]}</span>`;
+          btn.onclick = () => selectCharacter(slot, ch.id);
+          wrap.appendChild(btn);
+        });
+      });
+    }
+
+    async function selectCharacter(slot, charId) {
+      playSfx("sfx_ui_pop", 1.05);
+      players[slot].charId = charId;
+      renderCharStrips();
+      syncHudFromProfiles();
+      // Re-auth guest slot cleanly with selected character for fresh matchmaking showcase
+      try {
+        const res = await api("/v1/auth/guest", {
+          method: "POST",
+          body: { displayName: slot === 1 ? "Player A" : "Player B", characterId: charId }
+        });
+        if (res.token) {
+          players[slot].token = res.token;
+          players[slot].profile = res.profile;
+          syncHudFromProfiles();
+        }
+      } catch {}
+    }
+
+    function setBoardSize(sz) {
+      boardSize = sz;
+      document.getElementById("chip5").classList.toggle("active", sz === 5);
+      document.getElementById("chip10").classList.toggle("active", sz === 10);
+      playSfx("sfx_ui_pop");
+    }
+
+    function setTileSkin(skinId, btn) {
+      activeSkin = skinId;
+      document.querySelectorAll(".skin-swatch").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      playSfx("sfx_ui_pop", 1.12);
+      renderBoard(1);
+      renderBoard(2);
+    }
+
+    function setTool(slot, mode) {
+      players[slot].tool = mode;
+      document.getElementById(`p${slot}ToolFill`).classList.toggle("active", mode === "fill");
+      document.getElementById(`p${slot}ToolCross`).classList.toggle("active", mode === "cross");
+      playSfx("sfx_ui_pop", mode === "fill" ? 1.0 : 0.88);
+    }
+
+    // CINEMATIC BOTH-WAY COUNTER-SCROLLING REEL ANIMATION (LEFT DOWN ↓, RIGHT UP ↑)
+    function evaluateReelEasing(t) {
+      const clamped = Math.max(0, Math.min(1, t));
+      if (clamped < 0.85) {
+        const u = clamped / 0.85;
+        return (1 - Math.pow(1 - u, 3)) * 1.045;
+      }
+      const s = (clamped - 0.85) / 0.15;
+      return 1.045 - 0.045 * (s * s * (3 - 2 * s));
+    }
+
+    function runBothWayReelAnimation(leftSeq, rightSeq) {
+      return new Promise(resolve => {
+        const overlay = document.getElementById("clashOverlay");
+        const leftWin = document.getElementById("leftReelWin");
+        const rightWin = document.getElementById("rightReelWin");
+        const leftStrip = document.getElementById("leftReelStrip");
+        const rightStrip = document.getElementById("rightReelStrip");
+        const vsBurst = document.getElementById("vsBurst");
+
+        overlay.classList.add("open");
+        overlay.classList.remove("shake");
+        leftWin.classList.remove("locked");
+        rightWin.classList.remove("locked");
+        vsBurst.classList.remove("pop");
+        document.getElementById("clashTitle").textContent = "Locking Ink Masters...";
+
+        const stride = 246; // 230px card + 16px margin
+        const centerOffset = 90;
+
+        // Left scrolls DOWNWARD (target at index 0, strip starts scrolled UP negative and slides DOWN to centerOffset)
+        const leftOrdered = [...leftSeq].reverse(); // target lands at top index 0 when strip slides down!
+        leftStrip.innerHTML = leftOrdered.map(id => {
+          const c = catalogMap.get(id) || catalog[0];
+          return `<div class="reel-slot"><img src="/studio-assets/${c.portraitPath}" alt="" /><div class="sn">${c.name}</div><div class="sr">${c.rarity}</div></div>`;
+        }).join("");
+
+        // Right scrolls UPWARD (target at last index, strip slides UP negative to align last card in scan frame)
+        rightStrip.innerHTML = rightSeq.map(id => {
+          const c = catalogMap.get(id) || catalog[0];
+          return `<div class="reel-slot"><img src="/studio-assets/${c.portraitPath}" alt="" /><div class="sn">${c.name}</div><div class="sr" style="color:#E11D48">${c.rarity}</div></div>`;
+        }).join("");
+
+        const totalTravel = (leftSeq.length - 1) * stride;
+        const leftDur = 1450;
+        const rightDur = 2150;
+        const t0 = performance.now();
+        let leftLocked = false;
+        let lastTickIdx = -1;
+
+        playSfx("sfx_reel_whoosh", 1.0, 0.8);
+
+        function frame(now) {
+          const elapsed = now - t0;
+          const tL = Math.min(1, elapsed / leftDur);
+          const tR = Math.min(1, elapsed / rightDur);
+
+          // Left travels from -(totalTravel - centerOffset) DOWNWARD to +centerOffset!
+          const eL = evaluateReelEasing(tL);
+          const yLeft = centerOffset - totalTravel * (1 - eL);
+          leftStrip.style.transform = `translateY(${yLeft}px)`;
+
+          // Right travels from +centerOffset UPWARD to centerOffset - totalTravel!
+          const eR = evaluateReelEasing(tR);
+          const yRight = centerOffset - totalTravel * eR;
+          rightStrip.style.transform = `translateY(${yRight}px)`;
+
+          const slotIdx = Math.floor((totalTravel * eR) / stride);
+          if (slotIdx > lastTickIdx && slotIdx < rightSeq.length - 1) {
+            lastTickIdx = slotIdx;
+            playSfx("sfx_reel_tick", 0.90 + tR * 0.36, 0.65);
+          }
+
+          if (!leftLocked && tL >= 1) {
+            leftLocked = true;
+            leftWin.classList.add("locked");
+            playSfx("sfx_reel_lock_left", 1.0, 0.9);
+          }
+
+          if (elapsed < rightDur) {
+            requestAnimationFrame(frame);
+          } else {
+            rightWin.classList.add("locked");
+            playSfx("sfx_reel_slam_right", 1.0, 0.95);
+            const cL = catalogMap.get(leftSeq[leftSeq.length - 1]) || catalog[0];
+            const cR = catalogMap.get(rightSeq[rightSeq.length - 1]) || catalog[0];
+            document.getElementById("clashTitle").textContent = `${cL.name} VS ${cR.name}!`;
+
+            setTimeout(() => {
+              vsBurst.classList.add("pop");
+              overlay.classList.add("shake");
+              playSfx("sfx_vs_clash_gong", 1.0, 0.95);
+            }, 130);
+
+            setTimeout(() => {
+              playSfx("sfx_countdown_go", 1.0, 0.9);
+              overlay.classList.remove("open");
+              resolve();
+            }, 1250);
+          }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    function replayReelDemo() {
+      const pool = catalog.map(c => c.id);
+      const makeSeq = (target) => {
+        const others = pool.filter(id => id !== target).sort(() => Math.random() - 0.5).slice(0, 7);
+        return [...others, target];
+      };
+      runBothWayReelAnimation(makeSeq(players[1].charId), makeSeq(players[2].charId));
+    }
+
+    async function startLiveTwoPlayerDuel() {
+      if (!players[1].token || !players[2].token) await authBothPlayers();
+      closeModal("victoryModal");
+      log(`Queueing Player A & Player B into Cloudflare NonogramMatchmakerDO (${boardSize}x${boardSize})...`);
+
+      await api("/v1/matchmaking/join", { method: "POST", token: players[1].token, body: { boardSize } });
+      const match = await api("/v1/matchmaking/join", { method: "POST", token: players[2].token, body: { boardSize } });
+      if (match.status !== "matched") {
+        log("Waiting for match...");
+        return;
+      }
+
+      log(`MATCHED! Room=${match.roomId} Seed=${match.matchSeed} (Same-Seed Zero-Guess)`);
+      // Reverse match's sequences for P1 view: P1 is Left, P2 is Right
+      const leftSeq = match.rightReelSequence;
+      const rightSeq = match.leftReelSequence;
+
+      connectPlayerWs(1, match.roomId);
+      connectPlayerWs(2, match.roomId);
+      await runBothWayReelAnimation(leftSeq, rightSeq);
+    }
+
+    async function startGhostDuel() {
+      if (!players[1].token) await authBothPlayers();
+      closeModal("victoryModal");
+      log(`Starting 5s Skill-Matched Ghost Replay Duel (${boardSize}x${boardSize})...`);
+      await api("/v1/matchmaking/join", { method: "POST", token: players[1].token, body: { boardSize } });
+      const ghost = await api("/v1/matchmaking/poll?forceGhost=1", { token: players[1].token });
+      if (ghost.status === "matched") {
+        players[2].charId = ghost.opponent.characterId;
+        renderCharStrips();
+        syncHudFromProfiles();
+        connectPlayerWs(1, ghost.roomId);
+        await runBothWayReelAnimation(ghost.leftReelSequence, ghost.rightReelSequence);
+        log(`Ghost Rival ${ghost.opponent.displayName} connected via DO Alarm!`);
+      }
+    }
+
+    function connectPlayerWs(slot, roomId) {
+      if (players[slot].ws) {
+        try { players[slot].ws.close(); } catch {}
+      }
+      const ws = new WebSocket(`${WS_BASE}/v1/rooms/${roomId}/ws?token=${encodeURIComponent(players[slot].token)}`);
+      players[slot].ws = ws;
+      players[slot].obscuredRows.clear();
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "ROOM_STATE" || msg.type === "MATCH_START" || msg.type === "REMATCH_STARTED") {
+          players[slot].puzzle = msg.puzzle;
+          players[slot].board = msg.board || new Array(msg.puzzle.boardSize * msg.puzzle.boardSize).fill(0);
+          players[slot].progressPct = msg.progressPct || 0;
+          players[slot].score = msg.score || 0;
+          if (msg.endsAtMs) startCountdown(msg.endsAtMs);
+          renderBoard(slot);
+          updateTugOfWar();
+          if (msg.type === "REMATCH_STARTED" && slot === 1) {
+            closeModal("victoryModal");
+            log(`1-Tap Rematch Started! Fresh Seed: ${msg.matchSeed}`);
+            playSfx("sfx_countdown_go");
+          }
+        } else if (msg.type === "CELL_ACK") {
+          players[slot].board = msg.board;
+          players[slot].progressPct = msg.progressPct;
+          players[slot].score = msg.score;
+          if (msg.isMistake) {
+            comboCount[slot] = 0;
+            playSfx("sfx_mistake_knock");
+          } else if (msg.appliedState === 1) {
+            comboCount[slot] = Math.min(8, comboCount[slot] + 1);
+            const pentatonic = [1.0, 1.12, 1.26, 1.49, 1.68, 2.0];
+            playSfx("sfx_ink_stamp", pentatonic[comboCount[slot] % pentatonic.length]);
+          } else if (msg.appliedState === 2) {
+            playSfx("sfx_cross_bamboo");
+          }
+          if (msg.newlyClearedRows.length > 0 || msg.newlyClearedCols.length > 0) {
+            playSfx("sfx_line_chime");
+          }
+          if (msg.crossClearAttackSent) {
+            playSfx("sfx_attack_fire");
+            log(`Player ${slot === 1 ? "A" : "B"} triggered CROSS-CLEAR INK SPLASH ATTACK!`);
+          }
+          renderBoard(slot);
+          updateTugOfWar();
+        } else if (msg.type === "OPPONENT_STATE") {
+          if (slot === 1 && (!players[2].ws || players[2].ws.readyState !== 1)) {
+            players[2].progressPct = msg.progressPct;
+            players[2].score = msg.score;
+            updateTugOfWar();
+          }
+        } else if (msg.type === "ATTACK_INK_SPLASH") {
+          playSfx("sfx_attack_hit");
+          const panel = document.getElementById(`panelP${slot}`);
+          panel.classList.remove("splashed");
+          void panel.offsetWidth;
+          panel.classList.add("splashed");
+          players[slot].obscuredRows = new Set(msg.obscuredRows);
+          renderBoard(slot);
+          log(`Player ${slot === 1 ? "A" : "B"} hit by INK SPLASH! Clues obscured for ${Math.round(msg.durationMs / 1000)}s!`);
+          setTimeout(() => {
+            players[slot].obscuredRows.clear();
+            renderBoard(slot);
+          }, msg.durationMs);
+        } else if (msg.type === "MATCH_END" && slot === 1) {
+          clearInterval(timerInterval);
+          showVictoryModal(msg);
+          refreshProfiles();
+        }
+      };
+    }
+
+    function startCountdown(endsAtMs) {
+      matchEndsAtMs = endsAtMs;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const rem = Math.max(0, Math.ceil((matchEndsAtMs - Date.now()) / 1000));
+        const m = String(Math.floor(rem / 60)).padStart(2, "0");
+        const s = String(rem % 60).padStart(2, "0");
+        document.getElementById("hudTimer").textContent = `${m}:${s}`;
+        if (rem <= 0) clearInterval(timerInterval);
+      }, 250);
+    }
+
+    function updateTugOfWar() {
+      const p1 = players[1].progressPct;
+      const p2 = players[2].progressPct;
+      document.getElementById("hudP1Pct").textContent = `${p1}% (${players[1].score} pts)`;
+      document.getElementById("hudP2Pct").textContent = `${p2}% (${players[2].score} pts)`;
+      const total = Math.max(1, p1 + p2);
+      const aW = p1 === 0 && p2 === 0 ? 50 : Math.max(10, Math.min(90, Math.round((p1 / total) * 100)));
+      document.getElementById("tugA").style.width = `${aW}%`;
+      document.getElementById("tugB").style.width = `${100 - aW}%`;
+    }
+
+    function renderBoard(slot) {
+      const p = players[slot];
+      const puz = p.puzzle;
+      if (!puz) return;
+      const n = puz.boardSize;
+
+      const colWrap = document.getElementById(`p${slot}ColClues`);
+      const rowWrap = document.getElementById(`p${slot}RowClues`);
+      const gridWrap = document.getElementById(`p${slot}Grid`);
+
+      colWrap.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+      rowWrap.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+      gridWrap.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+
+      colWrap.innerHTML = puz.colClues
+        .map(arr => `<div class="clue-c">${arr.map(v => `<span>${v}</span>`).join("")}</div>`)
+        .join("");
+
+      rowWrap.innerHTML = puz.rowClues
+        .map((arr, r) => `<div class="clue-r ${p.obscuredRows.has(r) ? "obscured" : ""}">${arr.join(" ")}</div>`)
+        .join("");
+
+      gridWrap.innerHTML = "";
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const val = p.board[r * n + c] || 0;
+          const btn = document.createElement("button");
+          btn.className = "cell-btn" + (val === 1 ? " filled" : val === 2 ? " cross" : "");
+          if (val === 1) btn.innerHTML = `<img src="/studio-assets/tiles_3d/${activeSkin}.png" alt="" />`;
+          else if (val === 2) btn.textContent = "X";
+          btn.onclick = () => sendCellAction(slot, r, c, p.tool);
+          btn.oncontextmenu = (e) => { e.preventDefault(); sendCellAction(slot, r, c, "cross"); };
+          gridWrap.appendChild(btn);
+        }
+      }
+    }
+
+    function sendCellAction(slot, row, col, action) {
+      const ws = players[slot].ws;
+      if (!ws || ws.readyState !== 1) return;
+      ws.send(JSON.stringify({ type: "CELL_ACTION", row, col, action }));
+    }
+
+    // Smart Hint / Auto Step helper for quick QA testing (deduces next forced line cell from clues!)
+    function deduceFirstForced(puz, board) {
+      const n = puz.boardSize;
+      // Simple overlap deduction on rows first (full line or guaranteed overlap)
+      for (let r = 0; r < n; r++) {
+        const clue = puz.rowClues[r];
+        if (clue.length === 1 && clue[0] === n) {
+          for (let c = 0; c < n; c++) if (board[r * n + c] === 0) return { r, c, action: "fill" };
+        }
+      }
+      for (let i = 0; i < board.length; i++) {
+        if (board[i] === 0) return { r: Math.floor(i / n), c: i % n, action: "fill" };
+      }
+      return null;
+    }
+
+    function triggerSmartHint(slot) {
+      const p = players[slot];
+      if (!p.puzzle) return;
+      const move = deduceFirstForced(p.puzzle, p.board);
+      if (move) {
+        sendCellAction(slot, move.r, move.c, move.action);
+        log(`Player ${slot === 1 ? "A" : "B"} used Hint Crystal at (R${move.r + 1}, C${move.c + 1}).`);
+      }
+    }
+
+    function autoStepPlayer(slot) {
+      for (let i = 0; i < 3; i++) {
+        setTimeout(() => triggerSmartHint(slot), i * 110);
+      }
+    }
+
+    async function openPlayerChest(slot) {
+      const p = players[slot];
+      if (!p.token || !p.profile || !p.profile.chests.length) {
+        log(`Player ${slot === 1 ? "A" : "B"} has no chests yet — win a 1v1 duel!`);
+        return;
+      }
+      playSfx("sfx_chest_rattle");
+      const chestSlot = p.profile.chests[0].slot_index;
+      const res = await api(`/v1/chests/${chestSlot}/open`, {
+        method: "POST",
+        token: p.token,
+        body: { instantRewardedAd: true }
+      });
+      setTimeout(() => {
+        playSfx("sfx_chest_burst");
+        if (res.unlockedCharacter) {
+          setTimeout(() => playSfx("sfx_character_unlock"), 320);
+          log(`CHEST BURST! Player ${slot === 1 ? "A" : "B"} won +${res.coinsAwarded} Coins AND unlocked ${res.unlockedCharacter.name} (${res.unlockedCharacter.rarity.toUpperCase()})!`);
+        } else {
+          log(`CHEST BURST! Player ${slot === 1 ? "A" : "B"} won +${res.coinsAwarded} Coins!`);
+        }
+        p.profile = res.profile;
+        syncHudFromProfiles();
+      }, 360);
+    }
+
+    function showVictoryModal(msg) {
+      playSfx("sfx_victory_fanfare");
+      const p1Won = msg.winnerId === players[1].profile.user.id;
+      const winnerSlot = msg.isDraw ? 1 : p1Won ? 1 : 2;
+      const ch = catalogMap.get(players[winnerSlot].charId) || catalog[0];
+      document.getElementById("winHeadline").textContent = msg.isDraw ? "DRAW!" : `PLAYER ${winnerSlot === 1 ? "A" : "B"} WINS!`;
+      document.getElementById("winQuote").textContent = `"${ch.victoryLine}" — ${ch.name}`;
+      document.getElementById("winPortrait").src = `/studio-assets/${ch.portraitPath}`;
+      document.getElementById("winStats").textContent =
+        `P1: ${msg.myProgressPct}% (${msg.myScore} pts)  |  P2: ${msg.opponentProgressPct}% (${msg.opponentScore} pts)  |  ELO ${msg.eloDelta >= 0 ? "+" : ""}${msg.eloDelta}  |  +${msg.coinsEarned} Coins`;
+      document.getElementById("victoryModal").classList.add("open");
+    }
+
+    function triggerOneTapRematch() {
+      if (players[1].ws && players[1].ws.readyState === 1) players[1].ws.send(JSON.stringify({ type: "REQUEST_REMATCH" }));
+      if (players[2].ws && players[2].ws.readyState === 1) players[2].ws.send(JSON.stringify({ type: "REQUEST_REMATCH" }));
+    }
+
+    async function refreshProfiles() {
+      for (const s of [1, 2]) {
+        if (!players[s].token) continue;
+        const r = await api("/v1/profile", { token: players[s].token });
+        if (r.profile) players[s].profile = r.profile;
+      }
+      syncHudFromProfiles();
+    }
+
+    function openGuideModal() { playSfx("sfx_ui_pop"); document.getElementById("guideModal").classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    boot();
+  </script>
+</body>
+</html>

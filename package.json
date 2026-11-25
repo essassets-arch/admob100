@@ -14,6 +14,9 @@
     "scaffold:app": "pnpm --filter @emperor/cli run scaffold",
     "ops": "pnpm --filter @emperor/ops-dashboard run dev",
     "ops:build": "pnpm --filter @emperor/ops-dashboard run build",
+    "cf:dev": "pnpm --filter @emperor/game-server-cf run dev",
+    "cf:test": "pnpm --filter @emperor/game-server-cf run test",
+    "qa:duel": "pnpm --filter @emperor/duel-qa-harness run dev",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "verify:all": "pnpm run validate && pnpm run typecheck && pnpm run test && pnpm run ops:build"

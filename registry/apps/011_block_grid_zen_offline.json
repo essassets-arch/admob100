@@ -12,33 +12,33 @@
   "iosBundleId": "com.emperorsmartsolutions.block-grid-zen-offline",
   "tier1Potential": "High",
   "competition": "High",
-  "tagline": "Crisp tactile block combos built for zero-lag offline play.",
-  "summary": "A silky-smooth 60fps 9x9 Woodoku & 10x10 Classic block-placement strategy game with combo streak multipliers, daily target boards, haptics, and zero intrusive mid-move popups.",
+  "tagline": "Apple Arcade 9x9 live 1v1 block duels + offline Solo Saga with sculpted 3D tiles.",
+  "summary": "A tactile Apple Arcade-grade 9x9 block puzzle combining 90-second simultaneous same-seed 1v1 live duels (Cloudflare Durable Objects + D1 + 5s Ghost fallback) with Offline Solo Saga, Cracked Stone combo attacks, 4-slot Win Chests, ELO Arenas, and 3D sculpted tile skins.",
   "realUseCases": [
-    "Unwinding after work with satisfying tactile row/column/3x3 block clears.",
-    "Playing long flights with zero battery drain and instant resume mid-board.",
-    "Chasing personal high scores and daily hand-crafted clear challenges."
+    "Competing in fast 90-second live 1v1 same-seed duels with Cracked Stone combo counterplay.",
+    "Challenging friends directly with instant 6-character Private Room codes.",
+    "Unwinding offline in Solo Saga & Infinite Zen with automatic cloud sync on reconnect."
   ],
   "coreFeatures": [
-    "9x9 Woodoku-style & 10x10 Classic infinite strategy modes",
-    "Tactile haptics, combo chain multipliers, and piece-rotate power-up",
-    "Daily Challenge boards with monthly badge collection",
-    "4 curated visual skins (Natural Walnut, Slate Neon, Paper, Deep Forest)"
+    "90-second live simultaneous same-seed 1v1 duels with 5s skill-matched Ghost fallback",
+    "Combo 2+ line clears fire Cracked Stone attack blocks + real-time opponent mini-board HUD",
+    "4-slot Win Chests, 6 ELO Arenas (Bronze to Emperor Crown), Win-Streak Aura & 30-Day Free Season",
+    "4 sculpted 3D tile materials (Hinoki Alabaster, Kyoto Jade, Gold Kintsugi, Obsidian Gem)"
   ],
-  "retentionHook": "Daily target board challenge + high-score chase.",
+  "retentionHook": "4-slot Win Chests + 90s Live 1v1 ELO Arenas + 30-Day Free Season + 1-Tap Rematch.",
   "retentionProfile": {
-    "multiTabShellReady": false,
-    "interactiveOnboardingReady": false,
-    "actionSfxReady": false,
-    "dailyNotificationsReady": false,
-    "dailyRewardsReady": false,
-    "namesQueueReady": false,
-    "customizeStudioReady": false,
-    "levelsOrRanksReady": false
+    "multiTabShellReady": true,
+    "interactiveOnboardingReady": true,
+    "actionSfxReady": true,
+    "dailyNotificationsReady": true,
+    "dailyRewardsReady": true,
+    "namesQueueReady": true,
+    "customizeStudioReady": true,
+    "levelsOrRanksReady": true
   },
   "optionalAiAddon": {
     "enabled": false,
-    "description": "None — 100% local deterministic engine.",
+    "description": "None — deterministic C#/TS block engine + real player Ghost Replay fallback.",
     "rewardedAdGated": false
   },
   "backupStrategy": {
@@ -49,13 +49,13 @@
     "icloudDriveSync": false
   },
   "designIdentity": {
-    "archetype": "Warm Craft Woodwork",
-    "primaryColor": "#78350F",
-    "secondaryColor": "#92400E",
-    "accentColor": "#FBBF24",
-    "surfaceTheme": "adaptive",
+    "archetype": "Apple Arcade Tactile Studio",
+    "primaryColor": "#2563EB",
+    "secondaryColor": "#D6A15C",
+    "accentColor": "#F59E0B",
+    "surfaceTheme": "light",
     "iconMotif": "block-tetro",
-    "navigationPattern": "Direct play home + sleek skins/daily drawer"
+    "navigationPattern": "4-tab porcelain arena dock (Arena, Leagues, Skins, Friends) + zero-banner battle HUD"
   },
   "admob": {
     "formats": [
@@ -63,8 +63,8 @@
       "interstitial",
       "rewarded"
     ],
-    "rewardedHook": "Watch 1 video to revive full board (clear 3x3 blast) or rotate a piece.",
-    "interstitialTrigger": "On Game Over screen only (150s cooldown).",
+    "rewardedHook": "Instant Win Chest unlock, 2x match coins, 24h free 3D skin trial, Solo 3x3 revive blast.",
+    "interstitialTrigger": "Between completed matches only (150s cooldown, auto-suppressed 90s after Rewarded Ad or on 1-Tap Rematch).",
     "interstitialCooldownSec": 150,
     "mediationEnabled": false,
     "android": {

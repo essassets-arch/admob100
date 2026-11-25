@@ -6,30 +6,38 @@ using UnityEngine;
 namespace Emperor.BlockGridZen
 {
     /// <summary>
-    /// Top-level Unity 6 Brand Shell bootstrapper for #011 Block Grid Zen Offline.
-    /// Wires the shared `com.emperorsmartsolutions.core` retention loop:
-    /// - 7-Day Daily Rewards & 2x Rewarded Claim
-    /// - 30-Name Weekly Rival Queue
-    /// - Customize Studio Themes (Hinoki, Walnut, Matcha, Kyoto Slate)
-    /// - Rolling 7-Day Android 14/15-Safe Local Notifications
-    /// - Preloaded Leak-Free AdMob + UMP/ATT + Settings GDPR Privacy Options
-    /// - AES-256-GCM `.essbackup` v2 Export/Restore
+    /// Top-level Unity 6 Brand Shell bootstrapper for #011 Block Grid Zen: Live 1v1 Battle + Solo Saga.
+    /// Wires:
+    /// - Offline Solo Saga + Infinite Zen (`BlockGridEngine`, AES-256-GCM `.essbackup` v2)
+    /// - Cloudflare Workers + Durable Objects Live 90s Same-Seed 1v1 Multiplayer (`CloudSyncClient` + `LiveDuelWebSocketClient`)
+    /// - 4-Slot Win Chest Manager (`ChestSlotManager`) + 30-Day Free Season Track (`SeasonTrackManager`)
+    /// - Lobby-Only Adaptive Banner & Opt-In Rewarded-First AdMob Compliance (`AdMobManager`)
     /// </summary>
     public class BlockGridZenController : MonoBehaviour
     {
         [SerializeField] private AdMobManager adMobManager;
         [SerializeField] private AudioHapticsManager audioManager;
+        [SerializeField] private CloudSyncClient cloudSyncClient;
+        [SerializeField] private LiveDuelWebSocketClient duelWebSocketClient;
         [SerializeField] private AudioClip placeClip;
         [SerializeField] private AudioClip clearClip;
+        [SerializeField] private AudioClip attackStoneClip;
 
         public RetentionManager Retention { get; private set; }
         public BlockGridEngine Engine { get; private set; }
+        public ChestSlotManager Chests { get; private set; }
+        public SeasonTrackManager Season { get; private set; }
+
+        public bool IsLive1v1MatchActive { get; private set; }
+        public string ActiveRoomId { get; private set; }
+        public string ActiveMatchSeed { get; private set; }
+        public int CurrentTrayIndex { get; private set; }
 
         private string SavePath => Path.Combine(Application.persistentDataPath, "emperor_011_state.json");
 
         private void Awake()
         {
-            Retention = new RetentionManager("011", "hinoki_light", DateTime.Now);
+            Retention = new RetentionManager("011", "hinoki_alabaster", DateTime.Now);
             if (File.Exists(SavePath))
             {
                 try
@@ -43,19 +51,67 @@ namespace Emperor.BlockGridZen
             }
 
             Engine = new BlockGridEngine(gridSize: 9, sagaTargetScore: 600);
+            Chests = new ChestSlotManager();
+            Season = new SeasonTrackManager(Retention.Data.xp, 0);
+
             if (adMobManager != null)
             {
-                adMobManager.InitializeConsentAndPreload();
+                adMobManager.InitializeConsentAndPreload(() => adMobManager.SetGameplayActive(false));
             }
+
+            if (duelWebSocketClient != null)
+            {
+                duelWebSocketClient.OnMessageReceived += HandleDuelWsMessage;
+            }
+
+            if (cloudSyncClient != null)
+            {
+                cloudSyncClient.AuthenticateGuestSilent(Retention.Data.displayName, (ok, info) =>
+                {
+                    Debug.Log(ok
+                        ? "[BlockGridZen] Silent Cloudflare Guest Auth ready."
+                        : $"[BlockGridZen] Offline mode active (Cloud auth skipped: {info})");
+                });
+            }
+
             SyncNotifications();
         }
 
-        public PlacementOutcome HandlePlayerPlacement(BlockPiece piece, int row, int col)
+        public void EnterSoloSagaMode(int sagaTargetScore = 600)
+        {
+            IsLive1v1MatchActive = false;
+            Engine = new BlockGridEngine(gridSize: 9, sagaTargetScore: sagaTargetScore);
+            adMobManager?.SetGameplayActive(true);
+        }
+
+        public void EnterLive1v1Room(string roomId, string matchSeed)
+        {
+            IsLive1v1MatchActive = true;
+            ActiveRoomId = roomId;
+            ActiveMatchSeed = matchSeed;
+            CurrentTrayIndex = 0;
+            Engine = new BlockGridEngine(gridSize: 9, sagaTargetScore: 0);
+            adMobManager?.SetGameplayActive(true);
+
+            if (cloudSyncClient != null && duelWebSocketClient != null && cloudSyncClient.IsAuthenticated)
+            {
+                duelWebSocketClient.ConnectAsync(cloudSyncClient.BuildRoomWebSocketUrl(roomId));
+            }
+        }
+
+        public void ReturnToArenaHub()
+        {
+            IsLive1v1MatchActive = false;
+            duelWebSocketClient?.Disconnect();
+            adMobManager?.SetGameplayActive(false);
+        }
+
+        public PlacementOutcome HandlePlayerPlacement(BlockPiece piece, int row, int col, int pieceSlot = -1, int rotations = 0)
         {
             var outcome = Engine.PlacePiece(piece, row, col);
             if (!outcome.Placed) return outcome;
 
-            if (outcome.LinesCleared + outcome.SubgridsCleared > 0)
+            if (outcome.TotalClears > 0)
             {
                 audioManager?.PlayClip(clearClip, 0.9f, outcome.ComboStreak);
                 audioManager?.TriggerLightHaptic();
@@ -65,13 +121,48 @@ namespace Emperor.BlockGridZen
                 audioManager?.PlayClip(placeClip, 0.7f, 0);
             }
 
-            if (outcome.SagaGoalReached)
+            if (IsLive1v1MatchActive && pieceSlot >= 0 && duelWebSocketClient != null && duelWebSocketClient.IsConnected)
+            {
+                duelWebSocketClient.SendMove(CurrentTrayIndex, pieceSlot, row, col, rotations);
+            }
+
+            if (!IsLive1v1MatchActive && outcome.SagaGoalReached)
             {
                 Retention.AwardGameplayProgress(coins: 45, xp: 60, leaguePoints: 35, stars: 3);
+                Season.AddSeasonXp(60);
                 SaveState();
+                SyncOfflineSoloToCloud(coinsEarned: 45, xpEarned: 60);
                 SyncNotifications();
             }
             return outcome;
+        }
+
+        public void OpenWinChestSlot(int slotIndex, bool instantViaRewardedAd, Action<WinChestReward> onResult = null)
+        {
+            if (instantViaRewardedAd && adMobManager != null)
+            {
+                adMobManager.ShowRewardedAd(rewarded =>
+                {
+                    var res = Chests.OpenChest(slotIndex, instantViaRewardedAd: rewarded);
+                    if (res.opened)
+                    {
+                        Retention.AwardGameplayProgress(res.coinsAwarded, res.xpAwarded, 15);
+                        Season.AddSeasonXp(res.xpAwarded);
+                        SaveState();
+                    }
+                    onResult?.Invoke(res);
+                });
+                return;
+            }
+
+            var opened = Chests.OpenChest(slotIndex, instantViaRewardedAd: false);
+            if (opened.opened)
+            {
+                Retention.AwardGameplayProgress(opened.coinsAwarded, opened.xpAwarded, 15);
+                Season.AddSeasonXp(opened.xpAwarded);
+                SaveState();
+            }
+            onResult?.Invoke(opened);
         }
 
         public void ClaimDailyGift(bool doubleWithAd)
@@ -112,6 +203,38 @@ namespace Emperor.BlockGridZen
             string restoredJson = EssBackupManager.RestoreBackup(archiveJson, "011", passphrase);
             Retention.LoadFromJson(restoredJson, DateTime.Now);
             SaveState();
+        }
+
+        private void HandleDuelWsMessage(string msgType, string rawJson)
+        {
+            if (msgType == "ATTACK_CRACKED_STONE")
+            {
+                audioManager?.PlayClip(attackStoneClip != null ? attackStoneClip : placeClip, 0.95f, 0);
+                audioManager?.TriggerLightHaptic();
+            }
+            else if (msgType == "MATCH_END")
+            {
+                adMobManager?.SetGameplayActive(false);
+            }
+        }
+
+        private void SyncOfflineSoloToCloud(int coinsEarned, int xpEarned)
+        {
+            if (cloudSyncClient == null || !cloudSyncClient.IsAuthenticated) return;
+            var batch = new SoloSyncBatchRequest
+            {
+                eventId = Guid.NewGuid().ToString("N"),
+                coinsEarned = coinsEarned,
+                xpEarned = xpEarned,
+                seasonXpEarned = xpEarned,
+                highestSagaLevel = Math.Max(1, Retention.Data.completedCoreActions),
+                infiniteBestScore = Engine.Score,
+                completedDailyDates = new[] { DateTime.UtcNow.ToString("yyyy-MM-dd") }
+            };
+            cloudSyncClient.SyncOfflineSoloBatch(batch, (ok, _) =>
+            {
+                if (ok) Debug.Log("[BlockGridZen] Reconciled Solo Saga progress with Cloudflare D1.");
+            });
         }
 
         private void SyncNotifications()

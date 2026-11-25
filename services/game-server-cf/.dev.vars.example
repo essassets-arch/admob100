@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local Wrangler development (never commit real production secrets)
+# Generate a strong secret with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+JWT_SECRET=dev-local-emperor-zen-secret-change-in-production-via-wrangler-secret

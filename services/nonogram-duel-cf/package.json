@@ -1,0 +1,23 @@
+{
+  "name": "@emperor/nonogram-duel-cf",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated Cloudflare Workers + Durable Objects (WebSockets) + D1 Live 1v1 Nonogram Duel & 20-Character Roster Backend for #001 Nonogram Duel Studio",
+  "scripts": {
+    "dev": "wrangler dev --port 8788 --local",
+    "cf-typegen": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply emperor_nonogram_duel_db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply emperor_nonogram_duel_db --remote",
+    "deploy:dry": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.9.2",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.168.0"
+  }
+}

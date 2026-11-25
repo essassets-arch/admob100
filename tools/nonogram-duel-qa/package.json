@@ -1,0 +1,12 @@
+{
+  "name": "@emperor/nonogram-duel-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Live 2-Player WebSocket Duel Studio + 10-Screen Apple Arcade Master UI Design Board for #001 Nonogram Duel Studio",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "typecheck": "node --check server.mjs"
+  }
+}

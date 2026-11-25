@@ -1,0 +1,23 @@
+{
+  "name": "@emperor/game-server-cf",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Workers + Durable Objects (WebSockets) + D1 Live 1v1 Multiplayer & Cloud Sync Backend for #011 Block Grid Zen",
+  "scripts": {
+    "dev": "wrangler dev --port 8787 --local",
+    "cf-typegen": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply emperor_zen_db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply emperor_zen_db --remote",
+    "deploy:dry": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.9.2",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.168.0"
+  }
+}

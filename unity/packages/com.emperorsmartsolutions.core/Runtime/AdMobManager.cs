@@ -8,7 +8,8 @@ namespace Emperor.Core
     /// - Enforces Google Test Ad IDs whenever in Editor or Development Builds (IVT protection).
     /// - Strict sequence: Google UMP -> iOS ATT -> MobileAds.Initialize() -> Preload Interstitial & Rewarded.
     /// - Exposes OpenPrivacyOptionsForm() for mandatory GDPR/CCPA Settings button.
-    /// - Enforces hard minimum 90s interstitial cooldown (default 150s) and NEVER pops delayed ads mid-game.
+    /// - Enforces hard minimum 90s interstitial cooldown (default 150s), automatic 90s post-rewarded
+    ///   suppression, and ZERO banner ads during active 1v1 or Solo gameplay (`SetGameplayActive(true)`).
     /// </summary>
     public class AdMobManager : MonoBehaviour
     {
@@ -18,15 +19,19 @@ namespace Emperor.Core
 
         [Header("Cooldown Policy")]
         [SerializeField] private float interstitialCooldownSec = 150f;
+        [SerializeField] private float postRewardedSuppressionSec = 90f;
         [SerializeField] private int maxInterstitialsPerSession = 8;
 
         private float _lastInterstitialShownAt = -9999f;
+        private float _lastRewardedCompletedAt = -9999f;
         private int _sessionInterstitialCount = 0;
         private bool _isInterstitialPreloaded = false;
         private bool _isRewardedPreloaded = false;
 
         public bool ConsentReady { get; private set; }
         public bool NonPersonalizedAdsOnly { get; private set; } = true;
+        public bool IsGameplayActive { get; private set; }
+        public bool IsLobbyBannerVisible => ConsentReady && !IsGameplayActive;
 
         public string ResolveSafeUnitId(string productionUnitId, string testUnitId)
         {
@@ -38,19 +43,30 @@ namespace Emperor.Core
             return productionUnitId;
         }
 
+        /// <summary>
+        /// Enforces the Emperor UI Director rule: adaptive banners ONLY appear in Lobby/Leagues/Shop,
+        /// NEVER during active 1v1 duels or Solo gameplay.
+        /// </summary>
+        public void SetGameplayActive(bool active)
+        {
+            IsGameplayActive = active;
+            Debug.Log(active
+                ? "[Emperor.AdMobManager] Gameplay active — hiding Lobby Adaptive Banner."
+                : "[Emperor.AdMobManager] Lobby active — Lobby Adaptive Banner allowed.");
+        }
+
         public bool CanShowInterstitialNow()
         {
+            if (IsGameplayActive) return false;
             float floor = Mathf.Max(90f, interstitialCooldownSec);
             if (_sessionInterstitialCount >= maxInterstitialsPerSession) return false;
-            return _isInterstitialPreloaded && (Time.realtimeSinceStartup - _lastInterstitialShownAt >= floor);
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastRewardedCompletedAt < postRewardedSuppressionSec) return false;
+            return _isInterstitialPreloaded && (now - _lastInterstitialShownAt >= floor);
         }
 
         public void InitializeConsentAndPreload(Action onReady = null)
         {
-            // When GoogleMobileAds.Ump.Api is imported in Unity Editor, run:
-            // 1. ConsentInformation.Update() -> ConsentForm.LoadAndShowConsentFormIfRequired()
-            // 2. iOS ATT prompt (Unity iOS 14 Advertising Support)
-            // 3. MobileAds.Initialize() -> PreloadInterstitial() & PreloadRewarded()
             ConsentReady = true;
             _isInterstitialPreloaded = false;
             _isRewardedPreloaded = false;
@@ -59,7 +75,6 @@ namespace Emperor.Core
 
         public void OpenPrivacyOptionsForm(Action onClosed = null)
         {
-            // Wired to ConsentForm.ShowPrivacyOptionsForm() in Settings -> Ad & Privacy Preferences
             Debug.Log("[Emperor.AdMobManager] Opening UMP GDPR/CCPA Privacy Options Form.");
             onClosed?.Invoke();
         }
@@ -78,11 +93,14 @@ namespace Emperor.Core
             if (_isRewardedPreloaded)
             {
                 _isRewardedPreloaded = false;
+                _lastRewardedCompletedAt = Time.realtimeSinceStartup;
                 onComplete?.Invoke(true);
                 return;
             }
-            // Offline-first graceful fallback for local QA & Airplane Mode
-            onComplete?.Invoke(Application.isEditor || Debug.isDebugBuild);
+
+            bool simulated = Application.isEditor || Debug.isDebugBuild;
+            if (simulated) _lastRewardedCompletedAt = Time.realtimeSinceStartup;
+            onComplete?.Invoke(simulated);
         }
     }
 }

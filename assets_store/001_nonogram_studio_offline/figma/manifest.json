@@ -1,0 +1,13 @@
+{
+  "name": "Emperor #001 Nonogram Duel Studio — Master UI Builder",
+  "id": "emperor-nonogram-duel-studio-ui-builder",
+  "api": "1.0.0",
+  "main": "code.js",
+  "capabilities": [],
+  "enableProposedApi": false,
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"]
+  }
+}
