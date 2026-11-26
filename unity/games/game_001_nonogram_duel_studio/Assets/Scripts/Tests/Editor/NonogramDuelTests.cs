@@ -88,5 +88,78 @@ namespace Emperor.NonogramDuel.Tests
             Assert.IsTrue(season.TryClaimNextTier(out var tier1));
             Assert.AreEqual(1, tier1.Tier);
         }
+
+        [Test]
+        public void MeritCharacterUnlock_BlocksLowLevelEvenWithInfiniteCoins_ZeroPayToWin()
+        {
+            var roster = new CharacterRosterManager();
+            int whaleCoins = 99999;
+
+            // Level 5 player CANNOT buy Level 100 Emperor Ryu even with 99,999 coins!
+            var blockedLevel = roster.TryUnlockWithLevelAndCoins("char_18_emperor_ryu", playerLevel: 5, ref whaleCoins);
+            Assert.IsFalse(blockedLevel.Success);
+            Assert.IsTrue(blockedLevel.BlockedByLevel);
+            Assert.AreEqual(99999, whaleCoins);
+
+            // Level 100 player with too few coins is blocked cleanly
+            int brokeCoins = 500;
+            var blockedCoins = roster.TryUnlockWithLevelAndCoins("char_18_emperor_ryu", playerLevel: 100, ref brokeCoins);
+            Assert.IsFalse(blockedCoins.Success);
+            Assert.IsTrue(blockedCoins.BlockedByCoins);
+
+            // Level 100 player with earned coins unlocks cleanly!
+            int earnedCoins = 3000;
+            var ok = roster.TryUnlockWithLevelAndCoins("char_18_emperor_ryu", playerLevel: 100, ref earnedCoins);
+            Assert.IsTrue(ok.Success);
+            Assert.IsTrue(roster.IsUnlocked("char_18_emperor_ryu"));
+            Assert.Less(earnedCoins, 3000);
+        }
+
+        [Test]
+        public void DailyRewardCalendar_IsUtcIdempotentAndAdvancesStreak()
+        {
+            var daily = new DailyRewardManager();
+            var day1 = new System.DateTime(2026, 11, 26, 10, 0, 0, System.DateTimeKind.Utc);
+            Assert.IsTrue(daily.CanClaimToday(day1));
+
+            var claim1 = daily.ClaimToday(day1, doubledViaRewardedAd: false);
+            Assert.IsTrue(claim1.Claimed);
+            Assert.AreEqual(1, claim1.DayClaimed);
+            Assert.AreEqual(120, claim1.CoinsAwarded);
+
+            // Duplicate claim on the same UTC date is strictly blocked!
+            var dup = daily.ClaimToday(day1.AddHours(3), doubledViaRewardedAd: true);
+            Assert.IsFalse(dup.Claimed);
+
+            // Next UTC day advances cleanly to Day 2 with 2x multiplier
+            var claim2 = daily.ClaimToday(day1.AddDays(1), doubledViaRewardedAd: true);
+            Assert.IsTrue(claim2.Claimed);
+            Assert.AreEqual(2, claim2.DayClaimed);
+            Assert.AreEqual(4, claim2.HintsAwarded);
+        }
+
+        [Test]
+        public void BrainSpeedIndex_RewardsFasterAccurateSolversWithHigherGlobalPercentile()
+        {
+            var fast = BrainSpeedCalculator.EvaluateMatch(boardSize: 5, difficultyScore: 30, solveTimeSeconds: 12f, mistakes: 0, totalInkCells: 16, crossClears: 2);
+            var slow = BrainSpeedCalculator.EvaluateMatch(boardSize: 5, difficultyScore: 30, solveTimeSeconds: 58f, mistakes: 4, totalInkCells: 16, crossClears: 0);
+
+            Assert.Greater(fast.BsiScore, slow.BsiScore);
+            Assert.Less(fast.GlobalTopPercent, slow.GlobalTopPercent);
+            Assert.Less(fast.EstimatedGlobalRank, slow.EstimatedGlobalRank);
+        }
+
+        [Test]
+        public void CuratedPixelArtLibrary_GeneratesValidZeroGuessSagaLevels()
+        {
+            for (int lv = 1; lv <= CuratedArtLibrary.StarterArtworks.Length; lv++)
+            {
+                var p = NonogramSolver.GenerateKyotoSagaLevel(lv);
+                Assert.AreEqual(5, p.Size);
+                Assert.Greater(p.TotalInkCells, 0);
+                Assert.Greater(p.DifficultyScore, 0);
+                Assert.IsTrue(NonogramSolver.IsZeroGuessSolvable(p.RowClues, p.ColClues), $"Artwork level {lv} ({p.Title}) must be zero-guess solvable");
+            }
+        }
     }
 }

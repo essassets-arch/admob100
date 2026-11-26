@@ -23,6 +23,7 @@ namespace Emperor.NonogramDuel
         [Header("Scene Subsystems")]
         [SerializeField] private DualReelMatchmakingAnimator reelAnimator;
         [SerializeField] private LiveDuelWebSocketClient wsClient;
+        [SerializeField] private AdMobManager adMobManager;
 
         public CharacterRosterManager Roster { get; private set; }
         public ChestSlotManager Chests { get; private set; }
@@ -53,7 +54,7 @@ namespace Emperor.NonogramDuel
         {
             IsInActiveGameplay = false;
             // Lobby banner allowed strictly outside active puzzle gameplay
-            AdMobManager.Instance?.SetBannerVisible(true);
+            adMobManager?.SetGameplayActive(false);
         }
 
         public void StartSoloSagaLevel(int levelNumber)
@@ -102,7 +103,7 @@ namespace Emperor.NonogramDuel
         {
             IsInActiveGameplay = true;
             // MANDATORY emperor-global-ui-director rule: ZERO banner ads during active gameplay
-            AdMobManager.Instance?.SetBannerVisible(false);
+            adMobManager?.SetGameplayActive(true);
         }
 
         private void ResetBoardState(int size)

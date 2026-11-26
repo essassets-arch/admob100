@@ -2,7 +2,9 @@
   "name": "Emperor.NonogramDuel",
   "rootNamespace": "Emperor.NonogramDuel",
   "references": [
-    "Emperor.Core"
+    "Emperor.Core",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

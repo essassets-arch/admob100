@@ -16,9 +16,24 @@ namespace Emperor.NonogramDuel
         public string Title;
         public int Size;
         public int TotalInkCells;
+        public int LogicPasses;
+        public int DifficultyScore; // 1..100
+        public string DifficultyTier; // Novice | Adept | Tactician | Master | Grandmaster
+        public string RevealAccentHex;
         public int[,] Solution;
         public int[][] RowClues;
         public int[][] ColClues;
+    }
+
+    public struct SagaChapterInfo
+    {
+        public int ChapterIndex;
+        public string Name;
+        public string AccentHex;
+        public int StartLevel;
+        public int EndLevel;
+        public bool IsBossLevel;
+        public string BossCharacterId;
     }
 
     public struct CellMoveOutcome
@@ -185,6 +200,15 @@ namespace Emperor.NonogramDuel
 
         public static bool IsZeroGuessSolvable(int[][] rowClues, int[][] colClues)
         {
+            return MeasureZeroGuessDepth(rowClues, colClues) > 0;
+        }
+
+        /// <summary>
+        /// Returns exact number of deduction passes required for zero-guess solve (0 if guessing would be needed).
+        /// Drives our 6-tier difficulty curve and Brain Speed Index (BSI) par calibration.
+        /// </summary>
+        public static int MeasureZeroGuessDepth(int[][] rowClues, int[][] colClues)
+        {
             int n = rowClues.Length;
             var board = new CellMark[n, n];
             var lineBuf = new CellMark[n];
@@ -198,7 +222,7 @@ namespace Emperor.NonogramDuel
                 for (int r = 0; r < n; r++)
                 {
                     for (int c = 0; c < n; c++) lineBuf[c] = board[r, c];
-                    if (!DeduceLineForcedCells(rowClues[r], lineBuf, out var forced)) return false;
+                    if (!DeduceLineForcedCells(rowClues[r], lineBuf, out var forced)) return 0;
                     for (int c = 0; c < n; c++)
                     {
                         if (board[r, c] == CellMark.Blank && forced[c] != CellMark.Blank)
@@ -211,7 +235,7 @@ namespace Emperor.NonogramDuel
                 for (int c = 0; c < n; c++)
                 {
                     for (int r = 0; r < n; r++) lineBuf[r] = board[r, c];
-                    if (!DeduceLineForcedCells(colClues[c], lineBuf, out var forced)) return false;
+                    if (!DeduceLineForcedCells(colClues[c], lineBuf, out var forced)) return 0;
                     for (int r = 0; r < n; r++)
                     {
                         if (board[r, c] == CellMark.Blank && forced[r] != CellMark.Blank)
@@ -225,8 +249,8 @@ namespace Emperor.NonogramDuel
 
             for (int r = 0; r < n; r++)
                 for (int c = 0; c < n; c++)
-                    if (board[r, c] == CellMark.Blank) return false;
-            return true;
+                    if (board[r, c] == CellMark.Blank) return 0;
+            return Math.Max(1, iter - 1);
         }
 
         private static uint Fnv1a(string input, uint salt = 0)
@@ -304,11 +328,32 @@ namespace Emperor.NonogramDuel
         public static NonogramPuzzleData GenerateKyotoSagaLevel(int levelNumber)
         {
             int clamped = Math.Clamp(levelNumber, 1, 1050);
+            var curated = CuratedArtLibrary.TryBuildCuratedSagaLevel(clamped);
+            if (curated != null) return curated;
+
             int size = clamped <= 60 ? 5 : clamped <= 450 ? 10 : 15;
             var puzzle = GenerateDeterministicDuelPuzzle($"kyoto-saga-v1-lv-{clamped}", size);
             puzzle.PuzzleId = $"saga_{clamped:D4}";
-            puzzle.Title = $"Kyoto Folio #{clamped}";
+            puzzle.Title = $"{CuratedArtLibrary.GetChapterNameForLevel(clamped)} #{clamped}";
+            puzzle.RevealAccentHex = CuratedArtLibrary.GetChapterAccentHex(clamped);
             return puzzle;
+        }
+
+        public static int ComputeDifficultyScore(int boardSize, int logicPasses, int totalClueSegments)
+        {
+            int sizeBase = boardSize <= 5 ? 12 : boardSize <= 7 ? 32 : boardSize <= 10 ? 54 : 76;
+            int passWeight = Math.Min(22, logicPasses * 4);
+            int clueWeight = Math.Min(12, totalClueSegments / Math.Max(1, boardSize));
+            return Math.Clamp(sizeBase + passWeight + clueWeight, 1, 100);
+        }
+
+        public static string GetDifficultyTierName(int difficultyScore)
+        {
+            if (difficultyScore < 25) return "Novice";
+            if (difficultyScore < 45) return "Adept";
+            if (difficultyScore < 65) return "Tactician";
+            if (difficultyScore < 85) return "Master";
+            return "Grandmaster";
         }
 
         private static NonogramPuzzleData BuildPuzzle(string id, string title, int size, int[,] grid, int[][] rc, int[][] cc)
@@ -317,6 +362,10 @@ namespace Emperor.NonogramDuel
             for (int r = 0; r < size; r++)
                 for (int c = 0; c < size; c++)
                     if (grid[r, c] == 1) total++;
+            int passes = Math.Max(1, MeasureZeroGuessDepth(rc, cc));
+            int segs = 0;
+            for (int i = 0; i < size; i++) segs += rc[i].Length + cc[i].Length;
+            int diffScore = ComputeDifficultyScore(size, passes, segs);
             return new NonogramPuzzleData
             {
                 PuzzleId = id,
@@ -325,7 +374,11 @@ namespace Emperor.NonogramDuel
                 TotalInkCells = total,
                 Solution = grid,
                 RowClues = rc,
-                ColClues = cc
+                ColClues = cc,
+                LogicPasses = passes,
+                DifficultyScore = diffScore,
+                DifficultyTier = GetDifficultyTierName(diffScore),
+                RevealAccentHex = size <= 5 ? "#2563EB" : size <= 10 ? "#059669" : "#F59E0B"
             };
         }
 

@@ -75,7 +75,7 @@ namespace Emperor.Core
             byte[] cipher = new byte[plain.Length];
             byte[] tag = new byte[16];
 
-            using (var aes = new AesGcm(key, 16))
+            using (var aes = new AesGcm(key))
             {
                 aes.Encrypt(iv, plain, cipher, tag);
             }
@@ -122,7 +122,7 @@ namespace Emperor.Core
 
                 byte[] key = DeriveKey(passphrase, salt, env.crypto.iterations);
                 byte[] plain = new byte[ctLen];
-                using (var aes = new AesGcm(key, 16))
+                using (var aes = new AesGcm(key))
                 {
                     aes.Decrypt(iv, cipher, tag, plain);
                 }

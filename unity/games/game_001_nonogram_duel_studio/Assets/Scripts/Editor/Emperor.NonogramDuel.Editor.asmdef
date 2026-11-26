@@ -1,0 +1,21 @@
+{
+  "name": "Emperor.NonogramDuel.Editor",
+  "rootNamespace": "Emperor.NonogramDuel.Editor",
+  "references": [
+    "Emperor.Core",
+    "Emperor.NonogramDuel",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

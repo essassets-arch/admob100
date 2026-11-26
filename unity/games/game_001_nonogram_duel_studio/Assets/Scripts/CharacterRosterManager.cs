@@ -13,27 +13,47 @@ namespace Emperor.NonogramDuel
         public string title;
         public string rarity; // common | rare | epic | legendary
         public string unlockSource;
+        public int requiredPlayerLevel;
         public int coinCost;
+        public string chapterName;
+        public string voiceProfile;
         public string inkColorHex;
         public string accentHex;
         public string cardBgHex;
         public string trailStyle;
         public string chimeKey;
+        public string tauntLine;
+        public string comboLine;
         public string victoryLine;
         public string portraitPath;
+
+        public string voiceCue => string.IsNullOrEmpty(voiceProfile) ? "sfx_voice_playful" : voiceProfile;
     }
 
     [Serializable]
     public class CharacterCatalogFile
     {
         public int schemaVersion;
+        public string brandName;
         public int totalCharacters;
         public InkMasterCharacter[] characters;
     }
 
+    public struct CharacterUnlockAttempt
+    {
+        public bool Success;
+        public bool BlockedByLevel;
+        public bool BlockedByCoins;
+        public int RequiredLevel;
+        public int CoinCost;
+        public string Reason;
+    }
+
     /// <summary>
-    /// Manages all 20 Sculpted "Ink Master" Characters (100% cosmetic-only — zero pay-to-win stats).
-    /// Loads directly from Resources/characters_catalog.json and tracks unlock & equipped state.
+    /// Manages all 20 Sculpted "Ink Master" Characters for InkClash.
+    /// STRICTLY enforces Skill-First Dual-Gate Progression:
+    /// Characters unlock ONLY when Player Level >= requiredPlayerLevel AND earned Coins >= coinCost
+    /// (ZERO direct pay-to-win cash unlocks!).
     /// </summary>
     public class CharacterRosterManager
     {
@@ -74,13 +94,54 @@ namespace Emperor.NonogramDuel
         }
 
         public InkMasterCharacter GetEquipped() => GetById(EquippedCharacterId);
-
         public bool IsUnlocked(string characterId) => _unlockedIds.Contains(characterId);
 
         public bool Unlock(string characterId)
         {
             if (GetById(characterId) == null) return false;
             return _unlockedIds.Add(characterId);
+        }
+
+        public CharacterUnlockAttempt TryUnlockWithLevelAndCoins(string characterId, int playerLevel, ref int playerCoins)
+        {
+            var ch = GetById(characterId);
+            if (ch == null) return new CharacterUnlockAttempt { Success = false, Reason = "Character not found." };
+            if (_unlockedIds.Contains(characterId)) return new CharacterUnlockAttempt { Success = true, Reason = "Already unlocked." };
+
+            int reqLv = Math.Max(1, ch.requiredPlayerLevel);
+            if (playerLevel < reqLv)
+            {
+                return new CharacterUnlockAttempt
+                {
+                    Success = false,
+                    BlockedByLevel = true,
+                    RequiredLevel = reqLv,
+                    CoinCost = ch.coinCost,
+                    Reason = $"Reach Level {reqLv} ({ch.chapterName}) first!"
+                };
+            }
+
+            if (playerCoins < ch.coinCost)
+            {
+                return new CharacterUnlockAttempt
+                {
+                    Success = false,
+                    BlockedByCoins = true,
+                    RequiredLevel = reqLv,
+                    CoinCost = ch.coinCost,
+                    Reason = $"Need {ch.coinCost - playerCoins} more earned coins!"
+                };
+            }
+
+            playerCoins -= ch.coinCost;
+            _unlockedIds.Add(characterId);
+            return new CharacterUnlockAttempt
+            {
+                Success = true,
+                RequiredLevel = reqLv,
+                CoinCost = ch.coinCost,
+                Reason = $"Unlocked {ch.name}!"
+            };
         }
 
         public bool Equip(string characterId)
@@ -115,6 +176,7 @@ namespace Emperor.NonogramDuel
                 "char_13_tengu_raijin","char_14_kintsugi_fox","char_15_shogun_beetle","char_16_moon_usagi",
                 "char_17_obsidian_kuro","char_18_emperor_ryu","char_19_wave_spirit","char_20_grandmaster_sumi"
             };
+            int[] levels = { 1, 3, 5, 8, 11, 14, 18, 22, 26, 32, 38, 45, 55, 65, 75, 85, 92, 100, 110, 120 };
             for (int i = 0; i < ids.Length; i++)
             {
                 string rarity = i < 6 ? "common" : i < 12 ? "rare" : i < 17 ? "epic" : "legendary";
@@ -124,8 +186,13 @@ namespace Emperor.NonogramDuel
                     index = i + 1,
                     name = ids[i],
                     rarity = rarity,
+                    requiredPlayerLevel = levels[i],
                     coinCost = i == 0 ? 0 : 180 + i * 110,
+                    chapterName = CuratedArtLibrary.GetChapterNameForLevel(levels[i]),
+                    voiceProfile = i >= 17 ? "sfx_voice_emperor" : i >= 12 ? "sfx_voice_noble" : "sfx_voice_playful",
                     inkColorHex = "#2563EB",
+                    tauntLine = "Show me your speed!",
+                    comboLine = "Unstoppable flow!",
                     victoryLine = "Pure logic wins!"
                 });
             }

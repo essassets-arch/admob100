@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "typecheck": "node --check server.mjs"
+    "iphone-unity": "node serve-unity-iphone.mjs",
+    "typecheck": "node --check server.mjs && node --check serve-unity-iphone.mjs"
   }
 }

@@ -1,0 +1,37 @@
+# Codemagic Cloud macOS iOS Build Pipeline for #001 Nonogram Duel Studio (Zero MacBook Needed!)
+# Connect this GitHub repo in Codemagic (500 free Mac mini build minutes/month) + add your App Store Connect API Key.
+workflows:
+  ios-nonogram-duel-release:
+    name: "#001 Nonogram Duel Studio — iOS App Store (Cloud Mac)"
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: emperor_app_store_connect
+    environment:
+      unity: 6000.3.29f1
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.emperorsmartsolutions.nonogramduelstudio
+      vars:
+        PROJECT_DIR: unity/games/game_001_nonogram_duel_studio
+    scripts:
+      - name: Build Unity Scene & Export Xcode Project
+        script: |
+          $UNITY_HOME/Contents/MacOS/Unity \
+            -batchmode -quit -nographics \
+            -projectPath "$CM_BUILD_DIR/$PROJECT_DIR" \
+            -executeMethod Emperor.NonogramDuel.Editor.NonogramStudioSceneBuilder.BuildFullGameScene \
+            -buildTarget iOS \
+            -logFile -
+      - name: Build Signed IPA via Xcode
+        script: |
+          xcode-project use-profiles
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/$PROJECT_DIR/Builds/iOS/Unity-iPhone.xcodeproj" \
+            --scheme "Unity-iPhone"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

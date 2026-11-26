@@ -220,6 +220,101 @@ const specs = [
     const b = makeBuf(0.05);
     addTone(b, 0, 0.045, 620, 860, 0.55, "sine", 13);
     return b;
+  }],
+
+  // === INKCLASH SIGNATURE BRAND SONIC IDENTITY & SNAPCHAT-STYLE PUSH CHIME (4) ===
+  ["sfx_brand_chime.wav", () => {
+    // Unmistakable InkClash 3-Note Ceramic-Wood + Crystal Triad Trademark (E5 -> B5 -> E6)
+    const b = makeBuf(0.78);
+    addTone(b, 0.0, 0.055, 420, 290, 0.55, "wood", 12);         // Crisp tactile wooden click-attack
+    addTone(b, 0.015, 0.36, 659.25, 659.25, 0.55, "koto", 4.8); // E5 ceramic bell
+    addTone(b, 0.095, 0.42, 987.77, 987.77, 0.62, "koto", 4.2); // B5 luminous leap
+    addTone(b, 0.175, 0.58, 1318.51, 1318.51, 0.72, "koto", 3.4); // E6 signature crown shimmer
+    addTone(b, 0.175, 0.55, 2637.02, 2637.02, 0.20, "sine", 4.6); // High crystal sparkle
+    addTone(b, 0.175, 0.45, 329.63, 329.63, 0.28, "sine", 4.0);   // Warm low-mid body
+    return b;
+  }],
+  ["brand_notify.wav", () => {
+    // Dedicated OS Push Notification Audio (Android res/raw & iOS .caf source — crisp, instant recognition!)
+    const b = makeBuf(0.56);
+    addTone(b, 0.0, 0.04, 520, 340, 0.5, "wood", 14);
+    addTone(b, 0.01, 0.24, 659.25, 659.25, 0.52, "koto", 5.5);
+    addTone(b, 0.08, 0.28, 987.77, 987.77, 0.60, "koto", 5.0);
+    addTone(b, 0.15, 0.38, 1318.51, 1318.51, 0.70, "koto", 4.2);
+    return b;
+  }],
+  ["sfx_char_jump.wav", () => {
+    const b = makeBuf(0.22);
+    addTone(b, 0, 0.16, 280, 740, 0.62, "sine", 6.5);
+    addTone(b, 0.03, 0.14, 560, 1120, 0.28, "triangle", 7.5);
+    return b;
+  }],
+  ["sfx_emote_pop.wav", () => {
+    const b = makeBuf(0.14);
+    addTone(b, 0, 0.06, 480, 960, 0.60, "sine", 10);
+    addTone(b, 0.04, 0.09, 880, 1320, 0.48, "koto", 8.5);
+    return b;
+  }],
+
+  // === DAILY REWARDS, LEVEL-UP, PIXEL-ART REVEAL & SHARE SNAP (4) ===
+  ["sfx_daily_claim.wav", () => {
+    const b = makeBuf(0.88);
+    const notes = [587.33, 739.99, 880, 1174.66, 1479.98];
+    notes.forEach((f, idx) => {
+      addTone(b, idx * 0.075, 0.42, f, f, 0.48, "koto", 4.0);
+    });
+    return b;
+  }],
+  ["sfx_level_up.wav", () => {
+    const b = makeBuf(1.1);
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    notes.forEach((f, idx) => {
+      addTone(b, idx * 0.08, 0.55, f, f, 0.44, "koto", 3.2);
+      addTone(b, idx * 0.08, 0.50, f * 0.5, f * 0.5, 0.22, "sine", 3.6);
+    });
+    return b;
+  }],
+  ["sfx_art_reveal.wav", () => {
+    const b = makeBuf(0.95);
+    const harp = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+    harp.forEach((f, idx) => {
+      addTone(b, idx * 0.055, 0.52, f, f, 0.36, "koto", 3.5);
+    });
+    return b;
+  }],
+  ["sfx_share_snap.wav", () => {
+    const b = makeBuf(0.28);
+    addNoiseBurst(b, 0, 0.045, 0.65, 0.65, 18);
+    addTone(b, 0.04, 0.22, 987.77, 1318.51, 0.55, "koto", 6.0);
+    return b;
+  }],
+
+  // === EXPRESSIVE CHARACTER VOICE BARKS (4 PERSONALITY ARCHETYPES) ===
+  ["sfx_voice_playful.wav", () => {
+    const b = makeBuf(0.32);
+    addTone(b, 0.0, 0.11, 520, 780, 0.55, "triangle", 7.5);
+    addTone(b, 0.09, 0.18, 690, 990, 0.62, "koto", 6.2);
+    addTone(b, 0.09, 0.16, 1380, 1620, 0.22, "sine", 7.5);
+    return b;
+  }],
+  ["sfx_voice_mystic.wav", () => {
+    const b = makeBuf(0.42);
+    addTone(b, 0.0, 0.26, 620, 740, 0.45, "sine", 4.5);
+    addTone(b, 0.10, 0.30, 880, 1046.5, 0.50, "koto", 4.0);
+    return b;
+  }],
+  ["sfx_voice_noble.wav", () => {
+    const b = makeBuf(0.36);
+    addTone(b, 0.0, 0.14, 240, 360, 0.70, "wood", 6.5);
+    addTone(b, 0.08, 0.24, 392, 523.25, 0.60, "koto", 4.8);
+    return b;
+  }],
+  ["sfx_voice_emperor.wav", () => {
+    const b = makeBuf(0.48);
+    addTone(b, 0.0, 0.28, 165, 220, 0.78, "sine", 4.2);
+    addTone(b, 0.06, 0.36, 329.63, 440, 0.58, "koto", 3.6);
+    addTone(b, 0.14, 0.32, 659.25, 783.99, 0.35, "koto", 4.0);
+    return b;
   }]
 ];
 

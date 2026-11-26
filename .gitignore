@@ -40,6 +40,8 @@ unity/games/*/MemoryCaptures/
 unity/games/*/Recordings/
 unity/games/*/UserSettings/
 unity/games/*/WebGLDist/
+unity/games/*/.utmp/
+unity/games/*/Builds/
 *.csproj
 *.sln
 *.unityproj
