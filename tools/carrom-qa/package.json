@@ -1,0 +1,13 @@
+{
+  "name": "@emperor/carrom-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Carrom Clash — Port 4176 WebGL + Reverse Proxy QA Harness, Phase 0 Visual Design Board, and C# vs TS Parity Runner",
+  "scripts": {
+    "serve": "node serve-carrom-iphone.mjs",
+    "parity": "node parity/run-csharp-parity.mjs",
+    "capture-design": "node design-board/capture.mjs",
+    "typecheck": "node --check serve-carrom-iphone.mjs && node --check parity/run-csharp-parity.mjs && node --check design-board/capture.mjs"
+  }
+}

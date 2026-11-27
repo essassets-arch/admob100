@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InkClash — Founder LiveOps &amp; AdMob Control Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F7FA; --card: #FFFFFF; --border: #E2E8F0;
+      --ink: #0F172A; --muted: #64748B; --cobalt: #2563EB;
+      --emerald: #059669; --gold: #F59E0B; --coral: #F43F5E; --violet: #6D28D9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Plus Jakarta Sans", sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+    header {
+      background: #0F172A; color: #FFF; padding: 16px 28px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      position: sticky; top: 0; z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      background: linear-gradient(135deg, #3B82F6, #2563EB); color: #FFF;
+      font-family: "Outfit", sans-serif; font-weight: 900; padding: 6px 12px; border-radius: 10px;
+    }
+    .brand h1 { font-family: "Outfit", sans-serif; font-size: 19px; font-weight: 800; }
+    .brand small { display: block; color: #94A3B8; font-size: 12px; font-weight: 600; }
+    main { max-width: 1320px; margin: 28px auto; padding: 0 22px 64px; }
+    .login-card {
+      max-width: 440px; margin: 72px auto; background: var(--card); border: 1px solid var(--border);
+      border-radius: 22px; padding: 32px; box-shadow: 0 20px 50px -20px rgba(15,23,42,0.16);
+    }
+    .login-card h2 { font-family: "Outfit", sans-serif; font-size: 24px; margin-bottom: 6px; }
+    .login-card p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin: 12px 0 6px; }
+    input, select {
+      width: 100%; padding: 11px 13px; border: 1.5px solid #CBD5E1; border-radius: 12px;
+      font-family: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: #FFF;
+    }
+    input:focus { outline: none; border-color: var(--cobalt); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: none; border-radius: 12px; padding: 11px 18px; font-family: "Outfit", sans-serif;
+      font-weight: 800; font-size: 14px; cursor: pointer; transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: linear-gradient(180deg, #3B82F6, #2563EB); color: #FFF; box-shadow: 0 4px 0 #1E40AF; }
+    .btn-emerald { background: linear-gradient(180deg, #10B981, #059669); color: #FFF; box-shadow: 0 4px 0 #047857; }
+    .btn-coral { background: linear-gradient(180deg, #FB7185, #F43F5E); color: #FFF; box-shadow: 0 4px 0 #BE123C; }
+    .btn-ghost { background: #E2E8F0; color: var(--ink); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px;
+      box-shadow: 0 8px 24px -12px rgba(15,23,42,0.08);
+    }
+    .kpi-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-family: "JetBrains Mono", monospace; font-size: 28px; font-weight: 700; margin-top: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 22px; margin-bottom: 22px; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px;
+      box-shadow: 0 8px 24px -14px rgba(15,23,42,0.08);
+    }
+    .panel h3 { font-family: "Outfit", sans-serif; font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+    .panel .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .pill {
+      display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .pill-green { background: #D1FAE5; color: #065F46; }
+    .pill-gold { background: #FEF3C7; color: #92400E; }
+    .pill-coral { background: #FFE4E6; color: #9F1239; }
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: #0F172A; color: #FFF;
+      padding: 12px 18px; border-radius: 12px; font-weight: 700; font-size: 13px;
+      display: none; z-index: 60; box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #EEF2F7; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); }
+    .hidden { display: none !important; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #F8FAFC; border-radius: 12px; border: 1px solid var(--border); margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">INKCLASH</div>
+      <div>
+        <h1>Founder LiveOps &amp; AdMob Control Center</h1>
+        <small>Real-Time Global Monetization, Offline Coin Vault, Chat Safety &amp; OTA Chapters</small>
+      </div>
+    </div>
+    <div id="headerActions" class="hidden" style="display:flex;align-items:center;gap:10px;">
+      <span id="adminBadge" class="pill pill-green">SUPER_ADMIN</span>
+      <button class="btn btn-ghost" onclick="refreshAll()">Refresh</button>
+      <button class="btn btn-coral" onclick="logout()">Sign Out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="loginView" class="login-card">
+      <h2>Founder RBAC Sign-In</h2>
+      <p>Sign in with your InkClash AWS Admin credentials to control AdMob Honeymoon, Offline Coin Vault, Chat Safety &amp; OTA releases.</p>
+      <label for="emailInput">Admin Email</label>
+      <input id="emailInput" type="email" value="founder@inkclash.app" />
+      <label for="keyInput">Admin Bootstrap Key</label>
+      <input id="keyInput" type="password" value="dev-only-inkclash-founder-admin-2026" />
+      <div style="margin-top:18px;">
+        <button class="btn btn-primary" style="width:100%;" onclick="adminLogin()">Sign In to Control Center</button>
+      </div>
+      <p id="loginErr" style="color:var(--coral);margin-top:12px;font-weight:700;"></p>
+    </section>
+
+    <section id="dashView" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Global Online Players</div><div id="kpiOnline" class="kpi-val" style="color:var(--cobalt);">—</div></div>
+        <div class="kpi"><div class="kpi-label">Active Live 1v1 Rooms</div><div id="kpiRooms" class="kpi-val" style="color:var(--violet);">—</div></div>
+        <div class="kpi"><div class="kpi-label">Ad-Free Honeymoon</div><div id="kpiHoneymoon" class="kpi-val" style="color:var(--emerald);">—</div></div>
+        <div class="kpi"><div class="kpi-label">Open Chat Reports</div><div id="kpiReports" class="kpi-val" style="color:var(--coral);">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Google AdMob &amp; New-User Honeymoon Shield</h3>
+          <p class="sub">Protect Day-1 retention by keeping new players 100% ad-free for their initial N games. Updates propagate to every iOS/Android player in &lt; 60s.</p>
+          <div class="row-2">
+            <div>
+              <label>Ad-Free Initial Games (New Users)</label>
+              <input id="adFreeGames" type="number" min="0" max="20" value="4" />
+            </div>
+            <div>
+              <label>Interstitial Cooldown (Seconds, min 90)</label>
+              <input id="adCooldown" type="number" min="90" max="600" value="150" />
+            </div>
+            <div>
+              <label>Max Interstitials / Session</label>
+              <input id="adMaxSession" type="number" min="0" max="12" value="6" />
+            </div>
+            <div>
+              <label>Opt-In Rewarded Coin Multiplier</label>
+              <input id="adRewardMult" type="number" step="0.5" min="1" max="4" value="2.0" />
+            </div>
+          </div>
+          <div class="switch-row">
+            <div><strong>Active Gameplay Banner Ads</strong><div style="font-size:12px;color:var(--muted);">Permanently locked OFF to preserve Apple Arcade UX</div></div>
+            <span class="pill pill-green">LOCKED OFF</span>
+          </div>
+          <button class="btn btn-primary" onclick="saveLiveOpsConfig()">Push AdMob Policy Live Globally</button>
+        </div>
+
+        <div class="panel">
+          <h3>Offline Zero-Time-Limit Decaying Coin Vault</h3>
+          <p class="sub">No stressful offline countdown timer — faster clears keep 500 Coins, longer clears gently step down to a dignified floor.</p>
+          <div class="row-2">
+            <div><label>Tier 1 (0–3m) Coins</label><input id="vaultT1Coins" type="number" value="500" /></div>
+            <div><label>Tier 1 Max Seconds (default 180s)</label><input id="vaultT1Sec" type="number" value="180" /></div>
+            <div><label>Tier 2 (3–4m) Coins</label><input id="vaultT2Coins" type="number" value="400" /></div>
+            <div><label>Tier 3 (4–5m) Coins</label><input id="vaultT3Coins" type="number" value="300" /></div>
+            <div><label>Tier 4 (5–7m) Coins</label><input id="vaultT4Coins" type="number" value="200" /></div>
+            <div><label>Permanent Floor Coins (7m+)</label><input id="vaultFloorCoins" type="number" value="100" /></div>
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-emerald" onclick="saveLiveOpsConfig()">Push Coin Vault Curve Live</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Global Chat Safety &amp; Moderation Queue</h3>
+          <p class="sub">Apple Guideline 1.2 &amp; Google Play UGC compliance — instant kill-switch, profanity/PII filter, and 1-click moderation.</p>
+          <div class="switch-row">
+            <div><strong>Global Social Chat Status</strong><div style="font-size:12px;color:var(--muted);">Instant kill-switch across all live players</div></div>
+            <label style="margin:0;display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input id="chatEnabledToggle" type="checkbox" checked style="width:18px;height:18px;" onchange="saveLiveOpsConfig()" />
+              <span id="chatStatusBadge" class="pill pill-green">LIVE</span>
+            </label>
+          </div>
+          <div id="reportsWrap" style="margin-top:12px;max-height:240px;overflow:auto;"></div>
+        </div>
+
+        <div class="panel">
+          <h3>OTA Seasonal Chapter Publisher (Zero App Store Wait)</h3>
+          <p class="sub">Drop new themed Saga chapters straight to players via AWS CloudFront + LiveOps bootstrap.</p>
+          <div class="row-2">
+            <div><label>Chapter ID</label><input id="chId" value="sakura_festival_2026" /></div>
+            <div><label>Chapter Display Name</label><input id="chName" value="Sakura Lantern Festival" /></div>
+            <div><label>Start Stage #</label><input id="chStart" type="number" value="1051" /></div>
+            <div><label>Stage Count</label><input id="chCount" type="number" value="30" /></div>
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-primary" onclick="publishChapter()">Publish OTA Chapter Now</button>
+          </div>
+          <div id="chaptersList" style="margin-top:14px;font-size:12px;color:var(--muted);"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>20 Sculpted 3D Ink Masters — Merit Unlock &amp; Specialty Matrix (Zero Pay-to-Win)</h3>
+        <p class="sub">Characters unlock strictly via Master Level + earned Coins. Specialties apply in Offline Saga; Ranked 1v1 ELO enforces pure-skill parity.</p>
+        <div style="overflow:auto;max-height:360px;">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Ink Master</th><th>Theme World</th><th>Specialty</th><th>Offline Saga Perk</th><th>Merit Gate</th></tr>
+            </thead>
+            <tbody id="charTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let adminToken = sessionStorage.getItem("inkclash_admin_jwt") || "";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3000);
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+      if (adminToken) headers.Authorization = "Bearer " + adminToken;
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || ("HTTP " + res.status));
+      return data;
+    }
+
+    async function adminLogin() {
+      const email = document.getElementById("emailInput").value.trim();
+      const adminKey = document.getElementById("keyInput").value;
+      document.getElementById("loginErr").textContent = "";
+      try {
+        const res = await api("/v1/admin/login", { method: "POST", body: JSON.stringify({ email, adminKey }) });
+        adminToken = res.accessToken;
+        sessionStorage.setItem("inkclash_admin_jwt", adminToken);
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("dashView").classList.remove("hidden");
+        document.getElementById("headerActions").classList.remove("hidden");
+        await refreshAll();
+        showToast("Signed in as Founder SUPER_ADMIN");
+      } catch (err) {
+        document.getElementById("loginErr").textContent = err.message;
+      }
+    }
+
+    function logout() {
+      adminToken = "";
+      sessionStorage.removeItem("inkclash_admin_jwt");
+      location.reload();
+    }
+
+    async function refreshAll() {
+      const [ov, chars, reps] = await Promise.all([
+        api("/v1/admin/overview"),
+        api("/v1/admin/characters"),
+        api("/v1/admin/chat/reports"),
+      ]);
+      const cfg = ov.currentConfig;
+      document.getElementById("kpiOnline").textContent = ov.liveMetrics.globalPlayersOnline.toLocaleString();
+      document.getElementById("kpiRooms").textContent = String(ov.liveMetrics.activeDuelRooms);
+      document.getElementById("kpiHoneymoon").textContent = cfg.admob.adFreeFirstNGames + " Games Free";
+      document.getElementById("kpiReports").textContent = String(ov.liveMetrics.openChatReports);
+
+      document.getElementById("adFreeGames").value = cfg.admob.adFreeFirstNGames;
+      document.getElementById("adCooldown").value = cfg.admob.interstitialCooldownSec;
+      document.getElementById("adMaxSession").value = cfg.admob.maxInterstitialsPerSession;
+      document.getElementById("adRewardMult").value = cfg.admob.rewardedCoinMultiplier;
+
+      document.getElementById("vaultT1Coins").value = cfg.offlineCoinVault.tier1Coins;
+      document.getElementById("vaultT1Sec").value = cfg.offlineCoinVault.tier1MaxSec;
+      document.getElementById("vaultT2Coins").value = cfg.offlineCoinVault.tier2Coins;
+      document.getElementById("vaultT3Coins").value = cfg.offlineCoinVault.tier3Coins;
+      document.getElementById("vaultT4Coins").value = cfg.offlineCoinVault.tier4Coins;
+      document.getElementById("vaultFloorCoins").value = cfg.offlineCoinVault.floorCoins;
+
+      document.getElementById("chatEnabledToggle").checked = !!cfg.chat.enabled;
+      const badge = document.getElementById("chatStatusBadge");
+      badge.textContent = cfg.chat.enabled ? "LIVE" : "PAUSED";
+      badge.className = "pill " + (cfg.chat.enabled ? "pill-green" : "pill-coral");
+
+      document.getElementById("chaptersList").innerHTML = cfg.publishedChapters.length
+        ? "<strong>Published OTA Chapters:</strong> " + cfg.publishedChapters.map((c) => `${c.name} (${c.stageCount} stages)`).join(" · ")
+        : "No custom OTA chapters published yet.";
+
+      document.getElementById("charTableBody").innerHTML = chars.characters.map((c) => `
+        <tr>
+          <td>${c.index}</td>
+          <td><strong>${c.name}</strong> <span class="pill pill-gold">${c.rarity.toUpperCase()}</span></td>
+          <td>${c.themeWorld}</td>
+          <td><strong>${c.specialtyName}</strong></td>
+          <td>${c.specialtyDescription}</td>
+          <td style="font-family:'JetBrains Mono',monospace;">LV ${c.requiredPlayerLevel} + ${c.coinCost}c</td>
+        </tr>`).join("");
+
+      const repEl = document.getElementById("reportsWrap");
+      repEl.innerHTML = reps.reports.length
+        ? reps.reports.map((r) => `
+          <div style="border:1px solid #E2E8F0;border-radius:12px;padding:10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;"><strong>${r.reportedDisplayName}</strong><span class="pill pill-coral">${r.status}</span></div>
+            <div style="font-size:12px;margin:4px 0;">"${r.messageText}" — Reason: ${r.reason}</div>
+            ${r.status === "OPEN" ? `
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button class="btn btn-coral" style="padding:5px 10px;font-size:11px;" onclick="moderate('${r.id}','mute_24h')">Mute 24h &amp; Delete</button>
+                <button class="btn btn-ghost" style="padding:5px 10px;font-size:11px;" onclick="moderate('${r.id}','dismiss')">Dismiss</button>
+              </div>` : ""}
+          </div>`).join("")
+        : "<p style='color:var(--muted);font-size:13px;'>Zero open chat reports — community is clean!</p>";
+    }
+
+    async function saveLiveOpsConfig() {
+      try {
+        await api("/v1/admin/config", {
+          method: "PUT",
+          body: JSON.stringify({
+            admob: {
+              adFreeFirstNGames: Number(document.getElementById("adFreeGames").value),
+              interstitialCooldownSec: Number(document.getElementById("adCooldown").value),
+              maxInterstitialsPerSession: Number(document.getElementById("adMaxSession").value),
+              rewardedCoinMultiplier: Number(document.getElementById("adRewardMult").value),
+            },
+            offlineCoinVault: {
+              tier1Coins: Number(document.getElementById("vaultT1Coins").value),
+              tier1MaxSec: Number(document.getElementById("vaultT1Sec").value),
+              tier2Coins: Number(document.getElementById("vaultT2Coins").value),
+              tier3Coins: Number(document.getElementById("vaultT3Coins").value),
+              tier4Coins: Number(document.getElementById("vaultT4Coins").value),
+              floorCoins: Number(document.getElementById("vaultFloorCoins").value),
+            },
+            chat: {
+              enabled: document.getElementById("chatEnabledToggle").checked,
+            },
+          }),
+        });
+        await refreshAll();
+        showToast("LiveOps & AdMob policy pushed globally!");
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    async function moderate(reportId, action) {
+      await api("/v1/admin/chat/moderate", { method: "POST", body: JSON.stringify({ reportId, action, deleteMessage: action !== "dismiss" }) });
+      await refreshAll();
+      showToast("Moderation applied & logged to audit trail");
+    }
+
+    async function publishChapter() {
+      try {
+        await api("/v1/admin/stages/publish", {
+          method: "POST",
+          body: JSON.stringify({
+            id: document.getElementById("chId").value.trim(),
+            name: document.getElementById("chName").value.trim(),
+            themeColorHex: "#EC4899",
+            startStage: Number(document.getElementById("chStart").value),
+            stageCount: Number(document.getElementById("chCount").value),
+          }),
+        });
+        await refreshAll();
+        showToast("OTA Chapter published live!");
+      } catch (err) {
+        showToast("Error: " + err.message);
+      }
+    }
+
+    if (adminToken) {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashView").classList.remove("hidden");
+      document.getElementById("headerActions").classList.remove("hidden");
+      refreshAll().catch(() => logout());
+    }
+  </script>
+</body>
+</html>

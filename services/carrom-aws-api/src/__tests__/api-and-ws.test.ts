@@ -1,0 +1,465 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import WebSocket from "ws";
+import { buildCarromApp, type BuiltCarromServer } from "../app.js";
+import { loadEnv } from "../config/env.js";
+import { COSMETICS_CATALOG } from "../lib/cosmeticsCatalog.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "../../../..");
+
+interface WsTestClient {
+  ws: WebSocket;
+  queue: Array<Record<string, unknown>>;
+  nextOfType(type: string, timeoutMs?: number): Promise<Record<string, unknown>>;
+  send(msg: Record<string, unknown>): void;
+  close(): void;
+}
+
+async function openWs(baseWsUrl: string, token: string): Promise<WsTestClient> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${baseWsUrl}/v1/ws/carrom?token=${encodeURIComponent(token)}`);
+    const queue: Array<Record<string, unknown>> = [];
+    const waiters: Array<{
+      type: string;
+      resolve: (m: Record<string, unknown>) => void;
+      reject: (e: Error) => void;
+      timer: NodeJS.Timeout;
+    }> = [];
+
+    ws.on("message", (raw) => {
+      const msg = JSON.parse(raw.toString("utf-8")) as Record<string, unknown>;
+      const idx = waiters.findIndex((w) => w.type === msg.type);
+      if (idx >= 0) {
+        const [w] = waiters.splice(idx, 1);
+        clearTimeout(w.timer);
+        w.resolve(msg);
+      } else {
+        queue.push(msg);
+      }
+    });
+
+    ws.on("open", () => {
+      resolve({
+        ws,
+        queue,
+        send(m) {
+          ws.send(JSON.stringify(m));
+        },
+        nextOfType(type: string, timeoutMs = 4000) {
+          const idx = queue.findIndex((m) => m.type === type);
+          if (idx >= 0) {
+            const [m] = queue.splice(idx, 1);
+            return Promise.resolve(m);
+          }
+          return new Promise((res, rej) => {
+            const timer = setTimeout(() => {
+              const wi = waiters.findIndex((x) => x.resolve === res);
+              if (wi >= 0) waiters.splice(wi, 1);
+              rej(new Error(`Timed out waiting for WS event ${type}`));
+            }, timeoutMs);
+            waiters.push({ type, resolve: res, reject: rej, timer });
+          });
+        },
+        close() {
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
+        },
+      });
+    });
+
+    ws.on("error", reject);
+  });
+}
+
+describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocket E2E", () => {
+  let server: BuiltCarromServer;
+  let baseHttp: string;
+  let baseWs: string;
+
+  beforeAll(async () => {
+    server = await buildCarromApp({
+      NODE_ENV: "test",
+      PORT: "4201",
+      ALLOW_DEV_OAUTH_TOKENS: "true",
+    });
+    const addr = await server.app.listen({ port: 0, host: "127.0.0.1" });
+    baseHttp = addr;
+    baseWs = addr.replace("http://", "ws://");
+  });
+
+  afterAll(async () => {
+    await server.app.close();
+  });
+
+  it("enforces fail-fast production security guards (blocks default JWT secret & dev OAuth tokens)", () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: "production",
+        JWT_SECRET: "dev-only-carrom-clash-jwt-secret-must-be-32-chars-minimum-021",
+      })
+    ).toThrow(/Production JWT_SECRET/);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: "production",
+        JWT_SECRET: "prod-99f3a81e7b2d4c6f9180a4b2c5d8e1f0-carrom-secret",
+        ALLOW_DEV_OAUTH_TOKENS: "true",
+      })
+    ).toThrow(/ALLOW_DEV_OAUTH_TOKENS/);
+  });
+
+  it("verifies 1:1 Cosmetics Catalog parity with Unity Resources JSON and zero pay-to-win guarantee", () => {
+    const unityJsonPath = path.join(
+      repoRoot,
+      "unity",
+      "games",
+      "game_021_carrom_clash",
+      "Assets",
+      "Resources",
+      "carrom_cosmetics.json"
+    );
+    const unityCatalog = JSON.parse(fs.readFileSync(unityJsonPath, "utf-8"));
+    expect(unityCatalog.zeroPayToWinGuarantee).toBe(true);
+    expect(unityCatalog.items).toEqual(COSMETICS_CATALOG);
+    for (const item of COSMETICS_CATALOG) {
+      expect(item.cosmeticOnly).toBe(true);
+    }
+  });
+
+  it("handles Guest Auth, Refresh Token Rotation, Reuse Family Revocation, OAuth Link, and DPDP Erasure (401 + WS 4001)", async () => {
+    const guestRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/guest",
+      payload: { deviceKey: "device-carrom-auth-01", displayName: "Aarav_Test", countryCode: "IN" },
+    });
+    expect(guestRes.statusCode).toBe(200);
+    const guest = guestRes.json();
+    expect(guest.player.coins).toBe(500);
+    expect(guest.player.winChests.length).toBe(1);
+
+    // Rotate refresh token once -> succeeds
+    const ref1 = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: guest.refreshToken },
+    });
+    expect(ref1.statusCode).toBe(200);
+    const rotated = ref1.json();
+    expect(rotated.refreshToken).not.toBe(guest.refreshToken);
+
+    // Replaying the OLD refresh token revokes the entire token family!
+    const replay = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: guest.refreshToken },
+    });
+    expect(replay.statusCode).toBe(401);
+
+    // Even the newly rotated token is now revoked because family was compromised
+    const refAfterReuse = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: rotated.refreshToken },
+    });
+    expect(refAfterReuse.statusCode).toBe(401);
+
+    // Link dev Google OAuth preserving userId
+    const linkRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/link",
+      headers: { authorization: `Bearer ${rotated.accessToken}` },
+      payload: { provider: "google", idToken: "dev:gsub001:aarav@example.com:Aarav_Pro" },
+    });
+    expect(linkRes.statusCode).toBe(200);
+    const linked = linkRes.json();
+    expect(linked.player.userId).toBe(guest.player.userId);
+    expect(linked.player.provider).toBe("google");
+    expect(linked.player.emailMasked).toBe("aa***@example.com");
+
+    // Export DPDP user data
+    const exportRes = await server.app.inject({
+      method: "GET",
+      url: "/v1/auth/export",
+      headers: { authorization: `Bearer ${linked.accessToken}` },
+    });
+    expect(exportRes.statusCode).toBe(200);
+    expect(exportRes.json().profile.userId).toBe(guest.player.userId);
+
+    // Erase account -> immediately blocks HTTP (401) and WebSocket (4001)
+    const delRes = await server.app.inject({
+      method: "DELETE",
+      url: "/v1/auth/account",
+      headers: { authorization: `Bearer ${linked.accessToken}` },
+    });
+    expect(delRes.statusCode).toBe(200);
+
+    const meAfter = await server.app.inject({
+      method: "GET",
+      url: "/v1/auth/me",
+      headers: { authorization: `Bearer ${linked.accessToken}` },
+    });
+    expect(meAfter.statusCode).toBe(401);
+
+    const wsCloseCode = await new Promise<number>((resolve) => {
+      const ws = new WebSocket(
+        `${baseWs}/v1/ws/carrom?token=${encodeURIComponent(linked.accessToken)}`
+      );
+      ws.on("close", (code) => resolve(code));
+    });
+    expect(wsCloseCode).toBe(4001);
+  });
+
+  it("enforces Welcome Chest idempotency, Daily Claim UTC uniqueness, Dual-Gate Armory & Trick-Shot star anti-cheat", async () => {
+    const authRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/guest",
+      payload: { deviceKey: "device-carrom-prog-02", displayName: "Meera_Prog", countryCode: "IN" },
+    });
+    const { accessToken, player } = authRes.json();
+    const authHdr = { authorization: `Bearer ${accessToken}` };
+
+    // 1. Welcome Chest claim + duplicate rejection (409)
+    const chestId = player.winChests[0].id;
+    const c1 = await server.app.inject({
+      method: "POST",
+      url: "/v1/chests/claim",
+      headers: authHdr,
+      payload: { chestId, instantViaRewardedAd: false },
+    });
+    expect(c1.statusCode).toBe(200);
+    expect(c1.json().coinsAwarded).toBe(120);
+
+    const cDup = await server.app.inject({
+      method: "POST",
+      url: "/v1/chests/claim",
+      headers: authHdr,
+      payload: { chestId, instantViaRewardedAd: false },
+    });
+    expect([404, 409]).toContain(cDup.statusCode);
+
+    // 2. Daily claim + duplicate 409
+    const d1 = await server.app.inject({
+      method: "POST",
+      url: "/v1/daily/claim",
+      headers: authHdr,
+      payload: { doubled: true },
+    });
+    expect(d1.statusCode).toBe(200);
+    expect(d1.json().coinsAwarded).toBe(280);
+
+    const dDup = await server.app.inject({
+      method: "POST",
+      url: "/v1/daily/claim",
+      headers: authHdr,
+      payload: { doubled: false },
+    });
+    expect(dDup.statusCode).toBe(409);
+
+    // 3. Dual-gate Armory unlock: Level 1 cannot unlock LV 5 Kintsugi Sovereign (403), but CAN try 24H Free Trial!
+    const lockedRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/armory/unlock",
+      headers: authHdr,
+      payload: { cosmeticId: "striker_kintsugi_sovereign" },
+    });
+    expect(lockedRes.statusCode).toBe(403);
+
+    const trialRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/armory/trial",
+      headers: authHdr,
+      payload: { cosmeticId: "striker_kintsugi_sovereign" },
+    });
+    expect(trialRes.statusCode).toBe(200);
+    expect(trialRes.json().player.equippedStrikerId).toBe("striker_kintsugi_sovereign");
+
+    // 4. Trick-Shot Saga server-side par-star cap anti-cheat (Level 1 par=1, sending shotsUsed=2 & stars=3 caps to 2 stars!)
+    const sagaRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/saga/complete",
+      headers: authHdr,
+      payload: { levelId: 1, stars: 3, shotsUsed: 2 },
+    });
+    expect(sagaRes.statusCode).toBe(200);
+    expect(sagaRes.json().starsAwarded).toBe(2);
+    expect(sagaRes.json().coinsAwarded).toBe(60);
+
+    // 5. Leaderboard pagination bounds check
+    const badLb = await server.app.inject({
+      method: "GET",
+      url: "/v1/leaderboards/global?limit=500",
+    });
+    expect(badLb.statusCode).toBe(400);
+
+    const goodLb = await server.app.inject({
+      method: "GET",
+      url: "/v1/leaderboards/country/IN?limit=10&offset=0",
+    });
+    expect(goodLb.statusCode).toBe(200);
+    expect(goodLb.json().entries.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("runs a live 2-Player WebSocket Private CAR-XXXX Classic Queen match with authoritative shots, emote relay, forfeit anti-farm & 1-Tap Rematch", async () => {
+    const p1Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-p1-classic", displayName: "PlayerOne", countryCode: "IN" },
+      })
+    ).json();
+    const p2Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-p2-classic", displayName: "PlayerTwo", countryCode: "US" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, p1Auth.accessToken);
+    const c2 = await openWs(baseWs, p2Auth.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+
+      // Host creates private CAR-XXXX room
+      c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 });
+      const created = await c1.nextOfType("ROOM_CREATED");
+      const roomCode = created.roomCode as string;
+      expect(roomCode).toMatch(/^CAR-[A-Z0-9]{4}$/);
+
+      // Guest joins by room code -> auto-starts match for both!
+      c2.send({ type: "JOIN_ROOM", roomCode });
+      const [m1, m2] = await Promise.all([
+        c1.nextOfType("MATCH_STARTED"),
+        c2.nextOfType("MATCH_STARTED"),
+      ]);
+      expect((m1.state as { stateHash: string }).stateHash).toBe(
+        (m2.state as { stateHash: string }).stateHash
+      );
+
+      // Wrong-turn shot by Player 2 must be rejected cleanly
+      c2.send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 0,
+        aimDirYMicro: -1_000_000,
+        powerMicro: 700_000,
+      });
+      const errMsg = await c2.nextOfType("ERROR");
+      expect(errMsg.code).toBe("NOT_YOUR_TURN");
+
+      // Player 1 executes authoritative break shot -> both receive identical SHOT_RESULT + stateHash!
+      c1.send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 150_000,
+        aimDirXMicro: -140_000,
+        aimDirYMicro: 990_000,
+        powerMicro: 900_000,
+      });
+      const [s1, s2] = await Promise.all([
+        c1.nextOfType("SHOT_RESULT"),
+        c2.nextOfType("SHOT_RESULT"),
+      ]);
+      expect((s1.outcome as { pieceCollisions: number }).pieceCollisions).toBeGreaterThan(5);
+      expect((s1.outcome as { stateHash: string }).stateHash).toBe(
+        (s2.outcome as { stateHash: string }).stateHash
+      );
+
+      // Emote relay
+      c1.send({ type: "EMOTE", emote: "clutch" });
+      const emoteRx = await c2.nextOfType("EMOTE");
+      expect(emoteRx.emote).toBe("clutch");
+
+      // Early forfeit (only 1 shot played) triggers anti-farming guard -> 0 ELO delta & 0 coins!
+      c2.send({ type: "FORFEIT" });
+      const [f1, f2] = await Promise.all([
+        c1.nextOfType("MATCH_FINISHED"),
+        c2.nextOfType("MATCH_FINISHED"),
+      ]);
+      expect(f1.winnerTeam).toBe(0);
+      expect(f1.antiFarmSuppressed).toBe(true);
+      expect(f2.winnerTeam).toBe(0);
+
+      // 1-Tap Rematch: both click REMATCH -> instant fresh MATCH_STARTED!
+      c1.send({ type: "REMATCH" });
+      c2.send({ type: "REMATCH" });
+      const [r1, r2] = await Promise.all([
+        c1.nextOfType("MATCH_STARTED"),
+        c2.nextOfType("MATCH_STARTED"),
+      ]);
+      expect((r1.state as { shotCount: number }).shotCount).toBe(0);
+      expect((r2.state as { shotCount: number }).shotCount).toBe(0);
+    } finally {
+      c1.close();
+      c2.close();
+    }
+  });
+
+  it("runs a live 4-Player 2v2 Team Private Room and a 1v1 Public Queue Bot Fallback", async () => {
+    const auths = await Promise.all(
+      [1, 2, 3, 4].map(async (i) =>
+        (
+          await server.app.inject({
+            method: "POST",
+            url: "/v1/auth/guest",
+            payload: { deviceKey: `ws-2v2-p${i}`, displayName: `TeamP${i}`, countryCode: "IN" },
+          })
+        ).json()
+      )
+    );
+    const clients = await Promise.all(auths.map((a) => openWs(baseWs, a.accessToken)));
+    try {
+      await Promise.all(clients.map((c) => c.nextOfType("WELCOME")));
+      clients[0].send({ type: "CREATE_ROOM", mode: "disc_pool", playerCount: 4 });
+      const created = await clients[0].nextOfType("ROOM_CREATED");
+      const code = created.roomCode as string;
+
+      // Join remaining 3 seats -> auto-starts 2v2!
+      clients[1].send({ type: "JOIN_ROOM", roomCode: code });
+      await Promise.all([
+        clients[0].nextOfType("ROOM_UPDATED"),
+        clients[1].nextOfType("ROOM_UPDATED"),
+      ]);
+      // Seat 1 switches to Seat 2 (becoming partner of Seat 0 on Team 0!)
+      clients[1].send({ type: "SWITCH_SEAT", targetSeat: 2 });
+      const switched = await clients[0].nextOfType("ROOM_UPDATED");
+      const seats = switched.seats as Array<{ seat: number; team: number; userId?: string }>;
+      expect(seats[2].userId).toBe(auths[1].player.userId);
+      expect(seats[2].team).toBe(0);
+
+      clients[2].send({ type: "JOIN_ROOM", roomCode: code });
+      clients[3].send({ type: "JOIN_ROOM", roomCode: code });
+
+      const startedAll = await Promise.all(clients.map((c) => c.nextOfType("MATCH_STARTED")));
+      expect(startedAll[0].playerCount).toBe(4);
+      expect(startedAll[3].playerCount).toBe(4);
+    } finally {
+      clients.forEach((c) => c.close());
+    }
+
+    // Zero-dead-lobby public queue bot fallback
+    const soloAuth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-solo-queue-bot", displayName: "SoloQueue" },
+      })
+    ).json();
+    const solo = await openWs(baseWs, soloAuth.accessToken);
+    try {
+      await solo.nextOfType("WELCOME");
+      solo.send({ type: "JOIN_QUEUE", mode: "freestyle", playerCount: 2, allowBotFallback: true });
+      await solo.nextOfType("QUEUE_JOINED");
+      const botMatch = await solo.nextOfType("MATCH_STARTED", 3000);
+      const botSeats = botMatch.seats as Array<{ isBot?: boolean }>;
+      expect(botSeats.some((s) => s.isBot === true)).toBe(true);
+    } finally {
+      solo.close();
+    }
+  });
+});

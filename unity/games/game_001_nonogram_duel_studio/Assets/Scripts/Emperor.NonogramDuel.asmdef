@@ -4,7 +4,9 @@
   "references": [
     "Emperor.Core",
     "UnityEngine.UI",
-    "Unity.TextMeshPro"
+    "Unity.TextMeshPro",
+    "Unity.Notifications.Android",
+    "Unity.Notifications.iOS"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

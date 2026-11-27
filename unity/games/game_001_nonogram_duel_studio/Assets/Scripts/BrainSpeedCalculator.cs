@@ -42,8 +42,7 @@ namespace Emperor.NonogramDuel
             int bsi = (int)Math.Round(Math.Clamp(rawBsi, 55.0, 198.0));
 
             // Normal-like percentile mapping from BSI
-            double z = (bsi - 105.0) / 22.0;
-            double topPct = Math.Clamp(50.0 * Math.Exp(-0.72 * Math.Max(0.0, z) * Math.Max(0.0, z) - 0.55 * z), 0.1, 99.0);
+            float topPct = EstimateTopPercentFromBsi(bsi);
             int globalRank = Math.Max(1, (int)Math.Round(topPct * 1240.0));
 
             string badge = bsi >= 165 ? "GENIUS LIGHTNING"
@@ -55,10 +54,17 @@ namespace Emperor.NonogramDuel
             return new BrainSpeedReport
             {
                 BsiScore = bsi,
-                GlobalTopPercent = (float)Math.Round(topPct, 1),
+                GlobalTopPercent = topPct,
                 EstimatedGlobalRank = globalRank,
                 SpeedBadge = badge
             };
+        }
+
+        public static float EstimateTopPercentFromBsi(int bsi)
+        {
+            double z = (Math.Clamp(bsi, 50, 200) - 105.0) / 22.0;
+            double topPct = Math.Clamp(50.0 * Math.Exp(-0.72 * Math.Max(0.0, z) * Math.Max(0.0, z) - 0.55 * z), 0.1, 99.0);
+            return (float)Math.Round(topPct, 1);
         }
     }
 }

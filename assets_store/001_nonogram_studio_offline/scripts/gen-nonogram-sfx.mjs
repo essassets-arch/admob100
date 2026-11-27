@@ -315,6 +315,61 @@ const specs = [
     addTone(b, 0.06, 0.36, 329.63, 440, 0.58, "koto", 3.6);
     addTone(b, 0.14, 0.32, 659.25, 783.99, 0.35, "koto", 4.0);
     return b;
+  }],
+
+  // === ADAPTIVE LOOPING BACKGROUND MUSIC TRACKS (4 SEAMLESS STUDIO LOOPS) ===
+  ["bgm_lobby_kyoto.wav", () => {
+    // 8-second warm serene Kyoto pentatonic koto + soft marimba groove (90 BPM, 12 beats)
+    const b = makeBuf(8.0);
+    const melody = [
+      [0.0, 523.25], [0.5, 659.25], [1.0, 783.99], [1.5, 659.25],
+      [2.0, 880.0],  [2.5, 783.99], [3.0, 659.25], [3.5, 587.33],
+      [4.0, 523.25], [4.5, 587.33], [5.0, 659.25], [5.5, 783.99],
+      [6.0, 1046.5], [6.5, 880.0],  [7.0, 783.99], [7.5, 659.25]
+    ];
+    for (const [t, f] of melody) {
+      addTone(b, t, 0.58, f, f, 0.22, "koto", 4.2);
+      if (t % 1.0 === 0) addTone(b, t, 0.9, f * 0.25, f * 0.25, 0.18, "sine", 2.8);
+    }
+    return b;
+  }],
+  ["bgm_saga_focus.wav", () => {
+    // 8-second cozy stress-free bamboo/kalimba focus loop (offline Saga zen vibe)
+    const b = makeBuf(8.0);
+    const notes = [
+      [0.0, 440.0], [0.66, 523.25], [1.33, 659.25], [2.0, 587.33],
+      [2.66, 523.25], [3.33, 440.0], [4.0, 392.0], [4.66, 523.25],
+      [5.33, 587.33], [6.0, 659.25], [6.66, 587.33], [7.33, 523.25]
+    ];
+    for (const [t, f] of notes) {
+      addTone(b, t, 0.62, f, f, 0.20, "wood", 4.6);
+      addTone(b, t, 0.72, f * 0.5, f * 0.5, 0.14, "sine", 3.4);
+    }
+    return b;
+  }],
+  ["bgm_duel_live.wav", () => {
+    // 6-second energetic rhythmic 1v1 PvP focus pulse (120 BPM)
+    const b = makeBuf(6.0);
+    const riff = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 880.0, 783.99, 659.25, 783.99, 1046.5, 880.0];
+    for (let i = 0; i < 12; i++) {
+      const t = i * 0.5;
+      addTone(b, t, 0.34, riff[i], riff[i], 0.24, "koto", 5.8);
+      addTone(b, t, 0.22, 130.8, 98.0, 0.26, "sine", 7.5);
+      addNoiseBurst(b, t + 0.25, 0.04, 0.14, 0.55, 16);
+    }
+    return b;
+  }],
+  ["bgm_duel_climax.wav", () => {
+    // 4-second high-adrenaline Final-20s / 70%+ climax percussion & octave koto layer
+    const b = makeBuf(4.0);
+    const riff = [659.25, 783.99, 1046.5, 987.77, 880.0, 1046.5, 1318.5, 1046.5, 783.99, 880.0, 1046.5, 1318.5, 1174.66, 1046.5, 987.77, 880.0];
+    for (let i = 0; i < 16; i++) {
+      const t = i * 0.25;
+      addTone(b, t, 0.22, riff[i], riff[i], 0.28, "koto", 6.2);
+      if (i % 2 === 0) addTone(b, t, 0.18, 164.8, 82.4, 0.34, "sine", 8.0);
+      addNoiseBurst(b, t + 0.125, 0.035, 0.18, 0.62, 18);
+    }
+    return b;
   }]
 ];
 

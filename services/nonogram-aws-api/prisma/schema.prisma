@@ -1,0 +1,270 @@
+// InkClash: Live Logic Duel — Normalized 3NF Aurora PostgreSQL Schema (ESS Manual 02)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  status       String    @default("ACTIVE") @db.VarChar(24) // ACTIVE | SUSPENDED | DELETED
+  role         String    @default("PLAYER") @db.VarChar(24) // PLAYER | MODERATOR | ADMIN
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  identities        OAuthIdentity[]
+  refreshTokens     RefreshToken[]
+  profile           PlayerProfile?
+  walletEntries     WalletLedger[]
+  characterUnlocks  CharacterUnlock[]
+  sagaProgress      SagaProgress[]
+  dailyClaims       DailyRewardClaim[]
+  winChests         WinChest[]
+  matchParticipants MatchParticipant[]
+  auditLogs         AuditLog[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("users")
+}
+
+model OAuthIdentity {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String   @db.VarChar(16) // guest | google | apple | facebook | snapchat
+  providerSubject String   @map("provider_subject") @db.VarChar(255)
+  emailMasked     String?  @map("email_masked") @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@map("oauth_identities")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  familyId   String    @map("family_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  deviceInfo String?   @map("device_info") @db.VarChar(160)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model PlayerProfile {
+  userId           String   @id @map("user_id") @db.Uuid
+  displayName      String   @map("display_name") @db.VarChar(40)
+  countryCode      String   @default("US") @map("country_code") @db.Char(2)
+  playerLevel      Int      @default(1) @map("player_level")
+  playerXp         Int      @default(0) @map("player_xp")
+  eloRating        Int      @default(1200) @map("elo_rating")
+  brainSpeedIndex  Int      @default(100) @map("brain_speed_index")
+  winStreak        Int      @default(0) @map("win_streak")
+  bestWinStreak    Int      @default(0) @map("best_win_streak")
+  totalMatches     Int      @default(0) @map("total_matches")
+  totalWins        Int      @default(0) @map("total_wins")
+  equippedCharId   String   @default("char_01_kitsune_hiro") @map("equipped_char_id") @db.VarChar(64)
+  equippedTileSkin String   @default("tile_cobalt_ceramic") @map("equipped_tile_skin") @db.VarChar(64)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eloRating(sort: Desc), userId])
+  @@index([countryCode, eloRating(sort: Desc)])
+  @@index([brainSpeedIndex(sort: Desc), userId])
+  @@map("player_profiles")
+}
+
+// Append-only integer ledger — zero floating-point math, idempotency enforced at DB level
+model WalletLedger {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  currency       String   @db.VarChar(16) // coins | hints | freezes
+  deltaAmount    Int      @map("delta_amount")
+  reason         String   @db.VarChar(64)
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, currency, createdAt(sort: Desc)])
+  @@map("wallet_ledger")
+}
+
+model CharacterUnlock {
+  userId          String   @map("user_id") @db.Uuid
+  characterId     String   @map("character_id") @db.VarChar(64)
+  unlockedAtLevel Int      @map("unlocked_at_level")
+  unlockedAt      DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, characterId])
+  @@map("character_unlocks")
+}
+
+model SagaProgress {
+  userId      String   @map("user_id") @db.Uuid
+  levelNumber Int      @map("level_number")
+  stars       Int      @db.SmallInt
+  bestTimeMs  Int      @map("best_time_ms")
+  mistakes    Int
+  syncedAt    DateTime @default(now()) @map("synced_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, levelNumber])
+  @@index([userId, syncedAt(sort: Desc)])
+  @@map("saga_progress")
+}
+
+model DailyRewardClaim {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  utcClaimDate String   @map("utc_claim_date") @db.Char(10) // YYYY-MM-DD
+  streakDay    Int      @map("streak_day") @db.SmallInt
+  doubled      Boolean  @default(false)
+  claimedAt    DateTime @default(now()) @map("claimed_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, utcClaimDate])
+  @@index([userId, claimedAt(sort: Desc)])
+  @@map("daily_reward_claims")
+}
+
+model WinChest {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  slotIndex   Int       @map("slot_index") @db.SmallInt
+  rarity      String    @db.VarChar(24) // ceramic | jade | kintsugi | emperor
+  unlocksAt   DateTime  @map("unlocks_at") @db.Timestamptz(6)
+  openedAt    DateTime? @map("opened_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, openedAt])
+  @@map("win_chests")
+}
+
+model Match {
+  id              String    @id @default(uuid()) @db.Uuid
+  mode            String    @db.VarChar(24) // ranked_5 | ranked_10 | friend_room | daily
+  roomCode        String?   @map("room_code") @db.VarChar(16)
+  puzzleSeed      String    @map("puzzle_seed") @db.VarChar(96)
+  boardSize       Int       @map("board_size") @db.SmallInt
+  difficultyScore Int       @map("difficulty_score") @db.SmallInt
+  winnerUserId    String?   @map("winner_user_id") @db.Uuid
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  participants MatchParticipant[]
+
+  @@index([roomCode])
+  @@index([mode, startedAt(sort: Desc)])
+  @@map("matches")
+}
+
+model MatchParticipant {
+  matchId      String @map("match_id") @db.Uuid
+  userId       String @map("user_id") @db.Uuid
+  finalScore   Int    @map("final_score")
+  solveTimeMs  Int    @map("solve_time_ms")
+  mistakes     Int
+  progressPct  Int    @map("progress_pct") @db.SmallInt
+  eloBefore    Int    @map("elo_before")
+  eloDelta     Int    @map("elo_delta")
+  bsiSample    Int    @map("bsi_sample")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([matchId, userId])
+  @@index([userId])
+  @@map("match_participants")
+}
+
+model RemoteConfig {
+  id                     String   @id @default(uuid()) @db.Uuid
+  environment            String   @unique @db.VarChar(24) // dev | staging | prod
+  brandName              String   @default("InkClash") @map("brand_name") @db.VarChar(64)
+  minBinaryVersion       String   @default("2.0.0") @map("min_binary_version") @db.VarChar(24)
+  liveopsSeason          String   @map("liveops_season") @db.VarChar(96)
+  addressablesCatalogUrl String   @map("addressables_catalog_url") @db.VarChar(512)
+  featureFlagsJson       Json     @map("feature_flags_json")
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("remote_configs")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String   @db.VarChar(64)
+  entityType String   @map("entity_type") @db.VarChar(48)
+  entityId   String?  @map("entity_id") @db.VarChar(96)
+  metaJson   Json?    @map("meta_json")
+  ipHash     String?  @map("ip_hash") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model ChatMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  channel        String   @db.VarChar(48)
+  userId         String   @map("user_id") @db.Uuid
+  displayName    String   @map("display_name") @db.VarChar(40)
+  countryCode    String   @map("country_code") @db.Char(2)
+  equippedCharId String   @map("equipped_char_id") @db.VarChar(64)
+  kind           String   @db.VarChar(16) // text | quick | room_invite
+  body           String   @db.VarChar(160)
+  roomCode       String?  @map("room_code") @db.VarChar(16)
+  deleted        Boolean  @default(false)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([channel, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("chat_messages")
+}
+
+model ChatReport {
+  id             String   @id @default(uuid()) @db.Uuid
+  messageId      String   @map("message_id") @db.Uuid
+  reportedUserId String   @map("reported_user_id") @db.Uuid
+  reporterUserId String   @map("reporter_user_id") @db.Uuid
+  reason         String   @db.VarChar(120)
+  status         String   @default("OPEN") @db.VarChar(24) // OPEN | RESOLVED_MUTED | DISMISSED
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("chat_reports")
+}
+
+model UserMute {
+  userId    String   @id @map("user_id") @db.Uuid
+  untilAt   DateTime @map("until_at") @db.Timestamptz(6)
+  reason    String   @db.VarChar(160)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("user_mutes")
+}

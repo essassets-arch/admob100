@@ -8,6 +8,7 @@
     "dev": "node server.mjs",
     "start": "node server.mjs",
     "iphone-unity": "node serve-unity-iphone.mjs",
-    "typecheck": "node --check server.mjs && node --check serve-unity-iphone.mjs"
+    "start-local": "node start-inkclash-local.mjs",
+    "typecheck": "node --check server.mjs && node --check serve-unity-iphone.mjs && node --check start-inkclash-local.mjs"
   }
 }

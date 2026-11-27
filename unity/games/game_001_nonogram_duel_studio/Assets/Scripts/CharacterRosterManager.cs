@@ -16,7 +16,13 @@ namespace Emperor.NonogramDuel
         public int requiredPlayerLevel;
         public int coinCost;
         public string chapterName;
+        public string themeWorld;
+        public string specialtyName;
+        public string specialtyCode;
+        public int specialtyValue;
+        public string specialtyDescription;
         public string voiceProfile;
+        public string voiceCue => string.IsNullOrEmpty(voiceProfile) ? "sfx_voice_playful" : voiceProfile;
         public string inkColorHex;
         public string accentHex;
         public string cardBgHex;
@@ -26,8 +32,6 @@ namespace Emperor.NonogramDuel
         public string comboLine;
         public string victoryLine;
         public string portraitPath;
-
-        public string voiceCue => string.IsNullOrEmpty(voiceProfile) ? "sfx_voice_playful" : voiceProfile;
     }
 
     [Serializable]
@@ -39,21 +43,18 @@ namespace Emperor.NonogramDuel
         public InkMasterCharacter[] characters;
     }
 
-    public struct CharacterUnlockAttempt
+    public struct CharacterUnlockResult
     {
         public bool Success;
         public bool BlockedByLevel;
         public bool BlockedByCoins;
-        public int RequiredLevel;
-        public int CoinCost;
         public string Reason;
     }
 
     /// <summary>
-    /// Manages all 20 Sculpted "Ink Master" Characters for InkClash.
-    /// STRICTLY enforces Skill-First Dual-Gate Progression:
-    /// Characters unlock ONLY when Player Level >= requiredPlayerLevel AND earned Coins >= coinCost
-    /// (ZERO direct pay-to-win cash unlocks!).
+    /// Skill-First Level-Gated + Earned Coins Character Roster Manager for InkClash (20 Ink Masters).
+    /// Enforces Dual-Gate Merit Progression: characters require BOTH reaching their target Player Level
+    /// AND spending earned in-game Coins (zero direct real-money pay-to-win shortcuts!).
     /// </summary>
     public class CharacterRosterManager
     {
@@ -94,6 +95,7 @@ namespace Emperor.NonogramDuel
         }
 
         public InkMasterCharacter GetEquipped() => GetById(EquippedCharacterId);
+
         public bool IsUnlocked(string characterId) => _unlockedIds.Contains(characterId);
 
         public bool Unlock(string characterId)
@@ -102,46 +104,51 @@ namespace Emperor.NonogramDuel
             return _unlockedIds.Add(characterId);
         }
 
-        public CharacterUnlockAttempt TryUnlockWithLevelAndCoins(string characterId, int playerLevel, ref int playerCoins)
+        /// <summary>
+        /// Enforces InkClash's strict dual-gate merit unlock: player MUST reach `requiredPlayerLevel`
+        /// AND spend earned in-game coins (zero direct real-money pay-to-win shortcuts).
+        /// </summary>
+        public CharacterUnlockResult TryUnlockWithLevelAndCoins(string characterId, int playerLevel, ref int earnedCoins)
         {
             var ch = GetById(characterId);
-            if (ch == null) return new CharacterUnlockAttempt { Success = false, Reason = "Character not found." };
-            if (_unlockedIds.Contains(characterId)) return new CharacterUnlockAttempt { Success = true, Reason = "Already unlocked." };
-
+            if (ch == null)
+            {
+                return new CharacterUnlockResult { Success = false, Reason = "Character not found." };
+            }
+            if (_unlockedIds.Contains(characterId))
+            {
+                return new CharacterUnlockResult { Success = true, Reason = "Already unlocked!" };
+            }
             int reqLv = Math.Max(1, ch.requiredPlayerLevel);
             if (playerLevel < reqLv)
             {
-                return new CharacterUnlockAttempt
+                return new CharacterUnlockResult
                 {
                     Success = false,
                     BlockedByLevel = true,
-                    RequiredLevel = reqLv,
-                    CoinCost = ch.coinCost,
-                    Reason = $"Reach Level {reqLv} ({ch.chapterName}) first!"
+                    Reason = $"LOCKED — Reach Level {reqLv} ({ch.chapterName}) first!"
                 };
             }
-
-            if (playerCoins < ch.coinCost)
+            if (earnedCoins < ch.coinCost)
             {
-                return new CharacterUnlockAttempt
+                return new CharacterUnlockResult
                 {
                     Success = false,
                     BlockedByCoins = true,
-                    RequiredLevel = reqLv,
-                    CoinCost = ch.coinCost,
-                    Reason = $"Need {ch.coinCost - playerCoins} more earned coins!"
+                    Reason = $"Need {ch.coinCost - earnedCoins} more earned coins!"
                 };
             }
 
-            playerCoins -= ch.coinCost;
+            earnedCoins -= ch.coinCost;
             _unlockedIds.Add(characterId);
-            return new CharacterUnlockAttempt
-            {
-                Success = true,
-                RequiredLevel = reqLv,
-                CoinCost = ch.coinCost,
-                Reason = $"Unlocked {ch.name}!"
-            };
+            return new CharacterUnlockResult { Success = true, Reason = $"Unlocked {ch.name}!" };
+        }
+
+        public bool TryUnlockWithMerit(string characterId, int playerLevel, ref int earnedCoins, out string statusMessage)
+        {
+            var res = TryUnlockWithLevelAndCoins(characterId, playerLevel, ref earnedCoins);
+            statusMessage = res.Reason;
+            return res.Success;
         }
 
         public bool Equip(string characterId)
@@ -149,6 +156,27 @@ namespace Emperor.NonogramDuel
             if (!_unlockedIds.Contains(characterId)) return false;
             EquippedCharacterId = characterId;
             return true;
+        }
+
+        public void RestoreState(IEnumerable<string> unlockedIds, string equippedId)
+        {
+            _unlockedIds.Clear();
+            _unlockedIds.Add("char_01_kitsune_hiro");
+            if (unlockedIds != null)
+            {
+                foreach (string id in unlockedIds)
+                {
+                    if (!string.IsNullOrEmpty(id) && GetById(id) != null) _unlockedIds.Add(id);
+                }
+            }
+            if (!string.IsNullOrEmpty(equippedId) && _unlockedIds.Contains(equippedId))
+            {
+                EquippedCharacterId = equippedId;
+            }
+            else
+            {
+                EquippedCharacterId = "char_01_kitsune_hiro";
+            }
         }
 
         public List<string> BuildReelSequence(string targetCharacterId, int seed)
@@ -176,7 +204,7 @@ namespace Emperor.NonogramDuel
                 "char_13_tengu_raijin","char_14_kintsugi_fox","char_15_shogun_beetle","char_16_moon_usagi",
                 "char_17_obsidian_kuro","char_18_emperor_ryu","char_19_wave_spirit","char_20_grandmaster_sumi"
             };
-            int[] levels = { 1, 3, 5, 8, 11, 14, 18, 22, 26, 32, 38, 45, 55, 65, 75, 85, 92, 100, 110, 120 };
+            int[] reqLevels = { 1, 3, 5, 8, 11, 14, 18, 22, 26, 32, 38, 45, 55, 65, 75, 85, 92, 100, 110, 120 };
             for (int i = 0; i < ids.Length; i++)
             {
                 string rarity = i < 6 ? "common" : i < 12 ? "rare" : i < 17 ? "epic" : "legendary";
@@ -186,13 +214,13 @@ namespace Emperor.NonogramDuel
                     index = i + 1,
                     name = ids[i],
                     rarity = rarity,
-                    requiredPlayerLevel = levels[i],
+                    requiredPlayerLevel = reqLevels[i],
                     coinCost = i == 0 ? 0 : 180 + i * 110,
-                    chapterName = CuratedArtLibrary.GetChapterNameForLevel(levels[i]),
-                    voiceProfile = i >= 17 ? "sfx_voice_emperor" : i >= 12 ? "sfx_voice_noble" : "sfx_voice_playful",
+                    chapterName = i < 6 ? "Kyoto Bamboo Village" : i < 12 ? "Golden Temple" : "Emperor Crown Peak",
+                    voiceProfile = i >= 16 ? "sfx_voice_emperor" : i >= 12 ? "sfx_voice_noble" : "sfx_voice_playful",
                     inkColorHex = "#2563EB",
                     tauntLine = "Show me your speed!",
-                    comboLine = "Unstoppable flow!",
+                    comboLine = "Unstoppable combo!",
                     victoryLine = "Pure logic wins!"
                 });
             }

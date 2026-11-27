@@ -1,10 +1,13 @@
+using System;
 using System.IO;
+using System.Reflection;
 using Emperor.Core;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.EventSystems;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
@@ -23,6 +26,9 @@ namespace Emperor.NonogramDuel.Editor
         private const string ScenePath = "Assets/Scenes/NonogramDuelStudio.unity";
         private const string RoundedSpritePath = "Assets/Resources/Art/UI/RoundedCard.png";
         private const string SoftShadowPath = "Assets/Resources/Art/UI/SoftOvalShadow.png";
+        private const string CircleDotPath = "Assets/Resources/Art/UI/CircleDot.png";
+        private const string BuildConfigPath = "Assets/Resources/InkClashBuildConfig.asset";
+        private const string StudioMixerPath = "Assets/Audio/StudioAudioMixer.mixer";
 
         private static Sprite _roundedSprite;
         private static Sprite _softShadowSprite;
@@ -40,6 +46,8 @@ namespace Emperor.NonogramDuel.Editor
             ConfigureSpriteAndAudioImporters();
             BuildCustomUiMaterials();
             BakeStudioTmpFonts();
+            var buildConfig = EnsureBuildConfigAsset();
+            var studioMixer = EnsureStudioAudioMixerAsset();
             ConfigureAndroidPlayerSettings();
 
             _roundedSprite = Resources.Load<Sprite>("Art/UI/RoundedCard");
@@ -59,13 +67,20 @@ namespace Emperor.NonogramDuel.Editor
             var esGo = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             esGo.GetComponent<EventSystem>().sendNavigationEvents = false;
 
-            // 3. Systems (30-Cue Brand Sound Studio, AWS LiveOps Client, Viral Share Card, WebSocket, Zero-Banner AdMob)
-            new GameObject("EmperorSystems",
+            // 3. Systems (Brand Sound Studio + StudioAudioMixer, Adaptive BGM Director, AWS LiveOps Client, OTA Update Manager, Viral 1080x1920 Share Card, Cross-Platform Duel WebSocket, Push & Deep-Link, $1M UA Telemetry, Zero-Banner AdMob + Honeymoon Policy)
+            var sysGo = new GameObject("EmperorSystems",
                 typeof(NonogramSoundStudio),
+                typeof(AdaptiveMusicDirector),
                 typeof(AwsLiveClient),
+                typeof(OtaLiveOpsManager),
                 typeof(ViralShareCardRenderer),
-                typeof(LiveDuelWebSocketClient),
-                typeof(AdMobManager));
+                typeof(InkClashDuelSocket),
+                typeof(InkClashPushAndDeepLink),
+                typeof(UaTelemetryAdapter),
+                typeof(AdMobManager),
+                typeof(InkClashAdPolicyController));
+
+            WireSystemSerializedAssets(sysGo, studioMixer, buildConfig);
 
             // 4. Portrait 1080x1920 Studio Canvas
             var canvasGo = new GameObject("InkClashCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -77,17 +92,19 @@ namespace Emperor.NonogramDuel.Editor
 
             var app = canvasGo.AddComponent<NonogramStudioApp>();
 
-            // Build all 10 flagship Apple Arcade screens
+            // Build all 11 flagship Apple Arcade screens
             BuildLobbyScreen(canvasGo.transform, app);
             BuildGameplayScreen(canvasGo.transform, app);
             BuildSagaMapScreen(canvasGo.transform, app);
             BuildRosterScreen(canvasGo.transform, app);
             BuildLeaderboardScreen(canvasGo.transform, app);
             BuildFriendRoomScreen(canvasGo.transform, app);
+            BuildChatLoungeScreen(canvasGo.transform, app);
             BuildClashOverlay(canvasGo.transform, app);
             BuildVictoryOverlay(canvasGo.transform, app);
             BuildDailyRewardsModal(canvasGo.transform, app);
             BuildProfileAuthModal(canvasGo.transform, app);
+            BuildOtaProgressOverlay(canvasGo.transform, sysGo.GetComponent<OtaLiveOpsManager>());
 
             // Pooled VFX Overlay on top of all screens
             var vfxGo = new GameObject("VfxParticleOverlay", typeof(RectTransform), typeof(PooledUiParticleSystem));
@@ -98,7 +115,165 @@ namespace Emperor.NonogramDuel.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
-            Debug.Log($"[InkClash] Built 10-Screen Apple Arcade Unity 6.3 Scene at {ScenePath} with TMP SDF fonts, URP shaders, 20 neural 3D cutouts & 30 brand SFX!");
+            Debug.Log($"[InkClash] Built 10-Screen Apple Arcade Unity 6.3 Scene at {ScenePath} with StudioAudioMixer, InkClashBuildConfig, Push/DeepLink, UA Telemetry, TMP SDF fonts, URP shaders, 20 cutouts & 30 SFX!");
+        }
+
+        private static InkClashBuildConfig EnsureBuildConfigAsset()
+        {
+            Directory.CreateDirectory("Assets/Resources");
+            var cfg = AssetDatabase.LoadAssetAtPath<InkClashBuildConfig>(BuildConfigPath);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<InkClashBuildConfig>();
+                cfg.activeEnvironment = InkClashEnvironment.Dev;
+                cfg.devApiUrl = "http://127.0.0.1:4200";
+                cfg.stagingApiUrl = "https://api-staging.inkclash.app";
+                cfg.prodApiUrl = "https://api.inkclash.app";
+                cfg.deepLinkBaseUrl = "https://play.inkclash.app";
+                cfg.allowSameOriginPort4175InWebGl = true;
+                AssetDatabase.CreateAsset(cfg, BuildConfigPath);
+                EditorUtility.SetDirty(cfg);
+                AssetDatabase.SaveAssets();
+            }
+            return cfg;
+        }
+
+        private static AudioMixer EnsureStudioAudioMixerAsset()
+        {
+            Directory.CreateDirectory("Assets/Audio");
+            var existing = AssetDatabase.LoadAssetAtPath<AudioMixer>(StudioMixerPath);
+            if (existing != null &&
+                existing.FindMatchingGroups("BrandAndUI").Length > 0 &&
+                existing.FindMatchingGroups("GameplayFoley").Length > 0 &&
+                existing.FindMatchingGroups("CharacterVoice").Length > 0 &&
+                existing.FindMatchingGroups("AmbientMusic").Length > 0 &&
+                existing.GetFloat("MasterVol", out _))
+            {
+                return existing;
+            }
+
+            if (existing != null)
+            {
+                AssetDatabase.DeleteAsset(StudioMixerPath);
+            }
+
+            try
+            {
+                var editorAsm = typeof(EditorWindow).Assembly;
+                var ctrlType = editorAsm.GetType("UnityEditor.Audio.AudioMixerController");
+                if (ctrlType != null)
+                {
+                    var createMethod = ctrlType.GetMethod("CreateMixerControllerAtPath", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                    var mixerObj = createMethod?.Invoke(null, new object[] { StudioMixerPath });
+                    if (mixerObj != null)
+                    {
+                        var masterProp = ctrlType.GetProperty("masterGroup", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        var masterGroup = masterProp?.GetValue(mixerObj);
+                        var createChild = ctrlType.GetMethod("CreateNewGroup", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(string), typeof(bool) }, null);
+                        var addChild = ctrlType.GetMethod("AddChildToParent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+                        string[] busNames = { "BrandAndUI", "GameplayFoley", "CharacterVoice", "AmbientMusic" };
+                        var groupObjects = new System.Collections.Generic.List<(string param, object grp)>();
+                        if (masterGroup != null) groupObjects.Add(("MasterVol", masterGroup));
+
+                        if (masterGroup != null && createChild != null && addChild != null)
+                        {
+                            foreach (string bus in busNames)
+                            {
+                                var child = createChild.Invoke(mixerObj, new object[] { bus, false });
+                                if (child != null)
+                                {
+                                    addChild.Invoke(mixerObj, new object[] { child, masterGroup });
+                                    groupObjects.Add(($"{bus}Vol", child));
+                                }
+                            }
+                        }
+
+                        // Expose attenuation volume parameter for each bus via AudioGroupParameterPath + rename via exposedParameters
+                        var exposeMethod = ctrlType.GetMethod("AddExposedParameter", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        var groupPathType = editorAsm.GetType("UnityEditor.Audio.AudioGroupParameterPath");
+                        var grpType = masterGroup?.GetType();
+                        var getGuidVol = grpType?.GetMethod("GetGUIDForVolume", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+                        if (exposeMethod != null && groupPathType != null && getGuidVol != null)
+                        {
+                            foreach (var item in groupObjects)
+                            {
+                                object volGuid = getGuidVol.Invoke(item.grp, null);
+                                if (volGuid != null)
+                                {
+                                    object paramPath = Activator.CreateInstance(groupPathType, new[] { item.grp, volGuid });
+                                    exposeMethod.Invoke(mixerObj, new[] { paramPath });
+                                }
+                            }
+                            var mixerSo = new SerializedObject((UnityEngine.Object)mixerObj);
+                            var exposedArr = mixerSo.FindProperty("m_ExposedParameters");
+                            if (exposedArr != null && exposedArr.isArray)
+                            {
+                                for (int i = 0; i < groupObjects.Count && i < exposedArr.arraySize; i++)
+                                {
+                                    var elem = exposedArr.GetArrayElementAtIndex(i);
+                                    var nameProp = elem.FindPropertyRelative("name");
+                                    if (nameProp != null) nameProp.stringValue = groupObjects[i].param;
+                                }
+                                mixerSo.ApplyModifiedPropertiesWithoutUndo();
+                            }
+                        }
+
+                        EditorUtility.SetDirty((UnityEngine.Object)mixerObj);
+                        AssetDatabase.SaveAssets();
+                        AssetDatabase.ImportAsset(StudioMixerPath, ImportAssetOptions.ForceSynchronousImport);
+                        var loaded = AssetDatabase.LoadAssetAtPath<AudioMixer>(StudioMixerPath);
+                        if (loaded != null)
+                        {
+                            Debug.Log($"[InkClash] Created StudioAudioMixer at {StudioMixerPath} (Master -> BrandAndUI, GameplayFoley, CharacterVoice, AmbientMusic + 5 exposed Vol params).");
+                            return loaded;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[InkClash] StudioAudioMixer creation warning: {ex.Message}");
+            }
+            return AssetDatabase.LoadAssetAtPath<AudioMixer>(StudioMixerPath);
+        }
+
+        private static void WireSystemSerializedAssets(GameObject sysGo, AudioMixer studioMixer, InkClashBuildConfig buildConfig)
+        {
+            var sound = sysGo.GetComponent<NonogramSoundStudio>();
+            if (sound != null && studioMixer != null)
+            {
+                var so = new SerializedObject(sound);
+                var prop = so.FindProperty("studioMixer");
+                if (prop != null)
+                {
+                    prop.objectReferenceValue = studioMixer;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+
+            var aws = sysGo.GetComponent<AwsLiveClient>();
+            if (aws != null && buildConfig != null)
+            {
+                var so = new SerializedObject(aws);
+                var prop = so.FindProperty("buildConfig");
+                if (prop != null)
+                {
+                    prop.objectReferenceValue = buildConfig;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+
+            var share = sysGo.GetComponent<ViralShareCardRenderer>();
+            if (share != null)
+            {
+                var so = new SerializedObject(share);
+                var f1 = so.FindProperty("displayFont"); if (f1 != null) f1.objectReferenceValue = _fontDisplay;
+                var f2 = so.FindProperty("bodyFont"); if (f2 != null) f2.objectReferenceValue = _fontBody;
+                var f3 = so.FindProperty("monoFont"); if (f3 != null) f3.objectReferenceValue = _fontMono;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         private static void BuildCustomUiMaterials()
@@ -136,21 +311,74 @@ namespace Emperor.NonogramDuel.Editor
                 if (AssetDatabase.LoadAssetAtPath<Material>(bluePath) == null) AssetDatabase.CreateAsset(_auraBlueMat, bluePath);
                 EditorUtility.SetDirty(_auraBlueMat);
             }
+
+            // Pre-bake 3D Turntable base materials using our 1-variant Studio shader (fast WebGL/IL2CPP builds & zero variant bloat!)
+            Shader litShader = Shader.Find("Emperor/3D/StudioTurntableLit") ?? Shader.Find("Sprites/Default");
+            if (litShader != null)
+            {
+                const string litPath = "Assets/Resources/Materials/TurntableLitBase.mat";
+                var litMat = AssetDatabase.LoadAssetAtPath<Material>(litPath) ?? new Material(litShader);
+                litMat.shader = litShader;
+                if (AssetDatabase.LoadAssetAtPath<Material>(litPath) == null) AssetDatabase.CreateAsset(litMat, litPath);
+                EditorUtility.SetDirty(litMat);
+            }
+
+            Shader figShader = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
+            if (figShader != null)
+            {
+                const string figPath = "Assets/Resources/Materials/TurntableFigurineBase.mat";
+                var figMat = AssetDatabase.LoadAssetAtPath<Material>(figPath) ?? new Material(figShader);
+                figMat.shader = figShader;
+                if (AssetDatabase.LoadAssetAtPath<Material>(figPath) == null) AssetDatabase.CreateAsset(figMat, figPath);
+                EditorUtility.SetDirty(figMat);
+            }
+
             AssetDatabase.SaveAssets();
         }
 
         private static void BakeStudioTmpFonts()
         {
+            EnsureTmpSettingsAsset();
             Directory.CreateDirectory("Assets/Resources/Fonts");
             _fontDisplay = BakeSingleTmpFont("Assets/Fonts/Outfit-Black.ttf", "Assets/Resources/Fonts/Outfit-Black SDF.asset");
             _fontBody = BakeSingleTmpFont("Assets/Fonts/PlusJakartaSans-Bold.ttf", "Assets/Resources/Fonts/PlusJakartaSans-Bold SDF.asset");
             _fontMono = BakeSingleTmpFont("Assets/Fonts/JetBrainsMono-Bold.ttf", "Assets/Resources/Fonts/JetBrainsMono-Bold SDF.asset");
+
+            // Bind our crisp studio font as TMP default fallback so no text ever drops to missing default
+            var settings = Resources.Load<TMP_Settings>("TMP Settings");
+            if (settings != null && _fontBody != null)
+            {
+                var so = new SerializedObject(settings);
+                var prop = so.FindProperty("m_defaultFontAsset");
+                if (prop != null)
+                {
+                    prop.objectReferenceValue = _fontBody;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(settings);
+                    AssetDatabase.SaveAssets();
+                }
+            }
+        }
+
+        private static void EnsureTmpSettingsAsset()
+        {
+            if (Resources.Load<TMP_Settings>("TMP Settings") != null) return;
+            Directory.CreateDirectory("Assets/TextMesh Pro/Resources");
+            var settings = ScriptableObject.CreateInstance<TMP_Settings>();
+            AssetDatabase.CreateAsset(settings, "Assets/TextMesh Pro/Resources/TMP Settings.asset");
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 
         private static TMP_FontAsset BakeSingleTmpFont(string ttfPath, string outAssetPath)
         {
             var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(outAssetPath);
-            if (existing != null && existing.material != null && existing.atlasTexture != null) return existing;
+            if (existing != null && existing.material != null && existing.atlasTexture != null &&
+                existing.atlasPopulationMode == AtlasPopulationMode.Static &&
+                existing.characterTable != null && existing.characterTable.Count >= 90)
+            {
+                return existing;
+            }
 
             Font sourceFont = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
             if (sourceFont == null)
@@ -164,9 +392,16 @@ namespace Emperor.NonogramDuel.Editor
                 AssetDatabase.DeleteAsset(outAssetPath);
             }
 
-            var fontAsset = TMP_FontAsset.CreateFontAsset(sourceFont, 72, 7, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
-            const string ascii = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !@#$%^&*()-_=+[]{}|;:'\",.<>?/\\~`—·×•";
+            // Sampling 80 / Padding 8 => exact 10% SDF ratio per Unity TMP optimization standard, Scale = 1.0
+            var fontAsset = TMP_FontAsset.CreateFontAsset(sourceFont, 80, 8, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+            const string ascii = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !@#$%^&*()-_=+[]{}|;:'\",.<>?/\\~`—·×•…";
             fontAsset.TryAddCharacters(ascii, out _);
+
+            var fi = fontAsset.faceInfo;
+            fi.scale = 1.0f;
+            fontAsset.faceInfo = fi;
+            fontAsset.atlasPopulationMode = AtlasPopulationMode.Static;
+            fontAsset.ReadFontAssetDefinition();
 
             AssetDatabase.CreateAsset(fontAsset, outAssetPath);
             if (fontAsset.atlasTexture != null)
@@ -243,6 +478,35 @@ namespace Emperor.NonogramDuel.Editor
                 sti.alphaIsTransparency = true;
                 sti.SaveAndReimport();
             }
+
+            // 3. Crisp Anti-Aliased Circular Pearl Sprite (for Apple Arcade Saga Roadmap stepping stones)
+            const int dotSz = 64;
+            var dotTex = new Texture2D(dotSz, dotSz, TextureFormat.RGBA32, false);
+            float center = (dotSz - 1) * 0.5f;
+            float maxR = dotSz * 0.5f - 2f;
+            for (int y = 0; y < dotSz; y++)
+            {
+                for (int x = 0; x < dotSz; x++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01((maxR - dist) * 0.85f + 0.5f);
+                    dotTex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            dotTex.Apply();
+            File.WriteAllBytes(CircleDotPath, dotTex.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(dotTex);
+            AssetDatabase.ImportAsset(CircleDotPath, ImportAssetOptions.ForceSynchronousImport);
+            if (AssetImporter.GetAtPath(CircleDotPath) is TextureImporter dti)
+            {
+                dti.textureType = TextureImporterType.Sprite;
+                dti.spriteImportMode = SpriteImportMode.Single;
+                dti.mipmapEnabled = false;
+                dti.alphaIsTransparency = true;
+                dti.SaveAndReimport();
+            }
         }
 
         private static void SyncArtAndAudioIntoResources()
@@ -269,7 +533,7 @@ namespace Emperor.NonogramDuel.Editor
             foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources/Art" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                if (path.EndsWith("RoundedCard.png") || path.EndsWith("SoftOvalShadow.png")) continue;
+                if (path.EndsWith("RoundedCard.png") || path.EndsWith("SoftOvalShadow.png") || path.EndsWith("CircleDot.png")) continue;
                 if (AssetImporter.GetAtPath(path) is TextureImporter ti)
                 {
                     ti.textureType = TextureImporterType.Sprite;
@@ -308,7 +572,7 @@ namespace Emperor.NonogramDuel.Editor
             PlayerSettings.SplashScreen.showUnityLogo = false;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel36;
         }
 
@@ -329,13 +593,13 @@ namespace Emperor.NonogramDuel.Editor
                 Color.white, 20, _fontDisplay, new Vector2(0.02f, 0.14f), new Vector2(0.22f, 0.86f), 0.32f, 0.14f, 0f);
             app.lobbyAuthBadgeText = app.profileAuthButton.GetComponentInChildren<TMP_Text>();
 
-            app.lobbyLevelText = CreateTmp(topBar.transform, "Lv", "LV 6", 24, _fontMono, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.23f, 0f), new Vector2(0.35f, 1f));
+            app.lobbyLevelText = CreateTmp(topBar.transform, "Lv", "LV 1", 24, _fontMono, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.23f, 0f), new Vector2(0.35f, 1f));
 
             AddIcon(topBar.transform, "Trophy", "Art/Icons/icon_trophy_arena", new Vector2(0.35f, 0.15f), new Vector2(0.42f, 0.85f));
-            app.lobbyEloText = CreateTmp(topBar.transform, "Elo", "1,240", 26, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.42f, 0f), new Vector2(0.57f, 1f));
+            app.lobbyEloText = CreateTmp(topBar.transform, "Elo", "1,200", 26, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.42f, 0f), new Vector2(0.57f, 1f));
 
             AddIcon(topBar.transform, "Flame", "Art/Icons/icon_flame_aura", new Vector2(0.57f, 0.15f), new Vector2(0.63f, 0.85f));
-            app.lobbyStreakText = CreateTmp(topBar.transform, "Streak", "3", 26, _fontMono, new Color(0.94f, 0.25f, 0.37f), TextAlignmentOptions.MidlineLeft, new Vector2(0.63f, 0f), new Vector2(0.70f, 1f));
+            app.lobbyStreakText = CreateTmp(topBar.transform, "Streak", "0", 26, _fontMono, new Color(0.94f, 0.25f, 0.37f), TextAlignmentOptions.MidlineLeft, new Vector2(0.63f, 0f), new Vector2(0.70f, 1f));
 
             AddIcon(topBar.transform, "Coin", "Art/Icons/icon_coin_gold", new Vector2(0.70f, 0.15f), new Vector2(0.77f, 0.85f));
             app.lobbyCoinsText = CreateTmp(topBar.transform, "Coins", "480", 26, _fontMono, new Color(0.76f, 0.42f, 0.02f), TextAlignmentOptions.MidlineLeft, new Vector2(0.77f, 0f), new Vector2(0.98f, 1f));
@@ -345,25 +609,28 @@ namespace Emperor.NonogramDuel.Editor
                 Color.white, new Color(0.91f, 0.94f, 1f), new Color(0.80f, 0.86f, 0.95f), 0.08f, 0.025f, new Color(0.80f, 0.85f, 0.94f));
 
             // Brand Header + Daily Gift Pulse Button
-            CreateTmp(heroCard.transform, "BrandLogo", "INKCLASH", 44, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.86f), new Vector2(0.62f, 0.97f));
-            CreateTmp(heroCard.transform, "BrandSub", "GLOBAL LIVE LOGIC ARENA", 18, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.81f), new Vector2(0.65f, 0.88f));
+            CreateTmp(heroCard.transform, "BrandLogo", "INKCLASH", 44, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.885f), new Vector2(0.64f, 0.975f));
+            CreateTmp(heroCard.transform, "BrandSub", "GLOBAL LIVE LOGIC ARENA", 17, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.835f), new Vector2(0.65f, 0.890f));
 
             app.dailyGiftButton = CreateStudioButton(heroCard.transform, "DailyGiftBtn", "DAY 1!",
                 new Color(0.99f, 0.78f, 0.18f), new Color(0.95f, 0.56f, 0.04f), new Color(0.72f, 0.34f, 0.02f),
-                new Color(0.24f, 0.10f, 0.01f), 24, _fontDisplay, new Vector2(0.69f, 0.83f), new Vector2(0.95f, 0.96f), 0.24f, 0.14f, 1.1f);
+                new Color(0.24f, 0.10f, 0.01f), 24, _fontDisplay, new Vector2(0.69f, 0.855f), new Vector2(0.95f, 0.968f), 0.24f, 0.14f, 1.1f);
             app.lobbyDailyBadgeText = app.dailyGiftButton.GetComponentInChildren<TMP_Text>();
 
-            // Living 3D Jumping/Speaking Hero Stage Actor (Tappable!)
-            app.lobbyHeroActor = CreateLivingCharacterStage(heroCard.transform, "LobbyHeroActor", new Vector2(0.14f, 0.34f), new Vector2(0.86f, 0.82f), _auraGoldMat, out Button heroTapBtn);
+            // Clean Apple Arcade Living Jumping/Speaking Hero Stage on Home Screen (3D Turntable lives in 20 Ink Masters!)
+            app.lobbyHeroActor = CreateLivingCharacterStage(heroCard.transform, "LobbyHeroActor", new Vector2(0.10f, 0.335f), new Vector2(0.90f, 0.795f), _auraGoldMat, out Button heroTapBtn);
             app.lobbyHeroTapButton = heroTapBtn;
 
-            app.lobbyHeroName = CreateTmp(heroCard.transform, "HeroName", "Kitsune Hiro", 40, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.25f), new Vector2(0.95f, 0.35f));
-            app.lobbyHeroTitle = CreateTmp(heroCard.transform, "HeroSub", "Paper-Fold Fox  ·  BSI 138 (TOP 3.1%)", 22, _fontBody, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.19f), new Vector2(0.95f, 0.26f));
+            app.lobbyHeroName = CreateTmp(heroCard.transform, "HeroName", "Kitsune Hiro", 36, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.268f), new Vector2(0.95f, 0.338f));
+            app.lobbyHeroTitle = CreateTmp(heroCard.transform, "HeroSub", "Paper-Fold Fox  ·  BSI 100 (TOP 56.7%)", 19, _fontBody, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.222f), new Vector2(0.95f, 0.268f));
+            app.lobbySpecialtyBadgeText = CreateTmp(heroCard.transform, "HeroSpecialty", "KYOTO BAMBOO VILLAGE  ·  ORIGAMI FORESIGHT", 15, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.178f), new Vector2(0.96f, 0.222f));
+            app.lobbySpecialtyBadgeText.textWrappingMode = TextWrappingModes.NoWrap;
+            app.lobbySpecialtyBadgeText.overflowMode = TextOverflowModes.Ellipsis;
 
             // Signature Royal Cobalt 3D Beveled Hero CTA with Animated Sheen Sweep!
             app.play5x5Button = CreateStudioButton(heroCard.transform, "Play1v1Btn", "PLAY LIVE 1v1 DUEL",
                 new Color(0.26f, 0.55f, 0.99f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
-                Color.white, 34, _fontDisplay, new Vector2(0.05f, 0.035f), new Vector2(0.95f, 0.175f), 0.24f, 0.16f, 1.0f, "Art/Icons/icon_duel_crest");
+                Color.white, 34, _fontDisplay, new Vector2(0.05f, 0.032f), new Vector2(0.95f, 0.168f), 0.24f, 0.16f, 1.0f, "Art/Icons/icon_duel_crest");
 
             // 2x2 Tactile Core Modes Grid (Saga World Map, Friend Room Code, Global Ranks, 20 Ink Masters)
             app.sagaMapButton = CreateStudioButton(root.transform, "SagaMapBtn", "SAGA WORLD MAP",
@@ -382,16 +649,20 @@ namespace Emperor.NonogramDuel.Editor
                 Color.white, new Color(0.93f, 0.95f, 0.99f), new Color(0.76f, 0.82f, 0.91f),
                 new Color(0.06f, 0.09f, 0.16f), 25, _fontDisplay, new Vector2(0.515f, 0.215f), new Vector2(0.96f, 0.305f), 0.20f, 0.15f, 0f, "Art/Icons/icon_crown_kintsugi");
 
-            // 4-Slot Win Chest Golden Dock
-            app.winChestButton = CreateStudioButton(root.transform, "WinChestBtn", "EMPEROR CHEST READY — TAP TO OPEN!",
+            // Win Chest Golden Dock + Live Global Chat Lounge CTA
+            app.winChestButton = CreateStudioButton(root.transform, "WinChestBtn", "WELCOME CHEST READY!",
                 new Color(1f, 0.96f, 0.82f), new Color(0.99f, 0.88f, 0.56f), new Color(0.84f, 0.56f, 0.14f),
-                new Color(0.45f, 0.20f, 0.03f), 24, _fontDisplay, new Vector2(0.04f, 0.105f), new Vector2(0.96f, 0.195f), 0.22f, 0.15f, 0.8f, "Art/Icons/icon_chest_emperor");
+                new Color(0.45f, 0.20f, 0.03f), 21, _fontDisplay, new Vector2(0.04f, 0.105f), new Vector2(0.625f, 0.195f), 0.22f, 0.15f, 0.8f, "Art/Icons/icon_chest_emperor");
             app.lobbyChestStatusText = app.winChestButton.GetComponentInChildren<TMP_Text>();
 
+            app.globalChatButton = CreateStudioButton(root.transform, "GlobalChatBtn", "GLOBAL CHAT",
+                new Color(0.08f, 0.72f, 0.65f), new Color(0.03f, 0.52f, 0.48f), new Color(0.02f, 0.34f, 0.32f),
+                Color.white, 22, _fontDisplay, new Vector2(0.645f, 0.105f), new Vector2(0.96f, 0.195f), 0.22f, 0.15f, 0f);
+
             // Toast notification banner at bottom
-            var toastCard = CreateStudioCard(root.transform, "LobbyToast", new Vector2(0.08f, 0.025f), new Vector2(0.92f, 0.085f),
+            var toastCard = CreateStudioCard(root.transform, "LobbyToast", new Vector2(0.06f, 0.025f), new Vector2(0.94f, 0.085f),
                 new Color(0.08f, 0.12f, 0.22f), new Color(0.05f, 0.08f, 0.15f), new Color(0.24f, 0.52f, 0.98f), 0.34f, 0f, Color.clear);
-            app.lobbyToastText = CreateTmp(toastCard.transform, "ToastTxt", "Tap Kitsune Hiro to hear him jump & speak!", 21, _fontBody, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+            app.lobbyToastText = CreateTmp(toastCard.transform, "ToastTxt", "Tap Kitsune Hiro to jump & speak · Open 20 Ink Masters for 3D!", 19, _fontBody, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
         }
 
         // =========================================================================
@@ -437,14 +708,29 @@ namespace Emperor.NonogramDuel.Editor
                 new Color(1f, 1f, 1f, 0.04f), new Color(1f, 1f, 1f, 0.01f), new Color(0.98f, 0.80f, 0.24f, 0.85f), 0.14f, 0f, Color.clear);
             lockBar.GetComponent<Image>().raycastTarget = false;
 
-            var vsGo = CreateRect(root.transform, "VSCrestBadge", new Vector2(0.35f, 0.37f), new Vector2(0.65f, 0.56f), Color.white);
-            var vsImg = vsGo.GetComponent<Image>();
-            vsImg.sprite = Resources.Load<Sprite>("Art/Icons/icon_duel_crest");
-            vsImg.preserveAspect = true;
-            vsImg.raycastTarget = false;
-            app.vsCrestBadge = vsGo.GetComponent<RectTransform>();
-
             CreateTmp(root.transform, "FooterHint", "YOU (BLUE)  vs  LIVE CHALLENGER (CORAL)", 22, _fontMono, new Color(0.75f, 0.83f, 0.96f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.10f));
+
+            // Iconic Centered VS Medallion Badge rendered strictly on top of both reels & lock frame
+            var vsGo = CreateStudioCard(root.transform, "VSCrestBadge", new Vector2(0.37f, 0.39f), new Vector2(0.63f, 0.54f),
+                new Color(0.10f, 0.16f, 0.34f, 0.98f), new Color(0.04f, 0.07f, 0.16f, 0.99f), new Color(0.99f, 0.80f, 0.24f, 1f),
+                0.48f, 0f, Color.clear, 1.1f);
+            vsGo.GetComponent<StudioCardSurface>().borderWidth = 0.022f;
+            vsGo.GetComponent<Image>().raycastTarget = false;
+
+            var vsIconGo = CreateRect(vsGo.transform, "VSCrestIcon", new Vector2(0.08f, 0.16f), new Vector2(0.92f, 0.94f), Color.white);
+            var vsIconImg = vsIconGo.GetComponent<Image>();
+            vsIconImg.sprite = Resources.Load<Sprite>("Art/Icons/icon_duel_crest");
+            vsIconImg.preserveAspect = true;
+            vsIconImg.raycastTarget = false;
+
+            var vsPill = CreateStudioCard(vsGo.transform, "VSPill", new Vector2(0.20f, 0.03f), new Vector2(0.80f, 0.34f),
+                new Color(1f, 0.86f, 0.30f), new Color(0.94f, 0.60f, 0.06f), new Color(0.45f, 0.22f, 0.02f),
+                0.38f, 0f, Color.clear);
+            vsPill.GetComponent<Image>().raycastTarget = false;
+            CreateTmp(vsPill.transform, "VSText", "VS", 36, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+
+            vsGo.transform.SetAsLastSibling();
+            app.vsCrestBadge = vsGo.GetComponent<RectTransform>();
         }
 
         // =========================================================================
@@ -456,19 +742,45 @@ namespace Emperor.NonogramDuel.Editor
             app.gameplayScreen = root;
 
             var hud = CreateStudioCard(root.transform, "DuelHud", new Vector2(0.04f, 0.845f), new Vector2(0.96f, 0.965f),
-                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.82f, 0.87f, 0.95f), 0.16f, 0.04f, new Color(0.84f, 0.88f, 0.94f));
+                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.82f, 0.87f, 0.95f), 0.16f, 0f, Color.clear);
 
-            var pAv = CreateRect(hud.transform, "PlayerAv", new Vector2(0.02f, 0.26f), new Vector2(0.17f, 0.94f), Color.white);
+            var pAv = CreateRect(hud.transform, "PlayerAv", new Vector2(0.02f, 0.28f), new Vector2(0.15f, 0.94f), Color.white);
             app.hudPlayerAvatar = pAv.GetComponent<Image>(); app.hudPlayerAvatar.preserveAspect = true; app.hudPlayerAvatar.raycastTarget = false;
-            app.hudPlayerPctText = CreateTmp(hud.transform, "PlayerPct", "0%", 36, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.18f, 0.30f), new Vector2(0.36f, 0.92f));
+            app.hudPlayerPctText = CreateTmp(hud.transform, "PlayerPct", "0%", 34, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.16f, 0.38f), new Vector2(0.32f, 0.92f));
 
-            app.hudTimerText = CreateTmp(hud.transform, "Timer", "01:15", 42, _fontMono, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.36f, 0.38f), new Vector2(0.64f, 0.94f));
-            app.hudDifficultyBadgeText = CreateTmp(hud.transform, "DiffBadge", "KYOTO LANTERN · NOVICE", 17, _fontMono, new Color(0.38f, 0.45f, 0.58f), TextAlignmentOptions.Center, new Vector2(0.26f, 0.22f), new Vector2(0.74f, 0.40f));
+            app.hudTimerText = CreateTmp(hud.transform, "Timer", "01:15", 40, _fontMono, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.33f, 0.44f), new Vector2(0.67f, 0.95f));
+            app.hudDifficultyBadgeText = CreateTmp(hud.transform, "DiffBadge", "KYOTO LANTERN · NOVICE", 15, _fontMono, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.15f, 0.21f), new Vector2(0.85f, 0.40f));
+            app.hudDifficultyBadgeText.textWrappingMode = TextWrappingModes.NoWrap;
+            app.hudDifficultyBadgeText.overflowMode = TextOverflowModes.Ellipsis;
 
-            var rAv = CreateRect(hud.transform, "RivalAv", new Vector2(0.83f, 0.26f), new Vector2(0.98f, 0.94f), Color.white);
+            // Live Opponent Mini-Grid Silhouette (renders real-time RIVAL_UPDATE bitmask!)
+            var miniGridGo = CreateStudioCard(hud.transform, "RivalMiniGrid", new Vector2(0.66f, 0.38f), new Vector2(0.76f, 0.92f),
+                new Color(0.93f, 0.95f, 0.98f), new Color(0.88f, 0.91f, 0.96f), new Color(0.82f, 0.86f, 0.92f), 0.16f, 0f, Color.clear);
+            miniGridGo.GetComponent<StudioCardSurface>().specular = 0f;
+            miniGridGo.GetComponent<Image>().raycastTarget = false;
+            var mglg = miniGridGo.AddComponent<GridLayoutGroup>();
+            mglg.childAlignment = TextAnchor.MiddleCenter;
+            mglg.spacing = new Vector2(2f, 2f);
+            mglg.padding = new RectOffset(5, 5, 5, 5);
+            app.rivalMiniGridContainer = miniGridGo.GetComponent<RectTransform>();
+
+            var rAv = CreateRect(hud.transform, "RivalAv", new Vector2(0.86f, 0.28f), new Vector2(0.98f, 0.94f), Color.white);
             app.hudRivalAvatar = rAv.GetComponent<Image>(); app.hudRivalAvatar.preserveAspect = true; app.hudRivalAvatar.raycastTarget = false;
             app.rivalHudTarget = rAv.GetComponent<RectTransform>();
-            app.hudRivalPctText = CreateTmp(hud.transform, "RivalPct", "0%", 36, _fontMono, new Color(0.94f, 0.25f, 0.37f), TextAlignmentOptions.MidlineRight, new Vector2(0.64f, 0.30f), new Vector2(0.82f, 0.92f));
+            app.hudRivalPctText = CreateTmp(hud.transform, "RivalPct", "0%", 30, _fontMono, new Color(0.94f, 0.25f, 0.37f), TextAlignmentOptions.MidlineRight, new Vector2(0.76f, 0.38f), new Vector2(0.855f, 0.92f));
+
+            // Offline Saga Live Decaying Golden Coin Vault Badge (replaces Rival HUD in zero-time-limit Offline Saga!)
+            var vaultGo = CreateStudioCard(hud.transform, "OfflineCoinVaultBadge", new Vector2(0.64f, 0.36f), new Vector2(0.98f, 0.94f),
+                new Color(1f, 0.96f, 0.78f), new Color(0.99f, 0.87f, 0.45f), new Color(0.92f, 0.56f, 0.04f), 0.20f, 0f, Color.clear);
+            vaultGo.GetComponent<StudioCardSurface>().specular = 0f;
+            vaultGo.GetComponent<Image>().raycastTarget = false;
+            AddIcon(vaultGo.transform, "VaultCoinIcon", "Art/Icons/icon_coin_gold", new Vector2(0.04f, 0.16f), new Vector2(0.24f, 0.84f));
+            app.offlineVaultCoinsText = CreateTmp(vaultGo.transform, "VaultCoins", "500 COINS", 23, _fontDisplay, new Color(0.45f, 0.18f, 0.02f), TextAlignmentOptions.MidlineLeft, new Vector2(0.26f, 0.42f), new Vector2(0.96f, 0.94f));
+            app.offlineVaultTierText = CreateTmp(vaultGo.transform, "VaultTier", "MASTER · NO LIMIT", 13, _fontMono, new Color(0.58f, 0.28f, 0.02f), TextAlignmentOptions.MidlineLeft, new Vector2(0.26f, 0.06f), new Vector2(0.96f, 0.46f));
+            app.offlineVaultTierText.textWrappingMode = TextWrappingModes.NoWrap;
+            app.offlineVaultTierText.overflowMode = TextOverflowModes.Ellipsis;
+            app.offlineVaultBadgeRoot = vaultGo;
+            vaultGo.SetActive(false);
 
             var tugTrack = CreateStudioCard(hud.transform, "TugTrack", new Vector2(0.03f, 0.07f), new Vector2(0.97f, 0.19f),
                 new Color(0.96f, 0.25f, 0.37f), new Color(0.82f, 0.14f, 0.28f), Color.clear, 0.45f, 0f, Color.clear);
@@ -483,19 +795,33 @@ namespace Emperor.NonogramDuel.Editor
 
             // Living Character Sidekick perched in the top-left corner of the tray!
             app.boardSidekickActor = CreateLivingCharacterStage(tray.transform, "SidekickActor", new Vector2(0.01f, 0.81f), new Vector2(0.20f, 0.99f), _auraBlueMat, out _);
+            if (app.boardSidekickActor != null && app.boardSidekickActor.speechBubbleRoot != null)
+            {
+                var brt = app.boardSidekickActor.speechBubbleRoot.GetComponent<RectTransform>();
+                brt.anchorMin = new Vector2(0.02f, 0.88f);
+                brt.anchorMax = new Vector2(2.55f, 1.15f);
+                if (app.boardSidekickActor.speechBubbleText != null) app.boardSidekickActor.speechBubbleText.fontSize = 17;
+            }
 
             var colClues = CreateRect(tray.transform, "ColClues", new Vector2(0.20f, 0.82f), new Vector2(0.96f, 0.97f), Color.clear);
             colClues.GetComponent<Image>().raycastTarget = false;
-            var hlg = colClues.AddComponent<HorizontalLayoutGroup>(); hlg.childForceExpandWidth = true; hlg.childForceExpandHeight = true;
+            var hlg = colClues.AddComponent<HorizontalLayoutGroup>();
+            hlg.childControlWidth = true; hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true; hlg.childForceExpandHeight = true;
+            hlg.childAlignment = TextAnchor.LowerCenter;
             app.colCluesContainer = colClues.GetComponent<RectTransform>();
 
-            var rowClues = CreateRect(tray.transform, "RowClues", new Vector2(0.02f, 0.04f), new Vector2(0.18f, 0.80f), Color.clear);
+            var rowClues = CreateRect(tray.transform, "RowClues", new Vector2(0.02f, 0.04f), new Vector2(0.19f, 0.80f), Color.clear);
             rowClues.GetComponent<Image>().raycastTarget = false;
-            var vlg = rowClues.AddComponent<VerticalLayoutGroup>(); vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = true;
+            var vlg = rowClues.AddComponent<VerticalLayoutGroup>();
+            vlg.childControlWidth = true; vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = true;
+            vlg.childAlignment = TextAnchor.MiddleRight;
             app.rowCluesContainer = rowClues.GetComponent<RectTransform>();
 
             var cells = CreateStudioCard(tray.transform, "BoardCells", new Vector2(0.20f, 0.04f), new Vector2(0.96f, 0.80f),
                 new Color(0.68f, 0.74f, 0.83f), new Color(0.62f, 0.69f, 0.79f), new Color(0.55f, 0.62f, 0.73f), 0.04f, 0f, Color.clear);
+            cells.GetComponent<StudioCardSurface>().specular = 0f;
             cells.AddComponent<GridLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             app.boardCellsContainer = cells.GetComponent<RectTransform>();
 
@@ -512,9 +838,10 @@ namespace Emperor.NonogramDuel.Editor
             app.modeIndicatorText = app.toolToggleButton.GetComponentInChildren<TMP_Text>();
             app.toolToggleIcon = tIcon;
 
-            app.hintButton = CreateStudioButton(root.transform, "HintBtn", "HINT",
+            app.hintButton = CreateStudioButton(root.transform, "HintBtn", "HINT (3)",
                 new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f),
-                Color.white, 24, _fontDisplay, new Vector2(0.39f, 0.125f), new Vector2(0.67f, 0.205f), 0.22f, 0.15f, 0f, "Art/Icons/icon_hint_crystal");
+                Color.white, 23, _fontDisplay, new Vector2(0.39f, 0.125f), new Vector2(0.67f, 0.205f), 0.22f, 0.15f, 0f, "Art/Icons/icon_hint_crystal");
+            app.hintButtonText = app.hintButton.GetComponentInChildren<TMP_Text>();
 
             app.skinButton = CreateStudioButton(root.transform, "SkinBtn", "3D SKIN",
                 new Color(0.99f, 0.74f, 0.16f), new Color(0.94f, 0.54f, 0.04f), new Color(0.68f, 0.32f, 0.02f),
@@ -534,12 +861,27 @@ namespace Emperor.NonogramDuel.Editor
             app.victoryOverlay = root;
 
             var card = CreateStudioCard(root.transform, "VictoryCard", new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.88f),
-                Color.white, new Color(0.93f, 0.96f, 1f), new Color(0.98f, 0.78f, 0.22f), 0.08f, 0.03f, new Color(0.80f, 0.85f, 0.94f));
+                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.96f, 0.72f, 0.16f), 0.06f, 0f, Color.clear);
+            card.GetComponent<StudioCardSurface>().specular = 0f;
 
             app.victoryHeadline = CreateTmp(card.transform, "Headline", "VICTORY!", 52, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.87f), new Vector2(0.95f, 0.96f));
             app.victoryQuote = CreateTmp(card.transform, "Quote", "\"Folded to perfection!\"", 24, _fontBody, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.80f), new Vector2(0.95f, 0.87f));
 
-            app.victoryHeroActor = CreateLivingCharacterStage(card.transform, "VictoryActor", new Vector2(0.18f, 0.44f), new Vector2(0.82f, 0.80f), _auraGoldMat, out _);
+            app.victoryHeroActor = CreateLivingCharacterStage(card.transform, "VictoryActor", new Vector2(0.18f, 0.43f), new Vector2(0.82f, 0.78f), _auraGoldMat, out _);
+            if (app.victoryHeroActor != null)
+            {
+                if (app.victoryHeroActor.characterRect != null)
+                {
+                    app.victoryHeroActor.characterRect.anchorMin = new Vector2(0.10f, 0.02f);
+                    app.victoryHeroActor.characterRect.anchorMax = new Vector2(0.90f, 0.76f);
+                }
+                if (app.victoryHeroActor.speechBubbleRoot != null)
+                {
+                    var vbrt = app.victoryHeroActor.speechBubbleRoot.GetComponent<RectTransform>();
+                    vbrt.anchorMin = new Vector2(-0.06f, 0.84f);
+                    vbrt.anchorMax = new Vector2(1.06f, 1.04f);
+                }
+            }
 
             var bsiPill = CreateStudioCard(card.transform, "BsiPill", new Vector2(0.06f, 0.345f), new Vector2(0.94f, 0.430f),
                 new Color(0.08f, 0.14f, 0.28f), new Color(0.05f, 0.09f, 0.19f), new Color(0.24f, 0.52f, 0.98f), 0.28f, 0f, Color.clear);
@@ -555,7 +897,7 @@ namespace Emperor.NonogramDuel.Editor
                 new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f),
                 Color.white, 24, _fontDisplay, new Vector2(0.07f, 0.095f), new Vector2(0.93f, 0.168f), 0.24f, 0.15f, 0.6f);
 
-            app.victoryShareFeedbackText = CreateTmp(card.transform, "ShareNote", "Challenge friends with Room INK-48K9", 18, _fontMono, new Color(0.38f, 0.45f, 0.58f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.062f), new Vector2(0.95f, 0.094f));
+            app.victoryShareFeedbackText = CreateTmp(card.transform, "ShareNote", "Export your 1080x1920 Brain Speed Story Card!", 18, _fontMono, new Color(0.38f, 0.45f, 0.58f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.062f), new Vector2(0.95f, 0.094f));
 
             app.victoryHomeButton = CreateStudioButton(card.transform, "HomeBtn", "BACK TO HUB",
                 new Color(0.93f, 0.95f, 0.98f), new Color(0.86f, 0.90f, 0.95f), new Color(0.74f, 0.80f, 0.89f),
@@ -571,7 +913,7 @@ namespace Emperor.NonogramDuel.Editor
             app.sagaMapScreen = root;
 
             CreateTmp(root.transform, "Title", "SAGA WORLD ROADMAP", 40, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.915f), new Vector2(0.95f, 0.968f));
-            app.sagaHeaderSubtitle = CreateTmp(root.transform, "Sub", "OFFLINE & CLOUD ROADMAP · STAGE 4 / 1,050", 20, _fontMono, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.875f), new Vector2(0.95f, 0.915f));
+            app.sagaHeaderSubtitle = CreateTmp(root.transform, "Sub", "OFFLINE & CLOUD ROADMAP · STAGE 1 / 1,050", 20, _fontMono, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.875f), new Vector2(0.95f, 0.915f));
 
             var scrollGo = CreateRect(root.transform, "SagaScroll", new Vector2(0.04f, 0.13f), new Vector2(0.96f, 0.87f), new Color(1f, 1f, 1f, 0.005f));
             scrollGo.AddComponent<RectMask2D>();
@@ -601,17 +943,25 @@ namespace Emperor.NonogramDuel.Editor
             var root = CreatePanel(parent, "06_Daily_Rewards_Modal", new Color(0.05f, 0.08f, 0.15f, 0.85f));
             app.dailyModalOverlay = root;
 
-            var card = CreateStudioCard(root.transform, "DailyCard", new Vector2(0.06f, 0.16f), new Vector2(0.94f, 0.84f),
-                Color.white, new Color(0.99f, 0.97f, 0.92f), new Color(0.96f, 0.62f, 0.04f), 0.08f, 0.03f, new Color(0.84f, 0.72f, 0.42f));
+            var card = CreateStudioCard(root.transform, "DailyCard", new Vector2(0.06f, 0.15f), new Vector2(0.94f, 0.85f),
+                Color.white, new Color(0.99f, 0.98f, 0.95f), new Color(0.95f, 0.65f, 0.10f), 0.06f, 0f, Color.clear);
+            card.GetComponent<StudioCardSurface>().specular = 0f;
 
-            CreateTmp(card.transform, "Title", "7-DAY DAILY REWARDS", 40, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.86f), new Vector2(0.95f, 0.95f));
-            app.dailyStatusText = CreateTmp(card.transform, "Status", "DAY 1 GIFT READY!", 22, _fontBody, new Color(0.76f, 0.38f, 0.02f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.78f), new Vector2(0.95f, 0.86f));
+            CreateTmp(card.transform, "Title", "7-DAY DAILY REWARDS", 38, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.87f), new Vector2(0.95f, 0.955f));
+            app.dailyStatusText = CreateTmp(card.transform, "Status", "DAY 1 GIFT READY!", 21, _fontBody, new Color(0.76f, 0.38f, 0.02f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.80f), new Vector2(0.95f, 0.87f));
 
-            var gridGo = CreateRect(card.transform, "DailyGrid", new Vector2(0.05f, 0.30f), new Vector2(0.95f, 0.76f), Color.clear);
+            var gridGo = CreateRect(card.transform, "DailyGrid", new Vector2(0.06f, 0.43f), new Vector2(0.94f, 0.78f), Color.clear);
             gridGo.GetComponent<Image>().raycastTarget = false;
             var glg = gridGo.AddComponent<GridLayoutGroup>();
-            glg.cellSize = new Vector2(205f, 168f); glg.spacing = new Vector2(14f, 14f); glg.childAlignment = TextAnchor.UpperCenter;
+            glg.cellSize = new Vector2(246f, 195f); glg.spacing = new Vector2(14f, 14f); glg.childAlignment = TextAnchor.MiddleCenter;
+            glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount; glg.constraintCount = 3;
             app.dailyCardsContainer = gridGo.GetComponent<RectTransform>();
+
+            // Grand Day 7 Vault Banner spanning cleanly across the bottom row!
+            var day7Card = CreateStudioCard(card.transform, "DailyDay7Grand", new Vector2(0.06f, 0.305f), new Vector2(0.94f, 0.415f),
+                new Color(1f, 0.96f, 0.82f), new Color(0.99f, 0.88f, 0.54f), new Color(0.95f, 0.62f, 0.04f), 0.18f, 0f, Color.clear);
+            app.dailyDay7Surface = day7Card.GetComponent<StudioCardSurface>();
+            app.dailyDay7Text = CreateTmp(day7Card.transform, "Day7Txt", "DAY 7 GRAND VAULT  ·  750 COINS + 3 HINTS + FREEZE SHIELD", 22, _fontDisplay, new Color(0.45f, 0.18f, 0.02f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f));
 
             app.dailyClaimButton = CreateStudioButton(card.transform, "ClaimBtn", "CLAIM DAILY REWARD",
                 new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
@@ -627,38 +977,135 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 07. LEVEL-GATED + EARNED COINS 20 INK MASTERS GALLERY
+        // 07. SUBWAY SURFERS-STYLE END-TO-END 3D CHARACTER CAROUSEL (20 INK MASTERS)
         // =========================================================================
         private static void BuildRosterScreen(Transform parent, NonogramStudioApp app)
         {
             var root = CreatePanel(parent, "07_InkMasters_Gallery", new Color(0.953f, 0.965f, 0.988f));
             app.rosterScreen = root;
 
-            CreateTmp(root.transform, "Title", "20 INK MASTERS (LEVEL-GATED)", 36, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.92f), new Vector2(0.96f, 0.97f));
-            app.rosterHeaderSubtitle = CreateTmp(root.transform, "Sub", "EARN LEVELS & COINS — ZERO PAY-TO-WIN", 20, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.88f), new Vector2(0.96f, 0.92f));
+            CreateTmp(root.transform, "Title", "3D INK MASTERS SHOWCASE", 34, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.930f), new Vector2(0.96f, 0.975f));
+            app.rosterHeaderSubtitle = CreateTmp(root.transform, "Sub", "YOUR LEVEL: LV 1  ·  EARNED COINS: 480  (ZERO PAY-TO-WIN)", 17, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.896f), new Vector2(0.96f, 0.930f));
 
-            var scrollGo = CreateRect(root.transform, "ScrollArea", new Vector2(0.04f, 0.13f), new Vector2(0.96f, 0.875f), new Color(1f, 1f, 1f, 0.005f));
-            scrollGo.AddComponent<RectMask2D>();
-            var scrollRect = scrollGo.AddComponent<ScrollRect>(); scrollRect.horizontal = false; scrollRect.scrollSensitivity = 40f;
+            // Full-Bleed End-to-End 3D Character Stage Card (One Hero at a Time, Swipe Left/Right + 360 Spin!)
+            var stageCard = CreateStudioCard(root.transform, "Roster3DShowcaseStage", new Vector2(0.03f, 0.405f), new Vector2(0.97f, 0.890f),
+                Color.white, new Color(0.90f, 0.94f, 1f), new Color(0.24f, 0.52f, 0.98f), 0.06f, 0.02f, new Color(0.76f, 0.83f, 0.94f));
+            stageCard.GetComponent<StudioCardSurface>().specular = 0f;
+            app.rosterStageSurface = stageCard.GetComponent<StudioCardSurface>();
 
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var crt = contentGo.GetComponent<RectTransform>();
-            crt.anchorMin = new Vector2(0f, 1f); crt.anchorMax = new Vector2(1f, 1f); crt.pivot = new Vector2(0.5f, 1f);
-            crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
-            var glg = contentGo.GetComponent<GridLayoutGroup>();
-            glg.cellSize = new Vector2(465f, 430f); // Spacious 2-column Apple Arcade showcase!
-            glg.spacing = new Vector2(22f, 22f);
-            glg.padding = new RectOffset(14, 14, 12, 30);
-            glg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            glg.constraintCount = 2;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            scrollRect.content = crt;
-            app.rosterGridContent = crt;
+            // Rotating Golden Aura behind the 3D Stage
+            var auraGo = CreateRect(stageCard.transform, "StageAuraRays", new Vector2(0.08f, 0.10f), new Vector2(0.92f, 0.88f), Color.white);
+            var auraImg = auraGo.GetComponent<Image>();
+            auraImg.material = _auraGoldMat;
+            auraImg.raycastTarget = false;
+
+            // Top Badges: Counter + Rarity (Left) & Theme World (Right)
+            var counterPill = CreateStudioCard(stageCard.transform, "CounterPill", new Vector2(0.035f, 0.895f), new Vector2(0.42f, 0.968f),
+                new Color(0.08f, 0.14f, 0.28f), new Color(0.05f, 0.09f, 0.19f), new Color(0.24f, 0.52f, 0.98f), 0.34f, 0f, Color.clear);
+            counterPill.GetComponent<StudioCardSurface>().specular = 0f;
+            app.rosterCounterRarityText = CreateTmp(counterPill.transform, "CounterTxt", "01 / 20  ·  COMMON", 18, _fontMono, new Color(0.99f, 0.82f, 0.28f), TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+
+            var worldPill = CreateStudioCard(stageCard.transform, "WorldPill", new Vector2(0.44f, 0.895f), new Vector2(0.965f, 0.968f),
+                new Color(0.92f, 0.96f, 1f), new Color(0.86f, 0.92f, 0.99f), new Color(0.72f, 0.82f, 0.95f), 0.34f, 0f, Color.clear);
+            worldPill.GetComponent<StudioCardSurface>().specular = 0f;
+            app.rosterThemeWorldText = CreateTmp(worldPill.transform, "WorldTxt", "KYOTO BAMBOO VILLAGE", 17, _fontMono, new Color(0.10f, 0.24f, 0.56f), TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+            app.rosterThemeWorldText.textWrappingMode = TextWrappingModes.NoWrap;
+            app.rosterThemeWorldText.overflowMode = TextOverflowModes.Ellipsis;
+
+            // Huge Center Interactive 3D Character Turntable with strict 1:1 AspectRatioFitter (ZERO vertical stretch!)
+            var ttContainer = new GameObject("RosterTurntable3DFrame", typeof(RectTransform));
+            ttContainer.transform.SetParent(stageCard.transform, false);
+            var tcrt = ttContainer.GetComponent<RectTransform>();
+            tcrt.anchorMin = new Vector2(0.05f, 0.095f);
+            tcrt.anchorMax = new Vector2(0.95f, 0.805f);
+            tcrt.offsetMin = Vector2.zero;
+            tcrt.offsetMax = Vector2.zero;
+
+            var ttGo = new GameObject("RosterTurntable3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(AspectRatioFitter), typeof(CharacterTurntable3D));
+            ttGo.transform.SetParent(ttContainer.transform, false);
+            var ttrt = ttGo.GetComponent<RectTransform>();
+            ttrt.anchorMin = Vector2.zero;
+            ttrt.anchorMax = Vector2.one;
+            ttrt.offsetMin = Vector2.zero;
+            ttrt.offsetMax = Vector2.zero;
+            var arf = ttGo.GetComponent<AspectRatioFitter>();
+            arf.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            arf.aspectRatio = 1.0f;
+            var ttRaw = ttGo.GetComponent<RawImage>();
+            ttRaw.color = Color.white;
+            ttRaw.raycastTarget = true;
+            var tt = ttGo.GetComponent<CharacterTurntable3D>();
+            tt.viewportImage = ttRaw;
+            app.rosterTurntable3D = tt;
+
+            // Floating Speech Bubble cleanly ABOVE the 3D figurine head (zero overlap!)
+            var bubGo = CreateStudioCard(stageCard.transform, "RosterSpeechBubble", new Vector2(0.10f, 0.798f), new Vector2(0.90f, 0.888f),
+                Color.white, new Color(0.96f, 0.98f, 1f), new Color(0.145f, 0.388f, 0.922f), 0.34f, 0f, Color.clear);
+            bubGo.GetComponent<StudioCardSurface>().specular = 0f;
+            bubGo.GetComponent<Image>().raycastTarget = false;
+            app.rosterSpeechBubbleText = CreateTmp(bubGo.transform, "BubTxt", "Ready to test your brain speed?", 19, _fontBody, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f));
+            app.rosterSpeechBubbleRoot = bubGo;
+            bubGo.SetActive(false);
+
+            // Tactile Left (<) & Right (>) Carousel Navigation Arrows flanking the 3D Stage
+            app.rosterPrevButton = CreateStudioButton(stageCard.transform, "PrevCharBtn", "<",
+                Color.white, new Color(0.91f, 0.95f, 1f), new Color(0.74f, 0.81f, 0.92f),
+                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.025f, 0.42f), new Vector2(0.145f, 0.575f), 0.34f, 0.14f, 0f);
+
+            app.rosterNextButton = CreateStudioButton(stageCard.transform, "NextCharBtn", ">",
+                Color.white, new Color(0.91f, 0.95f, 1f), new Color(0.74f, 0.81f, 0.92f),
+                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.855f, 0.42f), new Vector2(0.975f, 0.575f), 0.34f, 0.14f, 0f);
+
+            // Bottom Hint & Dedicated 360 Spin Button inside Stage
+            CreateTmp(stageCard.transform, "SwipeHint", "SWIPE LEFT / RIGHT  ·  TAP HERO TO JUMP", 16, _fontMono, new Color(0.28f, 0.38f, 0.54f), TextAlignmentOptions.MidlineLeft, new Vector2(0.04f, 0.025f), new Vector2(0.68f, 0.105f));
+            app.rosterSpin360Button = CreateStudioButton(stageCard.transform, "Spin360Btn", "SPIN 360",
+                new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f),
+                Color.white, 17, _fontDisplay, new Vector2(0.70f, 0.022f), new Vector2(0.965f, 0.108f), 0.30f, 0.14f, 0f);
+
+            // Character Name, Title & Offline Saga Specialty Detail Card
+            var infoCard = CreateStudioCard(root.transform, "CharacterInfoCard", new Vector2(0.03f, 0.282f), new Vector2(0.97f, 0.394f),
+                new Color(0.09f, 0.15f, 0.30f), new Color(0.05f, 0.09f, 0.19f), new Color(0.98f, 0.76f, 0.20f), 0.14f, 0f, Color.clear);
+            infoCard.GetComponent<StudioCardSurface>().specular = 0f;
+            app.rosterCharNameText = CreateTmp(infoCard.transform, "CharNameTitle", "KITSUNE HIRO  ·  Paper-Fold Fox", 28, _fontDisplay, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0.56f), new Vector2(0.96f, 0.94f));
+            app.rosterSpecialtySpotlightText = CreateTmp(infoCard.transform, "SpecialtyDesc", "ORIGAMI FORESIGHT: +15s grace on Tier-1 500-Coin Vault in Offline Saga", 17, _fontBody, new Color(0.99f, 0.88f, 0.45f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.22f), new Vector2(0.96f, 0.58f));
+            app.rosterSpecialtySpotlightText.textWrappingMode = TextWrappingModes.Normal;
+            CreateTmp(infoCard.transform, "FairPlayTag", "SPECIALTY ACTIVE IN OFFLINE SAGA  ·  PURE SKILL IN RANKED 1v1", 13, _fontMono, new Color(0.62f, 0.74f, 0.92f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.23f));
+
+            // Horizontal Swipeable Subway Surfers Mini-Portrait Strip (all 20 Ink Masters!)
+            var stripScrollGo = CreateRect(root.transform, "CharacterStripScroll", new Vector2(0.03f, 0.198f), new Vector2(0.97f, 0.274f), new Color(1f, 1f, 1f, 0.005f));
+            stripScrollGo.AddComponent<RectMask2D>();
+            var stripSr = stripScrollGo.AddComponent<ScrollRect>();
+            stripSr.horizontal = true;
+            stripSr.vertical = false;
+            stripSr.scrollSensitivity = 36f;
+
+            var stripContentGo = new GameObject("StripContent", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            stripContentGo.transform.SetParent(stripScrollGo.transform, false);
+            var scrt = stripContentGo.GetComponent<RectTransform>();
+            scrt.anchorMin = new Vector2(0f, 0f); scrt.anchorMax = new Vector2(0f, 1f); scrt.pivot = new Vector2(0f, 0.5f);
+            scrt.offsetMin = Vector2.zero; scrt.offsetMax = Vector2.zero;
+            var shlg = stripContentGo.GetComponent<HorizontalLayoutGroup>();
+            shlg.spacing = 12f;
+            shlg.padding = new RectOffset(8, 8, 6, 6);
+            shlg.childControlWidth = false;
+            shlg.childControlHeight = true;
+            shlg.childForceExpandWidth = false;
+            shlg.childForceExpandHeight = true;
+            shlg.childAlignment = TextAnchor.MiddleLeft;
+            stripContentGo.GetComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            stripSr.content = scrt;
+            app.rosterGridContent = scrt;
+
+            // Primary Character Action CTA (EQUIPPED / EQUIP / UNLOCK WITH LEVEL + COINS / LOCKED)
+            app.rosterActionButton = CreateStudioButton(root.transform, "RosterActionBtn", "EQUIPPED",
+                new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f),
+                Color.white, 26, _fontDisplay, new Vector2(0.04f, 0.116f), new Vector2(0.96f, 0.188f), 0.24f, 0.15f, 0.8f);
+            app.rosterActionButtonText = app.rosterActionButton.GetComponentInChildren<TMP_Text>();
+            app.rosterActionButtonSurface = app.rosterActionButton.GetComponent<StudioCardSurface>();
 
             app.rosterBackButton = CreateStudioButton(root.transform, "BackBtn", "BACK TO BATTLE HUB",
                 new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
-                Color.white, 28, _fontDisplay, new Vector2(0.05f, 0.035f), new Vector2(0.95f, 0.11f), 0.24f, 0.15f, 0f);
+                Color.white, 26, _fontDisplay, new Vector2(0.04f, 0.030f), new Vector2(0.96f, 0.102f), 0.24f, 0.15f, 0f);
         }
 
         // =========================================================================
@@ -707,23 +1154,62 @@ namespace Emperor.NonogramDuel.Editor
             CreateTmp(root.transform, "Title", "PRIVATE FRIEND ROOM", 42, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.96f));
             CreateTmp(root.transform, "Sub", "SAME PUZZLE SEED · FIRST TO SOLVE WINS LIVE!", 21, _fontMono, new Color(0.42f, 0.19f, 0.85f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.85f), new Vector2(0.95f, 0.90f));
 
-            var codeCard = CreateStudioCard(root.transform, "RoomCodeCard", new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.82f),
-                new Color(0.10f, 0.16f, 0.32f), new Color(0.05f, 0.09f, 0.19f), new Color(0.55f, 0.36f, 0.96f), 0.10f, 0.03f, new Color(0.03f, 0.05f, 0.12f));
-            CreateTmp(codeCard.transform, "CodeLbl", "SHARE ROOM CODE WITH FRIEND", 22, _fontMono, new Color(0.74f, 0.82f, 0.96f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.90f));
-            app.friendRoomCodeText = CreateTmp(codeCard.transform, "CodeVal", "INK-48K9", 72, _fontMono, new Color(0.99f, 0.82f, 0.24f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.28f), new Vector2(0.95f, 0.72f));
-            app.friendRoomStatusText = CreateTmp(codeCard.transform, "RoomStatus", "Ready for live AWS WebSocket race!", 20, _fontBody, new Color(0.52f, 0.94f, 0.76f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.26f));
+            var codeCard = CreateStudioCard(root.transform, "RoomCodeCard", new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.83f),
+                new Color(0.10f, 0.16f, 0.32f), new Color(0.05f, 0.09f, 0.19f), new Color(0.55f, 0.36f, 0.96f), 0.10f, 0f, Color.clear);
+            CreateTmp(codeCard.transform, "CodeLbl", "HOST LIVE ROOM — SHARE CODE WITH FRIEND", 20, _fontMono, new Color(0.74f, 0.82f, 0.96f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.74f), new Vector2(0.95f, 0.92f));
+            app.friendRoomCodeText = CreateTmp(codeCard.transform, "CodeVal", "---", 68, _fontMono, new Color(0.99f, 0.82f, 0.24f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.30f), new Vector2(0.95f, 0.74f));
+            app.friendRoomStatusText = CreateTmp(codeCard.transform, "RoomStatus", "Tap CREATE LIVE ROOM to get a verified server room code!", 19, _fontBody, new Color(0.52f, 0.94f, 0.76f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.28f));
 
-            app.roomNewCodeButton = CreateStudioButton(root.transform, "NewCodeBtn", "NEW CODE", Color.white, new Color(0.93f, 0.95f, 0.99f), new Color(0.76f, 0.82f, 0.91f), new Color(0.06f, 0.09f, 0.16f), 26, _fontDisplay, new Vector2(0.06f, 0.44f), new Vector2(0.48f, 0.53f), 0.24f, 0.15f, 0f);
-            app.roomCopyInviteButton = CreateStudioButton(root.transform, "CopyLinkBtn", "COPY INVITE", new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f), Color.white, 26, _fontDisplay, new Vector2(0.52f, 0.44f), new Vector2(0.94f, 0.53f), 0.24f, 0.15f, 0f);
+            app.roomNewCodeButton = CreateStudioButton(root.transform, "NewCodeBtn", "CREATE LIVE ROOM", new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f), Color.white, 21, _fontDisplay, new Vector2(0.06f, 0.495f), new Vector2(0.44f, 0.580f), 0.24f, 0.15f, 0.7f);
+            app.roomCopyInviteButton = CreateStudioButton(root.transform, "CopyLinkBtn", "COPY LINK", new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f), Color.white, 20, _fontDisplay, new Vector2(0.455f, 0.495f), new Vector2(0.695f, 0.580f), 0.24f, 0.15f, 0f);
+            app.roomPostChatInviteButton = CreateStudioButton(root.transform, "PostChatInviteBtn", "POST CHAT", new Color(0.08f, 0.72f, 0.65f), new Color(0.03f, 0.52f, 0.48f), new Color(0.02f, 0.34f, 0.32f), Color.white, 20, _fontDisplay, new Vector2(0.71f, 0.495f), new Vector2(0.94f, 0.580f), 0.24f, 0.15f, 0f);
+
+            // Join Friend's Room Code Input Field + Join CTA (Real 2-Player Live Race!)
+            var joinCard = CreateStudioCard(root.transform, "JoinRoomCard", new Vector2(0.06f, 0.375f), new Vector2(0.94f, 0.475f),
+                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.76f, 0.82f, 0.92f), 0.18f, 0f, Color.clear);
+            joinCard.GetComponent<StudioCardSurface>().specular = 0f;
+
+            var inputArea = new GameObject("CodeInputField", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(TMP_InputField));
+            inputArea.transform.SetParent(joinCard.transform, false);
+            var irt = inputArea.GetComponent<RectTransform>();
+            irt.anchorMin = new Vector2(0.03f, 0.14f); irt.anchorMax = new Vector2(0.60f, 0.86f);
+            irt.offsetMin = Vector2.zero; irt.offsetMax = Vector2.zero;
+            var iImg = inputArea.GetComponent<Image>();
+            iImg.color = new Color(0.92f, 0.95f, 0.99f, 1f);
+            if (_roundedSprite != null) { iImg.sprite = _roundedSprite; iImg.type = Image.Type.Sliced; }
+
+            var textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
+            textArea.transform.SetParent(inputArea.transform, false);
+            var tart = textArea.GetComponent<RectTransform>();
+            tart.anchorMin = Vector2.zero; tart.anchorMax = Vector2.one;
+            tart.offsetMin = new Vector2(16f, 6f); tart.offsetMax = new Vector2(-16f, -6f);
+
+            var placeholder = CreateTmp(textArea.transform, "Placeholder", "ENTER CODE: INK-XXXX", 22, _fontMono, new Color(0.48f, 0.55f, 0.66f), TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
+            var inputTxt = CreateTmp(textArea.transform, "Text", "", 26, _fontMono, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
+
+            var tmpInput = inputArea.GetComponent<TMP_InputField>();
+            tmpInput.textViewport = tart;
+            tmpInput.textComponent = inputTxt;
+            tmpInput.placeholder = placeholder;
+            tmpInput.characterLimit = 12;
+            tmpInput.characterValidation = TMP_InputField.CharacterValidation.None;
+            tmpInput.contentType = TMP_InputField.ContentType.Standard;
+            tmpInput.lineType = TMP_InputField.LineType.SingleLine;
+            tmpInput.targetGraphic = iImg;
+            app.roomJoinCodeInput = tmpInput;
+
+            app.roomJoinCodeButton = CreateStudioButton(joinCard.transform, "JoinRoomBtn", "JOIN LIVE",
+                new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
+                Color.white, 24, _fontDisplay, new Vector2(0.62f, 0.12f), new Vector2(0.97f, 0.88f), 0.24f, 0.14f, 0f);
 
             app.roomToggleSizeButton = CreateStudioButton(root.transform, "ToggleSizeBtn", "BOARD: 5x5  (TAP TO SWITCH)",
                 new Color(0.99f, 0.74f, 0.16f), new Color(0.94f, 0.54f, 0.04f), new Color(0.68f, 0.32f, 0.02f),
-                new Color(0.24f, 0.09f, 0.01f), 26, _fontDisplay, new Vector2(0.06f, 0.32f), new Vector2(0.94f, 0.41f), 0.24f, 0.15f, 0f);
+                new Color(0.24f, 0.09f, 0.01f), 25, _fontDisplay, new Vector2(0.06f, 0.265f), new Vector2(0.94f, 0.355f), 0.24f, 0.15f, 0f);
             app.friendRoomSizeText = app.roomToggleSizeButton.GetComponentInChildren<TMP_Text>();
 
-            app.roomStartRaceButton = CreateStudioButton(root.transform, "StartRaceBtn", "START \"WHO SOLVES FIRST\" RACE!",
-                new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f),
-                Color.white, 28, _fontDisplay, new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.29f), 0.22f, 0.16f, 1.0f, "Art/Icons/icon_duel_crest");
+            app.roomStartRaceButton = CreateStudioButton(root.transform, "StartRaceBtn", "INSTANT SPEED GHOST PRACTICE",
+                new Color(0.15f, 0.22f, 0.38f), new Color(0.08f, 0.13f, 0.26f), new Color(0.04f, 0.07f, 0.15f),
+                Color.white, 25, _fontDisplay, new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.245f), 0.22f, 0.15f, 0f, "Art/Icons/icon_duel_crest");
 
             app.roomBackButton = CreateStudioButton(root.transform, "RoomBack", "BACK TO BATTLE HUB",
                 new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
@@ -731,37 +1217,191 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 10. PROFILE, GOOGLE / APPLE SIGN-IN & SIGNATURE BRAND SOUND MODAL
+        // 10. PROFILE, GOOGLE / APPLE SIGN-IN & STUDIO AUDIO MIXER SETTINGS MODAL
         // =========================================================================
         private static void BuildProfileAuthModal(Transform parent, NonogramStudioApp app)
         {
             var root = CreatePanel(parent, "10_Profile_Auth_Modal", new Color(0.05f, 0.08f, 0.15f, 0.85f));
             app.profileAuthOverlay = root;
 
-            var card = CreateStudioCard(root.transform, "AuthCard", new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.82f),
-                Color.white, new Color(0.94f, 0.96f, 1f), new Color(0.24f, 0.52f, 0.98f), 0.08f, 0.03f, new Color(0.78f, 0.84f, 0.94f));
+            var card = CreateStudioCard(root.transform, "AuthCard", new Vector2(0.05f, 0.09f), new Vector2(0.95f, 0.91f),
+                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.24f, 0.52f, 0.98f), 0.05f, 0f, Color.clear);
+            card.GetComponent<StudioCardSurface>().specular = 0f;
 
-            CreateTmp(card.transform, "Title", "GLOBAL ACCOUNT & CLOUD", 36, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.86f), new Vector2(0.95f, 0.95f));
-            app.profileBsiCardText = CreateTmp(card.transform, "BsiInfo", "Master Player (GUEST)\nLV 6 · 1,240 ELO · BRAIN SPEED BSI 138", 22, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.70f), new Vector2(0.95f, 0.85f));
-            app.profileAwsSyncText = CreateTmp(card.transform, "AwsSync", "AWS Cloud Sync Ready · Season 1: Kyoto Dawn", 19, _fontBody, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.62f), new Vector2(0.95f, 0.70f));
+            CreateTmp(card.transform, "Title", "ACCOUNT, CLOUD SYNC & AUDIO", 31, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.91f), new Vector2(0.96f, 0.97f));
+            app.profileBsiCardText = CreateTmp(card.transform, "BsiInfo", "Master Player (GUEST)\nLV 1 · 1,200 ELO · BRAIN SPEED BSI 100", 20, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.815f), new Vector2(0.95f, 0.905f));
+            app.profileAwsSyncText = CreateTmp(card.transform, "AwsSync", "Cloud Sync Ready · Season 1: Kyoto Dawn", 17, _fontBody, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.768f), new Vector2(0.95f, 0.815f));
 
-            app.authGoogleButton = CreateStudioButton(card.transform, "GoogleBtn", "SIGN IN WITH GOOGLE (GLOBAL RANK)",
+            var adPill = CreateStudioCard(card.transform, "AdHoneymoonPill", new Vector2(0.06f, 0.705f), new Vector2(0.94f, 0.762f),
+                new Color(0.89f, 0.98f, 0.94f), new Color(0.82f, 0.96f, 0.90f), new Color(0.05f, 0.65f, 0.45f), 0.30f, 0f, Color.clear);
+            adPill.GetComponent<StudioCardSurface>().specular = 0f;
+            app.profileAdHoneymoonText = CreateTmp(adPill.transform, "AdHoneymoonTxt", "AD-FREE HONEYMOON (0/4 GAMES)", 18, _fontMono, new Color(0.01f, 0.45f, 0.32f), TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+
+            // 2x2 Global Social Cloud Sync Buttons (Google, Apple, Facebook Limited Login, Snapchat OAuth 2.0)
+            app.authGoogleButton = CreateStudioButton(card.transform, "GoogleBtn", "GOOGLE",
                 new Color(0.26f, 0.55f, 0.99f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
-                Color.white, 24, _fontDisplay, new Vector2(0.07f, 0.47f), new Vector2(0.93f, 0.58f), 0.24f, 0.15f, 0.8f);
+                Color.white, 22, _fontDisplay, new Vector2(0.06f, 0.595f), new Vector2(0.485f, 0.688f), 0.24f, 0.15f, 0.6f);
 
-            app.authAppleButton = CreateStudioButton(card.transform, "AppleBtn", "SIGN IN WITH APPLE",
-                new Color(0.12f, 0.15f, 0.22f), new Color(0.05f, 0.07f, 0.12f), new Color(0.02f, 0.03f, 0.06f),
-                Color.white, 24, _fontDisplay, new Vector2(0.07f, 0.34f), new Vector2(0.93f, 0.44f), 0.24f, 0.15f, 0f);
+            app.authAppleButton = CreateStudioButton(card.transform, "AppleBtn", "APPLE",
+                new Color(0.14f, 0.17f, 0.25f), new Color(0.06f, 0.08f, 0.14f), new Color(0.02f, 0.03f, 0.06f),
+                Color.white, 22, _fontDisplay, new Vector2(0.515f, 0.595f), new Vector2(0.94f, 0.688f), 0.24f, 0.15f, 0f);
+
+            app.authFacebookButton = CreateStudioButton(card.transform, "FacebookBtn", "FACEBOOK",
+                new Color(0.16f, 0.44f, 0.94f), new Color(0.09f, 0.30f, 0.76f), new Color(0.05f, 0.19f, 0.52f),
+                Color.white, 22, _fontDisplay, new Vector2(0.06f, 0.488f), new Vector2(0.485f, 0.580f), 0.24f, 0.15f, 0f);
+
+            app.authSnapchatButton = CreateStudioButton(card.transform, "SnapchatBtn", "SNAPCHAT",
+                new Color(1f, 0.95f, 0.16f), new Color(0.97f, 0.84f, 0.04f), new Color(0.78f, 0.62f, 0.02f),
+                new Color(0.10f, 0.08f, 0.02f), 22, _fontDisplay, new Vector2(0.515f, 0.488f), new Vector2(0.94f, 0.580f), 0.24f, 0.15f, 0f);
+
+            // Persistent Studio Audio + Adaptive BGM Controls
+            app.audioMuteToggleButton = CreateStudioButton(card.transform, "AudioMuteBtn", "SOUND: ON",
+                new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f),
+                Color.white, 19, _fontDisplay, new Vector2(0.06f, 0.378f), new Vector2(0.34f, 0.468f), 0.24f, 0.15f, 0f);
+            app.audioMuteButtonText = app.audioMuteToggleButton.GetComponentInChildren<TMP_Text>();
+
+            app.audioVolumeCycleButton = CreateStudioButton(card.transform, "AudioVolBtn", "SFX: 92%",
+                new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f),
+                Color.white, 19, _fontDisplay, new Vector2(0.355f, 0.378f), new Vector2(0.645f, 0.468f), 0.24f, 0.15f, 0f);
+            app.audioVolumeButtonText = app.audioVolumeCycleButton.GetComponentInChildren<TMP_Text>();
+
+            app.musicVolumeCycleButton = CreateStudioButton(card.transform, "MusicVolBtn", "MUSIC: 42%",
+                new Color(0.08f, 0.72f, 0.65f), new Color(0.03f, 0.52f, 0.48f), new Color(0.02f, 0.34f, 0.32f),
+                Color.white, 19, _fontDisplay, new Vector2(0.66f, 0.378f), new Vector2(0.94f, 0.468f), 0.24f, 0.15f, 0f);
+            app.musicVolumeButtonText = app.musicVolumeCycleButton.GetComponentInChildren<TMP_Text>();
 
             app.authTestChimeButton = CreateStudioButton(card.transform, "TestChimeBtn", "PLAY SIGNATURE INKCLASH SOUND",
                 new Color(0.99f, 0.74f, 0.16f), new Color(0.94f, 0.54f, 0.04f), new Color(0.68f, 0.32f, 0.02f),
-                new Color(0.24f, 0.09f, 0.01f), 22, _fontDisplay, new Vector2(0.07f, 0.21f), new Vector2(0.93f, 0.31f), 0.24f, 0.15f, 0f);
+                new Color(0.24f, 0.09f, 0.01f), 20, _fontDisplay, new Vector2(0.06f, 0.272f), new Vector2(0.94f, 0.358f), 0.24f, 0.15f, 0f);
 
-            app.profileStatusText = CreateTmp(card.transform, "Status", "Link Google or Apple to save progress across devices!", 19, _fontBody, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.11f), new Vector2(0.95f, 0.19f));
+            app.profileStatusText = CreateTmp(card.transform, "Status", "Link Google, Apple, Facebook, or Snapchat to sync globally!", 18, _fontBody, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.135f), new Vector2(0.95f, 0.260f));
+            app.profileStatusText.textWrappingMode = TextWrappingModes.Normal;
 
             app.authCloseButton = CreateStudioButton(card.transform, "CloseBtn", "DONE",
                 new Color(0.93f, 0.95f, 0.98f), new Color(0.86f, 0.90f, 0.95f), new Color(0.74f, 0.80f, 0.89f),
-                new Color(0.06f, 0.09f, 0.16f), 24, _fontDisplay, new Vector2(0.26f, 0.025f), new Vector2(0.74f, 0.095f), 0.28f, 0.14f, 0f);
+                new Color(0.06f, 0.09f, 0.16f), 24, _fontDisplay, new Vector2(0.26f, 0.025f), new Vector2(0.74f, 0.112f), 0.28f, 0.14f, 0f);
+        }
+
+        // =========================================================================
+        // 11. STORE-COMPLIANT REAL-TIME GLOBAL CHAT & ROOM INVITE LOUNGE
+        // =========================================================================
+        private static void BuildChatLoungeScreen(Transform parent, NonogramStudioApp app)
+        {
+            var root = CreatePanel(parent, "11_Global_Chat_Lounge", new Color(0.953f, 0.965f, 0.988f));
+            app.chatLoungeScreen = root;
+
+            CreateTmp(root.transform, "Title", "GLOBAL CHAT LOUNGE", 38, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.925f), new Vector2(0.96f, 0.972f));
+            app.chatHeaderSubtitle = CreateTmp(root.transform, "Sub", "LIVE SAFE CHAT  ·  TAP ROOM INVITES TO RACE INSTANTLY", 18, _fontMono, new Color(0.03f, 0.52f, 0.48f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.885f), new Vector2(0.96f, 0.925f));
+
+            app.chatTabGlobalButton = CreateStudioButton(root.transform, "TabGlobal", "GLOBAL",
+                new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
+                Color.white, 20, _fontDisplay, new Vector2(0.04f, 0.818f), new Vector2(0.34f, 0.878f), 0.24f, 0.14f, 0f);
+            app.chatTabInvitesButton = CreateStudioButton(root.transform, "TabInvites", "ROOM INVITES",
+                new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f),
+                Color.white, 19, _fontDisplay, new Vector2(0.355f, 0.818f), new Vector2(0.655f, 0.878f), 0.24f, 0.14f, 0f);
+            app.chatSafeModeToggleButton = CreateStudioButton(root.transform, "SafeModeBtn", "SAFE: OFF",
+                new Color(0.99f, 0.74f, 0.16f), new Color(0.94f, 0.54f, 0.04f), new Color(0.68f, 0.32f, 0.02f),
+                new Color(0.24f, 0.09f, 0.01f), 18, _fontDisplay, new Vector2(0.67f, 0.818f), new Vector2(0.96f, 0.878f), 0.24f, 0.14f, 0f);
+            app.chatSafeModeButtonText = app.chatSafeModeToggleButton.GetComponentInChildren<TMP_Text>();
+
+            var feedCard = CreateStudioCard(root.transform, "ChatFeedFrame", new Vector2(0.04f, 0.322f), new Vector2(0.96f, 0.806f),
+                Color.white, new Color(0.96f, 0.98f, 1f), new Color(0.82f, 0.87f, 0.95f), 0.05f, 0f, Color.clear);
+            feedCard.GetComponent<StudioCardSurface>().specular = 0f;
+
+            var scrollGo = CreateRect(feedCard.transform, "ChatScroll", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.98f), new Color(1f, 1f, 1f, 0.005f));
+            scrollGo.AddComponent<RectMask2D>();
+            var sr = scrollGo.AddComponent<ScrollRect>();
+            sr.horizontal = false;
+            sr.scrollSensitivity = 40f;
+
+            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentGo.transform.SetParent(scrollGo.transform, false);
+            var crt = contentGo.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0f, 1f); crt.anchorMax = new Vector2(1f, 1f); crt.pivot = new Vector2(0.5f, 1f);
+            crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
+            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 12f; vlg.padding = new RectOffset(10, 10, 10, 16);
+            vlg.childControlWidth = true; vlg.childForceExpandWidth = true;
+            vlg.childControlHeight = true; vlg.childForceExpandHeight = false;
+            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            sr.content = crt;
+            app.chatMessagesContent = crt;
+
+            app.chatStatusText = CreateTmp(root.transform, "ChatStatus", "Connected · Profanity & PII Filter Active · 1-Tap Report", 17, _fontMono, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.286f), new Vector2(0.96f, 0.320f));
+
+            // 4 Quick-Chat Safe Preset Chips (Always active, even in Under-13 Safe Chat Mode!)
+            app.chatQuickGgButton = CreateStudioButton(root.transform, "QuickGG", "GG!", Color.white, new Color(0.94f, 0.96f, 1f), new Color(0.78f, 0.84f, 0.92f), new Color(0.06f, 0.09f, 0.16f), 19, _fontDisplay, new Vector2(0.04f, 0.224f), new Vector2(0.24f, 0.280f), 0.28f, 0.14f, 0f);
+            app.chatQuick5x5Button = CreateStudioButton(root.transform, "Quick5x5", "5x5 DUEL?", Color.white, new Color(0.94f, 0.96f, 1f), new Color(0.78f, 0.84f, 0.92f), new Color(0.145f, 0.388f, 0.922f), 18, _fontDisplay, new Vector2(0.255f, 0.224f), new Vector2(0.495f, 0.280f), 0.28f, 0.14f, 0f);
+            app.chatQuickRematchButton = CreateStudioButton(root.transform, "QuickRematch", "REMATCH?", Color.white, new Color(0.94f, 0.96f, 1f), new Color(0.78f, 0.84f, 0.92f), new Color(0.02f, 0.59f, 0.41f), 18, _fontDisplay, new Vector2(0.51f, 0.224f), new Vector2(0.745f, 0.280f), 0.28f, 0.14f, 0f);
+            app.chatQuickSpeedButton = CreateStudioButton(root.transform, "QuickSpeed", "FAST!", Color.white, new Color(0.94f, 0.96f, 1f), new Color(0.78f, 0.84f, 0.92f), new Color(0.94f, 0.25f, 0.37f), 19, _fontDisplay, new Vector2(0.76f, 0.224f), new Vector2(0.96f, 0.280f), 0.28f, 0.14f, 0f);
+
+            // Message Input + Send + Instant Drop Live Room Invite
+            var composeCard = CreateStudioCard(root.transform, "ComposeBar", new Vector2(0.04f, 0.128f), new Vector2(0.96f, 0.212f),
+                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.78f, 0.84f, 0.93f), 0.18f, 0f, Color.clear);
+            composeCard.GetComponent<StudioCardSurface>().specular = 0f;
+
+            var inputArea = new GameObject("ChatInputField", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(TMP_InputField));
+            inputArea.transform.SetParent(composeCard.transform, false);
+            var irt = inputArea.GetComponent<RectTransform>();
+            irt.anchorMin = new Vector2(0.02f, 0.14f); irt.anchorMax = new Vector2(0.57f, 0.86f);
+            irt.offsetMin = Vector2.zero; irt.offsetMax = Vector2.zero;
+            var iImg = inputArea.GetComponent<Image>();
+            iImg.color = new Color(0.92f, 0.95f, 0.99f, 1f);
+            if (_roundedSprite != null) { iImg.sprite = _roundedSprite; iImg.type = Image.Type.Sliced; }
+
+            var textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
+            textArea.transform.SetParent(inputArea.transform, false);
+            var tart = textArea.GetComponent<RectTransform>();
+            tart.anchorMin = Vector2.zero; tart.anchorMax = Vector2.one;
+            tart.offsetMin = new Vector2(14f, 6f); tart.offsetMax = new Vector2(-14f, -6f);
+
+            var placeholder = CreateTmp(textArea.transform, "Placeholder", "Say hello or challenge...", 20, _fontBody, new Color(0.48f, 0.55f, 0.66f), TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
+            var inputTxt = CreateTmp(textArea.transform, "Text", "", 22, _fontBody, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
+
+            var tmpInput = inputArea.GetComponent<TMP_InputField>();
+            tmpInput.textViewport = tart;
+            tmpInput.textComponent = inputTxt;
+            tmpInput.placeholder = placeholder;
+            tmpInput.characterLimit = 140;
+            tmpInput.lineType = TMP_InputField.LineType.SingleLine;
+            tmpInput.targetGraphic = iImg;
+            app.chatMessageInput = tmpInput;
+
+            app.chatSendButton = CreateStudioButton(composeCard.transform, "ChatSendBtn", "SEND",
+                new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
+                Color.white, 20, _fontDisplay, new Vector2(0.585f, 0.12f), new Vector2(0.765f, 0.88f), 0.24f, 0.14f, 0f);
+
+            app.chatPostRoomButton = CreateStudioButton(composeCard.transform, "ChatPostRoomBtn", "DROP ROOM",
+                new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f),
+                Color.white, 17, _fontDisplay, new Vector2(0.78f, 0.12f), new Vector2(0.98f, 0.88f), 0.24f, 0.14f, 0f);
+
+            app.chatBackButton = CreateStudioButton(root.transform, "ChatBack", "BACK TO BATTLE HUB",
+                new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
+                Color.white, 28, _fontDisplay, new Vector2(0.05f, 0.035f), new Vector2(0.95f, 0.11f), 0.24f, 0.15f, 0f);
+        }
+
+        private static void BuildOtaProgressOverlay(Transform parent, OtaLiveOpsManager ota)
+        {
+            if (ota == null) return;
+            var root = CreatePanel(parent, "OtaLiveOpsOverlay", new Color(0.04f, 0.07f, 0.14f, 0.86f));
+            var card = CreateStudioCard(root.transform, "OtaCard", new Vector2(0.10f, 0.38f), new Vector2(0.90f, 0.62f),
+                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.24f, 0.52f, 0.98f), 0.08f, 0f, Color.clear);
+            card.GetComponent<StudioCardSurface>().specular = 0f;
+
+            var title = CreateTmp(card.transform, "OtaTitle", "SYNCING LIVEOPS PACK", 32, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.66f), new Vector2(0.94f, 0.88f));
+            var status = CreateTmp(card.transform, "OtaStatus", "Verifying SHA-256 LiveOps catalog...", 20, _fontBody, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.44f), new Vector2(0.94f, 0.64f));
+
+            var barTrack = CreateStudioCard(card.transform, "BarTrack", new Vector2(0.08f, 0.18f), new Vector2(0.92f, 0.34f),
+                new Color(0.84f, 0.88f, 0.94f), new Color(0.78f, 0.83f, 0.90f), Color.clear, 0.45f, 0f, Color.clear);
+            barTrack.AddComponent<RectMask2D>();
+            var barFill = CreateRect(barTrack.transform, "BarFill", Vector2.zero, new Vector2(0.15f, 1f), new Color(0.08f, 0.74f, 0.53f));
+            barFill.GetComponent<Image>().raycastTarget = false;
+
+            ota.progressOverlayRoot = root;
+            ota.progressTitleText = title;
+            ota.progressStatusText = status;
+            ota.progressFillImage = barFill.GetComponent<Image>();
+            root.SetActive(false);
         }
 
         // =========================================================================
@@ -791,7 +1431,7 @@ namespace Emperor.NonogramDuel.Editor
             actor.shadowRect = shGo.GetComponent<RectTransform>();
 
             // Transparent Neural 3D Cutout Character Image (clickable to trigger jump & speech!)
-            var chGo = CreateRect(stageGo.transform, "CutoutCharacter", new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.94f), Color.white);
+            var chGo = CreateRect(stageGo.transform, "CutoutCharacter", new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.84f), Color.white);
             var chImg = chGo.GetComponent<Image>();
             chImg.sprite = Resources.Load<Sprite>("Art/Characters/char_01_kitsune_hiro");
             chImg.preserveAspect = true;
@@ -801,11 +1441,14 @@ namespace Emperor.NonogramDuel.Editor
             actor.characterImage = chImg;
             actor.characterRect = chGo.GetComponent<RectTransform>();
 
-            // Animated Comic Speech Bubble popping cleanly above the hero's head!
-            var bubGo = CreateStudioCard(stageGo.transform, "SpeechBubble", new Vector2(0.06f, 0.80f), new Vector2(0.94f, 1.04f),
-                Color.white, new Color(0.96f, 0.98f, 1f), new Color(0.145f, 0.388f, 0.922f), 0.36f, 0f, Color.clear);
+            // Animated Comic Speech Bubble floating cleanly above the hero's ears and strictly below the header!
+            var bubGo = CreateStudioCard(stageGo.transform, "SpeechBubble", new Vector2(-0.04f, 0.86f), new Vector2(1.04f, 1.10f),
+                Color.white, new Color(0.96f, 0.98f, 1f), new Color(0.145f, 0.388f, 0.922f), 0.30f, 0f, Color.clear);
+            bubGo.GetComponent<StudioCardSurface>().specular = 0f;
             bubGo.GetComponent<Image>().raycastTarget = false;
-            var bubTxt = CreateTmp(bubGo.transform, "BubbleTxt", "Ready to test your brain speed?", 22, _fontBody, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.06f, 0.05f), new Vector2(0.94f, 0.95f));
+            var bubTxt = CreateTmp(bubGo.transform, "BubbleTxt", "Ready to test your brain speed?", 23, _fontBody, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f));
+            bubTxt.textWrappingMode = TextWrappingModes.Normal;
+            bubTxt.overflowMode = TextOverflowModes.Overflow;
             actor.speechBubbleRoot = bubGo;
             actor.speechBubbleText = bubTxt;
             bubGo.SetActive(false);
@@ -845,7 +1488,9 @@ namespace Emperor.NonogramDuel.Editor
             surf.lipHeight = lipHeight;
             surf.lipColor = lipColor;
             surf.sheenSpeed = sheenSpeed;
-            surf.borderWidth = border.a > 0.01f ? 0.012f : 0f;
+            // Scale border hairline inversely with vertical height so tall modals & small pills share identical crisp 3px borders!
+            float anchorH = Mathf.Max(0.06f, max.y - min.y);
+            surf.borderWidth = border.a > 0.01f ? Mathf.Clamp(0.0022f / anchorH, 0.0025f, 0.012f) : 0f;
             surf.ApplyMaterial();
             return go;
         }

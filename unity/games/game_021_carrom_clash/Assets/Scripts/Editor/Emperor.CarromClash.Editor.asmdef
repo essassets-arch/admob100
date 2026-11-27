@@ -1,0 +1,21 @@
+{
+  "name": "Emperor.CarromClash.Editor",
+  "rootNamespace": "Emperor.CarromClash.Editor",
+  "references": [
+    "Emperor.Core",
+    "Emperor.CarromClash",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

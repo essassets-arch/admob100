@@ -5,7 +5,9 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Emperor.Core",
-    "Emperor.NonogramDuel"
+    "Emperor.NonogramDuel",
+    "Emperor.NonogramDuel.Editor",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [
     "Editor"

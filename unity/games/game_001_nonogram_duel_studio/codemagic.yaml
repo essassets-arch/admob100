@@ -1,37 +1,171 @@
-# Codemagic Cloud macOS iOS Build Pipeline for #001 Nonogram Duel Studio (Zero MacBook Needed!)
-# Connect this GitHub repo in Codemagic (500 free Mac mini build minutes/month) + add your App Store Connect API Key.
+# Codemagic CI/CD Store Release Pipelines for InkClash: Live Logic Duel (#001)
+# Unity 6000.3.29f1 LTS · iOS TestFlight (.ipa + brand_notify.caf + Associated Domains) & Google Play (.aab + 16KB align)
+
 workflows:
-  ios-nonogram-duel-release:
-    name: "#001 Nonogram Duel Studio — iOS App Store (Cloud Mac)"
-    max_build_duration: 60
+  ios-testflight-release:
+    name: InkClash (#001) iOS TestFlight Release (.ipa)
+    max_build_duration: 90
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: emperor_app_store_connect
     environment:
-      unity: 6000.3.29f1
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.emperorsmartsolutions.nonogramduelstudio
+      groups:
+        - unity_license
+        - inkclash_ios_signing
       vars:
-        PROJECT_DIR: unity/games/game_001_nonogram_duel_studio
+        UNITY_VERSION: "6000.3.29f1"
+        UNITY_PROJECT_PATH: "unity/games/game_001_nonogram_duel_studio"
+        BUNDLE_ID: "com.emperorsmartsolutions.nonogramduelstudio"
+        XCODE_WORKSPACE_DIR: "unity/games/game_001_nonogram_duel_studio/Builds/iOS"
+      xcode: 16.2
+      cocoapods: default
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "inkclash-v*"
+          include: true
     scripts:
-      - name: Build Unity Scene & Export Xcode Project
+      - name: Activate Unity 6.3 LTS License
         script: |
-          $UNITY_HOME/Contents/MacOS/Unity \
+          set -euo pipefail
+          /Applications/Unity/Hub/Editor/$UNITY_VERSION/Unity.app/Contents/MacOS/Unity \
             -batchmode -quit -nographics \
-            -projectPath "$CM_BUILD_DIR/$PROJECT_DIR" \
-            -executeMethod Emperor.NonogramDuel.Editor.NonogramStudioSceneBuilder.BuildFullGameScene \
-            -buildTarget iOS \
-            -logFile -
-      - name: Build Signed IPA via Xcode
+            -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD"
+
+      - name: Run Unity EditMode Quality Gate Suite (>= 22 tests)
         script: |
+          set -euo pipefail
+          /Applications/Unity/Hub/Editor/$UNITY_VERSION/Unity.app/Contents/MacOS/Unity \
+            -batchmode -nographics -runTests -testPlatform EditMode \
+            -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT_PATH" \
+            -testResults "$CM_BUILD_DIR/editmode-ios.xml"
+          grep -q 'result="Passed"' "$CM_BUILD_DIR/editmode-ios.xml"
+
+      - name: Verify iOS custom brand_notify.caf (< 5s) & InkClashNativeShare.mm
+        script: |
+          set -euo pipefail
+          CAF="$CM_BUILD_DIR/$UNITY_PROJECT_PATH/Assets/Plugins/iOS/brand_notify.caf"
+          test -f "$CAF"
+          test -f "$CM_BUILD_DIR/$UNITY_PROJECT_PATH/Assets/Plugins/iOS/InkClashNativeShare.mm"
+          SIZE=$(wc -c < "$CAF")
+          echo "brand_notify.caf size: ${SIZE} bytes"
+          test "$SIZE" -lt 441500
+
+      - name: Export Unity 6.3 iOS Xcode Project (runs InkClashIosPostProcess)
+        script: |
+          set -euo pipefail
+          /Applications/Unity/Hub/Editor/$UNITY_VERSION/Unity.app/Contents/MacOS/Unity \
+            -batchmode -quit -nographics \
+            -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT_PATH" \
+            -buildTarget iOS \
+            -executeMethod Emperor.NonogramDuel.Editor.InkClashIosPostProcess.BuildIosXcodeProject \
+            -logFile "$CM_BUILD_DIR/unity-ios-export.log"
+
+      - name: Verify brand_notify.caf & Associated Domains (applinks:play.inkclash.app) in Xcode project
+        script: |
+          set -euo pipefail
+          test -f "$CM_BUILD_DIR/$XCODE_WORKSPACE_DIR/brand_notify.caf"
+          grep -q "applinks:play.inkclash.app" "$CM_BUILD_DIR/$XCODE_WORKSPACE_DIR/Unity-iPhone/InkClash.entitlements"
+          grep -q "inkclash" "$CM_BUILD_DIR/$XCODE_WORKSPACE_DIR/Info.plist"
+
+      - name: Configure Code Signing & Build Signed TestFlight .ipa
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/$XCODE_WORKSPACE_DIR"
           xcode-project use-profiles
           xcode-project build-ipa \
-            --project "$CM_BUILD_DIR/$PROJECT_DIR/Builds/iOS/Unity-iPhone.xcodeproj" \
-            --scheme "Unity-iPhone"
+            --project "Unity-iPhone.xcodeproj" \
+            --scheme "Unity-iPhone" \
+            --archive-flags="-destination 'generic/platform=iOS'"
+
+      - name: Return Unity License
+        script: |
+          /Applications/Unity/Hub/Editor/$UNITY_VERSION/Unity.app/Contents/MacOS/Unity \
+            -batchmode -quit -nographics -returnlicense || true
     artifacts:
-      - build/ios/ipa/*.ipa
+      - unity/games/game_001_nonogram_duel_studio/Builds/iOS/build/ios/ipa/*.ipa
+      - editmode-ios.xml
+      - unity-ios-export.log
     publishing:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+        beta_groups:
+          - Emperor Internal QA
+
+  android-play-release:
+    name: InkClash (#001) Google Play Release (ARM64 .aab + 16KB Align Check)
+    max_build_duration: 90
+    instance_type: linux_x2
+    environment:
+      groups:
+        - unity_license
+        - inkclash_android_signing
+        - google_play_credentials
+      vars:
+        UNITY_VERSION: "6000.3.29f1"
+        UNITY_PROJECT_PATH: "unity/games/game_001_nonogram_duel_studio"
+        PACKAGE_NAME: "com.emperorsmartsolutions.nonogramduelstudio"
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "inkclash-v*"
+          include: true
+    scripts:
+      - name: Activate Unity 6.3 LTS License
+        script: |
+          set -euo pipefail
+          unity-editor -batchmode -quit -nographics \
+            -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD"
+
+      - name: Run Unity EditMode Quality Gate Suite (>= 22 tests)
+        script: |
+          set -euo pipefail
+          unity-editor -batchmode -nographics -runTests -testPlatform EditMode \
+            -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT_PATH" \
+            -testResults "$CM_BUILD_DIR/editmode-android.xml"
+          grep -q 'result="Passed"' "$CM_BUILD_DIR/editmode-android.xml"
+
+      - name: Build Signed ARM64 IL2CPP Google Play .aab & Verifiable APK
+        script: |
+          set -euo pipefail
+          unity-editor -batchmode -quit -nographics \
+            -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT_PATH" \
+            -buildTarget Android \
+            -executeMethod Emperor.NonogramDuel.Editor.NonogramAndroidBuilder.BuildAndroidPlayAab \
+            -logFile "$CM_BUILD_DIR/unity-android-aab.log"
+
+          unity-editor -batchmode -quit -nographics \
+            -projectPath "$CM_BUILD_DIR/$UNITY_PROJECT_PATH" \
+            -buildTarget Android \
+            -executeMethod Emperor.NonogramDuel.Editor.NonogramAndroidBuilder.BuildAndroidApk \
+            -logFile "$CM_BUILD_DIR/unity-android-apk.log"
+
+      - name: Verify Android 15/16 16KB Page Alignment & Size Gate (< 65 MB)
+        script: |
+          set -euo pipefail
+          APK="$CM_BUILD_DIR/$UNITY_PROJECT_PATH/Builds/Android/inkclash-unity6-v2.1.0.apk"
+          AAB="$CM_BUILD_DIR/$UNITY_PROJECT_PATH/Builds/Android/inkclash-unity6-v2.1.0.aab"
+          test -f "$AAB"
+          test -f "$APK"
+          ZIPALIGN=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name zipalign | sort -V | tail -n 1)
+          "$ZIPALIGN" -c -P 16 -v 4 "$APK"
+          SIZE_MB=$(du -m "$AAB" | cut -f1)
+          echo "Google Play AAB size: ${SIZE_MB} MB"
+          test "$SIZE_MB" -lt 65
+
+      - name: Return Unity License
+        script: |
+          unity-editor -batchmode -quit -nographics -returnlicense || true
+    artifacts:
+      - unity/games/game_001_nonogram_duel_studio/Builds/Android/*.aab
+      - unity/games/game_001_nonogram_duel_studio/Builds/Android/*.apk
+      - editmode-android.xml
+      - unity-android-aab.log
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true

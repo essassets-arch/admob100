@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -8,6 +9,7 @@ namespace Emperor.NonogramDuel
 {
     /// <summary>
     /// Tactile Ceramic Nonogram Cell supporting single-tap AND smooth Apple Arcade slide-across painting!
+    /// Uses crisp TextMeshPro SDF for cross marks.
     /// </summary>
     public class NonogramGridCellView : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler, IPointerUpHandler
     {
@@ -16,7 +18,7 @@ namespace Emperor.NonogramDuel
 
         private Image _bgImage;
         private Image _tileImage;
-        private Text _crossLabel;
+        private TMP_Text _crossLabel;
         private Action<int, int, bool> _onInteract; // (row, col, isDragContinuation)
         private Action _onRelease;
 
@@ -29,7 +31,7 @@ namespace Emperor.NonogramDuel
             _isDragging = false;
         }
 
-        public void Initialize(int row, int col, Image bgImage, Image tileImage, Text crossLabel, Action<int, int, bool> onInteract, Action onRelease)
+        public void Initialize(int row, int col, Image bgImage, Image tileImage, TMP_Text crossLabel, Action<int, int, bool> onInteract, Action onRelease)
         {
             Row = row;
             Col = col;

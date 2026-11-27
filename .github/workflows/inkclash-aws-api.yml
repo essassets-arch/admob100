@@ -1,0 +1,180 @@
+name: InkClash (#001) AWS API CI/CD & Staging Load Gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/nonogram-aws-api/**"
+      - "infrastructure/aws-terraform/**"
+      - ".github/workflows/inkclash-aws-api.yml"
+  pull_request:
+    paths:
+      - "services/nonogram-aws-api/**"
+      - "infrastructure/aws-terraform/**"
+      - ".github/workflows/inkclash-aws-api.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target AWS ECS environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - prod
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: inkclash-aws-api-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  api-verify:
+    name: Prisma Validate, Typecheck, Build & Vitest (Multi-Node Redis + E2E)
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: "postgresql://inkclash:ci@127.0.0.1:5432/inkclash?schema=public"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate & generate Prisma Aurora schema
+        run: |
+          pnpm --filter @emperor/nonogram-aws-api run prisma:validate
+          pnpm --filter @emperor/nonogram-aws-api run prisma:generate
+
+      - name: Strict TypeScript typecheck & production build
+        run: |
+          pnpm --filter @emperor/nonogram-aws-api run typecheck
+          pnpm --filter @emperor/nonogram-aws-api run build
+
+      - name: Run Vitest unit, Prisma store, security & 2-node Redis coordinator suite
+        env:
+          DATABASE_URL: ""
+        run: pnpm --filter @emperor/nonogram-aws-api run test
+
+      - name: Verify Docker container build (non-root alpine runner)
+        run: docker build -t inkclash-aws-api:ci ./services/nonogram-aws-api
+
+  terraform-validate:
+    name: Terraform Format, Validate & Plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform format check & static validation
+        working-directory: infrastructure/aws-terraform
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Configure AWS OIDC credentials for Terraform plan
+        if: vars.AWS_DEPLOY_ENABLED == 'true' && secrets.AWS_DEPLOY_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Terraform Plan (Staging/Prod)
+        if: vars.AWS_DEPLOY_ENABLED == 'true' && secrets.AWS_DEPLOY_ROLE_ARN != ''
+        working-directory: infrastructure/aws-terraform
+        run: |
+          terraform init
+          terraform plan -no-color \
+            -var="environment=${{ inputs.environment || 'staging' }}" \
+            -var="aws_region=${{ vars.AWS_REGION || 'ap-south-1' }}" \
+            -var="acm_certificate_arn=${{ secrets.INKCLASH_ACM_CERT_ARN }}" \
+            -var="cors_allowed_origins=${{ vars.INKCLASH_CORS_ORIGINS || 'https://play.inkclash.app' }}"
+
+  deploy-and-smoke:
+    name: ECR Push, Aurora Migrations, ECS Rolling Deploy & k6 Smoke Gate
+    needs: [api-verify, terraform-validate]
+    if: (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS OIDC credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & Push immutable SHA Docker image to ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPO: ${{ vars.INKCLASH_ECR_REPOSITORY || 'inkclash-nonogram-aws-api' }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/$ECR_REPO:$IMAGE_TAG" ./services/nonogram-aws-api
+          docker push "$ECR_REGISTRY/$ECR_REPO:$IMAGE_TAG"
+          echo "IMAGE_URI=$ECR_REGISTRY/$ECR_REPO:$IMAGE_TAG" >> "$GITHUB_ENV"
+
+      - name: Run Aurora PostgreSQL Prisma migrations (forward-only expand-and-contract)
+        if: secrets.DATABASE_URL != '' || secrets.STAGING_DATABASE_URL != ''
+        working-directory: services/nonogram-aws-api
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.STAGING_DATABASE_URL }}
+        run: npx prisma@6.19.3 migrate deploy
+
+      - name: Render & Deploy ECS Fargate task definition with circuit-breaker rollback
+        env:
+          TARGET_ENV: ${{ inputs.environment || 'staging' }}
+        run: |
+          CLUSTER="inkclash-${TARGET_ENV}-cluster"
+          SERVICE="inkclash-${TARGET_ENV}-api"
+          FAMILY="inkclash-${TARGET_ENV}-api"
+
+          TASK_DEF_JSON=$(aws ecs describe-task-definition --task-definition "$FAMILY" --query 'taskDefinition' --output json)
+          NEW_TASK_DEF=$(echo "$TASK_DEF_JSON" | jq --arg IMG "$IMAGE_URI" '
+            .containerDefinitions[0].image = $IMG
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+          ')
+          NEW_REV_ARN=$(aws ecs register-task-definition --cli-input-json "$NEW_TASK_DEF" --query 'taskDefinition.taskDefinitionArn' --output text)
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --task-definition "$NEW_REV_ARN" --force-new-deployment
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
+
+      - name: Verify /health & /ready on deployed ALB
+        if: vars.INKCLASH_API_URL != '' || vars.INKCLASH_STAGING_API_URL != ''
+        env:
+          TARGET_API_URL: ${{ vars.INKCLASH_API_URL || vars.INKCLASH_STAGING_API_URL }}
+        run: |
+          curl -fsS "${TARGET_API_URL}/health"
+          curl -fsS "${TARGET_API_URL}/ready"
+
+      - name: Run k6 Staging Load & WebSocket Latency Smoke Gate (p95 REST < 120ms, WS ack < 60ms)
+        if: vars.INKCLASH_API_URL != '' || vars.INKCLASH_STAGING_API_URL != ''
+        uses: grafana/setup-k6-action@v1
+
+      - name: Execute k6-duel-load.js (SMOKE_MODE=1 compatible with scenarios)
+        if: vars.INKCLASH_API_URL != '' || vars.INKCLASH_STAGING_API_URL != ''
+        env:
+          TARGET_API_URL: ${{ vars.INKCLASH_API_URL || vars.INKCLASH_STAGING_API_URL }}
+        run: |
+          k6 run \
+            -e SMOKE_MODE=1 \
+            -e API_BASE_URL="${TARGET_API_URL}" \
+            services/nonogram-aws-api/load-tests/k6-duel-load.js

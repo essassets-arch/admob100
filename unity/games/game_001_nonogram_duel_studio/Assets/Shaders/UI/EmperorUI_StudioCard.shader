@@ -117,7 +117,7 @@ Shader "Emperor/UI/StudioGradientCard"
                 float r = min(_Radius, min(halfExt.x, halfExt.y));
                 float d = sdRoundedBox(p, halfExt, r);
 
-                float aa = max(0.0025, fwidth(d) * 1.15);
+                float aa = max(0.0005, fwidth(d) * 1.25);
                 float mask = 1.0 - smoothstep(-aa, aa, d);
                 if (mask <= 0.001) discard;
 
@@ -127,7 +127,8 @@ Shader "Emperor/UI/StudioGradientCard"
                 // Physical 3D bottom bevel lip (Royal Match / Clash Royale button depth)
                 if (_LipHeight > 0.001)
                 {
-                    float lipBlend = 1.0 - smoothstep(_LipHeight - 0.015, _LipHeight + 0.015, i.uv.y);
+                    float lipAa = max(0.0018, fwidth(i.uv.y) * 1.5);
+                    float lipBlend = 1.0 - smoothstep(_LipHeight - lipAa, _LipHeight + lipAa, i.uv.y);
                     grad.rgb = lerp(grad.rgb, _LipColor.rgb, lipBlend);
                 }
 

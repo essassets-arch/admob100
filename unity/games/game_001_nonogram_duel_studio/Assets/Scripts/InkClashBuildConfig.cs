@@ -1,0 +1,139 @@
+using System;
+using UnityEngine;
+
+namespace Emperor.NonogramDuel
+{
+    public enum InkClashEnvironment
+    {
+        Dev = 0,
+        Staging = 1,
+        Prod = 2
+    }
+
+    /// <summary>
+    /// Environment-aware API & Deep-Link endpoint configuration asset (`Assets/Resources/InkClashBuildConfig.asset`).
+    /// Guarantees Release native APK/IPA builds NEVER point at `127.0.0.1:4200` while preserving
+    /// WebGL same-origin port-4175 reverse-proxy routing for local/LAN iPhone Safari testing.
+    /// </summary>
+    [CreateAssetMenu(fileName = "InkClashBuildConfig", menuName = "Emperor/InkClash Build Config")]
+    public class InkClashBuildConfig : ScriptableObject
+    {
+        [Header("Active Environment (Auto-Promoted to Prod on Release Native Builds)")]
+        public InkClashEnvironment activeEnvironment = InkClashEnvironment.Dev;
+
+        [Header("API Endpoints")]
+        public string devApiUrl = "http://127.0.0.1:4200";
+        public string stagingApiUrl = "https://api-staging.inkclash.app";
+        public string prodApiUrl = "https://api.inkclash.app";
+
+        [Header("Deep Link & WebGL Local Proxy Rules")]
+        public string deepLinkBaseUrl = "https://play.inkclash.app";
+        public bool allowSameOriginPort4175InWebGl = true;
+
+        public static InkClashBuildConfig LoadFromResourcesOrDefault()
+        {
+            var asset = Resources.Load<InkClashBuildConfig>("InkClashBuildConfig");
+            if (asset != null) return asset;
+            return CreateInstance<InkClashBuildConfig>();
+        }
+
+        public string GetConfiguredUrlForEnvironment(InkClashEnvironment env)
+        {
+            string raw = env switch
+            {
+                InkClashEnvironment.Staging => stagingApiUrl,
+                InkClashEnvironment.Prod => prodApiUrl,
+                _ => devApiUrl
+            };
+            return NormalizeBaseUrl(raw, "https://api.inkclash.app");
+        }
+
+        /// <summary>
+        /// Deterministically resolves the effective API base URL for any build/platform combination.
+        /// - Release native builds (Android/iOS non-dev) NEVER return loopback (`127.0.0.1` / `localhost`).
+        /// - WebGL builds honor `?api=https://...` (http/https only) and same-origin port `4175` LAN proxy.
+        /// </summary>
+        public string ResolveEffectiveApiUrl(bool isReleaseBuild, bool isWebGl, string pageUrl = "")
+        {
+            string prodFallback = NormalizeBaseUrl(prodApiUrl, "https://api.inkclash.app");
+            string configured = GetConfiguredUrlForEnvironment(activeEnvironment);
+
+            if (isWebGl)
+            {
+                string webFallback = isReleaseBuild && IsLoopbackUrl(configured) ? prodFallback : configured;
+                return ResolveWebGlEndpoint(pageUrl, webFallback, allowSameOriginPort4175InWebGl);
+            }
+
+            if (isReleaseBuild)
+            {
+                if (activeEnvironment == InkClashEnvironment.Dev || IsLoopbackUrl(configured))
+                {
+                    return prodFallback;
+                }
+                return configured;
+            }
+
+            return configured;
+        }
+
+        public static string ResolveWebGlEndpoint(string pageUrl, string fallbackEndpoint, bool allowPort4175SameOrigin = true)
+        {
+            string fallback = NormalizeBaseUrl(fallbackEndpoint, "http://127.0.0.1:4200");
+            try
+            {
+                if (!string.IsNullOrEmpty(pageUrl) && Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri uri))
+                {
+                    string query = uri.Query;
+                    if (!string.IsNullOrEmpty(query))
+                    {
+                        foreach (string pair in query.TrimStart('?').Split('&'))
+                        {
+                            int eq = pair.IndexOf('=');
+                            if (eq > 0 && pair.Substring(0, eq) == "api")
+                            {
+                                string rawVal = pair.Substring(eq + 1);
+                                if (!string.IsNullOrEmpty(rawVal))
+                                {
+                                    string candidate = Uri.UnescapeDataString(rawVal).Trim().TrimEnd('/');
+                                    if (Uri.TryCreate(candidate, UriKind.Absolute, out Uri apiUri) &&
+                                        (apiUri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                                         apiUri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)))
+                                    {
+                                        return candidate;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (allowPort4175SameOrigin &&
+                        uri.Port == 4175 &&
+                        (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                         uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return $"{uri.Scheme}://{uri.Authority}";
+                    }
+                }
+            }
+            catch
+            {
+                // Keep fallback endpoint
+            }
+            return fallback;
+        }
+
+        public static bool IsLoopbackUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return true;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri uri)) return true;
+            if (uri.IsLoopback) return true;
+            string host = uri.Host.ToLowerInvariant();
+            return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "0.0.0.0";
+        }
+
+        private static string NormalizeBaseUrl(string url, string defaultUrl)
+        {
+            return string.IsNullOrWhiteSpace(url) ? defaultUrl : url.Trim().TrimEnd('/');
+        }
+    }
+}

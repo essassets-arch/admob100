@@ -40,6 +40,11 @@ namespace Emperor.NonogramDuel
             ApplyMaterial();
         }
 
+        private void Start()
+        {
+            UpdateAspect();
+        }
+
         private void OnRectTransformDimensionsChange()
         {
             UpdateAspect();
@@ -47,7 +52,12 @@ namespace Emperor.NonogramDuel
 
         private void OnDestroy()
         {
-            if (_matInstance != null) Destroy(_matInstance);
+            if (_matInstance != null)
+            {
+                if (Application.isPlaying) Destroy(_matInstance);
+                else DestroyImmediate(_matInstance);
+                _matInstance = null;
+            }
         }
 
         public void ApplyMaterial()
@@ -56,18 +66,35 @@ namespace Emperor.NonogramDuel
             if (_rt == null) _rt = GetComponent<RectTransform>();
             if (_img == null) return;
 
+            // Only allocate runtime per-card Material instances during Play Mode so scene serialization stays clean
+            if (!Application.isPlaying)
+            {
+                _img.color = topColor;
+                Sprite fallbackRounded = Resources.Load<Sprite>("Art/UI/RoundedCard");
+                if (fallbackRounded != null && _img.sprite == null)
+                {
+                    _img.sprite = fallbackRounded;
+                    _img.type = Image.Type.Sliced;
+                }
+                return;
+            }
+
             if (_matInstance == null)
             {
                 Material baseMat = Resources.Load<Material>("Materials/EmperorStudioCardBase");
                 if (baseMat != null)
                 {
                     _matInstance = new Material(baseMat);
+                    _img.sprite = null; // Clean 0..1 quad UVs for exact SDF rounded box math
                     _img.material = _matInstance;
                     _img.color = Color.white;
                 }
+                else
+                {
+                    _img.color = topColor;
+                    return;
+                }
             }
-
-            if (_matInstance == null) return;
 
             _matInstance.SetColor(TopColorId, topColor);
             _matInstance.SetColor(BottomColorId, bottomColor);
@@ -87,7 +114,7 @@ namespace Emperor.NonogramDuel
             Rect r = _rt.rect;
             if (r.height > 1f && r.width > 1f)
             {
-                _matInstance.SetFloat(AspectId, r.width / r.height);
+                _matInstance.SetFloat(AspectId, Mathf.Clamp(r.width / r.height, 0.15f, 20f));
             }
         }
     }

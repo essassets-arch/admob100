@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Carrom Clash — Phase 0 Visual Design Board (Apple Arcade Tactile Studio)</title>
+<style>
+  @font-face {
+    font-family: 'Outfit';
+    src: url('./fonts/Outfit-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'Outfit';
+    src: url('./fonts/Outfit-Black.ttf') format('truetype');
+    font-weight: 900;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'Plus Jakarta Sans';
+    src: url('./fonts/PlusJakartaSans-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'Plus Jakarta Sans';
+    src: url('./fonts/PlusJakartaSans-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono';
+    src: url('./fonts/JetBrainsMono-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+  }
+
+  :root {
+    --canvas: #F6F7FA;
+    --surface: #FFFFFF;
+    --border: #E2E8F0;
+    --tray: #DFE6F1;
+    --tray-soft: #EAEFF7;
+    --ink: #0F172A;
+    --ink-2: #475569;
+    --ink-3: #64748B;
+    --cobalt-1: #3B82F6;
+    --cobalt-2: #2563EB;
+    --cobalt-lip: #1E40AF;
+    --emerald-1: #10B981;
+    --emerald-2: #059669;
+    --emerald-lip: #047857;
+    --gold-1: #FCD34D;
+    --gold-2: #F59E0B;
+    --gold-lip: #B45309;
+    --coral: #F97316;
+    --crimson: #E11D48;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #E8EDF5;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    color: var(--ink);
+    padding: 36px 40px 64px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Board Header */
+  .board-header {
+    max-width: 2820px;
+    margin: 0 auto 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    background: #FFFFFF;
+    border-radius: 24px;
+    padding: 24px 32px;
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+    border: 1px solid #E2E8F0;
+  }
+  .board-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 32px;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .board-sub {
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .board-badges {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #F1F5F9;
+    color: var(--ink);
+    border: 1px solid #E2E8F0;
+  }
+  .meta-pill.emerald { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+  .meta-pill.cobalt { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+
+  /* Token Strip */
+  .token-strip {
+    max-width: 2820px;
+    margin: 0 auto 36px;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 12px;
+  }
+  .swatch {
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 12px;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .swatch-chip {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+  }
+  .swatch-name { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .swatch-hex { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-3); }
+
+  /* 6-Screen Showcase Grid */
+  .screens-grid {
+    max-width: 2820px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 430px);
+    justify-content: center;
+    gap: 44px 48px;
+  }
+  .screen-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 430px;
+  }
+  .screen-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .screen-label-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1E293B;
+  }
+  .screen-label-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    background: #FFFFFF;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #CBD5E1;
+  }
+  .screen-label-tag.no-banner {
+    background: #FEF2F2;
+    color: #BE123C;
+    border-color: #FECDD3;
+  }
+
+  /* Phone Frame 430x932 exact */
+  .phone {
+    width: 430px;
+    height: 932px;
+    border-radius: 44px;
+    background: var(--canvas);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow:
+      0 24px 56px rgba(15, 23, 42, 0.14),
+      0 4px 12px rgba(15, 23, 42, 0.06),
+      inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Status Bar */
+  .status-bar {
+    height: 44px;
+    padding: 12px 24px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .status-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .dynamic-island {
+    width: 112px;
+    height: 28px;
+    background: #0F172A;
+    border-radius: 18px;
+  }
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Typography helpers */
+  .display { font-family: 'Outfit', sans-serif; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+  /* Ceramic Cards */
+  .card {
+    background: var(--surface);
+    border-radius: 24px;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+
+  /* 3D Tactile Buttons */
+  .btn-3d {
+    position: relative;
+    border-radius: 18px;
+    padding: 14px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    text-align: center;
+    overflow: hidden;
+  }
+  .btn-3d::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 10px;
+    right: 10px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.32);
+  }
+  .btn-cobalt {
+    background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+    box-shadow: 0 5px 0 #1E40AF, 0 12px 22px rgba(37, 99, 235, 0.28);
+  }
+  .btn-emerald {
+    background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+    box-shadow: 0 5px 0 #047857, 0 10px 20px rgba(5, 150, 105, 0.24);
+  }
+  .btn-gold {
+    background: linear-gradient(180deg, #FCD34D 0%, #F59E0B 100%);
+    color: #451A03;
+    box-shadow: 0 4px 0 #B45309, 0 8px 18px rgba(245, 158, 11, 0.26);
+  }
+  .btn-ceramic {
+    background: #FFFFFF;
+    color: var(--ink);
+    border: 1px solid #CBD5E1;
+    box-shadow: 0 4px 0 #CBD5E1, 0 6px 14px rgba(15, 23, 42, 0.06);
+  }
+  .btn-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 18px;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+  }
+  .btn-sub {
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.92;
+  }
+
+  /* Lobby Header (MAX 2 CLUSTERS) */
+  .lobby-header {
+    padding: 12px 20px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .profile-cluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .avatar-ring {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3B82F6, #1D4ED8);
+    padding: 3px;
+    position: relative;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  }
+  .avatar-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #F8FAFC;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 16px;
+    color: #1E3A8A;
+  }
+  .streak-badge {
+    position: absolute;
+    right: -4px;
+    bottom: -2px;
+    background: linear-gradient(180deg, #FB923C, #EA580C);
+    color: #FFFFFF;
+    border: 2px solid #F6F7FA;
+    border-radius: 999px;
+    padding: 1px 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .player-name { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.15; }
+  .player-elo { font-size: 11px; font-weight: 700; color: var(--ink-2); margin-top: 2px; }
+
+  .utility-cluster {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .coin-pill {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 999px;
+    padding: 6px 12px 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+  }
+  .coin-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+  }
+
+  /* Screen Body */
+  .screen-body {
+    flex: 1;
+    padding: 6px 18px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  /* Segmented Control */
+  .segmented {
+    background: #EAEFF7;
+    border-radius: 14px;
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+  .seg-item {
+    text-align: center;
+    padding: 7px 4px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .seg-item.active {
+    background: #FFFFFF;
+    color: #0F172A;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Quick Action Cards */
+  .quick-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .quick-card {
+    background: #FFFFFF;
+    border-radius: 20px;
+    padding: 12px 14px;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.045);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .quick-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .quick-icon-box {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .quick-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 999px;
+  }
+  .quick-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .quick-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+
+  /* 4-Slot Win Chest Dock */
+  .chest-section-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .section-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #64748B;
+    text-transform: uppercase;
+  }
+  .chest-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .chest-slot {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 9px 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+  }
+  .chest-slot.unlocking {
+    border-color: #10B981;
+    background: linear-gradient(180deg, #FFFFFF 0%, #ECFDF5 100%);
+  }
+  .chest-slot.empty {
+    background: #EAEFF7;
+    border: 1.5px dashed #CBD5E1;
+    box-shadow: none;
+    justify-content: center;
+  }
+  .chest-tier { font-size: 10px; font-weight: 700; color: var(--ink); }
+  .chest-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: #047857;
+  }
+  .chest-cta {
+    font-size: 9px;
+    font-weight: 700;
+    background: #10B981;
+    color: #FFFFFF;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  /* Adaptive Lobby Banner (strictly Lobby/Armory ONLY) */
+  .ad-banner {
+    margin: 0 18px 8px;
+    height: 46px;
+    border-radius: 14px;
+    background: #EAEFF7;
+    border: 1px solid #D5DFEE;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    flex-shrink: 0;
+  }
+  .ad-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    color: #64748B;
+    background: #FFFFFF;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid #CBD5E1;
+  }
+  .ad-copy { font-size: 11px; font-weight: 600; color: #64748B; }
+
+  /* Bottom Tab Bar */
+  .tab-bar {
+    height: 76px;
+    background: #FFFFFF;
+    border-top: 1px solid #E2E8F0;
+    padding: 8px 14px 18px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    flex-shrink: 0;
+  }
+  .tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: #64748B;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .tab-item.active { color: #2563EB; }
+
+  /* Screen 02: VS Clash */
+  .vs-bg {
+    background: linear-gradient(165deg, #EFF6FF 0%, #F6F7FA 48%, #FFF7ED 100%);
+  }
+  .vs-card {
+    background: #FFFFFF;
+    border-radius: 24px;
+    padding: 16px 18px;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+  }
+  .vs-card.cobalt { border-left: 5px solid #2563EB; }
+  .vs-card.coral { border-left: 5px solid #F97316; }
+  .vs-crest-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: -6px 0;
+    position: relative;
+    z-index: 2;
+  }
+  .vs-crest {
+    width: 68px;
+    height: 68px;
+    border-radius: 22px;
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    border: 3px solid #FCD34D;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .vs-crest span {
+    transform: rotate(-45deg);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 24px;
+    color: #FCD34D;
+    letter-spacing: 0.04em;
+  }
+
+  /* Screen 03: Live Gameplay HUD (ZERO BANNERS) */
+  .play-bg {
+    background: linear-gradient(180deg, #EDF2F8 0%, #E3EAF4 100%);
+  }
+  .match-hud {
+    padding: 8px 16px 6px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .hud-player {
+    background: #FFFFFF;
+    border-radius: 18px;
+    padding: 8px 10px;
+    border: 1.5px solid #E2E8F0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+  .hud-player.turn-active {
+    border-color: #2563EB;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), 0 6px 14px rgba(37, 99, 235, 0.12);
+  }
+  .hud-player.right {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .hud-clock-box {
+    background: #0F172A;
+    color: #FFFFFF;
+    border-radius: 16px;
+    padding: 7px 12px;
+    text-align: center;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  }
+  .board-stage {
+    padding: 6px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    justify-content: center;
+  }
+  .slide-rail-card {
+    width: 394px;
+    background: #FFFFFF;
+    border-radius: 22px;
+    padding: 12px 16px 10px;
+    border: 1px solid #D5DFEE;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+  }
+  .rail-track {
+    height: 18px;
+    background: #DFE6F1;
+    border-radius: 999px;
+    position: relative;
+    box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.12);
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+  }
+  .rail-knob {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #93C5FD 0%, #2563EB 58%, #1E3A8A 100%);
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.42);
+    position: absolute;
+    left: 214px;
+  }
+  .emote-bar {
+    padding: 0 16px 24px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .emote-pill {
+    background: #FFFFFF;
+    border: 1px solid #D5DFEE;
+    border-radius: 14px;
+    padding: 9px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    box-shadow: 0 3px 0 #CBD5E1;
+  }
+
+  /* Screen 04: Victory Podium */
+  .victory-bg {
+    background: radial-gradient(circle at 50% 14%, #FEF3C7 0%, #F6F7FA 52%);
+  }
+  .stat-trio {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .stat-tile {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+
+  /* Screen 06: Armory Grid */
+  .armory-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .armory-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 20px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045);
+  }
+  .armory-card.equipped {
+    border-color: #2563EB;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+  }
+
+  /* Single-screen capture mode via ?screen=01..06 */
+  body.single-screen {
+    padding: 0;
+    background: transparent;
+  }
+  body.single-screen .board-header,
+  body.single-screen .token-strip,
+  body.single-screen .screen-label {
+    display: none;
+  }
+  body.single-screen .screens-grid {
+    display: block;
+    margin: 0;
+  }
+  body.single-screen .screen-wrap {
+    display: none;
+  }
+  body.single-screen .screen-wrap.active-capture {
+    display: block;
+  }
+  body.single-screen .phone {
+    border-radius: 0;
+    box-shadow: none;
+  }
+</style>
+</head>
+<body>
+
+<header class="board-header">
+  <div>
+    <div class="board-title">CARROM CLASH — PHASE 0 VISUAL DESIGN BOARD</div>
+    <div class="board-sub">Apple Arcade Tactile Studio Standard · Unity 6.3 LTS + AWS ECS/Aurora/Valkey · 430×932 Reference Viewport</div>
+  </div>
+  <div class="board-badges">
+    <span class="meta-pill cobalt">Outfit · Plus Jakarta Sans · JetBrains Mono</span>
+    <span class="meta-pill emerald">100% Cosmetic · Equal Physics</span>
+    <span class="meta-pill">Zero Unicode Emojis · Custom Vector SVGs</span>
+    <span class="meta-pill">Zero Banners In Gameplay HUD</span>
+  </div>
+</header>
+
+<section class="token-strip" aria-label="Color Tokens">
+  <div class="swatch"><div class="swatch-chip" style="background:#F6F7FA"></div><div><div class="swatch-name">Porcelain Canvas</div><div class="swatch-hex">#F6F7FA</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#FFFFFF"></div><div><div class="swatch-name">Ceramic Surface</div><div class="swatch-hex">#FFFFFF</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#0F172A"></div><div><div class="swatch-name">Primary Ink</div><div class="swatch-hex">#0F172A</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#3B82F6,#2563EB)"></div><div><div class="swatch-name">Royal Cobalt CTA</div><div class="swatch-hex">#2563EB</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#10B981,#059669)"></div><div><div class="swatch-name">Kyoto Emerald</div><div class="swatch-hex">#059669</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#FCD34D,#F59E0B)"></div><div><div class="swatch-name">Kintsugi Gold</div><div class="swatch-hex">#F59E0B</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#F6E2BE,#E6C792)"></div><div><div class="swatch-name">Hinoki Maple</div><div class="swatch-hex">#E6C792</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#4A2E22,#281711)"></div><div><div class="swatch-name">Walnut Cushion</div><div class="swatch-hex">#3B2319</div></div></div>
+</section>
+
+<main class="screens-grid">
+
+  <!-- ==================== SCREEN 01: HOME LOBBY HUB ==================== -->
+  <section class="screen-wrap" data-screen="01">
+    <div class="screen-label">
+      <span class="screen-label-title">01_Home_Lobby_Hub</span>
+      <span class="screen-label-tag">430×932 · 2 Header Clusters · Lobby Banner OK</span>
+    </div>
+    <div class="phone">
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#0F172A"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#0F172A"/><rect x="9" y="2.5" width="2.5" height="8.5" rx="1" fill="#0F172A"/><rect x="13" y="0.5" width="2.5" height="10.5" rx="1" fill="#0F172A"/></svg>
+          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="3" stroke="#0F172A" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="#0F172A"/><rect x="20" y="4" width="1.8" height="4" rx="0.9" fill="#0F172A"/></svg>
+        </div>
+      </div>
+
+      <!-- Strictly 2 Header Clusters -->
+      <div class="lobby-header">
+        <div class="profile-cluster">
+          <div class="avatar-ring">
+            <div class="avatar-inner">AP</div>
+            <div class="streak-badge">
+              <svg width="8" height="9" viewBox="0 0 10 12" fill="none"><path d="M5.5 0.5C5.5 0.5 9 3.6 9 7C9 9.5 7.2 11.5 5 11.5C2.8 11.5 1 9.5 1 7C1 5.4 1.8 4 2.8 3.2C2.8 4.4 3.4 5 4 5C3.6 3.2 4.4 1.5 5.5 0.5Z" fill="#FEF08A"/></svg>
+              4
+            </div>
+          </div>
+          <div>
+            <div class="player-name">Aarav_Pro</div>
+            <div class="player-elo mono">GOLD III · 1,480 ELO</div>
+          </div>
+        </div>
+        <div class="utility-cluster">
+          <div class="coin-pill">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="url(#gCoin)" stroke="#B45309" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" stroke="#FEF3C7" stroke-width="1.2"/><path d="M12 8.2L13.3 10.8L16 11.2L14 13.1L14.5 15.8L12 14.5L9.5 15.8L10 13.1L8 11.2L10.7 10.8L12 8.2Z" fill="#FFFBEB"/><defs><linearGradient id="gCoin" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse"><stop stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs></svg>
+            <span class="coin-val">2,450</span>
+          </div>
+          <div class="icon-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="#334155" stroke-width="2"/><path d="M19.4 15A1.65 1.65 0 0 0 19.73 16.82L19.79 16.88A2 2 0 1 1 16.96 19.71L16.9 19.65A1.65 1.65 0 0 0 15.08 19.32A1.65 1.65 0 0 0 14.08 20.83V21A2 2 0 1 1 10.08 21V20.91A1.65 1.65 0 0 0 9 19.4A1.65 1.65 0 0 0 7.18 19.73L7.12 19.79A2 2 0 1 1 4.29 16.96L4.35 16.9A1.65 1.65 0 0 0 4.68 15.08A1.65 1.65 0 0 0 3.17 14.08H3A2 2 0 1 1 3 10.08H3.09A1.65 1.65 0 0 0 4.6 9A1.65 1.65 0 0 0 4.27 7.18L4.21 7.12A2 2 0 1 1 7.04 4.29L7.1 4.35A1.65 1.65 0 0 0 8.92 4.68H9A1.65 1.65 0 0 0 10 3.17V3A2 2 0 1 1 14 3V3.09A1.65 1.65 0 0 0 15 4.6A1.65 1.65 0 0 0 16.82 4.27L16.88 4.21A2 2 0 1 1 19.71 7.04L19.65 7.1A1.65 1.65 0 0 0 19.32 8.92V9A1.65 1.65 0 0 0 20.83 10H21A2 2 0 1 1 21 14H20.91A1.65 1.65 0 0 0 19.4 15Z" stroke="#334155" stroke-width="1.8"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen-body">
+        <!-- Hero Arena Showcase Card -->
+        <div class="card" style="padding: 14px 16px 16px; display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:10px; font-weight:700; letter-spacing:0.08em; color:#2563EB;">ARENA 3 · MAPLE PAVILION</div>
+              <div class="display" style="font-weight:900; font-size:21px; color:#0F172A; line-height:1.15;">Carrom Clash</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; background:#ECFDF5; border:1px solid #A7F3D0; padding:5px 10px; border-radius:999px;">
+              <span style="width:7px; height:7px; border-radius:50%; background:#10B981;"></span>
+              <span class="mono" style="font-size:11px; color:#047857;">1,842 LIVE</span>
+            </div>
+          </div>
+
+          <!-- Sculpted Mini Tactile Board Preview -->
+          <div style="background:#EEF2F7; border-radius:18px; padding:10px; display:flex; justify-content:center; align-items:center;">
+            <svg width="168" height="168" viewBox="0 0 200 200" fill="none">
+              <defs>
+                <linearGradient id="miniWood" x1="20" y1="20" x2="180" y2="180" gradientUnits="userSpaceOnUse"><stop stop-color="#F7E5C4"/><stop offset="1" stop-color="#E5C58E"/></linearGradient>
+                <linearGradient id="miniFrame" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#523426"/><stop offset="1" stop-color="#261610"/></linearGradient>
+              </defs>
+              <rect x="4" y="4" width="192" height="192" rx="22" fill="url(#miniFrame)"/>
+              <rect x="18" y="18" width="164" height="164" rx="12" fill="url(#miniWood)" stroke="#8B5E3C" stroke-width="1.5"/>
+              <!-- Pockets -->
+              <circle cx="29" cy="29" r="9.5" fill="#0B0F17" stroke="#6B4423" stroke-width="1.5"/>
+              <circle cx="171" cy="29" r="9.5" fill="#0B0F17" stroke="#6B4423" stroke-width="1.5"/>
+              <circle cx="29" cy="171" r="9.5" fill="#0B0F17" stroke="#6B4423" stroke-width="1.5"/>
+              <circle cx="171" cy="171" r="9.5" fill="#0B0F17" stroke="#6B4423" stroke-width="1.5"/>
+              <!-- Baselines -->
+              <line x1="48" y1="36" x2="152" y2="36" stroke="#7C2D12" stroke-width="1.2" opacity="0.7"/>
+              <line x1="48" y1="164" x2="152" y2="164" stroke="#7C2D12" stroke-width="1.2" opacity="0.7"/>
+              <line x1="36" y1="48" x2="36" y2="152" stroke="#7C2D12" stroke-width="1.2" opacity="0.7"/>
+              <line x1="164" y1="48" x2="164" y2="152" stroke="#7C2D12" stroke-width="1.2" opacity="0.7"/>
+              <circle cx="48" cy="164" r="3.5" fill="#DC2626"/>
+              <circle cx="152" cy="164" r="3.5" fill="#DC2626"/>
+              <circle cx="48" cy="36" r="3.5" fill="#DC2626"/>
+              <circle cx="152" cy="36" r="3.5" fill="#DC2626"/>
+              <!-- Center Rose -->
+              <circle cx="100" cy="100" r="24" stroke="#9A3412" stroke-width="1.2" opacity="0.55"/>
+              <circle cx="100" cy="100" r="10" fill="#DC2626" opacity="0.18"/>
+              <!-- Rack of Pucks -->
+              <circle cx="100" cy="100" r="6.5" fill="#DC2626" stroke="#FEF08A" stroke-width="1.3"/>
+              <circle cx="100" cy="86" r="6.2" fill="#FFFDF7" stroke="#C8B89C" stroke-width="1.3"/>
+              <circle cx="100" cy="114" r="6.2" fill="#FFFDF7" stroke="#C8B89C" stroke-width="1.3"/>
+              <circle cx="88" cy="93" r="6.2" fill="#1E293B" stroke="#0F172A" stroke-width="1.3"/>
+              <circle cx="112" cy="93" r="6.2" fill="#1E293B" stroke="#0F172A" stroke-width="1.3"/>
+              <circle cx="88" cy="107" r="6.2" fill="#FFFDF7" stroke="#C8B89C" stroke-width="1.3"/>
+              <circle cx="112" cy="107" r="6.2" fill="#1E293B" stroke="#0F172A" stroke-width="1.3"/>
+              <!-- Cobalt Striker -->
+              <circle cx="100" cy="160" r="9.5" fill="#2563EB" stroke="#DBEAFE" stroke-width="2"/>
+              <circle cx="100" cy="160" r="4" fill="#FCD34D"/>
+            </svg>
+          </div>
+
+          <!-- 4-Mode Selector -->
+          <div class="segmented">
+            <div class="seg-item">Disc Pool</div>
+            <div class="seg-item active">Classic</div>
+            <div class="seg-item">Freestyle</div>
+            <div class="seg-item">2v2 Team</div>
+          </div>
+
+          <!-- Primary Tactile CTA -->
+          <div class="btn-3d btn-cobalt">
+            <span class="btn-title">PLAY ONLINE 1v1</span>
+            <span class="btn-sub mono">CLASSIC QUEEN · ENTRY 250 · WIN 500</span>
+          </div>
+        </div>
+
+        <!-- Secondary Mode Cards: Private Room + Trick-Shot Saga -->
+        <div class="quick-row">
+          <div class="quick-card">
+            <div class="quick-top">
+              <div class="quick-icon-box" style="background:#EFF6FF;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M16 11C17.66 11 19 9.66 19 8C19 6.34 17.66 5 16 5C14.34 5 13 6.34 13 8C13 9.66 14.34 11 16 11Z" stroke="#2563EB" stroke-width="2"/><path d="M8 11C9.66 11 11 9.66 11 8C11 6.34 9.66 5 8 5C6.34 5 5 6.34 5 8C5 9.66 6.34 11 8 11Z" stroke="#2563EB" stroke-width="2"/><path d="M2 19C2 16.24 4.69 14 8 14C11.31 14 14 16.24 14 19" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/><path d="M14.5 14.4C15 14.15 15.5 14 16.2 14C19.2 14 21.5 16.24 21.5 19" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/></svg>
+              </div>
+              <span class="quick-pill" style="background:#EFF6FF; color:#1D4ED8;">CAR-XXXX</span>
+            </div>
+            <div class="quick-title">Private Room</div>
+            <div class="quick-sub">1v1 & 2v2 Web/Mobile</div>
+          </div>
+
+          <div class="quick-card">
+            <div class="quick-top">
+              <div class="quick-icon-box" style="background:#FEF3C7;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#D97706" stroke-width="2"/><circle cx="12" cy="12" r="4.5" stroke="#D97706" stroke-width="2"/><circle cx="12" cy="12" r="1.6" fill="#D97706"/></svg>
+              </div>
+              <span class="quick-pill" style="background:#FEF3C7; color:#B45309; display:inline-flex; align-items:center; gap:4px;">38/60<svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z" fill="#D97706"/></svg></span>
+            </div>
+            <div class="quick-title">Trick-Shot Saga</div>
+            <div class="quick-sub">20 Offline Puzzles</div>
+          </div>
+        </div>
+
+        <!-- 4-Slot Win Chest Dock -->
+        <div>
+          <div class="chest-section-title" style="margin-bottom:7px;">
+            <span class="section-kicker">Win Chest Dock</span>
+            <span class="mono" style="font-size:11px; color:#047857;">1 UNLOCKING</span>
+          </div>
+          <div class="chest-grid">
+            <div class="chest-slot unlocking">
+              <svg width="28" height="24" viewBox="0 0 28 24" fill="none"><rect x="2" y="6" width="24" height="16" rx="4" fill="#F59E0B" stroke="#92400E" stroke-width="1.5"/><path d="M2 11H26" stroke="#92400E" stroke-width="1.5"/><rect x="11.5" y="9" width="5" height="5" rx="1.2" fill="#FEF3C7" stroke="#92400E" stroke-width="1.2"/></svg>
+              <div class="chest-tier">GOLD</div>
+              <div class="chest-time">01:42:18</div>
+              <div class="chest-cta">AD SKIP</div>
+            </div>
+            <div class="chest-slot">
+              <svg width="28" height="24" viewBox="0 0 28 24" fill="none"><rect x="2" y="6" width="24" height="16" rx="4" fill="#94A3B8" stroke="#475569" stroke-width="1.5"/><path d="M2 11H26" stroke="#475569" stroke-width="1.5"/><rect x="11.5" y="9" width="5" height="5" rx="1.2" fill="#F8FAFC" stroke="#475569" stroke-width="1.2"/></svg>
+              <div class="chest-tier">SILVER</div>
+              <div class="chest-time" style="color:#475569;">1h 00m</div>
+              <div style="font-size:9px; font-weight:700; color:#64748B;">QUEUED</div>
+            </div>
+            <div class="chest-slot">
+              <svg width="28" height="24" viewBox="0 0 28 24" fill="none"><rect x="2" y="6" width="24" height="16" rx="4" fill="#D97706" stroke="#78350F" stroke-width="1.5"/><path d="M2 11H26" stroke="#78350F" stroke-width="1.5"/><rect x="11.5" y="9" width="5" height="5" rx="1.2" fill="#FDE68A" stroke="#78350F" stroke-width="1.2"/></svg>
+              <div class="chest-tier">BRONZE</div>
+              <div class="chest-time" style="color:#475569;">15m</div>
+              <div style="font-size:9px; font-weight:700; color:#64748B;">QUEUED</div>
+            </div>
+            <div class="chest-slot empty">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 5V19M5 12H19" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/></svg>
+              <div style="font-size:9px; font-weight:700; color:#64748B; text-align:center;">EMPTY<br/>SLOT</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lobby Adaptive Banner (Strictly outside Gameplay) -->
+      <div class="ad-banner">
+        <span class="ad-tag">ADAPTIVE BANNER</span>
+        <span class="ad-copy">Lobby Dock Only · Hidden In Match</span>
+      </div>
+
+      <!-- 4-Tab Navigation -->
+      <nav class="tab-bar">
+        <div class="tab-item active">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="#2563EB"/></svg>
+          <span>Play</span>
+        </div>
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 18C7 18 7 12 12 12C17 12 17 6 20 6" stroke="#64748B" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="18" r="2.2" fill="#64748B"/><circle cx="12" cy="12" r="2.2" fill="#64748B"/><circle cx="19" cy="6" r="2.2" fill="#64748B"/></svg>
+          <span>Saga</span>
+        </div>
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M8 21H16M12 17V21M6 4H18V9C18 12.31 15.31 15 12 15C8.69 15 6 12.31 6 9V4Z" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Leagues</span>
+        </div>
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" stroke="#64748B" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="#64748B" stroke-width="2"/></svg>
+          <span>Armory</span>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 02: MATCHMAKING VS CLASH ==================== -->
+  <section class="screen-wrap" data-screen="02">
+    <div class="screen-label">
+      <span class="screen-label-title">02_Matchmaking_VS_Clash</span>
+      <span class="screen-label-tag">430×932 · Cobalt vs Coral · CAR-XXXX Room</span>
+    </div>
+    <div class="phone vs-bg">
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#0F172A"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#0F172A"/><rect x="9" y="2.5" width="2.5" height="8.5" rx="1" fill="#0F172A"/><rect x="13" y="0.5" width="2.5" height="10.5" rx="1" fill="#0F172A"/></svg>
+          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="3" stroke="#0F172A" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="#0F172A"/></svg>
+        </div>
+      </div>
+
+      <div style="padding:14px 20px 8px; display:flex; justify-content:space-between; align-items:center;">
+        <div class="icon-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 18L9 12L15 6" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div style="background:#FFFFFF; border:1px solid #CBD5E1; border-radius:999px; padding:7px 14px; font-size:11px; font-weight:700; color:#0F172A; letter-spacing:0.04em;">
+          CLASSIC QUEEN · 1v1 DUEL
+        </div>
+        <div style="width:38px;"></div>
+      </div>
+
+      <div class="screen-body" style="justify-content:center; gap:14px;">
+        <div style="text-align:center;">
+          <div style="font-size:11px; font-weight:700; letter-spacing:0.1em; color:#2563EB;">KYOTO MAPLE PAVILION</div>
+          <div class="display" style="font-weight:900; font-size:28px; color:#0F172A; margin-top:2px;">MATCH FOUND</div>
+          <div style="margin-top:6px; display:inline-flex; align-items:center; gap:8px; background:#FEF3C7; border:1px solid #FDE68A; border-radius:999px; padding:5px 14px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/></svg>
+            <span class="mono" style="font-size:12px; color:#92400E;">PRIZE POT: 500 COINS</span>
+          </div>
+        </div>
+
+        <!-- Player 1 Card (Cobalt) -->
+        <div class="vs-card cobalt">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:54px; height:54px; border-radius:18px; background:linear-gradient(135deg,#3B82F6,#1E40AF); display:flex; align-items:center; justify-content:center; color:#FFFFFF; font-family:'Outfit',sans-serif; font-weight:900; font-size:20px;">AP</div>
+              <div>
+                <div style="font-size:11px; font-weight:700; color:#2563EB;">WHITE PUCKS · BREAK FIRST</div>
+                <div class="display" style="font-weight:900; font-size:20px; color:#0F172A;">Aarav_Pro</div>
+                <div class="mono" style="font-size:12px; color:#475569; margin-top:2px;">GOLD III · 1,480 ELO</div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="background:#FFF7ED; border:1px solid #FED7AA; color:#C2410C; border-radius:999px; padding:4px 9px; font-size:10px; font-weight:700;">4 STREAK</div>
+              <div style="font-size:10px; font-weight:700; color:#64748B; margin-top:6px;">Cobalt Comet</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Centered VS Crest -->
+        <div class="vs-crest-wrap">
+          <div class="vs-crest"><span>VS</span></div>
+        </div>
+
+        <!-- Player 2 Card (Coral) -->
+        <div class="vs-card coral">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:54px; height:54px; border-radius:18px; background:linear-gradient(135deg,#FB923C,#E11D48); display:flex; align-items:center; justify-content:center; color:#FFFFFF; font-family:'Outfit',sans-serif; font-weight:900; font-size:20px;">MS</div>
+              <div>
+                <div style="font-size:11px; font-weight:700; color:#EA580C;">BLACK PUCKS · SECOND TURN</div>
+                <div class="display" style="font-weight:900; font-size:20px; color:#0F172A;">Meera_Strike</div>
+                <div class="mono" style="font-size:12px; color:#475569; margin-top:2px;">GOLD III · 1,495 ELO</div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="background:#ECFDF5; border:1px solid #A7F3D0; color:#047857; border-radius:999px; padding:4px 9px; font-size:10px; font-weight:700;">READY</div>
+              <div style="font-size:10px; font-weight:700; color:#64748B; margin-top:6px;">Crimson Lotus</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Private Cross-Play Room & Deterministic Seed Card -->
+        <div class="card" style="padding:14px 16px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:10px; font-weight:700; color:#64748B; letter-spacing:0.06em;">PRIVATE CROSS-PLAY CODE</div>
+              <div class="mono" style="font-size:20px; font-weight:700; color:#0F172A; letter-spacing:0.08em; margin-top:2px;">CAR-7K9P</div>
+            </div>
+            <div style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1D4ED8; border-radius:12px; padding:8px 12px; font-size:11px; font-weight:700;">
+              COPY INVITE
+            </div>
+          </div>
+          <div style="height:1px; background:#E2E8F0;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:600; color:#475569;">
+            <span>Authoritative 120Hz Physics</span>
+            <span class="mono" style="color:#047857; display:inline-flex; align-items:center; gap:4px;">EQUAL STRIKERS<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17L4 12" stroke="#047857" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </div>
+        </div>
+
+        <!-- Launch Status Pill -->
+        <div class="btn-3d btn-cobalt" style="margin-top:4px;">
+          <span class="btn-title">BREAKING IN 00:02</span>
+          <span class="btn-sub mono">SEED #88412 · WEBSOCKET SYNC LOCKED</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 03: LIVE CARROM BOARD HUD (ZERO BANNERS!) ==================== -->
+  <section class="screen-wrap" data-screen="03">
+    <div class="screen-label">
+      <span class="screen-label-title">03_Live_Carrom_Board_HUD</span>
+      <span class="screen-label-tag no-banner">ZERO BANNER ADS · 120Hz Tactile Board</span>
+    </div>
+    <div class="phone play-bg">
+      <div class="status-bar">
+        <span class="status-time">9:42</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#0F172A"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#0F172A"/><rect x="9" y="2.5" width="2.5" height="8.5" rx="1" fill="#0F172A"/><rect x="13" y="0.5" width="2.5" height="10.5" rx="1" fill="#0F172A"/></svg>
+          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="3" stroke="#0F172A" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="#0F172A"/></svg>
+        </div>
+      </div>
+
+      <!-- Compact Match HUD -->
+      <div class="match-hud">
+        <div class="hud-player turn-active">
+          <div style="width:36px; height:36px; border-radius:12px; background:linear-gradient(135deg,#3B82F6,#1D4ED8); color:#FFF; font-family:'Outfit',sans-serif; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">AP</div>
+          <div style="min-width:0;">
+            <div style="font-size:12px; font-weight:700; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Aarav</div>
+            <div style="display:flex; align-items:center; gap:5px; margin-top:2px;">
+              <span style="width:10px; height:10px; border-radius:50%; background:#FFFDF7; border:1.5px solid #94A3B8; display:inline-block;"></span>
+              <span class="mono" style="font-size:12px; color:#2563EB;">5/9</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-clock-box">
+          <div style="font-size:9px; font-weight:700; color:#93C5FD; letter-spacing:0.08em;">YOUR TURN</div>
+          <div class="mono" style="font-size:18px; line-height:1.15; margin-top:1px;">00:22</div>
+        </div>
+
+        <div class="hud-player right">
+          <div style="width:36px; height:36px; border-radius:12px; background:linear-gradient(135deg,#FB923C,#E11D48); color:#FFF; font-family:'Outfit',sans-serif; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">MS</div>
+          <div style="min-width:0;">
+            <div style="font-size:12px; font-weight:700; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Meera</div>
+            <div style="display:flex; align-items:center; justify-content:flex-end; gap:5px; margin-top:2px;">
+              <span class="mono" style="font-size:12px; color:#475569;">4/9</span>
+              <span style="width:10px; height:10px; border-radius:50%; background:#1E293B; border:1.5px solid #0F172A; display:inline-block;"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Queen Status Pill + Utility Controls -->
+      <div style="padding:2px 18px 4px; display:flex; justify-content:space-between; align-items:center;">
+        <div class="icon-btn" style="width:34px; height:34px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 5H10V19H6V5ZM14 5H18V19H14V5Z" fill="#334155"/></svg>
+        </div>
+        <div style="display:inline-flex; align-items:center; gap:7px; background:#FEF2F2; border:1px solid #FECACA; border-radius:999px; padding:5px 12px;">
+          <span style="width:10px; height:10px; border-radius:50%; background:#DC2626; border:1.5px solid #FCD34D;"></span>
+          <span style="font-size:11px; font-weight:700; color:#B91C1C;">QUEEN ON BOARD · COVER +3 PTS</span>
+        </div>
+        <div class="icon-btn" style="width:34px; height:34px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2V15H6L11 19V5Z" stroke="#334155" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 8.5C16.8 9.8 16.8 14.2 15.5 15.5" stroke="#334155" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+
+      <!-- Hero Tactile Carrom Board -->
+      <div class="board-stage">
+        <svg width="394" height="394" viewBox="0 0 400 400" fill="none" style="filter: drop-shadow(0 18px 28px rgba(15,23,42,0.18));">
+          <defs>
+            <linearGradient id="walnutFrame" x1="0" y1="0" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#5A3929"/>
+              <stop offset="0.5" stop-color="#3B2319"/>
+              <stop offset="1" stop-color="#22130D"/>
+            </linearGradient>
+            <radialGradient id="mapleSurface" cx="50%" cy="46%" r="62%">
+              <stop stop-color="#FAF0D7"/>
+              <stop offset="0.65" stop-color="#F2D9AE"/>
+              <stop offset="1" stop-color="#DFBE84"/>
+            </radialGradient>
+            <radialGradient id="whitePuck" cx="35%" cy="30%" r="70%">
+              <stop stop-color="#FFFFFF"/>
+              <stop offset="0.7" stop-color="#F5EFE2"/>
+              <stop offset="1" stop-color="#CFC2A9"/>
+            </radialGradient>
+            <radialGradient id="blackPuck" cx="35%" cy="30%" r="70%">
+              <stop stop-color="#64748B"/>
+              <stop offset="0.55" stop-color="#1E293B"/>
+              <stop offset="1" stop-color="#090D16"/>
+            </radialGradient>
+            <radialGradient id="queenPuck" cx="35%" cy="30%" r="70%">
+              <stop stop-color="#FB7185"/>
+              <stop offset="0.55" stop-color="#DC2626"/>
+              <stop offset="1" stop-color="#7F1D1D"/>
+            </radialGradient>
+            <radialGradient id="strikerFill" cx="35%" cy="28%" r="72%">
+              <stop stop-color="#93C5FD"/>
+              <stop offset="0.52" stop-color="#2563EB"/>
+              <stop offset="1" stop-color="#1E3A8A"/>
+            </radialGradient>
+          </defs>
+
+          <!-- Outer Sculpted Walnut Frame -->
+          <rect x="4" y="4" width="392" height="392" rx="36" fill="url(#walnutFrame)" stroke="#1C100B" stroke-width="2"/>
+          <rect x="10" y="10" width="380" height="380" rx="31" stroke="rgba(255,235,205,0.16)" stroke-width="2"/>
+
+          <!-- Inner Playing Field (336x336) -->
+          <rect x="32" y="32" width="336" height="336" rx="18" fill="url(#mapleSurface)" stroke="#784C30" stroke-width="2.5"/>
+
+          <!-- 4 Corner Pockets -->
+          <circle cx="52" cy="52" r="18" fill="#0B0F17" stroke="#6B4423" stroke-width="2.5"/>
+          <circle cx="348" cy="52" r="18" fill="#0B0F17" stroke="#6B4423" stroke-width="2.5"/>
+          <circle cx="52" cy="348" r="18" fill="#0B0F17" stroke="#6B4423" stroke-width="2.5"/>
+          <circle cx="348" cy="348" r="18" fill="#0B0F17" stroke="#6B4423" stroke-width="2.5"/>
+
+          <!-- Diagonal Foul Arrows -->
+          <line x1="78" y1="78" x2="138" y2="138" stroke="#6B3A24" stroke-width="1.6" opacity="0.65"/>
+          <line x1="322" y1="78" x2="262" y2="138" stroke="#6B3A24" stroke-width="1.6" opacity="0.65"/>
+          <line x1="78" y1="322" x2="138" y2="262" stroke="#6B3A24" stroke-width="1.6" opacity="0.65"/>
+          <line x1="322" y1="322" x2="262" y2="262" stroke="#6B3A24" stroke-width="1.6" opacity="0.65"/>
+
+          <!-- 4 Baselines with Red Circles -->
+          <!-- Top -->
+          <line x1="94" y1="68" x2="306" y2="68" stroke="#5C2D1B" stroke-width="1.6" opacity="0.72"/>
+          <line x1="94" y1="84" x2="306" y2="84" stroke="#5C2D1B" stroke-width="1.2" opacity="0.52"/>
+          <circle cx="94" cy="76" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+          <circle cx="306" cy="76" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+          <!-- Bottom (Active Player) -->
+          <line x1="94" y1="316" x2="306" y2="316" stroke="#1D4ED8" stroke-width="2" opacity="0.78"/>
+          <line x1="94" y1="332" x2="306" y2="332" stroke="#1D4ED8" stroke-width="1.4" opacity="0.5"/>
+          <circle cx="94" cy="324" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+          <circle cx="306" cy="324" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+          <!-- Left -->
+          <line x1="68" y1="94" x2="68" y2="306" stroke="#5C2D1B" stroke-width="1.6" opacity="0.72"/>
+          <line x1="84" y1="94" x2="84" y2="306" stroke="#5C2D1B" stroke-width="1.2" opacity="0.52"/>
+          <circle cx="76" cy="94" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+          <circle cx="76" cy="306" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+          <!-- Right -->
+          <line x1="332" y1="94" x2="332" y2="306" stroke="#5C2D1B" stroke-width="1.6" opacity="0.72"/>
+          <line x1="316" y1="94" x2="316" y2="306" stroke="#5C2D1B" stroke-width="1.2" opacity="0.52"/>
+          <circle cx="324" cy="94" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+          <circle cx="324" cy="306" r="8" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.5"/>
+
+          <!-- Center Ornate Lotus Circle -->
+          <circle cx="200" cy="200" r="46" stroke="#8C3B22" stroke-width="1.8" opacity="0.65"/>
+          <circle cx="200" cy="200" r="41" stroke="#B45309" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.65"/>
+          <path d="M200 162L208 192L238 200L208 208L200 238L192 208L162 200L192 192L200 162Z" fill="#B91C1C" opacity="0.16" stroke="#8C3B22" stroke-width="1"/>
+          <circle cx="200" cy="200" r="14" fill="#DC2626" opacity="0.22" stroke="#991B1B" stroke-width="1.2"/>
+
+          <!-- Aim Trajectory Dotted Guide (Striker -> White Puck -> Top-Right Pocket!) -->
+          <line x1="226" y1="324" x2="262" y2="148" stroke="#2563EB" stroke-width="2.4" stroke-dasharray="6 6" stroke-linecap="round"/>
+          <line x1="262" y1="148" x2="336" y2="64" stroke="#10B981" stroke-width="2.4" stroke-dasharray="5 5" stroke-linecap="round"/>
+          <!-- Ghost Impact Ring -->
+          <circle cx="262" cy="148" r="13.5" stroke="#2563EB" stroke-width="1.6" stroke-dasharray="3 3" fill="rgba(59,130,246,0.1)"/>
+
+          <!-- Crimson Queen Disc -->
+          <g>
+            <circle cx="192" cy="186" r="13.5" fill="rgba(15,23,42,0.22)" transform="translate(2,3)"/>
+            <circle cx="192" cy="186" r="13" fill="url(#queenPuck)" stroke="#7F1D1D" stroke-width="1.4"/>
+            <circle cx="192" cy="186" r="8" stroke="#FDE68A" stroke-width="1.3"/>
+            <circle cx="192" cy="186" r="3" fill="#FEF08A"/>
+          </g>
+
+          <!-- Ivory White Pucks (4 left on board) -->
+          <g>
+            <circle cx="272" cy="128" r="13" fill="rgba(15,23,42,0.2)" transform="translate(2,3)"/>
+            <circle cx="272" cy="128" r="12.5" fill="url(#whitePuck)" stroke="#B8A98E" stroke-width="1.3"/>
+            <circle cx="272" cy="128" r="7.2" stroke="#D4C7AF" stroke-width="1.2"/>
+          </g>
+          <g>
+            <circle cx="146" cy="168" r="13" fill="rgba(15,23,42,0.2)" transform="translate(2,3)"/>
+            <circle cx="146" cy="168" r="12.5" fill="url(#whitePuck)" stroke="#B8A98E" stroke-width="1.3"/>
+            <circle cx="146" cy="168" r="7.2" stroke="#D4C7AF" stroke-width="1.2"/>
+          </g>
+          <g>
+            <circle cx="122" cy="238" r="13" fill="rgba(15,23,42,0.2)" transform="translate(2,3)"/>
+            <circle cx="122" cy="238" r="12.5" fill="url(#whitePuck)" stroke="#B8A98E" stroke-width="1.3"/>
+            <circle cx="122" cy="238" r="7.2" stroke="#D4C7AF" stroke-width="1.2"/>
+          </g>
+          <g>
+            <circle cx="292" cy="244" r="13" fill="rgba(15,23,42,0.2)" transform="translate(2,3)"/>
+            <circle cx="292" cy="244" r="12.5" fill="url(#whitePuck)" stroke="#B8A98E" stroke-width="1.3"/>
+            <circle cx="292" cy="244" r="7.2" stroke="#D4C7AF" stroke-width="1.2"/>
+          </g>
+
+          <!-- Obsidian Black Pucks (5 left on board) -->
+          <g>
+            <circle cx="164" cy="116" r="13" fill="rgba(15,23,42,0.24)" transform="translate(2,3)"/>
+            <circle cx="164" cy="116" r="12.5" fill="url(#blackPuck)" stroke="#090D16" stroke-width="1.3"/>
+            <circle cx="164" cy="116" r="7.2" stroke="#475569" stroke-width="1.2"/>
+          </g>
+          <g>
+            <circle cx="222" cy="212" r="13" fill="rgba(15,23,42,0.24)" transform="translate(2,3)"/>
+            <circle cx="222" cy="212" r="12.5" fill="url(#blackPuck)" stroke="#090D16" stroke-width="1.3"/>
+            <circle cx="222" cy="212" r="7.2" stroke="#475569" stroke-width="1.2"/>
+          </g>
+          <g>
+            <circle cx="176" cy="252" r="13" fill="rgba(15,23,42,0.24)" transform="translate(2,3)"/>
+            <circle cx="176" cy="252" r="12.5" fill="url(#blackPuck)" stroke="#090D16" stroke-width="1.3"/>
+            <circle cx="176" cy="252" r="7.2" stroke="#475569" stroke-width="1.2"/>
+          </g>
+          <g>
+            <circle cx="114" cy="126" r="13" fill="rgba(15,23,42,0.24)" transform="translate(2,3)"/>
+            <circle cx="114" cy="126" r="12.5" fill="url(#blackPuck)" stroke="#090D16" stroke-width="1.3"/>
+            <circle cx="114" cy="126" r="7.2" stroke="#475569" stroke-width="1.2"/>
+          </g>
+          <g>
+            <circle cx="288" cy="186" r="13" fill="rgba(15,23,42,0.24)" transform="translate(2,3)"/>
+            <circle cx="288" cy="186" r="12.5" fill="url(#blackPuck)" stroke="#090D16" stroke-width="1.3"/>
+            <circle cx="288" cy="186" r="7.2" stroke="#475569" stroke-width="1.2"/>
+          </g>
+
+          <!-- Pull-back Power Ring around Striker -->
+          <circle cx="226" cy="324" r="34" stroke="#2563EB" stroke-width="2.5" stroke-dasharray="152 62" stroke-linecap="round" opacity="0.85"/>
+          <line x1="226" y1="324" x2="215" y2="372" stroke="#F97316" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="215" cy="372" r="6" fill="#F97316" stroke="#FFFFFF" stroke-width="2"/>
+
+          <!-- Sculpted Cobalt-Gold Striker -->
+          <g>
+            <circle cx="226" cy="324" r="17.5" fill="rgba(15,23,42,0.26)" transform="translate(2,3)"/>
+            <circle cx="226" cy="324" r="17" fill="url(#strikerFill)" stroke="#FFFFFF" stroke-width="2.2"/>
+            <circle cx="226" cy="324" r="11" stroke="#FDE68A" stroke-width="1.6"/>
+            <path d="M226 316L228.5 321.5L234 324L228.5 326.5L226 332L223.5 326.5L218 324L223.5 321.5L226 316Z" fill="#FEF08A"/>
+          </g>
+        </svg>
+
+        <!-- Tactile Baseline Striker Slide Rail -->
+        <div class="slide-rail-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <span style="font-size:11px; font-weight:700; color:#475569; letter-spacing:0.04em;">STRIKER BASELINE</span>
+            <span class="mono" style="font-size:11px; color:#2563EB;">POWER 72% · RELEASE TO STRIKE</span>
+          </div>
+          <div class="rail-track">
+            <div style="width:100%; height:4px; border-radius:99px; background:linear-gradient(90deg,#CBD5E1,#93C5FD,#CBD5E1);"></div>
+            <div class="rail-knob"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Quick Emotes (ZERO BANNER ADS!) -->
+      <div class="emote-bar">
+        <div class="emote-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z" fill="#F59E0B"/></svg>
+          <span>Clean</span>
+        </div>
+        <div class="emote-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14H12L11 22L20 10H12L13 2Z" fill="#2563EB"/></svg>
+          <span>Clutch</span>
+        </div>
+        <div class="emote-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#F97316" stroke-width="2.2"/><path d="M12 8V13M12 16.5H12.01" stroke="#F97316" stroke-width="2.4" stroke-linecap="round"/></svg>
+          <span>Whoa</span>
+        </div>
+        <div class="emote-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17L4 12" stroke="#10B981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>GG</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 04: VICTORY PODIUM & 1-TAP REMATCH ==================== -->
+  <section class="screen-wrap" data-screen="04">
+    <div class="screen-label">
+      <span class="screen-label-title">04_Victory_Podium_Rematch</span>
+      <span class="screen-label-tag">430×932 · 1-Tap Rematch · Opt-In 2× Coins</span>
+    </div>
+    <div class="phone victory-bg">
+      <div class="status-bar">
+        <span class="status-time">9:46</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#0F172A"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#0F172A"/><rect x="9" y="2.5" width="2.5" height="8.5" rx="1" fill="#0F172A"/><rect x="13" y="0.5" width="2.5" height="10.5" rx="1" fill="#0F172A"/></svg>
+          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="3" stroke="#0F172A" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="#0F172A"/></svg>
+        </div>
+      </div>
+
+      <div class="screen-body" style="padding-top:16px; gap:14px;">
+        <!-- Trophy Header -->
+        <div style="text-align:center; display:flex; flex-direction:column; align-items:center;">
+          <div style="width:78px; height:78px; border-radius:26px; background:linear-gradient(180deg,#FDE68A,#F59E0B); box-shadow:0 6px 0 #B45309, 0 14px 28px rgba(245,158,11,0.34); display:flex; align-items:center; justify-content:center;">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none"><path d="M8 21H16M12 17V21M6 4H18V9C18 12.31 15.31 15 12 15C8.69 15 6 12.31 6 9V4Z" stroke="#451A03" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 6H3.5C3.5 9.2 4.5 11 6 11M18 6H20.5C20.5 9.2 19.5 11 18 11" stroke="#451A03" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+          <div class="display" style="font-weight:900; font-size:36px; color:#0F172A; margin-top:12px; letter-spacing:-0.01em; line-height:1;">VICTORY</div>
+          <div style="font-size:12px; font-weight:700; color:#475569; margin-top:5px;">CLASSIC QUEEN · BOARD CLEARED IN 9 STROKES</div>
+        </div>
+
+        <!-- Match Score & Telemetry Card -->
+        <div class="card" style="padding:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div>
+              <div style="font-size:12px; font-weight:700; color:#2563EB;">Aarav_Pro</div>
+              <div style="font-size:10px; font-weight:700; color:#64748B;">WHITE · 9/9 POCKETED</div>
+            </div>
+            <div class="mono" style="font-size:28px; font-weight:700; color:#0F172A;">24 <span style="color:#CBD5E1;">—</span> 11</div>
+            <div style="text-align:right;">
+              <div style="font-size:12px; font-weight:700; color:#EA580C;">Meera_Strike</div>
+              <div style="font-size:10px; font-weight:700; color:#64748B;">BLACK · 5/9 POCKETED</div>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:center; margin-bottom:12px;">
+            <span style="display:inline-flex; align-items:center; gap:6px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; border-radius:999px; padding:4px 12px; font-size:11px; font-weight:700;">
+              <span style="width:9px; height:9px; border-radius:50%; background:#DC2626; border:1.5px solid #FCD34D;"></span>
+              QUEEN COVERED BONUS (+3 PTS)
+            </span>
+          </div>
+
+          <div class="stat-trio">
+            <div class="stat-tile">
+              <div style="font-size:10px; font-weight:700; color:#64748B;">ELO DELTA</div>
+              <div class="mono" style="font-size:17px; color:#059669; margin-top:3px;">+28</div>
+            </div>
+            <div class="stat-tile">
+              <div style="font-size:10px; font-weight:700; color:#64748B;">ACCURACY</div>
+              <div class="mono" style="font-size:17px; color:#0F172A; margin-top:3px;">82%</div>
+            </div>
+            <div class="stat-tile">
+              <div style="font-size:10px; font-weight:700; color:#64748B;">COINS WON</div>
+              <div class="mono" style="font-size:17px; color:#D97706; margin-top:3px;">+500</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Win Chest Drop & Arena Progress -->
+        <div class="card" style="padding:14px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div style="width:48px; height:48px; border-radius:16px; background:#FEF3C7; border:1px solid #FDE68A; display:flex; align-items:center; justify-content:center;">
+              <svg width="28" height="24" viewBox="0 0 28 24" fill="none"><rect x="2" y="6" width="24" height="16" rx="4" fill="#F59E0B" stroke="#92400E" stroke-width="1.5"/><path d="M2 11H26" stroke="#92400E" stroke-width="1.5"/><rect x="11.5" y="9" width="5" height="5" rx="1.2" fill="#FEF3C7" stroke="#92400E" stroke-width="1.2"/></svg>
+            </div>
+            <div>
+              <div style="font-size:13px; font-weight:700; color:#0F172A;">Gold Win Chest Earned</div>
+              <div class="mono" style="font-size:11px; color:#475569; margin-top:2px;">SLOT 4 FILLED · 3H COUNTDOWN</div>
+            </div>
+          </div>
+          <div class="mono" style="font-size:11px; font-weight:700; color:#2563EB; background:#EFF6FF; padding:5px 9px; border-radius:10px;">5 STREAK</div>
+        </div>
+
+        <!-- Giant 1-Tap Rematch + Opt-In 2x Coins -->
+        <div style="display:flex; flex-direction:column; gap:14px; margin-top:4px;">
+          <div class="btn-3d btn-cobalt" style="padding:16px 20px;">
+            <span class="btn-title" style="font-size:20px;">1-TAP REMATCH</span>
+            <span class="btn-sub mono">RIVAL READY TO PLAY AGAIN · 07s</span>
+          </div>
+
+          <div class="btn-3d btn-emerald">
+            <span class="btn-title">DOUBLE COINS (+1,000)</span>
+            <span class="btn-sub">OPT-IN REWARD VIDEO · NO INTERSTITIAL</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:2px;">
+            <div class="btn-3d btn-ceramic" style="padding:12px;">
+              <span class="btn-title" style="font-size:14px;">SHARE CARD</span>
+            </div>
+            <div class="btn-3d btn-ceramic" style="padding:12px;">
+              <span class="btn-title" style="font-size:14px;">HOME LOBBY</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 05: OFFLINE TRICK-SHOT SAGA MAP ==================== -->
+  <section class="screen-wrap" data-screen="05">
+    <div class="screen-label">
+      <span class="screen-label-title">05_Trick_Shot_Saga_Map</span>
+      <span class="screen-label-tag">430×932 · Offline Pearl Roadmap · Par Targets</span>
+    </div>
+    <div class="phone">
+      <div class="status-bar">
+        <span class="status-time">9:47</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#0F172A"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#0F172A"/><rect x="9" y="2.5" width="2.5" height="8.5" rx="1" fill="#0F172A"/><rect x="13" y="0.5" width="2.5" height="10.5" rx="1" fill="#0F172A"/></svg>
+          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="3" stroke="#0F172A" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="#0F172A"/></svg>
+        </div>
+      </div>
+
+      <div class="lobby-header">
+        <div>
+          <div class="display" style="font-weight:900; font-size:24px; color:#0F172A; line-height:1.1;">Trick-Shot Saga</div>
+          <div style="font-size:11px; font-weight:700; color:#047857; margin-top:2px;">100% OFFLINE PLAYABLE · ZERO ENERGY WALLS</div>
+        </div>
+        <div class="coin-pill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z" fill="#F59E0B" stroke="#B45309" stroke-width="1.2"/></svg>
+          <span class="coin-val">38 / 90</span>
+        </div>
+      </div>
+
+      <div class="screen-body" style="gap:10px;">
+        <!-- Chapter Banner -->
+        <div style="background:linear-gradient(135deg,#1E3A8A 0%,#2563EB 100%); border-radius:22px; padding:14px 18px; color:#FFFFFF; box-shadow:0 10px 22px rgba(37,99,235,0.22);">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:10px; font-weight:700; letter-spacing:0.08em; color:#BFDBFE;">CHAPTER 2 OF 3</div>
+              <div class="display" style="font-weight:900; font-size:20px; margin-top:2px;">Cushion Mastery Dojo</div>
+            </div>
+            <div class="mono" style="background:rgba(255,255,255,0.16); padding:5px 10px; border-radius:999px; font-size:11px;">13 / 20</div>
+          </div>
+          <div style="margin-top:10px; height:7px; background:rgba(255,255,255,0.22); border-radius:99px; overflow:hidden;">
+            <div style="width:65%; height:100%; background:#FCD34D; border-radius:99px;"></div>
+          </div>
+        </div>
+
+        <!-- Winding Pearl Stepping-Stone Roadmap SVG -->
+        <div class="card" style="flex:1; position:relative; overflow:hidden; padding:14px;">
+          <svg width="364" height="540" viewBox="0 0 364 540" fill="none">
+            <!-- Smooth Anti-Aliased Winding Path -->
+            <path d="M90 482 C90 430, 274 430, 274 378 C274 326, 98 322, 98 266 C98 206, 266 206, 266 146 C266 94, 152 94, 152 46" stroke="#CBD5E1" stroke-width="10" stroke-linecap="round"/>
+            <path d="M90 482 C90 430, 274 430, 274 378 C274 326, 98 322, 98 266" stroke="#10B981" stroke-width="10" stroke-linecap="round"/>
+
+            <!-- Node 11: Completed -->
+            <circle cx="90" cy="482" r="24" fill="#10B981" stroke="#FFFFFF" stroke-width="4"/>
+            <text x="90" y="488" text-anchor="middle" fill="#FFFFFF" font-family="Outfit" font-weight="900" font-size="16">11</text>
+            <text x="128" y="478" fill="#0F172A" font-family="Plus Jakarta Sans" font-weight="700" font-size="13">Bank Shot Basics</text>
+            <text x="128" y="495" fill="#059669" font-family="JetBrains Mono" font-weight="700" font-size="11">3 STARS · PAR 1</text>
+
+            <!-- Node 12: Completed -->
+            <circle cx="274" cy="378" r="24" fill="#10B981" stroke="#FFFFFF" stroke-width="4"/>
+            <text x="274" y="384" text-anchor="middle" fill="#FFFFFF" font-family="Outfit" font-weight="900" font-size="16">12</text>
+            <text x="236" y="374" text-anchor="end" fill="#0F172A" font-family="Plus Jakarta Sans" font-weight="700" font-size="13">Corner Cut Pocket</text>
+            <text x="236" y="391" text-anchor="end" fill="#059669" font-family="JetBrains Mono" font-weight="700" font-size="11">3 STARS · PAR 2</text>
+
+            <!-- Node 13: Completed -->
+            <circle cx="176" cy="322" r="22" fill="#10B981" stroke="#FFFFFF" stroke-width="4"/>
+            <text x="176" y="328" text-anchor="middle" fill="#FFFFFF" font-family="Outfit" font-weight="900" font-size="15">13</text>
+
+            <!-- Node 14: ACTIVE HERO PEARL -->
+            <circle cx="98" cy="266" r="38" fill="rgba(37,99,235,0.14)"/>
+            <circle cx="98" cy="266" r="29" fill="#2563EB" stroke="#FFFFFF" stroke-width="4"/>
+            <text x="98" y="273" text-anchor="middle" fill="#FFFFFF" font-family="Outfit" font-weight="900" font-size="19">14</text>
+
+            <!-- Active Node Callout Card -->
+            <rect x="144" y="198" width="208" height="88" rx="18" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5"/>
+            <text x="160" y="220" fill="#1D4ED8" font-family="JetBrains Mono" font-weight="700" font-size="10">NEXT CHALLENGE · PAR 2</text>
+            <text x="160" y="240" fill="#0F172A" font-family="Outfit" font-weight="900" font-size="16">Double Cushion Cover</text>
+            <rect x="160" y="250" width="128" height="26" rx="10" fill="#2563EB"/>
+            <text x="224" y="267" text-anchor="middle" fill="#FFFFFF" font-family="Outfit" font-weight="900" font-size="12">PLAY LEVEL 14</text>
+
+            <!-- Node 15: Locked -->
+            <circle cx="266" cy="146" r="24" fill="#E2E8F0" stroke="#FFFFFF" stroke-width="4"/>
+            <text x="266" y="152" text-anchor="middle" fill="#64748B" font-family="Outfit" font-weight="900" font-size="16">15</text>
+            <text x="228" y="142" text-anchor="end" fill="#64748B" font-family="Plus Jakarta Sans" font-weight="700" font-size="13">Twin Split Pocket</text>
+            <text x="228" y="159" text-anchor="end" fill="#94A3B8" font-family="JetBrains Mono" font-weight="700" font-size="11">LOCKED · PAR 1</text>
+
+            <!-- Node 16: Boss Locked -->
+            <circle cx="152" cy="46" r="26" fill="#FEF3C7" stroke="#F59E0B" stroke-width="3"/>
+            <text x="152" y="52" text-anchor="middle" fill="#B45309" font-family="Outfit" font-weight="900" font-size="16">16</text>
+            <text x="190" y="42" fill="#92400E" font-family="Plus Jakarta Sans" font-weight="700" font-size="13">Dojo Master Queen</text>
+            <text x="190" y="59" fill="#B45309" font-family="JetBrains Mono" font-weight="700" font-size="11">REWARD: 400 COINS</text>
+          </svg>
+        </div>
+      </div>
+
+      <nav class="tab-bar">
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#64748B" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#64748B"/></svg>
+          <span>Play</span>
+        </div>
+        <div class="tab-item active">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 18C7 18 7 12 12 12C17 12 17 6 20 6" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round"/><circle cx="5" cy="18" r="2.4" fill="#2563EB"/><circle cx="12" cy="12" r="2.4" fill="#2563EB"/><circle cx="19" cy="6" r="2.4" fill="#2563EB"/></svg>
+          <span>Saga</span>
+        </div>
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M8 21H16M12 17V21M6 4H18V9C18 12.31 15.31 15 12 15C8.69 15 6 12.31 6 9V4Z" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Leagues</span>
+        </div>
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" stroke="#64748B" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="#64748B" stroke-width="2"/></svg>
+          <span>Armory</span>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 06: COSMETIC-ONLY ARMORY ==================== -->
+  <section class="screen-wrap" data-screen="06">
+    <div class="screen-label">
+      <span class="screen-label-title">06_Armory_Strikers_Boards</span>
+      <span class="screen-label-tag">430×932 · 100% Cosmetic · Zero Pay-To-Win</span>
+    </div>
+    <div class="phone">
+      <div class="status-bar">
+        <span class="status-time">9:48</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#0F172A"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#0F172A"/><rect x="9" y="2.5" width="2.5" height="8.5" rx="1" fill="#0F172A"/><rect x="13" y="0.5" width="2.5" height="10.5" rx="1" fill="#0F172A"/></svg>
+          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="1" y="1" width="18" height="10" rx="3" stroke="#0F172A" stroke-width="1.5"/><rect x="3" y="3" width="13" height="6" rx="1.5" fill="#0F172A"/></svg>
+        </div>
+      </div>
+
+      <div class="lobby-header">
+        <div>
+          <div class="display" style="font-weight:900; font-size:24px; color:#0F172A; line-height:1.1;">Armory</div>
+          <div style="display:inline-flex; align-items:center; gap:5px; margin-top:3px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5V11C4 16.5 7.4 21.4 12 23C16.6 21.4 20 16.5 20 11V5L12 2Z" fill="#10B981"/><path d="M9 12L11 14L15.5 9.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span style="font-size:11px; font-weight:700; color:#047857;">COSMETIC ONLY · EQUAL PHYSICS</span>
+          </div>
+        </div>
+        <div class="coin-pill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/></svg>
+          <span class="coin-val">2,450</span>
+        </div>
+      </div>
+
+      <div class="screen-body" style="gap:10px;">
+        <div class="segmented">
+          <div class="seg-item active">Strikers</div>
+          <div class="seg-item">Pucks</div>
+          <div class="seg-item">Boards</div>
+          <div class="seg-item">Trails</div>
+        </div>
+
+        <!-- Featured Preview Stage -->
+        <div class="card" style="padding:14px 16px; display:flex; align-items:center; gap:14px;">
+          <div style="width:94px; height:94px; border-radius:20px; background:linear-gradient(135deg,#F6E2BE,#DFBE84); border:2px solid #8B5E3C; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <svg width="68" height="68" viewBox="0 0 68 68" fill="none">
+              <circle cx="34" cy="34" r="28" fill="#FFFDF7" stroke="#D4AF37" stroke-width="3.5"/>
+              <path d="M14 26L28 32L36 20L52 38" stroke="#D97706" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="34" cy="34" r="16" stroke="#E5C58E" stroke-width="1.5"/>
+              <circle cx="34" cy="34" r="6" fill="#F59E0B"/>
+            </svg>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:10px; font-weight:700; color:#B45309; letter-spacing:0.06em;">SIGNATURE STRIKER</div>
+            <div class="display" style="font-weight:900; font-size:19px; color:#0F172A;">Kintsugi Sovereign</div>
+            <div style="font-size:11px; font-weight:600; color:#475569; margin-top:2px;">Porcelain & 24k Gold Vein · Identical Mass & Bounce</div>
+            <div style="margin-top:8px; display:flex; gap:8px;">
+              <div style="background:linear-gradient(180deg,#10B981,#059669); color:#FFF; font-family:'Outfit',sans-serif; font-weight:900; font-size:11px; padding:6px 10px; border-radius:10px; box-shadow:0 3px 0 #047857;">24H FREE TRIAL</div>
+              <div class="mono" style="background:#F1F5F9; color:#334155; font-size:11px; padding:6px 9px; border-radius:10px;">LV 5 · 1,200</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2x2 Cosmetic Catalog Grid -->
+        <div class="armory-grid">
+          <div class="armory-card equipped">
+            <svg width="54" height="54" viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="24" fill="url(#sCob)" stroke="#1E40AF" stroke-width="2.5"/><circle cx="30" cy="30" r="14" stroke="#DBEAFE" stroke-width="1.6"/><circle cx="30" cy="30" r="5" fill="#FCD34D"/><defs><radialGradient id="sCob" cx="35%" cy="30%" r="70%"><stop stop-color="#93C5FD"/><stop offset="1" stop-color="#2563EB"/></radialGradient></defs></svg>
+            <div style="font-size:13px; font-weight:700; color:#0F172A;">Cobalt Comet</div>
+            <div style="font-size:10px; font-weight:700; color:#2563EB; background:#EFF6FF; padding:3px 10px; border-radius:999px;">EQUIPPED</div>
+          </div>
+
+          <div class="armory-card">
+            <svg width="54" height="54" viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="24" fill="url(#sJade)" stroke="#047857" stroke-width="2.5"/><circle cx="30" cy="30" r="14" stroke="#A7F3D0" stroke-width="1.6"/><circle cx="30" cy="30" r="5" fill="#FFFFFF"/><defs><radialGradient id="sJade" cx="35%" cy="30%" r="70%"><stop stop-color="#6EE7B7"/><stop offset="1" stop-color="#059669"/></radialGradient></defs></svg>
+            <div style="font-size:13px; font-weight:700; color:#0F172A;">Kyoto Jade</div>
+            <div style="font-size:10px; font-weight:700; color:#047857; background:#ECFDF5; padding:3px 10px; border-radius:999px;">OWNED · EQUIP</div>
+          </div>
+
+          <div class="armory-card">
+            <svg width="54" height="54" viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="24" fill="url(#sCrim)" stroke="#9F1239" stroke-width="2.5"/><circle cx="30" cy="30" r="14" stroke="#FECDD3" stroke-width="1.6"/><circle cx="30" cy="30" r="5" fill="#FEF08A"/><defs><radialGradient id="sCrim" cx="35%" cy="30%" r="70%"><stop stop-color="#FDA4AF"/><stop offset="1" stop-color="#E11D48"/></radialGradient></defs></svg>
+            <div style="font-size:13px; font-weight:700; color:#0F172A;">Crimson Lotus</div>
+            <div class="mono" style="font-size:10px; font-weight:700; color:#475569; background:#F1F5F9; padding:3px 10px; border-radius:999px;">LV 3 · 600</div>
+          </div>
+
+          <div class="armory-card">
+            <svg width="54" height="54" viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="24" fill="url(#sObs)" stroke="#0F172A" stroke-width="2.5"/><circle cx="30" cy="30" r="14" stroke="#FCD34D" stroke-width="1.6"/><circle cx="30" cy="30" r="5" fill="#F59E0B"/><defs><radialGradient id="sObs" cx="35%" cy="30%" r="70%"><stop stop-color="#475569"/><stop offset="1" stop-color="#0F172A"/></radialGradient></defs></svg>
+            <div style="font-size:13px; font-weight:700; color:#0F172A;">Obsidian Crown</div>
+            <div class="mono" style="font-size:10px; font-weight:700; color:#475569; background:#F1F5F9; padding:3px 10px; border-radius:999px;">LV 8 · 2,500</div>
+          </div>
+
+          <div class="armory-card">
+            <svg width="54" height="54" viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="24" fill="url(#sHin)" stroke="#92400E" stroke-width="2.5"/><circle cx="30" cy="30" r="14" stroke="#FEF3C7" stroke-width="1.6"/><circle cx="30" cy="30" r="5" fill="#B45309"/><defs><radialGradient id="sHin" cx="35%" cy="30%" r="70%"><stop stop-color="#FDE68A"/><stop offset="1" stop-color="#D97706"/></radialGradient></defs></svg>
+            <div style="font-size:13px; font-weight:700; color:#0F172A;">Hinoki Brass</div>
+            <div class="mono" style="font-size:10px; font-weight:700; color:#475569; background:#F1F5F9; padding:3px 10px; border-radius:999px;">LV 4 · 900</div>
+          </div>
+
+          <div class="armory-card">
+            <svg width="54" height="54" viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="24" fill="url(#sAur)" stroke="#6D28D9" stroke-width="2.5"/><circle cx="30" cy="30" r="14" stroke="#DDD6FE" stroke-width="1.6"/><circle cx="30" cy="30" r="5" fill="#FFFFFF"/><defs><radialGradient id="sAur" cx="35%" cy="30%" r="70%"><stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#7C3AED"/></radialGradient></defs></svg>
+            <div style="font-size:13px; font-weight:700; color:#0F172A;">Aurora Pearl</div>
+            <div class="mono" style="font-size:10px; font-weight:700; color:#047857; background:#ECFDF5; padding:3px 10px; border-radius:999px;">SEASON TIER 15</div>
+          </div>
+        </div>
+
+        <!-- 30-Tier Free Season Track Bar -->
+        <div class="card" style="padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="flex:1;">
+            <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700; color:#0F172A;">
+              <span>Free Season Track</span>
+              <span class="mono" style="color:#2563EB;">TIER 12 / 30</span>
+            </div>
+            <div style="margin-top:6px; height:6px; background:#EAEFF7; border-radius:99px; overflow:hidden;">
+              <div style="width:40%; height:100%; background:linear-gradient(90deg,#3B82F6,#10B981); border-radius:99px;"></div>
+            </div>
+          </div>
+          <div style="background:#EFF6FF; color:#1D4ED8; font-size:10px; font-weight:700; padding:5px 9px; border-radius:10px;">CLAIM</div>
+        </div>
+      </div>
+
+      <!-- Armory Adaptive Banner OK -->
+      <div class="ad-banner">
+        <span class="ad-tag">ADAPTIVE BANNER</span>
+        <span class="ad-copy">Armory Tab · Never Shown In Gameplay</span>
+      </div>
+
+      <nav class="tab-bar">
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#64748B" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#64748B"/></svg>
+          <span>Play</span>
+        </div>
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 18C7 18 7 12 12 12C17 12 17 6 20 6" stroke="#64748B" stroke-width="2" stroke-linecap="round"/><circle cx="5" cy="18" r="2.2" fill="#64748B"/><circle cx="12" cy="12" r="2.2" fill="#64748B"/><circle cx="19" cy="6" r="2.2" fill="#64748B"/></svg>
+          <span>Saga</span>
+        </div>
+        <div class="tab-item">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M8 21H16M12 17V21M6 4H18V9C18 12.31 15.31 15 12 15C8.69 15 6 12.31 6 9V4Z" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Leagues</span>
+        </div>
+        <div class="tab-item active">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="#2563EB"/></svg>
+          <span>Armory</span>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const target = params.get('screen');
+  if (target) {
+    document.body.classList.add('single-screen');
+    document.querySelectorAll('.screen-wrap').forEach(el => {
+      if (el.getAttribute('data-screen') === target) {
+        el.classList.add('active-capture');
+      }
+    });
+  }
+</script>
+</body>
+</html>

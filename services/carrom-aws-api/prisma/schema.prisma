@@ -1,0 +1,232 @@
+// Carrom Clash — Normalized 3NF Aurora PostgreSQL Schema (ESS Manual 02)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(uuid()) @db.Uuid
+  status    String    @default("ACTIVE") @db.VarChar(24) // ACTIVE | SUSPENDED | DELETED
+  role      String    @default("PLAYER") @db.VarChar(24) // PLAYER | MODERATOR | ADMIN
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  identities        OAuthIdentity[]
+  refreshTokens     RefreshToken[]
+  profile           CarromProfile?
+  walletEntries     WalletLedger[]
+  cosmeticUnlocks   CosmeticUnlock[]
+  trickShotProgress TrickShotProgress[]
+  dailyClaims       DailyRewardClaim[]
+  winChests         WinChest[]
+  matchParticipants CarromMatchParticipant[]
+  auditLogs         AuditLog[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("users")
+}
+
+model OAuthIdentity {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String   @db.VarChar(16) // guest | google | apple
+  providerSubject String   @map("provider_subject") @db.VarChar(255)
+  emailMasked     String?  @map("email_masked") @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@map("oauth_identities")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  familyId   String    @map("family_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  deviceInfo String?   @map("device_info") @db.VarChar(160)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model CarromProfile {
+  userId            String   @id @map("user_id") @db.Uuid
+  displayName       String   @map("display_name") @db.VarChar(40)
+  countryCode       String   @default("US") @map("country_code") @db.Char(2)
+  playerLevel       Int      @default(1) @map("player_level")
+  playerXp          Int      @default(0) @map("player_xp")
+  eloRating         Int      @default(1200) @map("elo_rating")
+  winStreak         Int      @default(0) @map("win_streak")
+  bestWinStreak     Int      @default(0) @map("best_win_streak")
+  totalMatches      Int      @default(0) @map("total_matches")
+  totalWins         Int      @default(0) @map("total_wins")
+  queensCovered     Int      @default(0) @map("queens_covered")
+  equippedStrikerId String   @default("striker_cobalt_comet") @map("equipped_striker_id") @db.VarChar(64)
+  equippedBoardId   String   @default("board_hinoki_maple") @map("equipped_board_id") @db.VarChar(64)
+  equippedPuckId    String   @default("puck_ivory_obsidian") @map("equipped_puck_id") @db.VarChar(64)
+  equippedTrailId   String   @default("trail_cobalt_spark") @map("equipped_trail_id") @db.VarChar(64)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eloRating(sort: Desc), userId])
+  @@index([countryCode, eloRating(sort: Desc)])
+  @@map("carrom_profiles")
+}
+
+// Append-only integer ledger — zero floating-point math, DB-enforced idempotency
+model WalletLedger {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  currency       String   @db.VarChar(16) // coins | freezes
+  deltaAmount    Int      @map("delta_amount")
+  reason         String   @db.VarChar(64)
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, currency, createdAt(sort: Desc)])
+  @@map("wallet_ledger")
+}
+
+model CosmeticUnlock {
+  userId          String   @map("user_id") @db.Uuid
+  cosmeticId      String   @map("cosmetic_id") @db.VarChar(64)
+  category        String   @db.VarChar(24) // striker | board | puck | trail
+  unlockedAtLevel Int      @map("unlocked_at_level")
+  unlockedAt      DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, cosmeticId])
+  @@map("cosmetic_unlocks")
+}
+
+model TrickShotProgress {
+  userId    String   @map("user_id") @db.Uuid
+  levelId   Int      @map("level_id")
+  stars     Int      @db.SmallInt
+  bestShots Int      @map("best_shots")
+  syncedAt  DateTime @default(now()) @map("synced_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, levelId])
+  @@index([userId, syncedAt(sort: Desc)])
+  @@map("trick_shot_progress")
+}
+
+model DailyRewardClaim {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  utcClaimDate String   @map("utc_claim_date") @db.Char(10) // YYYY-MM-DD
+  streakDay    Int      @map("streak_day") @db.SmallInt
+  doubled      Boolean  @default(false)
+  claimedAt    DateTime @default(now()) @map("claimed_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, utcClaimDate])
+  @@index([userId, claimedAt(sort: Desc)])
+  @@map("daily_reward_claims")
+}
+
+model WinChest {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  slotIndex Int       @map("slot_index") @db.SmallInt
+  rarity    String    @db.VarChar(24) // bronze | silver | gold | emperor
+  unlocksAt DateTime  @map("unlocks_at") @db.Timestamptz(6)
+  openedAt  DateTime? @map("opened_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, openedAt])
+  @@map("win_chests")
+}
+
+model CarromMatch {
+  id             String    @id @default(uuid()) @db.Uuid
+  mode           String    @db.VarChar(24) // disc_pool | classic_queen | freestyle
+  format         String    @db.VarChar(16) // 1v1 | 2v2
+  roomCode       String?   @map("room_code") @db.VarChar(16)
+  matchSeed      String    @map("match_seed") @db.VarChar(64)
+  winnerTeam     Int       @map("winner_team") @db.SmallInt
+  finalStateHash String    @map("final_state_hash") @db.Char(16)
+  totalShots     Int       @map("total_shots")
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  participants CarromMatchParticipant[]
+
+  @@index([roomCode])
+  @@index([mode, startedAt(sort: Desc)])
+  @@map("carrom_matches")
+}
+
+model CarromMatchParticipant {
+  matchId      String  @map("match_id") @db.Uuid
+  userId       String  @map("user_id") @db.Uuid
+  seat         Int     @db.SmallInt
+  team         Int     @db.SmallInt
+  finalScore   Int     @map("final_score")
+  pocketsCount Int     @map("pockets_count")
+  queenCovered Boolean @default(false) @map("queen_covered")
+  eloBefore    Int     @map("elo_before")
+  eloDelta     Int     @map("elo_delta")
+
+  match CarromMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([matchId, userId])
+  @@index([userId])
+  @@map("carrom_match_participants")
+}
+
+model RemoteConfig {
+  id                     String   @id @default(uuid()) @db.Uuid
+  environment            String   @unique @db.VarChar(24)
+  brandName              String   @default("Carrom Clash") @map("brand_name") @db.VarChar(64)
+  minBinaryVersion       String   @default("1.0.0") @map("min_binary_version") @db.VarChar(24)
+  liveopsSeason          String   @map("liveops_season") @db.VarChar(96)
+  addressablesCatalogUrl String   @map("addressables_catalog_url") @db.VarChar(512)
+  featureFlagsJson       Json     @map("feature_flags_json")
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("remote_configs")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String   @db.VarChar(64)
+  entityType String   @map("entity_type") @db.VarChar(48)
+  entityId   String?  @map("entity_id") @db.VarChar(96)
+  metaJson   Json?    @map("meta_json")
+  ipHash     String?  @map("ip_hash") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}

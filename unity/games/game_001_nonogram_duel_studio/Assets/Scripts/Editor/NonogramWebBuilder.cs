@@ -27,7 +27,8 @@ namespace Emperor.NonogramDuel.Editor
 
             // Apply iOS Safari HTTP-safe WebGL release settings (verified against Unity 6000.3 API)
             PlayerSettings.companyName = "Emperor Smart Solutions";
-            PlayerSettings.productName = "Nonogram Duel Studio";
+            PlayerSettings.productName = "InkClash";
+            PlayerSettings.bundleVersion = "2.1.0";
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.SplashScreen.showUnityLogo = false;
 

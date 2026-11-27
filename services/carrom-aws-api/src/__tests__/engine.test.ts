@@ -1,0 +1,251 @@
+import { describe, it, expect } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  CarromMode,
+  PieceKind,
+  QueenState,
+  ShotRejectReason,
+  STRIKER_RADIUS,
+  STRIKER_INV_MASS,
+  PUCK_RADIUS,
+  createStandardMatch,
+  createTrickShotMatch,
+  executeShot,
+  validateShot,
+  computeStateHash,
+} from "../engine/carromEngine.js";
+import { isqrt64, SCALE } from "../engine/fixedMath.js";
+import { TRICK_SHOT_CATALOG, getTrickShotById } from "../engine/trickShotCatalog.js";
+import { runAllParityScenarios } from "../engine/parityVectors.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "../../../..");
+
+describe("Carrom Clash Deterministic Physics & Rules Engine (Phase 1)", () => {
+  it("computes exact integer square roots with zero floating-point drift", () => {
+    expect(isqrt64(0n)).toBe(0n);
+    expect(isqrt64(1n)).toBe(1n);
+    expect(isqrt64(3n)).toBe(1n);
+    expect(isqrt64(4n)).toBe(2n);
+    expect(isqrt64(1_000_000_000_000n)).toBe(1_000_000n);
+    expect(isqrt64(999_999_999_999n)).toBe(999_999n);
+    expect(isqrt64(2_381_436_644n)).toBe(48_799n);
+  });
+
+  it("enforces zero-pay-to-win striker invariants and zero initial rack overlap", () => {
+    expect(STRIKER_RADIUS).toBe(31_000n);
+    expect(STRIKER_INV_MASS).toBe(370_370n);
+
+    const st = createStandardMatch(CarromMode.ClassicQueen, 2);
+    expect(st.pieces.length).toBe(20); // 1 Queen + 9 White + 9 Black + 1 Striker
+    const white = st.pieces.filter((p) => p.kind === PieceKind.White);
+    const black = st.pieces.filter((p) => p.kind === PieceKind.Black);
+    expect(white.length).toBe(9);
+    expect(black.length).toBe(9);
+
+    // Every pair of active pieces in the initial rack must have zero overlap
+    for (let i = 0; i < st.pieces.length; i++) {
+      for (let j = i + 1; j < st.pieces.length; j++) {
+        const a = st.pieces[i];
+        const b = st.pieces[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const minDist = a.radius + b.radius;
+        expect(dx * dx + dy * dy).toBeGreaterThanOrEqual(minDist * minDist);
+      }
+    }
+  });
+
+  it("rejects invalid shot commands cleanly (wrong seat, zero aim, out-of-range power/slide, striker overlap)", () => {
+    const st = createStandardMatch(CarromMode.ClassicQueen, 2);
+    expect(
+      validateShot(st, {
+        seat: 1,
+        strikerSlideMicro: 0n,
+        aimDirXMicro: 0n,
+        aimDirYMicro: SCALE,
+        powerMicro: 500_000n,
+      })
+    ).toBe(ShotRejectReason.WrongSeat);
+
+    expect(
+      validateShot(st, {
+        seat: 0,
+        strikerSlideMicro: 0n,
+        aimDirXMicro: 0n,
+        aimDirYMicro: 0n,
+        powerMicro: 500_000n,
+      })
+    ).toBe(ShotRejectReason.ZeroAimVector);
+
+    expect(
+      validateShot(st, {
+        seat: 0,
+        strikerSlideMicro: 0n,
+        aimDirXMicro: 0n,
+        aimDirYMicro: SCALE,
+        powerMicro: 1_500_000n,
+      })
+    ).toBe(ShotRejectReason.PowerOutOfRange);
+
+    expect(
+      validateShot(st, {
+        seat: 0,
+        strikerSlideMicro: 1_200_000n,
+        aimDirXMicro: 0n,
+        aimDirYMicro: SCALE,
+        powerMicro: 500_000n,
+      })
+    ).toBe(ShotRejectReason.SlideOutOfRange);
+
+    // Move puck onto Seat 0 baseline center -> striker overlap must be rejected
+    st.pieces[1].x = 0n;
+    st.pieces[1].y = -345_000n;
+    expect(
+      validateShot(st, {
+        seat: 0,
+        strikerSlideMicro: 0n,
+        aimDirXMicro: 0n,
+        aimDirYMicro: SCALE,
+        powerMicro: 500_000n,
+      })
+    ).toBe(ShotRejectReason.StrikerOverlapsPiece);
+  });
+
+  it("enforces Classic Carrom Queen pending-cover, cover, and uncovered return-to-center rules", () => {
+    const reports = runAllParityScenarios();
+
+    const sameShot = reports.find((r) => r.name === "classic_queen_same_shot_cover")!;
+    expect(sameShot.shots[0].queenPocketedThisShot).toBe(true);
+    expect(sameShot.shots[0].queenCoveredThisShot).toBe(true);
+    expect(sameShot.shots[0].queenState).toBe(QueenState.CoveredTeam0);
+    expect(sameShot.shots[0].extraTurnAwarded).toBe(true);
+
+    const pendingThenCover = reports.find((r) => r.name === "classic_queen_pending_then_cover")!;
+    expect(pendingThenCover.shots[0].queenPocketedThisShot).toBe(true);
+    expect(pendingThenCover.shots[0].queenState).toBe(QueenState.PendingCoverTeam0);
+    expect(pendingThenCover.shots[0].extraTurnAwarded).toBe(true);
+    expect(pendingThenCover.shots[1].queenCoveredThisShot).toBe(true);
+    expect(pendingThenCover.shots[1].queenState).toBe(QueenState.CoveredTeam0);
+
+    const uncovered = reports.find((r) => r.name === "classic_queen_uncovered_return")!;
+    expect(uncovered.shots[0].queenState).toBe(QueenState.PendingCoverTeam0);
+    expect(uncovered.shots[1].queenReturnedToCenter).toBe(true);
+    expect(uncovered.shots[1].queenState).toBe(QueenState.OnBoard);
+    expect(uncovered.shots[1].nextSeat).toBe(1);
+  });
+
+  it("enforces Striker Foul piece return and turn handoff", () => {
+    const reports = runAllParityScenarios();
+    const foul = reports.find((r) => r.name === "striker_foul_and_return")!;
+    expect(foul.shots[0].strikerFouled).toBe(true);
+    expect(foul.shots[0].penaltyPiecesReturned).toBe(1);
+    expect(foul.shots[0].extraTurnAwarded).toBe(false);
+    expect(foul.shots[0].nextSeat).toBe(1);
+  });
+
+  it("rotates seats cleanly across 2v2 teams (0 -> 1 -> 2 -> 3 -> 0)", () => {
+    const reports = runAllParityScenarios();
+    const teams = reports.find((r) => r.name === "teams_2v2_4seat_rotation")!;
+    expect(teams.shots.length).toBe(5);
+    expect(teams.shots.map((s) => s.nextSeat)).toEqual([1, 2, 3, 0, 1]);
+  });
+
+  it("supports Offline Trick-Shot Saga 3-star completion and out-of-shots failure", () => {
+    expect(TRICK_SHOT_CATALOG.length).toBe(20);
+    const reports = runAllParityScenarios();
+    const ts1 = reports.find((r) => r.name === "trick_shot_level1_3star")!;
+    expect(ts1.shots[0].matchFinished).toBe(true);
+    expect(ts1.shots[0].winnerTeam).toBe(0);
+    expect(ts1.shots[0].trickStarsEarned).toBe(3);
+
+    // Miss twice on Level 1 (maxShots=2) -> fails cleanly (winnerTeam=2, stars=0)
+    const stFail = createTrickShotMatch(getTrickShotById(1)!);
+    executeShot(stFail, {
+      seat: 0,
+      strikerSlideMicro: 0n,
+      aimDirXMicro: -SCALE,
+      aimDirYMicro: 100_000n,
+      powerMicro: 100_000n,
+    });
+    expect(stFail.isFinished).toBe(false);
+    const out2 = executeShot(stFail, {
+      seat: 0,
+      strikerSlideMicro: 0n,
+      aimDirXMicro: -SCALE,
+      aimDirYMicro: 100_000n,
+      powerMicro: 100_000n,
+    });
+    expect(out2.matchFinished).toBe(true);
+    expect(out2.winnerTeam).toBe(2);
+    expect(stFail.trickStarsEarned).toBe(0);
+  });
+
+  it("records smooth 120Hz trajectory frames matching exact final resting coordinates", () => {
+    const st = createStandardMatch(CarromMode.DiscPool, 2);
+    const out = executeShot(
+      st,
+      {
+        seat: 0,
+        strikerSlideMicro: 150_000n,
+        aimDirXMicro: -140_000n,
+        aimDirYMicro: 990_000n,
+        powerMicro: 900_000n,
+      },
+      true
+    );
+    expect(out.accepted).toBe(true);
+    expect(out.trajectory).toBeDefined();
+    expect(out.trajectory!.length).toBeGreaterThan(20);
+    expect(out.pieceCollisions).toBeGreaterThan(10);
+    expect(computeStateHash(st)).toBe(out.stateHash);
+
+    // Every unpocketed piece remains strictly inside board bounds
+    for (const p of st.pieces) {
+      if (p.pocketed) continue;
+      const limit = 500_000n - (p.kind === PieceKind.Striker ? STRIKER_RADIUS : PUCK_RADIUS);
+      expect(p.x).toBeGreaterThanOrEqual(-limit);
+      expect(p.x).toBeLessThanOrEqual(limit);
+      expect(p.y).toBeGreaterThanOrEqual(-limit);
+      expect(p.y).toBeLessThanOrEqual(limit);
+    }
+  });
+
+  it("achieves 100% BIT-FOR-BIT PARITY between TypeScript and real Unity C# Engine across ALL 9 scenarios + 50-shot fuzz", () => {
+    const tsReports = runAllParityScenarios();
+
+    const runnerScript = path.join(
+      repoRoot,
+      "tools",
+      "carrom-qa",
+      "parity",
+      "run-csharp-parity.mjs"
+    );
+    const csharpRaw = execFileSync(process.execPath, [runnerScript, "--stdout"], {
+      encoding: "utf-8",
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    const csReports = JSON.parse(csharpRaw);
+
+    expect(csReports.length).toBe(tsReports.length);
+
+    let totalShotsVerified = 0;
+    for (let i = 0; i < tsReports.length; i++) {
+      const ts = tsReports[i];
+      const cs = csReports[i];
+      expect(cs.name).toBe(ts.name);
+      expect(cs.initialHash).toBe(ts.initialHash);
+      expect(cs.shots.length).toBe(ts.shots.length);
+
+      for (let s = 0; s < ts.shots.length; s++) {
+        expect(cs.shots[s]).toEqual(ts.shots[s]);
+        totalShotsVerified++;
+      }
+      expect(cs.finalHash).toBe(ts.finalHash);
+    }
+
+    expect(totalShotsVerified).toBeGreaterThanOrEqual(60);
+  });
+});

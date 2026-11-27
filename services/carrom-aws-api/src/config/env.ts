@@ -1,0 +1,42 @@
+import { z } from "zod";
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4201),
+  HOST: z.string().default("0.0.0.0"),
+  JWT_SECRET: z
+    .string()
+    .min(32)
+    .default("dev-only-carrom-clash-jwt-secret-must-be-32-chars-minimum-021"),
+  GOOGLE_CLIENT_IDS: z.string().default(""),
+  APPLE_CLIENT_IDS: z.string().default(""),
+  CORS_ALLOWED_ORIGINS: z
+    .string()
+    .default("http://127.0.0.1:4176,http://localhost:4176,https://play.carromclash.app"),
+  DATABASE_URL: z.string().optional(),
+  REDIS_URL: z.string().optional(),
+  ALLOW_DEV_OAUTH_TOKENS: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
+  ADDRESSABLES_CDN_URL: z.string().default("https://cdn.carromclash.app/liveops/v1/catalog.json"),
+  LIVEOPS_SEASON: z.string().default("Season 1: Maple Pavilion"),
+  MIN_BINARY_VERSION: z.string().default("1.0.0"),
+});
+
+export type AppEnv = z.infer<typeof EnvSchema>;
+
+export function loadEnv(overrides?: Partial<Record<string, string>>): AppEnv {
+  const merged = { ...process.env, ...overrides };
+  const parsed = EnvSchema.parse(merged);
+
+  if (parsed.NODE_ENV === "production") {
+    if (parsed.JWT_SECRET.startsWith("dev-only-")) {
+      throw new Error("FATAL: Production JWT_SECRET must be supplied via AWS Secrets Manager!");
+    }
+    if (parsed.ALLOW_DEV_OAUTH_TOKENS) {
+      throw new Error("FATAL: ALLOW_DEV_OAUTH_TOKENS cannot be enabled in production!");
+    }
+  }
+  return parsed;
+}

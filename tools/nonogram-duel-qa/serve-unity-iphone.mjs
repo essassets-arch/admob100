@@ -1,4 +1,5 @@
 import http from "node:http";
+import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -8,6 +9,200 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webglDir = path.resolve(__dirname, "../../unity/games/game_001_nonogram_duel_studio/Builds/WebGL");
 const assetsDir = path.resolve(__dirname, "../../assets_store/001_nonogram_studio_offline");
 const port = Number(process.env.WEBGL_PORT || "4175");
+const apiHost = process.env.API_UPSTREAM_HOST || "127.0.0.1";
+const apiPort = Number(process.env.API_UPSTREAM_PORT || "4200");
+
+function normalizeUrlPath(rawUrl) {
+  const pathPart = (rawUrl || "/").split("?")[0];
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathPart);
+  } catch {
+    return null;
+  }
+  const normalized = path.posix.normalize(decoded);
+  const hadTraversal = /(^|\/)\.\.(\/|$)/.test(decoded);
+  return { decoded, normalized, hadTraversal };
+}
+
+function isApiHttpPath(urlPath) {
+  return urlPath === "/health" || urlPath === "/ready" || urlPath === "/v1" || urlPath.startsWith("/v1/");
+}
+
+function isApiWsPath(urlPath) {
+  return urlPath.startsWith("/v1/ws/");
+}
+
+function sanitizeHeaderValue(val) {
+  return String(val ?? "").replace(/[\r\n]+/g, " ").trim();
+}
+
+function proxyHttpToApi(req, res) {
+  const headers = { ...req.headers };
+  const clientIp = req.socket?.remoteAddress || "";
+  headers.host = `${apiHost}:${apiPort}`;
+  if (req.headers.host) headers["x-forwarded-host"] = sanitizeHeaderValue(req.headers.host);
+  headers["x-forwarded-proto"] = "http";
+  if (clientIp) {
+    headers["x-forwarded-for"] = headers["x-forwarded-for"]
+      ? `${sanitizeHeaderValue(headers["x-forwarded-for"])}, ${clientIp}`
+      : clientIp;
+  }
+
+  const proxyReq = http.request(
+    {
+      hostname: apiHost,
+      port: apiPort,
+      path: req.url || "/",
+      method: req.method || "GET",
+      headers,
+    },
+    (proxyRes) => {
+      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+      proxyRes.pipe(res);
+    },
+  );
+
+  proxyReq.setTimeout(15000, () => {
+    proxyReq.destroy(new Error("Upstream API request timeout"));
+  });
+
+  proxyReq.on("error", () => {
+    if (!res.headersSent) {
+      res.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(
+        JSON.stringify({
+          statusCode: 502,
+          code: "UPSTREAM_UNAVAILABLE",
+          message: "Upstream InkClash API server is unavailable.",
+        }),
+      );
+    } else if (!res.destroyed) {
+      res.destroy();
+    }
+  });
+
+  req.on("aborted", () => {
+    if (!proxyReq.destroyed) proxyReq.destroy();
+  });
+  res.on("close", () => {
+    if (!res.writableEnded && !proxyReq.destroyed) proxyReq.destroy();
+  });
+
+  req.pipe(proxyReq);
+}
+
+function proxyWebSocketUpgrade(req, clientSocket, head) {
+  const rawUrl = req.url || "/";
+  // Guard against CRLF / request-line smuggling
+  if (/[\r\n]/.test(rawUrl)) {
+    clientSocket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+    clientSocket.destroy();
+    return;
+  }
+
+  if (String(req.headers.upgrade || "").toLowerCase() !== "websocket") {
+    clientSocket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+    clientSocket.destroy();
+    return;
+  }
+
+  const parsedPath = normalizeUrlPath(rawUrl);
+  if (!parsedPath || parsedPath.hadTraversal) {
+    clientSocket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+    clientSocket.destroy();
+    return;
+  }
+
+  if (!isApiWsPath(parsedPath.normalized)) {
+    clientSocket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+    clientSocket.destroy();
+    return;
+  }
+
+  const upstreamSocket = net.connect({ host: apiHost, port: apiPort });
+  let connected = false;
+
+  const cleanup = () => {
+    if (!clientSocket.destroyed) clientSocket.destroy();
+    if (!upstreamSocket.destroyed) upstreamSocket.destroy();
+  };
+
+  upstreamSocket.setTimeout(10000, () => {
+    if (!connected && clientSocket.writable) {
+      clientSocket.write("HTTP/1.1 504 Gateway Timeout\r\nConnection: close\r\n\r\n");
+    }
+    cleanup();
+  });
+
+  upstreamSocket.on("connect", () => {
+    connected = true;
+    if (clientSocket.destroyed) {
+      upstreamSocket.destroy();
+      return;
+    }
+    clientSocket.setTimeout(0);
+    upstreamSocket.setTimeout(0);
+    clientSocket.setNoDelay(true);
+    upstreamSocket.setNoDelay(true);
+
+    const lines = [`${req.method || "GET"} ${rawUrl} HTTP/1.1`];
+    const rawHeaders = req.rawHeaders || [];
+    let hasHost = false;
+    let existingForwardedFor = "";
+    for (let i = 0; i + 1 < rawHeaders.length; i += 2) {
+      const name = rawHeaders[i];
+      const lower = name.toLowerCase();
+      const val = sanitizeHeaderValue(rawHeaders[i + 1]);
+      if (lower === "host") {
+        lines.push(`Host: ${apiHost}:${apiPort}`);
+        hasHost = true;
+      } else if (lower === "x-forwarded-host" || lower === "x-forwarded-proto") {
+        // Re-emitted authoritatively below
+        continue;
+      } else if (lower === "x-forwarded-for") {
+        existingForwardedFor = existingForwardedFor ? `${existingForwardedFor}, ${val}` : val;
+      } else {
+        lines.push(`${name}: ${val}`);
+      }
+    }
+    if (!hasHost) {
+      lines.push(`Host: ${apiHost}:${apiPort}`);
+    }
+    if (req.headers.host) lines.push(`X-Forwarded-Host: ${sanitizeHeaderValue(req.headers.host)}`);
+    lines.push("X-Forwarded-Proto: http");
+    const clientIp = req.socket?.remoteAddress || "";
+    if (clientIp || existingForwardedFor) {
+      const xff = existingForwardedFor && clientIp
+        ? `${existingForwardedFor}, ${clientIp}`
+        : existingForwardedFor || clientIp;
+      lines.push(`X-Forwarded-For: ${xff}`);
+    }
+
+    upstreamSocket.write(`${lines.join("\r\n")}\r\n\r\n`);
+    if (head && head.length > 0) {
+      upstreamSocket.write(head);
+    }
+
+    clientSocket.pipe(upstreamSocket);
+    upstreamSocket.pipe(clientSocket);
+  });
+
+  upstreamSocket.on("error", () => {
+    if (!connected && clientSocket.writable) {
+      clientSocket.write("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
+    }
+    cleanup();
+  });
+
+  clientSocket.on("error", cleanup);
+  clientSocket.on("close", () => {
+    if (!upstreamSocket.destroyed) upstreamSocket.end();
+  });
+  upstreamSocket.on("close", () => {
+    if (!clientSocket.destroyed) clientSocket.end();
+  });
+}
 
 const BASE_MIME = {
   ".html": "text/html; charset=utf-8",
@@ -55,10 +250,10 @@ function buildIphoneWrapperHtml() {
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Nonogram Duel" />
+  <meta name="apple-mobile-web-app-title" content="InkClash" />
   <link rel="apple-touch-icon" href="/studio-icon.png" />
   <link rel="icon" type="image/png" href="/studio-icon.png" />
-  <title>#001 Nonogram Duel Studio — Unity 6.3 on iPhone</title>
+  <title>InkClash: Live Logic Duel</title>
   <style>
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100dvh;
@@ -95,9 +290,9 @@ function buildIphoneWrapperHtml() {
 </head>
 <body>
   <div id="loader">
-    <img src="/studio-icon.png" alt="Nonogram Duel Studio" />
-    <h1>Nonogram Duel Studio</h1>
-    <p>Unity 6.3 LTS Engine &middot; Loading 34 Sculpted 3D Assets &amp; 18 SFX...</p>
+    <img src="/studio-icon.png" alt="InkClash: Live Logic Duel" />
+    <h1>InkClash</h1>
+    <p>Entering the Global Logic Arena &middot; Preparing 3D Ink Masters...</p>
     <div class="bar-wrap"><div id="bar-fill"></div></div>
     <div id="pct">0%</div>
   </div>
@@ -117,8 +312,8 @@ function buildIphoneWrapperHtml() {
       codeUrl: "/Build/${wasm}?v=${buildStamp}",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Emperor Smart Solutions",
-      productName: "Nonogram Duel Studio",
-      productVersion: "2.0.${buildStamp}",
+      productName: "InkClash",
+      productVersion: "2.1.${buildStamp}",
       cacheControl: () => "no-store",
       matchWebGLToCanvasSize: true,
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
@@ -138,7 +333,24 @@ function buildIphoneWrapperHtml() {
 }
 
 const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  const parsedPath = normalizeUrlPath(req.url || "/");
+  if (!parsedPath) {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Bad Request");
+    return;
+  }
+
+  const urlPath = parsedPath.normalized;
+  if (parsedPath.hadTraversal) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Not found");
+    return;
+  }
+
+  if (isApiHttpPath(urlPath)) {
+    proxyHttpToApi(req, res);
+    return;
+  }
 
   if (urlPath === "/studio-icon.png" || urlPath === "/favicon.ico") {
     const iconPath = path.join(assetsDir, "icons_3d/icon_duel_crest.png");
@@ -147,6 +359,17 @@ const server = http.createServer((req, res) => {
       fs.createReadStream(iconPath).pipe(res);
       return;
     }
+  }
+
+  // Support Universal Link paths (/r/INK-XXXX and /room/INK-XXXX) directly on local/LAN iPhone Safari!
+  const deepLinkMatch = urlPath.match(/^\/(?:r|room)\/([A-Za-z0-9-]{4,12})\/?$/);
+  if (deepLinkMatch) {
+    res.writeHead(302, {
+      Location: `/?room=${encodeURIComponent(deepLinkMatch[1].toUpperCase())}`,
+      "Cache-Control": "no-store",
+    });
+    res.end();
+    return;
   }
 
   if (urlPath === "/" || urlPath === "/index.html") {
@@ -160,9 +383,10 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const safeRel = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, "");
-  const fullPath = path.join(webglDir, safeRel);
-  if (!fullPath.startsWith(webglDir) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+  const safeRel = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, "").replace(/^[/\\]+/, "");
+  const fullPath = path.resolve(webglDir, safeRel);
+  const webglBoundary = webglDir.endsWith(path.sep) ? webglDir : `${webglDir}${path.sep}`;
+  if (!fullPath.startsWith(webglBoundary) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
     res.writeHead(404, { "Content-Type": "text/plain" });
     res.end("Not found");
     return;
@@ -190,9 +414,12 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(fullPath).pipe(res);
 });
 
+server.on("upgrade", proxyWebSocketUpgrade);
+
 server.listen(port, "0.0.0.0", () => {
   const lan = getLanIp();
   console.log(`[#001 Unity 6.3 WebGL iPhone Server] PC Preview:     http://127.0.0.1:${port}/`);
   console.log(`[#001 Unity 6.3 WebGL iPhone Server] iPhone Safari:  http://${lan}:${port}/`);
+  console.log(`[#001 Unity 6.3 WebGL iPhone Server] API/WS Proxy:   /health, /v1/*, /v1/ws/* -> http://${apiHost}:${apiPort}`);
   console.log(`[#001 Unity 6.3 WebGL iPhone Server] Serving Dir:    ${webglDir}`);
 });

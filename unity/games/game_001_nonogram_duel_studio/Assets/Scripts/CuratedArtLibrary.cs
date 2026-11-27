@@ -41,7 +41,7 @@ namespace Emperor.NonogramDuel
             new CuratedArtSpec
             {
                 Title = "Kitsune Mask", ChapterName = "Kyoto Bamboo Village", RevealHex = "#EA580C",
-                Rows = new[] { "#...#", "##.##", "#####", ".###.", "..#.." }
+                Rows = new[] { "##.##", "#####", "#.#.#", ".###.", "..#.." }
             },
             new CuratedArtSpec
             {
@@ -56,7 +56,7 @@ namespace Emperor.NonogramDuel
             new CuratedArtSpec
             {
                 Title = "Shuriken Star", ChapterName = "Golden Temple Terrace", RevealHex = "#4338CA",
-                Rows = new[] { "..#..", ".###.", "#####", ".###.", "..#.." }
+                Rows = new[] { "#.#.#", ".###.", "#####", ".###.", "#.#.#" }
             },
             new CuratedArtSpec
             {

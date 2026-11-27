@@ -41,6 +41,12 @@ namespace Emperor.NonogramDuel
         public int CurrentStreakDay { get; private set; } = 1; // 1..7
         public string LastClaimedUtcDate { get; private set; } = "";
 
+        public void RestoreState(int streakDay, string lastClaimedUtcDate)
+        {
+            CurrentStreakDay = Math.Clamp(streakDay, 1, 7);
+            LastClaimedUtcDate = lastClaimedUtcDate ?? "";
+        }
+
         public bool CanClaimToday(DateTime utcNow)
         {
             string today = utcNow.ToString("yyyy-MM-dd");
