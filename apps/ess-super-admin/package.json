@@ -1,0 +1,25 @@
+{
+  "name": "@emperor/ess-super-admin",
+  "version": "2.0.0",
+  "private": true,
+  "description": "ESS Command OS — ONE AWS Master Super Admin Control Plane (All 100 Games <-> Searchable Switcher, Live Game Bible, Policy-Safe AdMob, Global Audio/Meme Vault, Double-Entry Ledger & Scoped RBAC)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 3300",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 3300",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

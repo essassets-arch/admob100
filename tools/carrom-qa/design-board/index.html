@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Carrom Clash — Heritage Carrom Club 3D Design Board</title>
+<title>Carrom Clash v2.0 — Dark Heritage Club Lounge 3D Design Board</title>
 <style>
   @font-face { font-family: 'Outfit'; src: url('./fonts/Outfit-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
   @font-face { font-family: 'Outfit'; src: url('./fonts/Outfit-Black.ttf') format('truetype'); font-weight: 900; font-style: normal; }
@@ -12,33 +12,35 @@
   @font-face { font-family: 'JetBrains Mono'; src: url('./fonts/JetBrainsMono-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
 
   :root {
-    --canvas: #FAF6F0;
-    --surface: #FFFDF9;
-    --surface-2: #F7F1E6;
-    --border: #E5D8C3;
-    --tray: #EFE5D4;
-    --baize-1: #165038;
-    --baize-2: #0D3625;
-    --ink: #2A170D;
-    --ink-2: #5C4030;
-    --ink-3: #735A48;
-    --emerald-1: #16804B;
-    --emerald-2: #0F5936;
-    --emerald-lip: #093822;
-    --amber-1: #EA6C19;
-    --amber-2: #C2410C;
-    --amber-lip: #912E09;
-    --brass-1: #F5C247;
-    --brass-2: #C47F11;
-    --crimson: #BE1D36;
+    --bg-deep: #120A06;
+    --bg-walnut: #1E110A;
+    --card-1: rgba(48, 27, 16, 0.92);
+    --card-2: rgba(25, 13, 8, 0.96);
+    --border-brass: rgba(212, 165, 74, 0.42);
+    --border-warm: rgba(154, 108, 72, 0.34);
+    --baize-1: #1C6644;
+    --baize-2: #0C3321;
+    --ink: #FAF3E6;
+    --ink-2: #D8C7AE;
+    --ink-3: #A58F76;
+    --gold: #F5C75B;
+    --brass: #C99A3E;
+    --emerald-1: #1FA862;
+    --emerald-2: #0F643A;
+    --emerald-lip: #06381F;
+    --saffron-1: #F5A524;
+    --saffron-2: #C7680A;
+    --saffron-lip: #7C3A06;
+    --crimson: #D62843;
+    --crimson-soft: rgba(214, 40, 67, 0.18);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: #EFE7DA;
+    background: radial-gradient(circle at 50% 0%, #24150D 0%, #0D0704 68%);
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     color: var(--ink);
-    padding: 36px 40px 64px;
+    padding: 34px 40px 64px;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -46,307 +48,347 @@
   .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
 
   .art-3d {
-    display: block;
-    object-fit: contain;
-    user-select: none;
-    pointer-events: none;
-    filter: drop-shadow(0 5px 8px rgba(42, 23, 13, 0.24));
+    display: block; object-fit: contain; user-select: none; pointer-events: none;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
   }
   .art-3d-sm {
-    display: block;
-    object-fit: contain;
-    user-select: none;
-    pointer-events: none;
-    filter: drop-shadow(0 2px 4px rgba(42, 23, 13, 0.25));
+    display: block; object-fit: contain; user-select: none; pointer-events: none;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.48));
   }
   .art-piece {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    object-fit: contain;
-    filter: drop-shadow(2px 4px 4px rgba(24, 12, 6, 0.48));
+    position: absolute; transform: translate(-50%, -50%); object-fit: contain;
+    filter: drop-shadow(2px 5px 5px rgba(10, 4, 2, 0.68));
   }
 
   /* Board Header */
   .board-header {
-    max-width: 1440px;
-    margin: 0 auto 26px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    background: #FFFDF9;
-    border-radius: 24px;
-    padding: 24px 32px;
-    box-shadow: 0 10px 28px rgba(42, 23, 13, 0.08);
-    border: 1px solid var(--border);
+    max-width: 1440px; margin: 0 auto 24px;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+    background: linear-gradient(180deg, rgba(50, 28, 17, 0.94) 0%, rgba(24, 13, 8, 0.98) 100%);
+    border-radius: 24px; padding: 24px 30px;
+    border: 1px solid var(--border-brass);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 224, 150, 0.16);
   }
-  .board-title { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 30px; letter-spacing: -0.02em; color: var(--ink); }
+  .board-title { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 30px; letter-spacing: -0.015em; color: var(--ink); }
   .board-sub { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-  .board-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .board-badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .meta-pill {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 7px 13px; border-radius: 999px; font-size: 11px; font-weight: 700;
-    background: #F5EFE4; color: var(--ink); border: 1px solid var(--border);
+    background: rgba(255, 240, 210, 0.08); color: var(--ink-2); border: 1px solid var(--border-warm);
   }
-  .meta-pill.emerald { background: #E9F6EF; color: #0F5936; border-color: #A7D7BE; }
-  .meta-pill.crimson { background: #FDF0F2; color: #A6172E; border-color: #F4BDC6; }
+  .meta-pill.gold { background: rgba(245, 199, 91, 0.14); color: var(--gold); border-color: rgba(245, 199, 91, 0.42); }
+  .meta-pill.emerald { background: rgba(31, 168, 98, 0.16); color: #5CE59E; border-color: rgba(92, 229, 158, 0.36); }
+  .meta-pill.crimson { background: rgba(214, 40, 67, 0.20); color: #FF8AA0; border-color: rgba(255, 138, 160, 0.38); }
 
   /* Token Strip */
   .token-strip { max-width: 1440px; margin: 0 auto 30px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
   .swatch {
-    background: #FFFDF9; border-radius: 16px; padding: 10px; border: 1px solid var(--border);
-    box-shadow: 0 4px 12px rgba(42, 23, 13, 0.05); display: flex; align-items: center; gap: 10px;
+    background: linear-gradient(180deg, rgba(46, 26, 15, 0.90), rgba(24, 13, 8, 0.95));
+    border-radius: 16px; padding: 10px; border: 1px solid var(--border-warm);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); display: flex; align-items: center; gap: 10px;
   }
-  .swatch-chip { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; border: 1px solid rgba(42, 23, 13, 0.14); }
+  .swatch-chip { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; border: 1px solid rgba(255, 228, 174, 0.28); }
   .swatch-name { font-size: 11px; font-weight: 700; color: var(--ink); }
   .swatch-hex { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-3); }
 
   /* 6-Screen Showcase Grid */
-  .screens-grid { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 430px); justify-content: center; gap: 40px 44px; }
+  .screens-grid { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 430px); justify-content: center; gap: 38px 44px; }
   .screen-wrap { display: flex; flex-direction: column; gap: 10px; width: 430px; }
   .screen-label { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; }
-  .screen-label-title { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--ink); }
-  .screen-label-tag { font-size: 11px; font-weight: 700; color: var(--ink-2); background: #FFFDF9; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
-  .screen-label-tag.no-banner { background: #FDF0F2; color: #A6172E; border-color: #F4BDC6; }
+  .screen-label-title { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--gold); }
+  .screen-label-tag { font-size: 11px; font-weight: 700; color: var(--ink-2); background: rgba(48, 27, 16, 0.9); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-warm); }
+  .screen-label-tag.emerald { background: rgba(15, 100, 58, 0.38); color: #67ECA6; border-color: rgba(103, 236, 166, 0.36); }
 
   /* Phone Frame 430x932 */
   .phone {
-    width: 430px; height: 932px; border-radius: 44px; background: var(--canvas);
+    width: 430px; height: 932px; border-radius: 44px; background: var(--bg-deep);
     overflow: hidden; position: relative; display: flex; flex-direction: column;
-    box-shadow: 0 24px 56px rgba(42, 23, 13, 0.18), 0 4px 12px rgba(42, 23, 13, 0.08), inset 0 0 0 1px rgba(42, 23, 13, 0.10);
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.68), 0 0 0 1.5px rgba(212, 165, 74, 0.30);
   }
+  .phone-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none;
+  }
+  .phone-vignette {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(16, 8, 5, 0.88) 0%, rgba(16, 8, 5, 0.34) 24%, rgba(16, 8, 5, 0.28) 68%, rgba(14, 7, 4, 0.94) 100%);
+  }
+  .phone-layer { position: relative; z-index: 2; display: flex; flex-direction: column; height: 100%; }
 
   .status-bar { height: 44px; padding: 12px 24px 0; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
   .status-time { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--ink); }
-  .dynamic-island { width: 112px; height: 28px; background: #1E110A; border-radius: 18px; }
+  .dynamic-island { width: 112px; height: 28px; background: #070403; border-radius: 18px; border: 1px solid rgba(255, 224, 170, 0.08); }
   .status-icons { display: flex; align-items: center; gap: 6px; }
 
+  /* Dark Smoked-Walnut & Antique-Brass Cards */
   .card {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F7F1E6 100%);
-    border-radius: 24px;
-    border: 1px solid var(--border);
-    box-shadow: 0 8px 24px rgba(42, 23, 13, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    background: linear-gradient(180deg, rgba(46, 26, 15, 0.90) 0%, rgba(23, 12, 7, 0.95) 100%);
+    border-radius: 22px;
+    border: 1px solid var(--border-warm);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 224, 160, 0.14);
+  }
+  .card-brass {
+    border-color: var(--border-brass);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(245, 199, 91, 0.24);
+  }
+  .card-baize {
+    background: radial-gradient(circle at 50% 30%, rgba(28, 102, 68, 0.92) 0%, rgba(11, 46, 29, 0.96) 100%);
+    border: 1.5px solid rgba(212, 165, 74, 0.52);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 170, 0.22);
   }
 
   /* 3D Tactile Buttons */
   .btn-3d {
-    position: relative; border-radius: 18px; padding: 13px 18px;
+    position: relative; border-radius: 18px; padding: 13px 16px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: #FFFFFF; text-align: center; overflow: hidden;
   }
   .btn-3d::before {
-    content: ""; position: absolute; top: 2px; left: 12px; right: 12px; height: 4px;
-    border-radius: 999px; background: rgba(255, 255, 255, 0.28);
+    content: ""; position: absolute; top: 2px; left: 14px; right: 14px; height: 4px;
+    border-radius: 999px; background: rgba(255, 255, 255, 0.26);
   }
   .btn-emerald {
-    background: linear-gradient(180deg, #16804B 0%, #0F5936 100%);
-    box-shadow: 0 5px 0 #093822, 0 12px 22px rgba(15, 89, 54, 0.28);
+    background: linear-gradient(180deg, #1FA862 0%, #0F643A 100%);
+    border: 1px solid rgba(116, 240, 174, 0.35);
+    box-shadow: 0 5px 0 #06381F, 0 14px 26px rgba(0, 0, 0, 0.50);
   }
-  .btn-amber {
-    background: linear-gradient(180deg, #EA6C19 0%, #C2410C 100%);
-    box-shadow: 0 5px 0 #912E09, 0 10px 20px rgba(194, 65, 12, 0.26);
+  .btn-saffron {
+    background: linear-gradient(180deg, #F5A524 0%, #C7680A 100%);
+    border: 1px solid rgba(255, 224, 150, 0.45);
+    box-shadow: 0 5px 0 #7C3A06, 0 12px 24px rgba(0, 0, 0, 0.48);
+    color: #1A0D05;
   }
-  .btn-ivory {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F5EDE0 100%);
-    color: var(--ink); border: 1px solid #D9C9B0;
-    box-shadow: 0 4px 0 #D4C2A5, 0 6px 14px rgba(42, 23, 13, 0.07);
+  .btn-walnut {
+    background: linear-gradient(180deg, #3B2214 0%, #24130A 100%);
+    color: var(--ink); border: 1px solid var(--border-brass);
+    box-shadow: 0 4px 0 #110804, 0 10px 18px rgba(0, 0, 0, 0.42);
   }
-  .btn-title { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 18px; letter-spacing: 0.02em; line-height: 1.1; }
-  .btn-sub { margin-top: 3px; font-size: 10.5px; font-weight: 700; opacity: 0.94; }
+  .btn-title { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 18px; letter-spacing: 0.025em; line-height: 1.1; }
+  .btn-sub { margin-top: 3px; font-size: 10px; font-weight: 700; opacity: 0.92; letter-spacing: 0.03em; }
 
-  /* Lobby Header (MAX 2 CLUSTERS) */
+  /* Header (MAX 2 CLUSTERS) */
   .lobby-header { padding: 10px 18px 8px; display: flex; justify-content: space-between; align-items: center; }
   .profile-cluster { display: flex; align-items: center; gap: 10px; }
   .avatar-ring {
     width: 48px; height: 48px; border-radius: 50%;
-    background: linear-gradient(135deg, #D97706, #6B3418);
+    background: linear-gradient(135deg, #F5C75B, #8C5618);
     padding: 2.5px; position: relative;
-    box-shadow: 0 5px 14px rgba(74, 37, 17, 0.26);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
   }
   .avatar-inner {
     width: 100%; height: 100%; border-radius: 50%;
-    background: radial-gradient(circle at 50% 35%, #FFFDF9 0%, #E9DEC9 100%);
+    background: radial-gradient(circle at 50% 30%, #3E2416 0%, #190D07 100%);
     overflow: hidden; display: flex; align-items: flex-end; justify-content: center;
   }
   .avatar-inner img { width: 112%; height: 112%; object-fit: cover; object-position: top center; }
   .streak-pill {
     position: absolute; right: -10px; bottom: -3px;
-    background: #FFFDF9; border: 1.5px solid #F2C98A; border-radius: 999px;
+    background: #24130A; border: 1.5px solid #F5C75B; border-radius: 999px;
     padding: 1px 6px 1px 3px; display: flex; align-items: center; gap: 2px;
-    box-shadow: 0 3px 8px rgba(194, 65, 12, 0.25);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
   }
-  .streak-pill span { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: #B45309; }
+  .streak-pill span { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: var(--gold); }
   .player-name { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.15; }
-  .player-elo { font-size: 11px; font-weight: 700; color: var(--ink-3); margin-top: 2px; }
+  .player-elo { font-size: 11px; font-weight: 700; color: var(--gold); margin-top: 2px; opacity: 0.92; }
 
   .utility-cluster { display: flex; align-items: center; gap: 8px; }
   .coin-pill {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F5EDE0 100%);
-    border: 1px solid var(--border); border-radius: 999px;
+    background: linear-gradient(180deg, rgba(52, 30, 17, 0.95) 0%, rgba(28, 15, 9, 0.98) 100%);
+    border: 1px solid var(--border-brass); border-radius: 999px;
     padding: 5px 12px 5px 6px; display: flex; align-items: center; gap: 6px;
-    box-shadow: 0 3px 10px rgba(42, 23, 13, 0.07);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
   }
-  .coin-val { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .coin-val { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--gold); }
   .icon-btn {
     width: 38px; height: 38px; border-radius: 50%;
-    background: #FFFDF9; border: 1px solid var(--border);
+    background: linear-gradient(180deg, #3A2215 0%, #21120A 100%);
+    border: 1px solid var(--border-brass);
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 3px 10px rgba(42, 23, 13, 0.06);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42);
   }
 
-  .screen-body { flex: 1; padding: 4px 18px 8px; display: flex; flex-direction: column; gap: 11px; overflow: hidden; }
+  .screen-body { flex: 1; padding: 6px 18px 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
 
-  /* Heritage Club Green Felt Showcase Tray */
-  .hero-baize-tray {
-    background: radial-gradient(circle at 50% 42%, #1D6145 0%, #0D3625 100%);
-    border-radius: 20px;
-    padding: 12px 12px;
-    border: 2px solid #C89B3C;
-    box-shadow: inset 0 3px 14px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(13, 54, 37, 0.22);
-    display: grid;
-    grid-template-columns: 74px 1fr 78px;
-    align-items: center;
-    gap: 6px;
-    position: relative;
+  /* Screen 01 Hero Angled 3D Table */
+  .hero-angled-wrap {
+    position: relative; border-radius: 22px; overflow: hidden;
+    border: 1.5px solid var(--border-brass);
+    background: #140B07;
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.62);
   }
-  .mini-board-wrap {
-    width: 174px; height: 174px; margin: 0 auto; border-radius: 16px; position: relative;
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.25);
-    overflow: hidden;
+  .hero-angled-img {
+    width: 100%; height: 224px; object-fit: cover; display: block;
+    filter: contrast(1.04) saturate(1.06);
   }
-  .mini-board-wrap > img.board-tex { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero-angled-grad {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(16, 8, 5, 0.62) 0%, rgba(16, 8, 5, 0.05) 36%, rgba(16, 8, 5, 0.14) 64%, rgba(18, 9, 5, 0.96) 100%);
+  }
+  .hero-top-bar {
+    position: absolute; top: 12px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .hero-bottom-bar {
+    position: absolute; left: 14px; right: 14px; bottom: 12px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+  }
 
-  .segmented { background: #EAE0CE; border-radius: 14px; padding: 4px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
-  .seg-item { text-align: center; padding: 7px 4px; border-radius: 10px; font-size: 11px; font-weight: 700; color: var(--ink-3); }
-  .seg-item.active { background: #FFFDF9; color: var(--ink); box-shadow: 0 2px 6px rgba(42, 23, 13, 0.10); }
-
-  .quick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .quick-card {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F7F1E6 100%);
-    border-radius: 20px; padding: 11px 13px; border: 1px solid var(--border);
-    box-shadow: 0 6px 18px rgba(42, 23, 13, 0.055);
-    display: flex; flex-direction: column; gap: 5px;
+  /* 2x2 Mode Grid */
+  .mode-grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mode-card {
+    background: linear-gradient(180deg, rgba(50, 29, 17, 0.92) 0%, rgba(25, 13, 8, 0.96) 100%);
+    border-radius: 20px; padding: 11px 12px; border: 1px solid var(--border-warm);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 224, 160, 0.12);
+    display: flex; align-items: center; gap: 10px;
   }
-  .quick-top { display: flex; justify-content: space-between; align-items: center; }
-  .quick-pill { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 999px; }
-  .quick-title { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; color: var(--ink); }
-  .quick-sub { font-size: 11px; font-weight: 600; color: var(--ink-3); }
+  .mode-card-title { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 14.5px; color: var(--ink); line-height: 1.15; }
+  .mode-card-sub { font-size: 10.5px; font-weight: 600; color: var(--ink-3); margin-top: 2px; }
+  .mode-badge { display: inline-block; margin-top: 4px; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 999px; }
 
   /* 4-Slot Club Kit Boxes */
-  .chest-section-title { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; }
-  .section-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink-3); text-transform: uppercase; }
+  .section-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-3); text-transform: uppercase; }
   .chest-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .chest-slot {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F6EFE2 100%);
-    border: 1px solid var(--border); border-radius: 18px; padding: 7px 6px 8px;
+    background: linear-gradient(180deg, rgba(46, 26, 15, 0.92) 0%, rgba(24, 13, 8, 0.96) 100%);
+    border: 1px solid var(--border-warm); border-radius: 18px; padding: 8px 6px 9px;
     display: flex; flex-direction: column; align-items: center; gap: 3px;
-    box-shadow: 0 4px 12px rgba(42, 23, 13, 0.055);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.40);
   }
   .chest-slot.unlocking {
-    border-color: #16804B;
-    background: linear-gradient(180deg, #FFFDF9 0%, #E9F6EF 100%);
-    box-shadow: 0 4px 14px rgba(15, 89, 54, 0.16);
+    border-color: #2AC674;
+    background: linear-gradient(180deg, rgba(20, 74, 46, 0.92) 0%, rgba(11, 41, 26, 0.96) 100%);
+    box-shadow: 0 8px 20px rgba(31, 168, 98, 0.25);
   }
-  .chest-slot.vault { border-color: #D97706; background: linear-gradient(180deg, #FFFDF8 0%, #FEF3DB 100%); }
-  .chest-tier { font-size: 10px; font-weight: 700; color: var(--ink); }
+  .chest-slot.vault {
+    border-color: #E3A735;
+    background: linear-gradient(180deg, rgba(72, 43, 14, 0.92) 0%, rgba(34, 19, 8, 0.96) 100%);
+  }
+  .chest-tier { font-size: 10.5px; font-weight: 700; color: var(--ink); }
   .chest-time { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; color: var(--ink-3); }
-  .chest-cta { font-size: 8.5px; font-weight: 700; background: #0F5936; color: #FFFFFF; padding: 2px 7px; border-radius: 999px; }
+  .chest-cta { font-size: 8.5px; font-weight: 700; background: #1FA862; color: #052112; padding: 2px 7px; border-radius: 999px; }
 
-  .ad-banner {
-    margin: 0 18px 8px; height: 44px; border-radius: 14px;
-    background: #EFE7D8; border: 1px solid #DFD2BC;
-    display: flex; align-items: center; justify-content: space-between; padding: 0 14px; flex-shrink: 0;
-  }
-  .ad-tag { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; color: var(--ink-3); background: #FFFDF9; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); }
-  .ad-copy { font-size: 11px; font-weight: 600; color: var(--ink-3); }
-
+  /* Smoked Mahogany & Brass Bottom Nav */
   .tab-bar {
-    height: 74px; background: #FFFDF9; border-top: 1px solid var(--border);
-    padding: 8px 14px 16px; display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0;
+    height: 76px; background: linear-gradient(180deg, rgba(34, 19, 11, 0.96) 0%, rgba(18, 9, 5, 0.99) 100%);
+    border-top: 1px solid var(--border-brass);
+    padding: 8px 14px 18px; display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0;
   }
   .tab-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--ink-3); font-size: 11px; font-weight: 700; }
-  .tab-item.active { color: #0F5936; }
+  .tab-item.active { color: var(--gold); }
 
-  /* Screen 02: Club Table Matchmaking */
-  .vs-bg { background: linear-gradient(165deg, #F6F0E4 0%, #FAF6F0 50%, #F4E9DA 100%); }
-  .vs-card {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F7F1E6 100%);
-    border-radius: 24px; padding: 12px 16px; border: 1px solid var(--border);
-    box-shadow: 0 10px 26px rgba(42, 23, 13, 0.08);
-    display: flex; align-items: center; gap: 14px;
+  /* Segmented Dark Pill */
+  .segmented {
+    background: rgba(16, 8, 5, 0.85); border: 1px solid var(--border-warm);
+    border-radius: 14px; padding: 4px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
   }
-  .vs-card.emerald { border-left: 5px solid #0F5936; }
-  .vs-card.crimson { border-right: 5px solid #BE1D36; flex-direction: row-reverse; text-align: right; }
-  .vs-crest-wrap { display: flex; justify-content: center; align-items: center; margin: -12px 0; position: relative; z-index: 2; }
-  .vs-crest {
-    width: 66px; height: 66px; border-radius: 20px; transform: rotate(45deg);
-    background: linear-gradient(135deg, #2A170D 0%, #4A2511 100%);
-    border: 3px solid #F5C247;
-    box-shadow: 0 10px 24px rgba(42, 23, 13, 0.30);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .vs-crest span { transform: rotate(-45deg); font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 24px; color: #F5C247; }
+  .seg-item { text-align: center; padding: 7px 4px; border-radius: 10px; font-size: 11px; font-weight: 700; color: var(--ink-3); }
+  .seg-item.active { background: linear-gradient(180deg, #3D2415, #27150B); color: var(--gold); border: 1px solid var(--border-brass); box-shadow: 0 3px 8px rgba(0,0,0,0.45); }
 
-  /* Screen 03: Live Carrom Board HUD (Warm Tabletop Club — ZERO BANNERS!) */
-  .play-bg { background: linear-gradient(180deg, #F4ECE0 0%, #E8DCC8 100%); }
+  /* Screen 02: City Club Carousel */
+  .carousel-stage { position: relative; display: flex; align-items: center; justify-content: center; padding: 10px 0; margin: 0 -18px; overflow: hidden; }
+  .club-card-side {
+    position: absolute; width: 248px; height: 368px; border-radius: 26px; opacity: 0.42; transform: scale(0.86);
+    background: linear-gradient(180deg, #2B180F, #160B06); border: 1px solid var(--border-warm);
+    padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  }
+  .club-card-side.left { left: -172px; }
+  .club-card-side.right { right: -172px; }
+  .club-card-main {
+    position: relative; z-index: 3; width: 326px; border-radius: 28px; padding: 15px 16px;
+    background: linear-gradient(180deg, rgba(56, 31, 18, 0.96) 0%, rgba(22, 11, 7, 0.98) 100%);
+    border: 1.5px solid #E3B04B;
+    box-shadow: 0 22px 44px rgba(0, 0, 0, 0.72), 0 0 32px rgba(245, 199, 91, 0.14), inset 0 1px 0 rgba(255, 232, 175, 0.25);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .club-board-frame {
+    width: 184px; height: 184px; border-radius: 18px; overflow: hidden; position: relative;
+    border: 2px solid rgba(245, 199, 91, 0.55);
+    box-shadow: 0 18px 34px rgba(0, 0, 0, 0.68);
+  }
+  .club-board-frame img.board-tex { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Screen 03: Live 3D Beveled Tabletop HUD */
   .match-hud { padding: 8px 16px 4px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
   .hud-player {
-    background: #FFFDF9; border-radius: 18px; padding: 6px 10px;
-    border: 1.5px solid var(--border); display: flex; align-items: center; gap: 8px;
-    box-shadow: 0 4px 12px rgba(42, 23, 13, 0.06);
+    background: linear-gradient(180deg, rgba(46, 26, 15, 0.92), rgba(22, 12, 7, 0.96));
+    border-radius: 18px; padding: 6px 9px; border: 1.5px solid var(--border-warm);
+    display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
   }
-  .hud-player.turn-active { border-color: #0F5936; box-shadow: 0 0 0 3px rgba(15, 89, 54, 0.16), 0 6px 14px rgba(15, 89, 54, 0.12); }
+  .hud-player.turn-active { border-color: #2AC674; box-shadow: 0 0 0 2.5px rgba(42, 198, 116, 0.24), 0 8px 18px rgba(0, 0, 0, 0.5); }
   .hud-player.right { flex-direction: row-reverse; text-align: right; }
-  .hud-clock-box { background: linear-gradient(180deg, #2A170D 0%, #1B0E08 100%); color: #FFFDF9; border: 1.5px solid #C47F11; border-radius: 16px; padding: 6px 12px; text-align: center; box-shadow: 0 6px 16px rgba(42, 23, 13, 0.26); }
-  .board-stage { padding: 4px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; justify-content: center; }
+  .hud-clock-box {
+    background: linear-gradient(180deg, #1E1008 0%, #0F0704 100%);
+    color: var(--ink); border: 1.5px solid var(--brass); border-radius: 16px;
+    padding: 6px 12px; text-align: center; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  }
+  .coin-pips { display: flex; gap: 2.5px; margin-top: 3px; }
+  .coin-pip { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28); }
+  .coin-pip.w-on { background: #F5E5C8; box-shadow: 0 0 4px rgba(245, 229, 200, 0.7); }
+  .coin-pip.b-on { background: #2D2622; border-color: #E3B04B; }
+  .coin-pip.off { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.12); }
 
+  .board-stage { padding: 4px 16px; display: flex; flex-direction: column; align-items: center; gap: 11px; flex: 1; justify-content: center; }
   .live-board-3d {
-    width: 394px; height: 394px; border-radius: 26px; position: relative; overflow: hidden;
-    box-shadow: 0 22px 44px rgba(42, 23, 13, 0.34), 0 6px 14px rgba(42, 23, 13, 0.18);
+    width: 394px; height: 394px; border-radius: 24px; position: relative; overflow: hidden;
+    border: 2px solid rgba(212, 165, 74, 0.45);
+    box-shadow: 0 26px 54px rgba(0, 0, 0, 0.78), 0 0 40px rgba(245, 199, 91, 0.14);
   }
   .live-board-3d > img.board-tex { width: 100%; height: 100%; object-fit: cover; display: block; }
   .aim-svg-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
   .slide-rail-card {
     width: 394px;
-    background: linear-gradient(180deg, #FFFDF9 0%, #F5EDE0 100%);
-    border-radius: 22px; padding: 10px 16px 12px;
-    border: 1px solid #DDD0B8; box-shadow: 0 8px 20px rgba(42, 23, 13, 0.08);
+    background: linear-gradient(180deg, rgba(48, 27, 16, 0.94) 0%, rgba(24, 13, 8, 0.98) 100%);
+    border-radius: 22px; padding: 10px 16px 13px;
+    border: 1.5px solid var(--border-brass);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
   }
   .rail-track {
-    height: 18px; background: #E3D6C1; border-radius: 999px; position: relative;
-    box-shadow: inset 0 2px 4px rgba(42, 23, 13, 0.18);
+    height: 18px; background: linear-gradient(180deg, #0E0704, #1C1009);
+    border: 1px solid rgba(212, 165, 74, 0.35); border-radius: 999px; position: relative;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
     display: flex; align-items: center; padding: 0 6px;
   }
+  .rail-glow { position: absolute; left: 26%; right: 22%; height: 4px; border-radius: 999px; background: rgba(42, 198, 116, 0.45); }
   .rail-knob-3d {
-    width: 40px; height: 40px; position: absolute; left: 208px; top: 50%; transform: translateY(-50%);
-    filter: drop-shadow(0 4px 8px rgba(42, 23, 13, 0.38));
+    width: 42px; height: 42px; position: absolute; left: 204px; top: 50%; transform: translateY(-50%);
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
   }
 
-  .emote-bar { padding: 0 14px 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .emote-bar { padding: 0 14px 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
   .emote-pill {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F5EDE0 100%);
-    border: 1px solid #DDD0B8; border-radius: 15px; padding: 7px 5px;
+    background: linear-gradient(180deg, rgba(50, 29, 17, 0.94) 0%, rgba(25, 13, 8, 0.98) 100%);
+    border: 1px solid var(--border-brass); border-radius: 15px; padding: 7px 5px;
     display: flex; align-items: center; justify-content: center; gap: 4px;
     font-size: 10px; font-weight: 700; color: var(--ink);
-    box-shadow: 0 3px 0 #D4C2A5, 0 4px 10px rgba(42, 23, 13, 0.06);
+    box-shadow: 0 3px 0 #100704, 0 6px 14px rgba(0, 0, 0, 0.45);
   }
 
-  /* Screen 04: Victory Podium */
-  .victory-bg { background: radial-gradient(circle at 50% 16%, #FCEBC8 0%, #FAF6F0 55%); }
+  /* Victory Stats */
   .stat-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .stat-tile { background: #F7F1E6; border: 1px solid var(--border); border-radius: 16px; padding: 9px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-
-  /* Screen 06: Kit Bag Grid */
-  .armory-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-  .armory-card {
-    background: linear-gradient(180deg, #FFFDF9 0%, #F7F1E6 100%);
-    border: 1px solid var(--border); border-radius: 20px; padding: 9px 8px;
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    box-shadow: 0 6px 16px rgba(42, 23, 13, 0.055);
+  .stat-tile {
+    background: rgba(18, 9, 5, 0.72); border: 1px solid var(--border-warm); border-radius: 16px;
+    padding: 9px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px;
   }
-  .armory-card.equipped { border: 1.5px solid #0F5936; box-shadow: 0 0 0 2px rgba(15, 89, 54, 0.16); }
 
-  body.single-screen { padding: 0; background: transparent; }
+  /* Kit Bag Grid */
+  .kit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kit-card {
+    background: linear-gradient(180deg, rgba(46, 26, 15, 0.94) 0%, rgba(22, 12, 7, 0.98) 100%);
+    border: 1px solid var(--border-warm); border-radius: 20px; padding: 11px 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+  }
+  .kit-card.equipped { border: 1.5px solid #2AC674; box-shadow: 0 0 0 2px rgba(42, 198, 116, 0.22), 0 10px 24px rgba(0,0,0,0.52); }
+  .striker-pedestal {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 45%, #1D6443 0%, #0B2D1D 100%);
+    border: 1.5px solid rgba(212, 165, 74, 0.45);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+
+  body.single-screen { padding: 0; background: #120A06; }
   body.single-screen .board-header, body.single-screen .token-strip, body.single-screen .screen-label { display: none; }
   body.single-screen .screens-grid { display: block; margin: 0; }
   body.single-screen .screen-wrap { display: none; }
@@ -358,406 +400,474 @@
 
 <header class="board-header">
   <div>
-    <div class="board-title">CARROM CLASH — HERITAGE CARROM CLUB 3D BOARD</div>
-    <div class="board-sub">100% Carrom-Native Visual World · Warm Boric Chalk, Club Baize Emerald, Indian Rosewood &amp; Antique Brass · Zero Nonogram Overlap · 430×932</div>
+    <div class="board-title">CARROM CLASH v2.0 — DARK HERITAGE CLUB LOUNGE</div>
+    <div class="board-sub">Unity 6.3 Native-First 3D Tabletop Redesign · 6 City Club Arenas · Ghost-Ball Aiming · Multi-Velocity Acoustic Carrom Audio · Zero Banner Ads · 430×932 @2×</div>
   </div>
   <div class="board-badges">
-    <span class="meta-pill emerald">Mumbai Gymkhana · Jaipur · Midnight Mahogany</span>
-    <span class="meta-pill crimson">Carrom Kit Boxes · Pocket &amp; Cushion Badges</span>
-    <span class="meta-pill">Wooden Coin Tap &amp; Powder-Slide Foley</span>
-    <span class="meta-pill">Zero Banners In Active Gameplay</span>
+    <span class="meta-pill gold">Dark Walnut · Emerald Baize · Brass</span>
+    <span class="meta-pill emerald">6 City Clubs · Equal Striker Physics</span>
+    <span class="meta-pill crimson">Zero Banner Ads · Opt-In Rewarded Only</span>
+    <span class="meta-pill">True 3D Beveled Tabletop (22° FOV)</span>
   </div>
 </header>
 
-<section class="token-strip" aria-label="Heritage Carrom Club Palette">
-  <div class="swatch"><div class="swatch-chip" style="background:#FAF6F0"></div><div><div class="swatch-name">Warm Boric Chalk</div><div class="swatch-hex">#FAF6F0</div></div></div>
-  <div class="swatch"><div class="swatch-chip" style="background:#FFFDF9"></div><div><div class="swatch-name">Ivory Card Paper</div><div class="swatch-hex">#FFFDF9</div></div></div>
-  <div class="swatch"><div class="swatch-chip" style="background:#2A170D"></div><div><div class="swatch-name">Rosewood Ink</div><div class="swatch-hex">#2A170D</div></div></div>
-  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#16804B,#0F5936)"></div><div><div class="swatch-name">Club Baize CTA</div><div class="swatch-hex">#0F5936</div></div></div>
-  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#EA6C19,#C2410C)"></div><div><div class="swatch-name">Saffron Amber</div><div class="swatch-hex">#C2410C</div></div></div>
-  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#F5C247,#C47F11)"></div><div><div class="swatch-name">Antique Brass</div><div class="swatch-hex">#C47F11</div></div></div>
-  <div class="swatch"><div class="swatch-chip" style="background:#BE1D36"></div><div><div class="swatch-name">Crimson Queen</div><div class="swatch-hex">#BE1D36</div></div></div>
-  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#F2D9AE,#4A2511)"></div><div><div class="swatch-name">Birch &amp; Rosewood</div><div class="swatch-hex">#4A2511</div></div></div>
+<section class="token-strip" aria-label="Dark Heritage Club Lounge Palette">
+  <div class="swatch"><div class="swatch-chip" style="background:#120A06"></div><div><div class="swatch-name">Espresso Walnut</div><div class="swatch-hex">#120A06</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#2E1A10,#1A0E08)"></div><div><div class="swatch-name">Smoked Rosewood</div><div class="swatch-hex">#2E1A10</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#1C6644,#0C3321)"></div><div><div class="swatch-name">Club Wool Baize</div><div class="swatch-hex">#1C6644</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#1FA862,#0F643A)"></div><div><div class="swatch-name">Emerald 3D CTA</div><div class="swatch-hex">#1FA862</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#F5C75B,#C99A3E)"></div><div><div class="swatch-name">Antique Brass</div><div class="swatch-hex">#F5C75B</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:linear-gradient(180deg,#F5A524,#C7680A)"></div><div><div class="swatch-name">Saffron Reward</div><div class="swatch-hex">#F5A524</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#D62843"></div><div><div class="swatch-name">Crimson Queen</div><div class="swatch-hex">#D62843</div></div></div>
+  <div class="swatch"><div class="swatch-chip" style="background:#FAF3E6"></div><div><div class="swatch-name">Boric Ivory Ink</div><div class="swatch-hex">#FAF3E6</div></div></div>
 </section>
 
 <main class="screens-grid">
 
-  <!-- ==================== SCREEN 01: CLUB LOBBY HUB ==================== -->
+  <!-- ==================== SCREEN 01: DARK CLUB HOME LOUNGE ==================== -->
   <section class="screen-wrap" data-screen="01">
     <div class="screen-label">
-      <span class="screen-label-title">01_Club_Lobby_Hub</span>
-      <span class="screen-label-tag">Club Baize · Carrom Kit Boxes</span>
+      <span class="screen-label-title">01_Dark_Club_Home_Lounge</span>
+      <span class="screen-label-tag emerald">Zero Banners · 3D Angled Table Hero</span>
     </div>
     <div class="phone">
-      <div class="status-bar">
-        <span class="status-time">9:41</span>
-        <div class="dynamic-island"></div>
-        <div class="status-icons">
-          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#2A170D"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#2A170D"/><rect x="9" y="3" width="2.5" height="8" rx="1" fill="#2A170D"/><rect x="13" y="1" width="2.5" height="10" rx="1" fill="#2A170D"/></svg>
-          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#2A170D" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#2A170D"/><rect x="20" y="4" width="1.6" height="4" rx="0.8" fill="#2A170D"/></svg>
+      <img class="phone-bg" src="/studio-assets/lounge_3d/bg_club_walnut_lounge.png" alt="" />
+      <div class="phone-vignette"></div>
+      <div class="phone-layer">
+        <div class="status-bar">
+          <span class="status-time">9:41</span>
+          <div class="dynamic-island"></div>
+          <div class="status-icons">
+            <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><rect x="1" y="7" width="2.5" height="4" rx="1" fill="#FAF3E6"/><rect x="5" y="5" width="2.5" height="6" rx="1" fill="#FAF3E6"/><rect x="9" y="3" width="2.5" height="8" rx="1" fill="#FAF3E6"/><rect x="13" y="1" width="2.5" height="10" rx="1" fill="#FAF3E6"/></svg>
+            <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#FAF3E6" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#FAF3E6"/><rect x="20" y="4" width="1.6" height="4" rx="0.8" fill="#FAF3E6"/></svg>
+          </div>
         </div>
-      </div>
 
-      <!-- Max 2 Header Clusters -->
-      <div class="lobby-header">
-        <div class="profile-cluster">
-          <div class="avatar-ring">
-            <div class="avatar-inner">
-              <img src="/studio-assets/characters/char_01_arjun_striker.png" alt="Rohan Club" />
+        <div class="lobby-header">
+          <div class="profile-cluster">
+            <div class="avatar-ring">
+              <div class="avatar-inner">
+                <img src="/studio-assets/characters/char_01_arjun_striker.png" alt="Rohan Club" />
+              </div>
+              <div class="streak-pill">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_flame_streak.png" width="14" height="14" alt="Streak" />
+                <span>5</span>
+              </div>
             </div>
-            <div class="streak-pill">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_flame_streak.png" width="15" height="15" alt="Hot Hand" />
-              <span>5</span>
-            </div>
-          </div>
-          <div>
-            <div class="player-name">Rohan_Club</div>
-            <div class="player-elo mono">LV 14 · 1,680 ELO</div>
-          </div>
-        </div>
-        <div class="utility-cluster">
-          <div class="coin-pill">
-            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="24" height="24" alt="Club Coins" />
-            <span class="coin-val">4,280</span>
-          </div>
-          <div class="icon-btn" aria-label="Settings">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2511" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          </div>
-        </div>
-      </div>
-
-      <div class="screen-body">
-        <!-- Hero Mumbai Gymkhana Club Showcase Card -->
-        <div class="card" style="padding:13px 15px 15px; display:flex; flex-direction:column; gap:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
             <div>
-              <div style="font-size:10.5px; font-weight:700; color:#0F5936; letter-spacing:0.06em;">MUMBAI GYMKHANA · TABLE 3</div>
-              <div class="display" style="font-size:23px; font-weight:900; color:#2A170D; line-height:1.1; margin-top:2px;">CARROM CLASH</div>
+              <div class="player-name">Rohan_Club</div>
+              <div class="player-elo mono">LV 14 · 1,680 ELO</div>
             </div>
-            <div style="display:flex; align-items:center; gap:5px; background:#E9F6EF; color:#0F5936; border:1px solid #A7D7BE; border-radius:999px; padding:4px 9px; font-size:10px; font-weight:700;">
-              <span>EQUAL STRIKERS</span>
+          </div>
+          <div class="utility-cluster">
+            <div class="coin-pill">
+              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="24" height="24" alt="Club Coins" />
+              <span class="coin-val">4,280</span>
+            </div>
+            <div class="icon-btn" aria-label="Settings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C75B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="screen-body" style="justify-content:space-between;">
+          <!-- Dramatic 3D Angled Heritage Carrom Table Hero -->
+          <div class="hero-angled-wrap">
+            <img class="hero-angled-img" src="/studio-assets/lounge_3d/hero_carrom_club_angled.png" alt="3D Heritage Carrom Club Table" />
+            <div class="hero-angled-grad"></div>
+            <div class="hero-top-bar">
+              <div>
+                <div style="font-size:10px; font-weight:700; letter-spacing:0.10em; color:#F5C75B;">HERITAGE CARROM CLUB</div>
+                <div class="display" style="font-size:25px; font-weight:900; color:#FAF3E6; line-height:1.05; text-shadow:0 3px 12px rgba(0,0,0,0.8);">CARROM CLASH</div>
+              </div>
+              <div style="background:rgba(15, 100, 58, 0.85); color:#82F7B8; border:1px solid rgba(130, 247, 184, 0.45); border-radius:999px; padding:4px 9px; font-size:9.5px; font-weight:700;">EQUAL STRIKERS</div>
+            </div>
+            <div class="hero-bottom-bar">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <img class="art-3d" src="/studio-assets/icons_3d/icon_trophy_arena.png" width="46" height="46" alt="State Trophy" />
+                <div>
+                  <div class="mono" style="font-size:10px; font-weight:700; color:#F5C75B;">JAIPUR HAVELI UNLOCKED</div>
+                  <div style="font-size:11px; font-weight:600; color:#D8C7AE;">6 City Clubs · Classic &amp; Disc Pool</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Deep Heritage Club Baize Tray -->
-          <div class="hero-baize-tray">
-            <img class="art-3d" src="/studio-assets/characters/char_01_arjun_striker.png" width="76" height="122" style="margin-left:-3px;" alt="Rohan" />
-            <div class="mini-board-wrap">
-              <img class="board-tex" src="/studio-assets/boards_and_tiles_3d/board_hinoki_maple.png" alt="Mumbai Gymkhana Board" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/piece_queen_crimson.png" style="left:50%; top:50%; width:15px; height:15px;" alt="Queen" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:41.5%; top:46%; width:15px; height:15px;" alt="White" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:58.5%; top:46%; width:15px; height:15px;" alt="Black" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:50%; top:41%; width:15px; height:15px;" alt="White" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:41.5%; top:55%; width:15px; height:15px;" alt="Black" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:58.5%; top:55%; width:15px; height:15px;" alt="White" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:50%; top:59%; width:15px; height:15px;" alt="Black" />
-              <img class="art-piece" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" style="left:52%; top:78.5%; width:22px; height:22px;" alt="Classic Ivory Striker" />
+          <!-- Primary Emerald 3D CTA -->
+          <div class="btn-3d btn-emerald" style="padding:14px 16px;">
+            <div class="btn-title" style="font-size:19px;">PLAY CITY CLUBS</div>
+            <div class="btn-sub">CLASSIC QUEEN · DISC POOL · FREESTYLE · 6 ARENAS</div>
+          </div>
+
+          <!-- Spacious 2x2 Carrom Mode Grid -->
+          <div class="mode-grid-2x2">
+            <div class="mode-card">
+              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_pairs_2v2.png" width="44" height="44" alt="2v2 Pairs" />
+              <div>
+                <div class="mode-card-title">2v2 Pairs</div>
+                <div class="mode-card-sub">Partner Table</div>
+                <span class="mode-badge" style="background:rgba(31,168,98,0.20); color:#67ECA6; border:1px solid rgba(103,236,166,0.34);">4 PLAYERS</span>
+              </div>
             </div>
-            <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
-              <img class="art-3d" src="/studio-assets/icons_3d/icon_trophy_arena.png" width="74" height="74" alt="Carrom Board Trophy" />
-              <div class="mono" style="font-size:9.5px; font-weight:700; color:#F5C247; background:rgba(0,0,0,0.34); padding:2px 7px; border-radius:999px; border:1px solid rgba(245,194,71,0.45);">STATE II</div>
+            <div class="mode-card">
+              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_gg.png" width="44" height="44" alt="Private Table" />
+              <div>
+                <div class="mode-card-title">Private Table</div>
+                <div class="mode-card-sub">Play Friends</div>
+                <span class="mode-badge" style="background:rgba(245,199,91,0.16); color:#F5C75B; border:1px solid rgba(245,199,91,0.38);">CAR-XXXX</span>
+              </div>
+            </div>
+            <div class="mode-card">
+              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_clutch.png" width="44" height="44" alt="Trick Shots" />
+              <div>
+                <div class="mode-card-title">Trick Shots</div>
+                <div class="mode-card-sub">42 / 60 Stars</div>
+                <span class="mode-badge" style="background:rgba(245,165,36,0.18); color:#F7BD5A; border:1px solid rgba(245,165,36,0.36);">20 OFFLINE</span>
+              </div>
+            </div>
+            <div class="mode-card">
+              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_club_crest.png" width="44" height="44" alt="Free Coins" />
+              <div>
+                <div class="mode-card-title">Club Purse</div>
+                <div class="mode-card-sub">Opt-In Bonus</div>
+                <span class="mode-badge" style="background:rgba(214,40,67,0.24); color:#FF96A8; border:1px solid rgba(255,150,168,0.38);">+300 COINS</span>
+              </div>
             </div>
           </div>
 
+          <!-- 4-Slot Club Kit Boxes (Spacious — ZERO Lobby Banner Ad!) -->
+          <div style="display:flex; flex-direction:column; gap:7px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:0 4px;">
+              <span class="section-kicker">Club Kit Boxes</span>
+              <span class="mono" style="font-size:10px; font-weight:700; color:#67ECA6;">1 READY TO OPEN</span>
+            </div>
+            <div class="chest-grid">
+              <div class="chest-slot unlocking">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_gold.png" width="52" height="52" alt="Maharaja Trunk" />
+                <div class="chest-tier">Trunk</div>
+                <div class="chest-cta">OPEN NOW</div>
+              </div>
+              <div class="chest-slot">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_silver.png" width="52" height="52" alt="Striker Case" />
+                <div class="chest-tier">Case</div>
+                <div class="chest-time">1h 40m</div>
+              </div>
+              <div class="chest-slot vault">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_emperor.png" width="52" height="52" alt="Club Vault" />
+                <div class="chest-tier">Vault</div>
+                <div class="chest-time" style="color:#F5C75B;">6h 00m</div>
+              </div>
+              <div class="chest-slot">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_bronze.png" width="52" height="52" alt="Rosewood Caddy" />
+                <div class="chest-tier">Caddy</div>
+                <div class="chest-time">3h 00m</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-bar">
+          <div class="tab-item active">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Club</span>
+          </div>
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18L12 6l4 6 4-4"/></svg>
+            <span>Tricks</span>
+          </div>
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>Kit Bag</span>
+          </div>
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
+            <span>Ranks</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 02: CITY CLUB ARENA TOUR CAROUSEL ==================== -->
+  <section class="screen-wrap" data-screen="02">
+    <div class="screen-label">
+      <span class="screen-label-title">02_City_Club_Arena_Tour</span>
+      <span class="screen-label-tag">6 Swipeable Heritage Clubs</span>
+    </div>
+    <div class="phone">
+      <img class="phone-bg" src="/studio-assets/lounge_3d/bg_royal_jaipur_lounge.png" alt="" />
+      <div class="phone-vignette"></div>
+      <div class="phone-layer">
+        <div class="status-bar">
+          <span class="status-time">9:41</span>
+          <div class="dynamic-island"></div>
+          <div class="status-icons">
+            <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#FAF3E6" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#FAF3E6"/></svg>
+          </div>
+        </div>
+
+        <div style="padding:10px 18px 4px; display:flex; justify-content:space-between; align-items:center;">
+          <div class="icon-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FAF3E6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:10px; font-weight:700; letter-spacing:0.10em; color:#F5C75B;">SELECT YOUR TABLE</div>
+            <div class="display" style="font-size:21px; font-weight:900; color:#FAF3E6;">CITY CLUB TOUR</div>
+          </div>
+          <div class="coin-pill" style="padding:4px 10px 4px 5px;">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="20" height="20" alt="Coins" />
+            <span class="coin-val" style="font-size:12px;">4,280</span>
+          </div>
+        </div>
+
+        <div class="screen-body" style="justify-content:space-between; padding-bottom:20px;">
+          <!-- Mode Selector -->
           <div class="segmented">
-            <div class="seg-item">Disc Pool</div>
             <div class="seg-item active">Classic</div>
+            <div class="seg-item">Disc Pool</div>
             <div class="seg-item">Freestyle</div>
             <div class="seg-item">2v2 Pairs</div>
           </div>
 
-          <div class="btn-3d btn-emerald">
-            <div class="btn-title">PLAY CLUB 1v1</div>
-            <div class="btn-sub">CLASSIC QUEEN &amp; COVER · BREAK FIRST · WIN 250</div>
-          </div>
-        </div>
+          <!-- Swipeable City Club Carousel -->
+          <div class="carousel-stage">
+            <!-- Left Peeking Club: Mumbai Gymkhana -->
+            <div class="club-card-side left">
+              <div class="display" style="font-size:15px; font-weight:900; color:#D8C7AE;">MUMBAI GYMKHANA</div>
+              <img src="/studio-assets/boards_and_tiles_3d/board_hinoki_maple.png" width="150" height="150" style="border-radius:14px;" alt="Mumbai" />
+              <div class="mono" style="font-size:12px; color:#F5C75B;">POT 200</div>
+            </div>
 
-        <!-- Secondary Carrom Actions -->
-        <div class="quick-row">
-          <div class="quick-card">
-            <div class="quick-top">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_gg.png" width="38" height="38" alt="Private Table" />
-              <span class="quick-pill" style="background:#E9F6EF; color:#0F5936; border:1px solid #A7D7BE;">CAR-XXXX</span>
-            </div>
-            <div class="quick-title">Private Table</div>
-            <div class="quick-sub">1v1 &amp; 2v2 Pairs Friends</div>
-          </div>
-          <div class="quick-card">
-            <div class="quick-top">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_clutch.png" width="38" height="38" alt="Trick Shots" />
-              <span class="quick-pill" style="background:#FDF3E7; color:#B45309; border:1px solid #F2C98A;">OFFLINE</span>
-            </div>
-            <div class="quick-title">Trick Shots</div>
-            <div class="quick-sub">20 Club Boards · 42/60 Stars</div>
-          </div>
-        </div>
+            <!-- Center Active Club: Jaipur Haveli -->
+            <div class="club-card-main">
+              <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
+                <span class="mono" style="font-size:10px; font-weight:700; color:#F5C75B; background:rgba(245,199,91,0.14); border:1px solid rgba(245,199,91,0.40); padding:3px 9px; border-radius:999px;">CLUB 2 OF 6</span>
+                <span class="mono" style="font-size:10px; font-weight:700; color:#67ECA6;">● 1,480 ONLINE</span>
+              </div>
 
-        <!-- 4-Slot Club Kit Boxes (Real Rosewood Coin Caddy, Leather Striker Case, Maharaja Trunk, Club Vault!) -->
-        <div style="display:flex; flex-direction:column; gap:6px;">
-          <div class="chest-section-title">
-            <span class="section-kicker">Club Kit Boxes</span>
-            <span class="mono" style="font-size:10px; font-weight:700; color:#0F5936;">3 / 4 READY</span>
-          </div>
-          <div class="chest-grid">
-            <div class="chest-slot unlocking">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_gold.png" width="48" height="48" alt="Maharaja Trunk" />
-              <div class="chest-tier">Trunk</div>
-              <div class="chest-cta">OPEN NOW</div>
-            </div>
-            <div class="chest-slot">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_silver.png" width="48" height="48" alt="Striker Case" />
-              <div class="chest-tier">Case</div>
-              <div class="chest-time">1h 40m</div>
-            </div>
-            <div class="chest-slot vault">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_emperor.png" width="48" height="48" alt="Club Vault" />
-              <div class="chest-tier">Vault</div>
-              <div class="chest-time" style="color:#B45309;">6h 00m</div>
-            </div>
-            <div class="chest-slot">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_bronze.png" width="48" height="48" alt="Rosewood Caddy" />
-              <div class="chest-tier">Caddy</div>
-              <div class="chest-time">3h 00m</div>
-            </div>
-          </div>
-        </div>
-      </div>
+              <div style="text-align:center;">
+                <div class="display" style="font-size:25px; font-weight:900; color:#FAF3E6; letter-spacing:0.01em;">JAIPUR HAVELI</div>
+                <div style="font-size:11px; font-weight:600; color:#D8C7AE; margin-top:2px;">Sandalwood &amp; Emerald Marquetry · Classic Queen</div>
+              </div>
 
-      <div class="ad-banner">
-        <span class="ad-tag">AD</span>
-        <span class="ad-copy">Club Lobby Banner · Hidden During Active Play</span>
-        <span class="mono" style="font-size:10px; color:#9C8570;">320×50</span>
-      </div>
+              <div class="club-board-frame">
+                <img class="board-tex" src="/studio-assets/boards_and_tiles_3d/board_kyoto_bamboo.png" alt="Jaipur Haveli Board" />
+                <img class="art-piece" src="/studio-assets/pieces_3d/piece_queen_crimson.png" style="left:50%; top:50%; width:17px; height:17px;" alt="Queen" />
+                <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:41%; top:46%; width:17px; height:17px;" alt="W" />
+                <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:59%; top:46%; width:17px; height:17px;" alt="B" />
+                <img class="art-piece" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" style="left:50%; top:78%; width:24px; height:24px;" alt="Striker" />
+              </div>
 
-      <div class="tab-bar">
-        <div class="tab-item active">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Play</span>
-        </div>
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18L12 6l4 6 4-4"/></svg>
-          <span>Tricks</span>
-        </div>
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
-          <span>Ranks</span>
-        </div>
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          <span>Kit Bag</span>
+              <!-- Stake & Prize Strip -->
+              <div style="width:100%; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div style="background:rgba(16,8,5,0.72); border:1px solid var(--border-warm); border-radius:14px; padding:7px 10px; text-align:center;">
+                  <div style="font-size:9.5px; font-weight:700; color:#A58F76;">TABLE ENTRY</div>
+                  <div style="display:flex; align-items:center; justify-content:center; gap:4px; margin-top:2px;">
+                    <img src="/studio-assets/icons_3d/icon_coin_gold.png" width="15" height="15" alt="" />
+                    <span class="mono" style="font-size:14px; font-weight:700; color:#FAF3E6;">500</span>
+                  </div>
+                </div>
+                <div style="background:rgba(15,100,58,0.28); border:1px solid rgba(103,236,166,0.38); border-radius:14px; padding:7px 10px; text-align:center;">
+                  <div style="font-size:9.5px; font-weight:700; color:#82F7B8;">WINNER PRIZE</div>
+                  <div style="display:flex; align-items:center; justify-content:center; gap:4px; margin-top:2px;">
+                    <img src="/studio-assets/icons_3d/icon_coin_gold.png" width="15" height="15" alt="" />
+                    <span class="mono" style="font-size:14px; font-weight:700; color:#F5C75B;">1,000</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="btn-3d btn-emerald" style="width:100%; padding:12px;">
+                <div class="btn-title" style="font-size:16.5px;">PLAY JAIPUR HAVELI</div>
+                <div class="btn-sub">INSTANT 1v1 MATCH · EQUAL STRIKER WEIGHT</div>
+              </div>
+            </div>
+
+            <!-- Right Peeking Club: Kolkata Parlour -->
+            <div class="club-card-side right">
+              <div class="display" style="font-size:15px; font-weight:900; color:#D8C7AE;">KOLKATA PARLOUR</div>
+              <img src="/studio-assets/boards_and_tiles_3d/board_kolkata_parlour.png" width="150" height="150" style="border-radius:14px;" alt="Kolkata" />
+              <div class="mono" style="font-size:12px; color:#F5C75B;">POT 3,000</div>
+            </div>
+          </div>
+
+          <!-- 6-Club Heritage Tour Strip -->
+          <div class="card card-brass" style="padding:11px 12px; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="section-kicker" style="color:#D8C7AE;">6 Heritage City Clubs</span>
+              <span class="mono" style="font-size:10px; color:#F5C75B;">3 / 6 UNLOCKED</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(6, 1fr); gap:6px;">
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_hinoki_maple.png" width="54" height="54" style="border-radius:10px; border:1px solid var(--border-warm);" alt="Mumbai" />
+                <div style="font-size:9px; font-weight:700; color:#D8C7AE; margin-top:2px;">Mumbai</div>
+              </div>
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_kyoto_bamboo.png" width="54" height="54" style="border-radius:10px; border:2px solid #F5C75B; box-shadow:0 0 10px rgba(245,199,91,0.45);" alt="Jaipur" />
+                <div style="font-size:9px; font-weight:700; color:#F5C75B; margin-top:2px;">Jaipur</div>
+              </div>
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_kolkata_parlour.png" width="54" height="54" style="border-radius:10px; border:1px solid var(--border-warm);" alt="Kolkata" />
+                <div style="font-size:9px; font-weight:700; color:#D8C7AE; margin-top:2px;">Kolkata</div>
+              </div>
+              <div style="text-align:center; opacity:0.62;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_delhi_durbar.png" width="54" height="54" style="border-radius:10px; border:1px solid var(--border-warm);" alt="Delhi" />
+                <div style="font-size:9px; font-weight:700; color:#A58F76; margin-top:2px;">Delhi</div>
+              </div>
+              <div style="text-align:center; opacity:0.52;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_porcelain_studio.png" width="54" height="54" style="border-radius:10px; border:1px solid var(--border-warm);" alt="London" />
+                <div style="font-size:9px; font-weight:700; color:#A58F76; margin-top:2px;">London</div>
+              </div>
+              <div style="text-align:center; opacity:0.46;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_dubai_majlis.png" width="54" height="54" style="border-radius:10px; border:1px solid var(--border-warm);" alt="Dubai" />
+                <div style="font-size:9px; font-weight:700; color:#A58F76; margin-top:2px;">Dubai</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Private Cross-Play Bar -->
+          <div class="card" style="padding:10px 14px; display:flex; align-items:center; justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:9px;">
+              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_gg.png" width="32" height="32" alt="" />
+              <div>
+                <div style="font-size:12.5px; font-weight:700; color:#FAF3E6;">Private Friend Table</div>
+                <div class="mono" style="font-size:10px; color:#A58F76;">CODE CAR-7K9P · ANDROID · iOS · WEB</div>
+              </div>
+            </div>
+            <div style="background:rgba(245,199,91,0.16); color:#F5C75B; border:1px solid var(--border-brass); border-radius:10px; padding:6px 11px; font-size:11px; font-weight:700;">HOST / JOIN</div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== SCREEN 02: CLUB TABLE MATCHMAKING ==================== -->
-  <section class="screen-wrap" data-screen="02">
-    <div class="screen-label">
-      <span class="screen-label-title">02_Club_Table_Matchmaking</span>
-      <span class="screen-label-tag">Private Table · Club Champions</span>
-    </div>
-    <div class="phone vs-bg">
-      <div class="status-bar">
-        <span class="status-time">9:41</span>
-        <div class="dynamic-island"></div>
-        <div class="status-icons">
-          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#2A170D" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#2A170D"/></svg>
-        </div>
-      </div>
-
-      <div style="padding:12px 20px 6px; display:flex; justify-content:space-between; align-items:center;">
-        <div class="icon-btn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A170D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </div>
-        <div style="text-align:center;">
-          <div style="font-size:10.5px; font-weight:700; letter-spacing:0.08em; color:#0F5936;">MUMBAI GYMKHANA · 1v1 CLASSIC</div>
-          <div class="display" style="font-size:21px; font-weight:900; color:#2A170D;">TABLE RACKED</div>
-        </div>
-        <div class="mono" style="font-size:11px; font-weight:700; color:#0F5936; background:#E9F6EF; border:1px solid #A7D7BE; padding:5px 9px; border-radius:999px;">00:03</div>
-      </div>
-
-      <div class="screen-body" style="justify-content:space-between; padding-bottom:24px;">
-        <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
-          <!-- Player 1 -->
-          <div class="vs-card emerald">
-            <img class="art-3d" src="/studio-assets/characters/char_01_arjun_striker.png" width="82" height="106" alt="Rohan" />
-            <div style="flex:1;">
-              <div style="font-size:10px; font-weight:700; color:#0F5936; letter-spacing:0.06em;">WHITE COINS · BREAKS FIRST</div>
-              <div class="display" style="font-size:21px; font-weight:900; color:#2A170D;">Rohan_Club</div>
-              <div class="mono" style="font-size:12px; font-weight:700; color:#735A48; margin-top:2px;">1,680 ELO · LV 14</div>
-              <div style="display:flex; align-items:center; gap:6px; margin-top:7px; background:#F5EFE4; border:1px solid #DDD0B8; border-radius:999px; padding:3px 10px 3px 5px; width:fit-content;">
-                <img class="art-3d-sm" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" width="20" height="20" alt="Classic Ivory" />
-                <span style="font-size:10.5px; font-weight:700; color:#2A170D;">Classic Ivory Club</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="vs-crest-wrap">
-            <div class="vs-crest"><span>VS</span></div>
-          </div>
-
-          <!-- Player 2 -->
-          <div class="vs-card crimson">
-            <img class="art-3d" src="/studio-assets/characters/char_02_meera_queen.png" width="82" height="106" alt="Ananya" />
-            <div style="flex:1;">
-              <div style="font-size:10px; font-weight:700; color:#BE1D36; letter-spacing:0.06em;">BLACK COINS · SEAT 2</div>
-              <div class="display" style="font-size:21px; font-weight:900; color:#2A170D;">Ananya_Pro</div>
-              <div class="mono" style="font-size:12px; font-weight:700; color:#735A48; margin-top:2px;">1,692 ELO · LV 15</div>
-              <div style="display:flex; align-items:center; gap:6px; margin-top:7px; margin-left:auto; background:#FDF0F2; border:1px solid #F4BDC6; border-radius:999px; padding:3px 10px 3px 5px; width:fit-content;">
-                <img class="art-3d-sm" src="/studio-assets/pieces_3d/striker_crimson_lotus.png" width="20" height="20" alt="Ruby Queen" />
-                <span style="font-size:10.5px; font-weight:700; color:#A6172E;">Ruby Queen Special</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Private Cross-Play Table Code Card -->
-        <div class="card" style="padding:16px 18px; display:flex; flex-direction:column; gap:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="section-kicker">Private Club Table Code</span>
-            <span class="mono" style="font-size:10.5px; font-weight:700; color:#0F5936;">WEB · iOS · ANDROID</span>
-          </div>
-          <div style="background:#F3EBDD; border:1.5px solid #D9C9B0; border-radius:16px; padding:11px 14px; display:flex; justify-content:space-between; align-items:center;">
-            <span class="mono" style="font-size:25px; font-weight:700; letter-spacing:0.10em; color:#2A170D;">CAR-7K9P</span>
-            <div style="background:#0F5936; color:#FFFFFF; padding:7px 13px; border-radius:10px; font-size:11px; font-weight:700;">COPY CODE</div>
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
-            <div class="btn-3d btn-ivory" style="padding:10px;">
-              <div class="btn-title" style="font-size:13px;">SWITCH TO 2v2</div>
-            </div>
-            <div class="btn-3d btn-emerald" style="padding:10px;">
-              <div class="btn-title" style="font-size:13px;">READY TO BREAK</div>
-            </div>
-          </div>
-        </div>
-
-        <div style="background:#E9F6EF; border:1px solid #A7D7BE; border-radius:16px; padding:10px 14px; display:flex; align-items:center; justify-content:center; gap:8px;">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_gg.png" width="24" height="24" alt="Fair Club" />
-          <span style="font-size:11.5px; font-weight:700; color:#0F5936;">Equal Striker Weight &amp; Force · Zero Pay-to-Win</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== SCREEN 03: LIVE CARROM BOARD HUD ==================== -->
+  <!-- ==================== SCREEN 03: LIVE 3D TABLETOP HUD (GHOST-BALL AIMING) ==================== -->
   <section class="screen-wrap" data-screen="03">
     <div class="screen-label">
-      <span class="screen-label-title">03_Live_Carrom_Board_HUD</span>
-      <span class="screen-label-tag no-banner">ZERO BANNERS · Carrom Tactile Feel</span>
+      <span class="screen-label-title">03_Live_3D_Tabletop_HUD</span>
+      <span class="screen-label-tag emerald">Ghost-Ball Cut Aim · 3D Delhi Durbar</span>
     </div>
-    <div class="phone play-bg">
-      <div class="status-bar">
-        <span class="status-time">9:42</span>
-        <div class="dynamic-island"></div>
-        <div class="status-icons">
-          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#2A170D" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#2A170D"/></svg>
-        </div>
-      </div>
-
-      <!-- Compact Match HUD -->
-      <div class="match-hud">
-        <div class="hud-player turn-active">
-          <div style="width:36px; height:36px; border-radius:50%; background:#F5EFE4; border:2px solid #0F5936; overflow:hidden; flex-shrink:0;">
-            <img src="/studio-assets/characters/char_01_arjun_striker.png" style="width:100%; height:100%; object-fit:cover; object-position:top center;" alt="Rohan" />
+    <div class="phone">
+      <img class="phone-bg" src="/studio-assets/lounge_3d/bg_club_walnut_lounge.png" alt="" />
+      <div class="phone-vignette" style="background:linear-gradient(180deg, rgba(14,7,4,0.82) 0%, rgba(14,7,4,0.12) 22%, rgba(14,7,4,0.12) 72%, rgba(14,7,4,0.88) 100%);"></div>
+      <div class="phone-layer">
+        <div class="status-bar">
+          <span class="status-time">9:42</span>
+          <div class="dynamic-island"></div>
+          <div class="status-icons">
+            <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#FAF3E6" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#FAF3E6"/></svg>
           </div>
-          <div>
-            <div style="font-size:11.5px; font-weight:700; color:#2A170D;">Rohan</div>
-            <div style="display:flex; align-items:center; gap:4px; margin-top:2px;">
-              <img class="art-3d-sm" src="/studio-assets/pieces_3d/piece_puck_white.png" width="14" height="14" alt="White" />
-              <span class="mono" style="font-size:13px; font-weight:700; color:#0F5936;">6 / 9</span>
+        </div>
+
+        <!-- Compact Dark Club HUD with Physical Pocketed Coin Racks -->
+        <div class="match-hud">
+          <div class="hud-player turn-active">
+            <div style="width:36px; height:36px; border-radius:50%; background:#23130A; border:2px solid #2AC674; overflow:hidden; flex-shrink:0;">
+              <img src="/studio-assets/characters/char_01_arjun_striker.png" style="width:100%; height:100%; object-fit:cover; object-position:top center;" alt="Rohan" />
+            </div>
+            <div>
+              <div style="font-size:11.5px; font-weight:700; color:#FAF3E6;">Rohan <span class="mono" style="color:#67ECA6;">6/9</span></div>
+              <div class="coin-pips">
+                <span class="coin-pip w-on"></span><span class="coin-pip w-on"></span><span class="coin-pip w-on"></span><span class="coin-pip w-on"></span><span class="coin-pip w-on"></span><span class="coin-pip w-on"></span><span class="coin-pip off"></span><span class="coin-pip off"></span><span class="coin-pip off"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-clock-box">
+            <div style="font-size:9px; font-weight:700; letter-spacing:0.08em; color:#F5C75B;">YOUR STRIKE</div>
+            <div class="mono" style="font-size:18px; font-weight:700; line-height:1.15;">00:19</div>
+          </div>
+
+          <div class="hud-player right">
+            <div style="width:36px; height:36px; border-radius:50%; background:#23130A; border:2px solid #D62843; overflow:hidden; flex-shrink:0;">
+              <img src="/studio-assets/characters/char_02_meera_queen.png" style="width:100%; height:100%; object-fit:cover; object-position:top center;" alt="Ananya" />
+            </div>
+            <div>
+              <div style="font-size:11.5px; font-weight:700; color:#FAF3E6;"><span class="mono" style="color:#FF8AA0;">4/9</span> Ananya</div>
+              <div class="coin-pips" style="justify-content:flex-end;">
+                <span class="coin-pip off"></span><span class="coin-pip off"></span><span class="coin-pip off"></span><span class="coin-pip off"></span><span class="coin-pip off"></span><span class="coin-pip b-on"></span><span class="coin-pip b-on"></span><span class="coin-pip b-on"></span><span class="coin-pip b-on"></span>
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="hud-clock-box">
-          <div style="font-size:9px; font-weight:700; letter-spacing:0.08em; color:#F5C247;">YOUR STRIKE</div>
-          <div class="mono" style="font-size:18px; font-weight:700; line-height:1.15;">00:19</div>
+        <!-- Queen Velvet Pill + Utility Buttons -->
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:3px 16px;">
+          <div class="icon-btn" style="width:32px; height:32px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FAF3E6" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </div>
+          <div style="background:rgba(46, 14, 21, 0.90); border:1px solid rgba(255, 118, 142, 0.45); border-radius:999px; padding:4px 12px 4px 7px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 6px 14px rgba(0,0,0,0.45);">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_crown_queen.png" width="20" height="20" alt="Red Queen" />
+            <span style="font-size:10.5px; font-weight:700; color:#FFB3C1;">RED QUEEN LIVE · POCKET &amp; COVER +3</span>
+          </div>
+          <div class="icon-btn" style="width:32px; height:32px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F5C75B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          </div>
         </div>
 
-        <div class="hud-player right">
-          <div style="width:36px; height:36px; border-radius:50%; background:#FDF0F2; border:2px solid #BE1D36; overflow:hidden; flex-shrink:0;">
-            <img src="/studio-assets/characters/char_02_meera_queen.png" style="width:100%; height:100%; object-fit:cover; object-position:top center;" alt="Ananya" />
+        <!-- HERO 3D BEVELED DELHI DURBAR BOARD + GHOST-BALL CUT AIMING -->
+        <div class="board-stage">
+          <div class="live-board-3d">
+            <img class="board-tex" src="/studio-assets/boards_and_tiles_3d/board_delhi_durbar.png" alt="Delhi Durbar 3D Carrom Board" />
+
+            <!-- Carrom Pool Tactile Ghost-Ball Contact + Short Target-Coin Deflection Arrow -->
+            <svg class="aim-svg-overlay" viewBox="0 0 394 394" fill="none">
+              <!-- Brass Pull-Back Power Ring -->
+              <circle cx="222" cy="309" r="42" fill="rgba(245,199,91,0.18)" stroke="#F5C75B" stroke-width="2.2" stroke-dasharray="6 5"/>
+              <circle cx="222" cy="309" r="24" stroke="rgba(245,199,91,0.55)" stroke-width="1.3"/>
+              <!-- Crimson Pull Vector -->
+              <line x1="222" y1="309" x2="255" y2="352" stroke="#D62843" stroke-width="4.5" stroke-linecap="round"/>
+              <circle cx="255" cy="352" r="6.5" fill="#D62843" stroke="#FAF3E6" stroke-width="2"/>
+              <!-- Emerald Sightline from Striker to Ghost-Ball Contact Point -->
+              <line x1="222" y1="309" x2="156" y2="206" stroke="#0F643A" stroke-width="3.2" stroke-dasharray="5 7" stroke-linecap="round"/>
+              <!-- Ghost-Ball Contact Outline -->
+              <circle cx="156" cy="206" r="15.5" fill="rgba(31,168,98,0.14)" stroke="#0F643A" stroke-width="2.2" stroke-dasharray="3.5 3"/>
+              <!-- Short Target-Coin Cut Deflection Arrow toward Top-Left Pocket -->
+              <line x1="142" y1="184" x2="72" y2="80" stroke="#C7680A" stroke-width="3.2" stroke-linecap="round"/>
+              <polygon points="65,70 81,78 70,87" fill="#C7680A"/>
+            </svg>
+
+            <!-- 3D Beveled Coins & Classic Ivory Striker -->
+            <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:36%; top:46.5%; width:27px; height:27px;" alt="Target White" />
+            <img class="art-piece" src="/studio-assets/pieces_3d/piece_queen_crimson.png" style="left:50%; top:49.5%; width:27px; height:27px;" alt="Crimson Queen" />
+            <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:58%; top:44%; width:27px; height:27px;" alt="Black" />
+            <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:65%; top:31%; width:27px; height:27px;" alt="White" />
+            <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:39%; top:34%; width:27px; height:27px;" alt="Black" />
+            <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:61%; top:57%; width:27px; height:27px;" alt="Black" />
+            <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:33%; top:61%; width:27px; height:27px;" alt="White" />
+            <img class="art-piece" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" style="left:56.3%; top:78.4%; width:38px; height:38px;" alt="Classic Ivory Striker" />
           </div>
-          <div>
-            <div style="font-size:11.5px; font-weight:700; color:#2A170D;">Ananya</div>
-            <div style="display:flex; align-items:center; justify-content:flex-end; gap:4px; margin-top:2px;">
-              <span class="mono" style="font-size:13px; font-weight:700; color:#BE1D36;">4 / 9</span>
-              <img class="art-3d-sm" src="/studio-assets/pieces_3d/piece_puck_black.png" width="14" height="14" alt="Black" />
+
+          <!-- Brass-Inlay Baseline Slide Rail with Live Clearance Glow -->
+          <div class="slide-rail-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:9px;">
+              <span style="font-size:10px; font-weight:700; letter-spacing:0.06em; color:#D8C7AE;">SLIDE STRIKER ON BASELINE</span>
+              <span class="mono" style="font-size:10px; font-weight:700; color:#67ECA6;">● CLEAR · PULL TO STRIKE</span>
+            </div>
+            <div class="rail-track">
+              <div class="rail-glow"></div>
+              <img class="rail-knob-3d" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" alt="Slide Striker" />
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Red Queen Velvet Medallion Status Pill -->
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:2px 16px;">
-        <div class="icon-btn" style="width:32px; height:32px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4A2511" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </div>
-        <div style="background:#FDF0F2; border:1px solid #F4BDC6; border-radius:999px; padding:4px 12px 4px 7px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 3px 8px rgba(190,29,54,0.12);">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_crown_queen.png" width="20" height="20" alt="Red Queen" />
-          <span style="font-size:10.5px; font-weight:700; color:#A6172E;">RED QUEEN LIVE · POCKET &amp; COVER +3</span>
-        </div>
-        <div class="icon-btn" style="width:32px; height:32px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4A2511" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-        </div>
-      </div>
-
-      <!-- HERO REAL CARROM BOARD + TURNED COINS + CLASSIC IVORY STRIKER -->
-      <div class="board-stage">
-        <div class="live-board-3d">
-          <img class="board-tex" src="/studio-assets/boards_and_tiles_3d/board_hinoki_maple.png" alt="Mumbai Gymkhana Carrom Board" />
-
-          <!-- Warm Carrom Club Emerald & Crimson Pull-Back Aim Guide -->
-          <svg class="aim-svg-overlay" viewBox="0 0 394 394" fill="none">
-            <circle cx="232" cy="312" r="40" fill="rgba(196,127,17,0.16)" stroke="#B45309" stroke-width="2" stroke-dasharray="5 5"/>
-            <line x1="232" y1="312" x2="262" y2="352" stroke="#BE1D36" stroke-width="4.2" stroke-linecap="round"/>
-            <circle cx="262" cy="352" r="6" fill="#BE1D36" stroke="#FFFDF9" stroke-width="2"/>
-            <line x1="232" y1="312" x2="152" y2="200" stroke="#0F5936" stroke-width="2.8" stroke-dasharray="5 7" stroke-linecap="round"/>
-            <line x1="152" y1="200" x2="54" y2="62" stroke="#D97706" stroke-width="2.4" stroke-dasharray="4 7" stroke-linecap="round" opacity="0.95"/>
-            <circle cx="152" cy="200" r="14" stroke="#0F5936" stroke-width="1.9" stroke-dasharray="3 3" opacity="0.82"/>
-          </svg>
-
-          <!-- Real 3D Turned Carrom Coins, Crimson Queen & Classic Ivory Club Striker -->
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_queen_crimson.png" style="left:49.5%; top:47%; width:28px; height:28px;" alt="Queen" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:38.5%; top:50.8%; width:28px; height:28px;" alt="White" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:60%; top:43%; width:28px; height:28px;" alt="White" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:30%; top:33%; width:28px; height:28px;" alt="White" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:55%; top:54%; width:28px; height:28px;" alt="Black" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:45%; top:37%; width:28px; height:28px;" alt="Black" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:68%; top:31%; width:28px; height:28px;" alt="Black" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_black.png" style="left:63%; top:64%; width:28px; height:28px;" alt="Black" />
-          <img class="art-piece" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" style="left:58.9%; top:79.2%; width:38px; height:38px;" alt="Classic Ivory Striker" />
-        </div>
-
-        <!-- Tactile Baseline Slide Rail with Classic Ivory Striker Handle -->
-        <div class="slide-rail-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <span style="font-size:10.5px; font-weight:700; color:#5C4030; letter-spacing:0.04em;">SLIDE STRIKER ON BASELINE</span>
-            <span class="mono" style="font-size:11px; font-weight:700; color:#0F5936;">FLICK POWER 74%</span>
+        <!-- 4 Tactile Carrom Club Reaction Badges (ZERO ADS!) -->
+        <div class="emote-bar">
+          <div class="emote-pill">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_nice.png" width="22" height="22" alt="" />
+            <span>Nice Cut</span>
           </div>
-          <div class="rail-track">
-            <img class="rail-knob-3d" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" alt="Striker Handle" />
+          <div class="emote-pill">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_clutch.png" width="22" height="22" alt="" />
+            <span>Rebound</span>
           </div>
-        </div>
-      </div>
-
-      <!-- 4 100% Carrom-Native Reaction Badges (Corner Pocket, Cushion Rebound, Queen Cover, Crossed Strikers) -->
-      <div class="emote-bar">
-        <div class="emote-pill">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_nice.png" width="24" height="24" alt="Nice Cut" />
-          <span>Nice Cut</span>
-        </div>
-        <div class="emote-pill">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_clutch.png" width="24" height="24" alt="Rebound" />
-          <span>Rebound</span>
-        </div>
-        <div class="emote-pill">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_queen.png" width="24" height="24" alt="Cover It" />
-          <span>Cover It</span>
-        </div>
-        <div class="emote-pill">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_gg.png" width="24" height="24" alt="Well Played" />
-          <span>Well Play</span>
+          <div class="emote-pill">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_queen.png" width="22" height="22" alt="" />
+            <span>Cover It</span>
+          </div>
+          <div class="emote-pill">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_gg.png" width="22" height="22" alt="" />
+            <span>Well Played</span>
+          </div>
         </div>
       </div>
     </div>
@@ -767,310 +877,336 @@
   <section class="screen-wrap" data-screen="04">
     <div class="screen-label">
       <span class="screen-label-title">04_Board_Cleared_Rematch</span>
-      <span class="screen-label-tag">Brass Board Trophy · Re-Rack</span>
-    </div>
-    <div class="phone victory-bg">
-      <div class="status-bar">
-        <span class="status-time">9:45</span>
-        <div class="dynamic-island"></div>
-        <div class="status-icons">
-          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#2A170D" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#2A170D"/></svg>
-        </div>
-      </div>
-
-      <div class="screen-body" style="padding-top:8px; justify-content:space-between; padding-bottom:24px;">
-        <div style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:4px;">
-          <img class="art-3d" src="/studio-assets/icons_3d/icon_trophy_arena.png" width="136" height="136" alt="Brass Carrom Board Trophy" />
-          <div class="display" style="font-size:34px; font-weight:900; color:#2A170D; letter-spacing:-0.02em; line-height:1; margin-top:2px;">BOARD CLEARED</div>
-          <div style="font-size:12px; font-weight:700; color:#735A48;">Mumbai Gymkhana · Cleared in 11 Strikes</div>
-        </div>
-
-        <div class="card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">
-          <div style="display:flex; justify-content:space-around; align-items:center;">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <img class="art-3d-sm" src="/studio-assets/characters/char_01_arjun_striker.png" width="38" height="48" alt="Rohan" />
-              <div>
-                <div style="font-size:11px; font-weight:700; color:#0F5936;">Rohan</div>
-                <div class="mono" style="font-size:32px; font-weight:700; color:#2A170D; line-height:1;">24</div>
-              </div>
-            </div>
-            <div class="mono" style="font-size:16px; font-weight:700; color:#A8947D;">—</div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <div style="text-align:right;">
-                <div style="font-size:11px; font-weight:700; color:#735A48;">Ananya</div>
-                <div class="mono" style="font-size:32px; font-weight:700; color:#735A48; line-height:1;">11</div>
-              </div>
-              <img class="art-3d-sm" src="/studio-assets/characters/char_02_meera_queen.png" width="38" height="48" alt="Ananya" />
-            </div>
-          </div>
-
-          <div style="background:#FDF0F2; border:1px solid #F4BDC6; border-radius:14px; padding:7px 12px; display:flex; align-items:center; justify-content:center; gap:7px;">
-            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_crown_queen.png" width="22" height="22" alt="Red Queen" />
-            <span style="font-size:11px; font-weight:700; color:#A6172E;">RED QUEEN COVERED (+3 BONUS)</span>
-          </div>
-
-          <div class="stat-trio">
-            <div class="stat-tile">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_flame_streak.png" width="28" height="28" alt="Hot Hand" />
-              <div class="mono" style="font-size:15px; font-weight:700; color:#0F5936;">+24</div>
-              <div style="font-size:9.5px; font-weight:700; color:#735A48;">Club Rating</div>
-            </div>
-            <div class="stat-tile">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="26" height="26" alt="Club Coins" />
-              <div class="mono" style="font-size:15px; font-weight:700; color:#B45309;">+250</div>
-              <div style="font-size:9.5px; font-weight:700; color:#735A48;">Club Coins</div>
-            </div>
-            <div class="stat-tile">
-              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_gold.png" width="30" height="30" alt="Maharaja Trunk" />
-              <div class="mono" style="font-size:13px; font-weight:700; color:#2A170D;">Trunk</div>
-              <div style="font-size:9.5px; font-weight:700; color:#735A48;">Kit Box Drop</div>
-            </div>
-          </div>
-        </div>
-
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          <div class="btn-3d btn-emerald">
-            <div class="btn-title">RE-RACK &amp; REMATCH</div>
-            <div class="btn-sub">FRESH BOARD · ALTERNATE BREAK</div>
-          </div>
-          <div class="btn-3d btn-amber">
-            <div class="btn-title">2X CLUB COINS (+250)</div>
-            <div class="btn-sub">OPT-IN REWARD VIDEO · ZERO FORCED ADS</div>
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <div class="btn-3d btn-ivory" style="padding:11px;">
-              <div class="btn-title" style="font-size:14px;">SHARE CARD</div>
-            </div>
-            <div class="btn-3d btn-ivory" style="padding:11px;">
-              <div class="btn-title" style="font-size:14px;">CLUB LOBBY</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== SCREEN 05: CLUB TRICK SHOTS (ZERO "SAGA"!) ==================== -->
-  <section class="screen-wrap" data-screen="05">
-    <div class="screen-label">
-      <span class="screen-label-title">05_Club_Trick_Shots</span>
-      <span class="screen-label-tag">Offline · Jaipur Board · Kabir Ustad</span>
+      <span class="screen-label-tag">Club Trophy · Opt-In 2x Bonus</span>
     </div>
     <div class="phone">
-      <div class="status-bar">
-        <span class="status-time">9:46</span>
-        <div class="dynamic-island"></div>
-        <div class="status-icons">
-          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#2A170D" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#2A170D"/></svg>
-        </div>
-      </div>
-
-      <div style="padding:10px 18px 6px; display:flex; justify-content:space-between; align-items:center;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <img class="art-3d-sm" src="/studio-assets/characters/char_04_zara_blitz.png" width="44" height="54" alt="Tara" />
-          <div>
-            <div class="display" style="font-size:22px; font-weight:900; color:#2A170D;">TRICK SHOTS</div>
-            <div style="font-size:11px; font-weight:700; color:#0F5936;">20 Offline Boards · Zero Energy Walls</div>
+      <img class="phone-bg" src="/studio-assets/lounge_3d/bg_royal_jaipur_lounge.png" alt="" />
+      <div class="phone-vignette" style="background:radial-gradient(circle at 50% 18%, rgba(245,199,91,0.22) 0%, rgba(18,9,5,0.88) 54%, rgba(12,6,3,0.96) 100%);"></div>
+      <div class="phone-layer">
+        <div class="status-bar">
+          <span class="status-time">9:45</span>
+          <div class="dynamic-island"></div>
+          <div class="status-icons">
+            <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#FAF3E6" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#FAF3E6"/></svg>
           </div>
         </div>
-        <div class="coin-pill">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_crown_queen.png" width="22" height="22" alt="Stars" />
-          <span class="coin-val">42/60</span>
-        </div>
-      </div>
 
-      <div class="screen-body" style="gap:10px;">
-        <!-- Active Trick Board Preview (Royal Jaipur Sandalwood Board!) -->
-        <div class="card" style="padding:12px 13px; display:flex; align-items:center; gap:12px;">
-          <div style="width:112px; height:112px; border-radius:14px; position:relative; overflow:hidden; flex-shrink:0; box-shadow:0 8px 18px rgba(42,23,13,0.25);">
-            <img src="/studio-assets/boards_and_tiles_3d/board_kyoto_bamboo.png" style="width:100%; height:100%; object-fit:cover;" alt="Royal Jaipur Board" />
-            <svg style="position:absolute; inset:0; width:100%; height:100%;" viewBox="0 0 112 112" fill="none">
-              <path d="M56 88 L94 56 L30 28" stroke="#16804B" stroke-width="2.2" stroke-dasharray="4 4"/>
-            </svg>
-            <img class="art-piece" src="/studio-assets/pieces_3d/piece_queen_crimson.png" style="left:28%; top:26%; width:15px; height:15px;" alt="Queen" />
-            <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:60%; top:47%; width:15px; height:15px;" alt="White" />
-            <img class="art-piece" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" style="left:50%; top:80%; width:19px; height:19px;" alt="Striker" />
+        <div class="screen-body" style="justify-content:space-between; padding-top:10px; padding-bottom:24px;">
+          <div style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:5px;">
+            <img class="art-3d" src="/studio-assets/icons_3d/icon_trophy_arena.png" width="136" height="136" alt="Carrom Board Trophy" />
+            <div style="font-size:10.5px; font-weight:700; letter-spacing:0.10em; color:#F5C75B;">JAIPUR HAVELI · CLASSIC QUEEN 1v1</div>
+            <div class="display" style="font-size:34px; font-weight:900; color:#FAF3E6; line-height:1.05;">BOARD CLEARED</div>
           </div>
-          <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
-            <div class="mono" style="font-size:10px; font-weight:700; color:#0F5936; background:#E9F6EF; padding:2px 8px; border-radius:999px; width:fit-content;">SET 2 · BOARD 09 · ACTIVE</div>
-            <div class="display" style="font-size:17px; font-weight:900; color:#2A170D; line-height:1.15;">Double Cushion Queen</div>
-            <div class="mono" style="font-size:10.5px; color:#735A48;">PAR 2 STRIKES · +180 COINS</div>
-            <div class="btn-3d btn-emerald" style="padding:8px 12px; border-radius:12px;">
-              <div class="btn-title" style="font-size:13px;">STRIKE BOARD 09</div>
+
+          <div class="card card-brass" style="padding:15px 16px; display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div style="display:flex; align-items:center; gap:9px;">
+                <img class="art-3d-sm" src="/studio-assets/characters/char_01_arjun_striker.png" width="42" height="52" alt="Rohan" />
+                <div>
+                  <div style="font-size:11px; font-weight:700; color:#67ECA6;">WINNER</div>
+                  <div class="mono" style="font-size:32px; font-weight:700; color:#FAF3E6; line-height:1;">24</div>
+                </div>
+              </div>
+              <div class="mono" style="font-size:18px; color:#A58F76;">—</div>
+              <div style="display:flex; align-items:center; gap:9px; text-align:right;">
+                <div>
+                  <div style="font-size:11px; font-weight:700; color:#A58F76;">ANANYA</div>
+                  <div class="mono" style="font-size:32px; font-weight:700; color:#A58F76; line-height:1;">11</div>
+                </div>
+                <img class="art-3d-sm" src="/studio-assets/characters/char_02_meera_queen.png" width="42" height="52" alt="Ananya" />
+              </div>
+            </div>
+
+            <div style="background:rgba(214,40,67,0.20); border:1px solid rgba(255,138,160,0.38); border-radius:14px; padding:7px 12px; display:flex; align-items:center; justify-content:center; gap:7px;">
+              <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_crown_queen.png" width="22" height="22" alt="Red Queen" />
+              <span style="font-size:11px; font-weight:700; color:#FFB3C1;">RED QUEEN COVERED (+3 BONUS)</span>
+            </div>
+
+            <div class="stat-trio">
+              <div class="stat-tile">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_flame_streak.png" width="28" height="28" alt="" />
+                <div class="mono" style="font-size:15px; font-weight:700; color:#67ECA6;">+24</div>
+                <div style="font-size:9.5px; font-weight:700; color:#A58F76;">Club Rating</div>
+              </div>
+              <div class="stat-tile">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="28" height="28" alt="" />
+                <div class="mono" style="font-size:15px; font-weight:700; color:#F5C75B;">+1,000</div>
+                <div style="font-size:9.5px; font-weight:700; color:#A58F76;">Club Pot</div>
+              </div>
+              <div class="stat-tile">
+                <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_gold.png" width="30" height="30" alt="" />
+                <div class="mono" style="font-size:13px; font-weight:700; color:#FAF3E6;">Trunk</div>
+                <div style="font-size:9.5px; font-weight:700; color:#A58F76;">Kit Box Drop</div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="card" style="padding:11px 13px; display:flex; align-items:center; gap:11px;">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_nice.png" width="42" height="42" alt="Corner Cut" />
-          <div style="flex:1;">
-            <div class="display" style="font-size:15px; font-weight:900; color:#2A170D;">BOARD 08 · Corner Pocket Cut</div>
-            <div class="mono" style="font-size:10.5px; color:#0F5936; margin-top:2px;">CLEARED · 3/3 STARS · PAR 1</div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="btn-3d btn-emerald">
+              <div class="btn-title">RE-RACK &amp; REMATCH</div>
+              <div class="btn-sub">FRESH JAIPUR BOARD · ALTERNATE BREAK</div>
+            </div>
+            <div class="btn-3d btn-saffron">
+              <div class="btn-title">2X CLUB COINS (+1,000)</div>
+              <div class="btn-sub">OPT-IN REWARD VIDEO · ZERO FORCED ADS</div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+              <div class="btn-3d btn-walnut" style="padding:11px;">
+                <div class="btn-title" style="font-size:14px;">SHARE CARD</div>
+              </div>
+              <div class="btn-3d btn-walnut" style="padding:11px;">
+                <div class="btn-title" style="font-size:14px;">CLUB LOUNGE</div>
+              </div>
+            </div>
           </div>
-          <div style="background:#E9F6EF; color:#0F5936; border:1px solid #A7D7BE; border-radius:10px; padding:6px 11px; font-size:11px; font-weight:700;">REPLAY</div>
-        </div>
-
-        <div class="card" style="padding:11px 13px; border-color:#D97706; background:linear-gradient(180deg,#FFFDF8 0%,#FEF3DB 100%); display:flex; align-items:center; gap:11px;">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_emperor.png" width="46" height="46" alt="Grandmaster Vault" />
-          <div style="flex:1;">
-            <div class="display" style="font-size:15px; font-weight:900; color:#2A170D;">BOARD 10 · Jaipur Royal Break</div>
-            <div class="mono" style="font-size:10.5px; color:#B45309; margin-top:2px;">CLUB VAULT REWARD · +450 COINS</div>
-          </div>
-          <div style="background:#FDE6B8; color:#92400E; border-radius:10px; padding:6px 11px; font-size:11px; font-weight:700;">NEXT</div>
-        </div>
-
-        <div class="card" style="padding:11px 13px; display:flex; align-items:center; gap:11px;">
-          <img class="art-3d-sm" src="/studio-assets/characters/char_03_kenji_master.png" width="44" height="50" alt="Kabir Ustad" />
-          <div style="flex:1;">
-            <div class="display" style="font-size:15px; font-weight:900; color:#2A170D;">SET 3 · Ustad Rebounds</div>
-            <div class="mono" style="font-size:10.5px; color:#735A48; margin-top:2px;">CLUB USTAD KABIR · 5 BOARDS</div>
-          </div>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C7460" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        </div>
-
-        <div class="card" style="padding:11px 13px; display:flex; align-items:center; gap:11px;">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="38" height="38" alt="Club Bonus" />
-          <div style="flex:1;">
-            <div class="display" style="font-size:14px; font-weight:900; color:#0F5936;">45-Star Club Purse Bonus</div>
-            <div style="font-size:11px; font-weight:600; color:#735A48;">3 more stars to claim +600 Club Coins</div>
-          </div>
-          <div class="mono" style="font-size:13px; font-weight:700; color:#0F5936;">93%</div>
-        </div>
-      </div>
-
-      <div class="tab-bar">
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Play</span>
-        </div>
-        <div class="tab-item active">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 18L12 6l4 6 4-4"/></svg>
-          <span>Tricks</span>
-        </div>
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
-          <span>Ranks</span>
-        </div>
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          <span>Kit Bag</span>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== SCREEN 06: STRIKER KIT BAG (ZERO "ARMORY"!) ==================== -->
+  <!-- ==================== SCREEN 05: OFFLINE CLUB TRICK SHOTS ==================== -->
+  <section class="screen-wrap" data-screen="05">
+    <div class="screen-label">
+      <span class="screen-label-title">05_Offline_Trick_Shots</span>
+      <span class="screen-label-tag">Kolkata Board · Kabir Ustad</span>
+    </div>
+    <div class="phone">
+      <img class="phone-bg" src="/studio-assets/lounge_3d/bg_club_walnut_lounge.png" alt="" />
+      <div class="phone-vignette"></div>
+      <div class="phone-layer">
+        <div class="status-bar">
+          <span class="status-time">9:46</span>
+          <div class="dynamic-island"></div>
+          <div class="status-icons">
+            <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#FAF3E6" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#FAF3E6"/></svg>
+          </div>
+        </div>
+
+        <div style="padding:10px 18px 6px; display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img class="art-3d-sm" src="/studio-assets/characters/char_04_zara_blitz.png" width="44" height="54" alt="Tara" />
+            <div>
+              <div class="display" style="font-size:22px; font-weight:900; color:#FAF3E6;">TRICK SHOTS</div>
+              <div style="font-size:11px; font-weight:700; color:#67ECA6;">20 Offline Boards · Zero Energy Walls</div>
+            </div>
+          </div>
+          <div class="coin-pill">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_crown_queen.png" width="22" height="22" alt="Stars" />
+            <span class="coin-val">42/60</span>
+          </div>
+        </div>
+
+        <div class="screen-body" style="gap:11px;">
+          <!-- Featured Active Board 09 (Kolkata Parlour Board Preview) -->
+          <div class="card card-brass" style="padding:12px 13px; display:flex; align-items:center; gap:12px;">
+            <div style="width:116px; height:116px; border-radius:14px; position:relative; overflow:hidden; flex-shrink:0; border:1.5px solid var(--border-brass); box-shadow:0 10px 22px rgba(0,0,0,0.55);">
+              <img src="/studio-assets/boards_and_tiles_3d/board_kolkata_parlour.png" style="width:100%; height:100%; object-fit:cover;" alt="Kolkata Parlour Board" />
+              <svg style="position:absolute; inset:0; width:100%; height:100%;" viewBox="0 0 116 116" fill="none">
+                <path d="M58 90 L98 56 L30 28" stroke="#1FA862" stroke-width="2.4" stroke-dasharray="4 4"/>
+              </svg>
+              <img class="art-piece" src="/studio-assets/pieces_3d/piece_queen_crimson.png" style="left:28%; top:26%; width:15px; height:15px;" alt="Queen" />
+              <img class="art-piece" src="/studio-assets/pieces_3d/piece_puck_white.png" style="left:60%; top:47%; width:15px; height:15px;" alt="White" />
+              <img class="art-piece" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" style="left:50%; top:80%; width:19px; height:19px;" alt="Striker" />
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+              <div class="mono" style="font-size:10px; font-weight:700; color:#67ECA6; background:rgba(31,168,98,0.18); border:1px solid rgba(103,236,166,0.34); padding:2px 8px; border-radius:999px; width:fit-content;">SET 2 · BOARD 09 · ACTIVE</div>
+              <div class="display" style="font-size:17px; font-weight:900; color:#FAF3E6; line-height:1.15;">Kolkata Cushion Queen</div>
+              <div class="mono" style="font-size:10.5px; color:#D8C7AE;">PAR 2 STRIKES · +180 COINS</div>
+              <div class="btn-3d btn-emerald" style="padding:8px 12px; border-radius:12px;">
+                <div class="btn-title" style="font-size:13px;">STRIKE BOARD 09</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:11px 13px; display:flex; align-items:center; gap:11px;">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_emote_nice.png" width="44" height="44" alt="" />
+            <div style="flex:1;">
+              <div class="display" style="font-size:15px; font-weight:900; color:#FAF3E6;">BOARD 08 · Corner Pocket Cut</div>
+              <div class="mono" style="font-size:10.5px; color:#67ECA6; margin-top:2px;">CLEARED · 3/3 STARS · PAR 1</div>
+            </div>
+            <div style="background:rgba(31,168,98,0.20); color:#67ECA6; border:1px solid rgba(103,236,166,0.35); border-radius:10px; padding:6px 11px; font-size:11px; font-weight:700;">REPLAY</div>
+          </div>
+
+          <div class="card card-brass" style="padding:11px 13px; background:linear-gradient(180deg, rgba(74, 44, 15, 0.94), rgba(33, 18, 8, 0.98)); display:flex; align-items:center; gap:11px;">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_chest_emperor.png" width="48" height="48" alt="" />
+            <div style="flex:1;">
+              <div class="display" style="font-size:15px; font-weight:900; color:#FAF3E6;">BOARD 10 · Delhi Durbar Break</div>
+              <div class="mono" style="font-size:10.5px; color:#F5C75B; margin-top:2px;">CLUB VAULT REWARD · +450 COINS</div>
+            </div>
+            <div style="background:rgba(245,199,91,0.20); color:#F5C75B; border:1px solid var(--border-brass); border-radius:10px; padding:6px 11px; font-size:11px; font-weight:700;">NEXT</div>
+          </div>
+
+          <div class="card" style="padding:11px 13px; display:flex; align-items:center; gap:11px;">
+            <img class="art-3d-sm" src="/studio-assets/characters/char_03_kenji_master.png" width="44" height="52" alt="Kabir Ustad" />
+            <div style="flex:1;">
+              <div class="display" style="font-size:15px; font-weight:900; color:#FAF3E6;">SET 3 · Ustad Rebounds</div>
+              <div class="mono" style="font-size:10.5px; color:#D8C7AE; margin-top:2px;">CLUB USTAD KABIR · 5 BOARDS</div>
+            </div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A58F76" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          </div>
+
+          <div class="card card-baize" style="padding:12px 14px; display:flex; align-items:center; gap:11px;">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="40" height="40" alt="" />
+            <div style="flex:1;">
+              <div class="display" style="font-size:14.5px; font-weight:900; color:#FAF3E6;">45-Star Club Purse Bonus</div>
+              <div style="font-size:11px; font-weight:600; color:#C4ECD7;">3 more stars to claim +600 Club Coins</div>
+            </div>
+            <div class="mono" style="font-size:14px; font-weight:700; color:#F5C75B;">93%</div>
+          </div>
+        </div>
+
+        <div class="tab-bar">
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Club</span>
+          </div>
+          <div class="tab-item active">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 18L12 6l4 6 4-4"/></svg>
+            <span>Tricks</span>
+          </div>
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>Kit Bag</span>
+          </div>
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
+            <span>Ranks</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 06: STRIKER KIT BAG & 6 HERITAGE BOARDS ==================== -->
   <section class="screen-wrap" data-screen="06">
     <div class="screen-label">
       <span class="screen-label-title">06_Striker_Kit_Bag</span>
-      <span class="screen-label-tag">Carrom Strikers · Heritage Boards</span>
+      <span class="screen-label-tag emerald">Zero Banners · 6 Luxury Club Boards</span>
     </div>
     <div class="phone">
-      <div class="status-bar">
-        <span class="status-time">9:47</span>
-        <div class="dynamic-island"></div>
-        <div class="status-icons">
-          <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#2A170D" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#2A170D"/></svg>
-        </div>
-      </div>
-
-      <div style="padding:10px 18px 6px; display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div class="display" style="font-size:23px; font-weight:900; color:#2A170D;">KIT BAG</div>
-          <div style="font-size:11px; font-weight:700; color:#0F5936;">100% Cosmetic · Equal Striker Weight</div>
-        </div>
-        <div class="coin-pill">
-          <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="22" height="22" alt="Club Coins" />
-          <span class="coin-val">4,280</span>
-        </div>
-      </div>
-
-      <div class="screen-body" style="gap:9px;">
-        <div class="segmented">
-          <div class="seg-item active">Strikers</div>
-          <div class="seg-item">Boards</div>
-          <div class="seg-item">Coins</div>
-          <div class="seg-item">Powder</div>
+      <img class="phone-bg" src="/studio-assets/lounge_3d/bg_club_walnut_lounge.png" alt="" />
+      <div class="phone-vignette"></div>
+      <div class="phone-layer">
+        <div class="status-bar">
+          <span class="status-time">9:47</span>
+          <div class="dynamic-island"></div>
+          <div class="status-icons">
+            <svg width="22" height="12" viewBox="0 0 22 12" fill="none"><rect x="0.75" y="1.25" width="18.5" height="9.5" rx="2.5" stroke="#FAF3E6" stroke-width="1.4"/><rect x="2.5" y="3" width="14" height="6" rx="1.2" fill="#FAF3E6"/></svg>
+          </div>
         </div>
 
-        <!-- 4 Authentic Carrom Strikers -->
-        <div class="armory-grid">
-          <div class="armory-card equipped">
-            <img class="art-3d" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" width="76" height="76" alt="Classic Ivory Club" />
-            <div class="display" style="font-size:14px; font-weight:700;">Classic Ivory</div>
-            <div style="font-size:10px; font-weight:700; color:#0F5936; background:#E9F6EF; padding:3px 10px; border-radius:999px;">IN PLAY</div>
+        <div style="padding:10px 18px 6px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="display" style="font-size:23px; font-weight:900; color:#FAF3E6;">KIT BAG</div>
+            <div style="font-size:11px; font-weight:700; color:#67ECA6;">100% Cosmetic · Equal Striker Physics</div>
+          </div>
+          <div class="coin-pill">
+            <img class="art-3d-sm" src="/studio-assets/icons_3d/icon_coin_gold.png" width="22" height="22" alt="Club Coins" />
+            <span class="coin-val">4,280</span>
+          </div>
+        </div>
+
+        <div class="screen-body" style="justify-content:space-between;">
+          <div class="segmented">
+            <div class="seg-item active">Strikers</div>
+            <div class="seg-item">Boards</div>
+            <div class="seg-item">Coins</div>
+            <div class="seg-item">Powder</div>
           </div>
 
-          <div class="armory-card">
-            <img class="art-3d" src="/studio-assets/pieces_3d/striker_kintsugi_sovereign.png" width="76" height="76" alt="Mother of Pearl" />
-            <div class="display" style="font-size:14px; font-weight:700;">Mother-of-Pearl</div>
-            <div style="display:flex; align-items:center; gap:4px; background:#FDF3E7; color:#B45309; padding:3px 10px; border-radius:999px; font-size:10px; font-weight:700;">
-              <img src="/studio-assets/icons_3d/icon_coin_gold.png" width="13" height="13" alt="Coin" />
-              <span class="mono">1,200</span>
+          <!-- 4 Spotlighted 3D Strikers on Club Baize Velvet Pedestals -->
+          <div class="kit-grid">
+            <div class="kit-card equipped">
+              <div class="striker-pedestal">
+                <img class="art-3d" src="/studio-assets/pieces_3d/striker_cobalt_comet.png" width="72" height="72" alt="Classic Ivory" />
+              </div>
+              <div class="display" style="font-size:14px; font-weight:700; color:#FAF3E6;">Classic Ivory</div>
+              <div style="font-size:10px; font-weight:700; color:#67ECA6; background:rgba(31,168,98,0.22); border:1px solid rgba(103,236,166,0.38); padding:3px 10px; border-radius:999px;">IN PLAY</div>
+            </div>
+
+            <div class="kit-card">
+              <div class="striker-pedestal">
+                <img class="art-3d" src="/studio-assets/pieces_3d/striker_kintsugi_sovereign.png" width="72" height="72" alt="Mother of Pearl" />
+              </div>
+              <div class="display" style="font-size:14px; font-weight:700; color:#FAF3E6;">Mother-of-Pearl</div>
+              <div style="display:flex; align-items:center; gap:4px; background:rgba(245,199,91,0.16); color:#F5C75B; border:1px solid var(--border-brass); padding:3px 10px; border-radius:999px; font-size:10px; font-weight:700;">
+                <img src="/studio-assets/icons_3d/icon_coin_gold.png" width="13" height="13" alt="" />
+                <span class="mono">1,200</span>
+              </div>
+            </div>
+
+            <div class="kit-card">
+              <div class="striker-pedestal">
+                <img class="art-3d" src="/studio-assets/pieces_3d/striker_crimson_lotus.png" width="72" height="72" alt="Ruby Queen" />
+              </div>
+              <div class="display" style="font-size:14px; font-weight:700; color:#FAF3E6;">Ruby Queen</div>
+              <div style="background:linear-gradient(180deg,#F5A524,#C7680A); color:#1A0D05; padding:3px 10px; border-radius:999px; font-size:10px; font-weight:700;">24H FREE TRIAL</div>
+            </div>
+
+            <div class="kit-card">
+              <div class="striker-pedestal">
+                <img class="art-3d" src="/studio-assets/pieces_3d/striker_hinoki_brass.png" width="72" height="72" alt="Maharaja Teak" />
+              </div>
+              <div class="display" style="font-size:14px; font-weight:700; color:#FAF3E6;">Maharaja Teak</div>
+              <div style="display:flex; align-items:center; gap:4px; background:rgba(245,199,91,0.16); color:#F5C75B; border:1px solid var(--border-brass); padding:3px 10px; border-radius:999px; font-size:10px; font-weight:700;">
+                <img src="/studio-assets/icons_3d/icon_coin_gold.png" width="13" height="13" alt="" />
+                <span class="mono">900</span>
+              </div>
             </div>
           </div>
 
-          <div class="armory-card">
-            <img class="art-3d" src="/studio-assets/pieces_3d/striker_crimson_lotus.png" width="76" height="76" alt="Ruby Queen" />
-            <div class="display" style="font-size:14px; font-weight:700;">Ruby Queen</div>
-            <div style="background:#EA6C19; color:#FFFFFF; padding:3px 10px; border-radius:999px; font-size:10px; font-weight:700;">24H TRIAL</div>
-          </div>
-
-          <div class="armory-card">
-            <img class="art-3d" src="/studio-assets/pieces_3d/striker_hinoki_brass.png" width="76" height="76" alt="Maharaja Teak" />
-            <div class="display" style="font-size:14px; font-weight:700;">Maharaja Teak</div>
-            <div style="display:flex; align-items:center; gap:4px; background:#F5EFE4; color:#5C4030; padding:3px 10px; border-radius:999px; font-size:10px; font-weight:700;">
-              <img src="/studio-assets/icons_3d/icon_coin_gold.png" width="13" height="13" alt="Coin" />
-              <span class="mono">900</span>
+          <!-- 6 Luxury Heritage Club Boards Showcase (2x3 Grid — Zero Banner Ads!) -->
+          <div class="card card-brass" style="padding:11px 12px; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="section-kicker" style="color:#D8C7AE;">6 Heritage Club Boards</span>
+              <span class="mono" style="font-size:9.5px; color:#F5C75B; font-weight:700;">TAP TO PREVIEW</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_hinoki_maple.png" width="96" height="96" style="border-radius:12px; border:2px solid #2AC674;" alt="Mumbai" />
+                <div style="font-size:9.5px; font-weight:700; margin-top:2px; color:#67ECA6;">Mumbai Club</div>
+              </div>
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_kyoto_bamboo.png" width="96" height="96" style="border-radius:12px; border:1px solid var(--border-brass);" alt="Jaipur" />
+                <div style="font-size:9.5px; font-weight:700; margin-top:2px; color:#D8C7AE;">Jaipur Haveli</div>
+              </div>
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_kolkata_parlour.png" width="96" height="96" style="border-radius:12px; border:1px solid var(--border-brass);" alt="Kolkata" />
+                <div style="font-size:9.5px; font-weight:700; margin-top:2px; color:#D8C7AE;">Kolkata Parlour</div>
+              </div>
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_delhi_durbar.png" width="96" height="96" style="border-radius:12px; border:1px solid var(--border-warm);" alt="Delhi" />
+                <div style="font-size:9.5px; font-weight:700; margin-top:2px; color:#A58F76;">Delhi Durbar</div>
+              </div>
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_porcelain_studio.png" width="96" height="96" style="border-radius:12px; border:1px solid var(--border-warm);" alt="London" />
+                <div style="font-size:9.5px; font-weight:700; margin-top:2px; color:#A58F76;">London Club</div>
+              </div>
+              <div style="text-align:center;">
+                <img src="/studio-assets/boards_and_tiles_3d/board_dubai_majlis.png" width="96" height="96" style="border-radius:12px; border:1px solid var(--border-warm);" alt="Dubai" />
+                <div style="font-size:9.5px; font-weight:700; margin-top:2px; color:#A58F76;">Dubai Majlis</div>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- 3 Heritage Club Carrom Boards Strip -->
-        <div class="card" style="padding:10px 12px; display:flex; flex-direction:column; gap:7px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="section-kicker">Heritage Club Boards</span>
-            <span class="mono" style="font-size:9.5px; color:#0F5936; font-weight:700;">MUMBAI · JAIPUR · MAHOGANY</span>
+        <div class="tab-bar">
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Club</span>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
-            <div style="text-align:center;">
-              <img src="/studio-assets/boards_and_tiles_3d/board_hinoki_maple.png" width="108" height="108" style="border-radius:12px; border:2px solid #0F5936; box-shadow:0 4px 10px rgba(42,23,13,0.18);" alt="Mumbai Gymkhana" />
-              <div style="font-size:10px; font-weight:700; margin-top:3px; color:#2A170D;">Mumbai Club</div>
-            </div>
-            <div style="text-align:center;">
-              <img src="/studio-assets/boards_and_tiles_3d/board_kyoto_bamboo.png" width="108" height="108" style="border-radius:12px; border:1px solid #D9C9B0; box-shadow:0 4px 10px rgba(42,23,13,0.16);" alt="Royal Jaipur" />
-              <div style="font-size:10px; font-weight:700; margin-top:3px; color:#5C4030;">Royal Jaipur</div>
-            </div>
-            <div style="text-align:center;">
-              <img src="/studio-assets/boards_and_tiles_3d/board_porcelain_studio.png" width="108" height="108" style="border-radius:12px; border:1px solid #D9C9B0; box-shadow:0 4px 10px rgba(42,23,13,0.16);" alt="Midnight Mahogany" />
-              <div style="font-size:10px; font-weight:700; margin-top:3px; color:#5C4030;">Mahogany</div>
-            </div>
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18L12 6l4 6 4-4"/></svg>
+            <span>Tricks</span>
           </div>
-        </div>
-      </div>
-
-      <div class="ad-banner">
-        <span class="ad-tag">AD</span>
-        <span class="ad-copy">Kit Bag Banner · Hidden During Active Play</span>
-        <span class="mono" style="font-size:10px; color:#9C8570;">320×50</span>
-      </div>
-
-      <div class="tab-bar">
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Play</span>
-        </div>
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18L12 6l4 6 4-4"/></svg>
-          <span>Tricks</span>
-        </div>
-        <div class="tab-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
-          <span>Ranks</span>
-        </div>
-        <div class="tab-item active">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          <span>Kit Bag</span>
+          <div class="tab-item active">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>Kit Bag</span>
+          </div>
+          <div class="tab-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
+            <span>Ranks</span>
+          </div>
         </div>
       </div>
     </div>

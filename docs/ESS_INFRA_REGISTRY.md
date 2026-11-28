@@ -1,0 +1,53 @@
+# ESS Multi-Platform Infrastructure Registry (`admob100` — Zero Plaintext Secrets)
+
+> **SECURITY LAW:** NEVER commit passwords, API tokens, SSH keys, `.env` secrets, or credentialed `DATABASE_URL` strings here. Record ONLY host aliases, secret vault paths, env var names, and port allocations.
+
+- **Last Updated:** `2026-11-28`
+- **Unified AWS IaC Directory:** `infrastructure/ess-aws-terraform/` (consolidating legacy `infrastructure/aws-terraform/` and `infrastructure/carrom-terraform/`)
+
+---
+
+## 1. Compute Hosts & Cloud Accounts Directory
+
+| Host Alias | Platform / Provider | Role & Primary Workloads | Access Method (No Secrets) | Backup Target & Schedule |
+| :--- | :--- | :--- | :--- | :--- |
+| `aws-prod-mumbai` | AWS Cloud (`ap-south-1` Mumbai) | **ESS Master Super Admin** (`ess-super-admin`) + **Platform Core API** (`ess-platform-core-api`) + **Isolated Game Pods** (`pod-nonogram-001`, `pod-carrom-021`) on ECS Fargate, Multi-AZ Aurora PostgreSQL, ElastiCache Valkey, S3 + CloudFront CDN, AWS WAFv2, Secrets Manager | AWS IAM SSO profile `ess-prod` (MFA required; Secrets Manager ARN refs) | Aurora automated snapshots (14–35d PITR, KMS encrypted) + S3 versioned CDN bucket |
+| `local-dev-win` | Local Windows Workstation (`DESKTOP-OSKHQLU`) | Unity `6000.3.29f1` LTS builds (WebGL + Android IL2CPP ARM64), local Super Admin, Platform Core API, isolated WS game pods & LAN phone QA (`192.168.1.7`) | Local shell / ADB (`C:\Android\Sdk\platform-tools\adb.exe`) | Git repo (`d:\projects\admob100`) + local `.essbackup` v2 tests |
+| `cf-ess-edge` | Cloudflare | DNS, WAF, Bot Protection, SSL Full (Strict), legacy CF Workers (`game-server-cf`, `nonogram-duel-cf`) | `wrangler` / `cf` OAuth profile | DNS zone JSON snapshot before mutations |
+
+---
+
+## 2. Master Service-to-Infrastructure & Port Allocation Map
+
+All local backend/admin ports bind strictly to `127.0.0.1` except mobile LAN QA reverse proxies (`:4175`, `:4176`) explicitly started for phone testing on Wi-Fi:
+
+| Service / App | Env | Local Port | Bind | Runtime / Stack | Database / Redis Scope | Healthcheck URL | Status |
+| :--- | :--- | :---: | :---: | :--- | :--- | :--- | :---: |
+| **`apps/ess-super-admin`** | Local / AWS ECS | `3300` | `127.0.0.1` | React + Vite + TS + Tailwind (Nginx container in AWS) | Calls `ess-platform-core-api` (`:4250`) | `http://127.0.0.1:3300/` | `ACTIVE` |
+| **`services/ess-platform-core-api`** | Local / AWS ECS | `4250` | `127.0.0.1` | Fastify 5 + Prisma + `rate-limiter-flexible` | Aurora schema `platform_core` · Valkey `ess:core:*` | `http://127.0.0.1:4250/health` | `ACTIVE` |
+| **`services/nonogram-aws-api`** (Pod `#001`) | Local / AWS ECS | `4200` | `127.0.0.1` | Fastify 5 WS + Nonogram Engine (`1v1`/`2v2`) | Aurora schema `pod_nonogram` · Valkey `game:inkclash_001:*` | `http://127.0.0.1:4200/health` | `ACTIVE` |
+| **`services/carrom-aws-api`** (Pod `#021`) | Local / AWS ECS | `4201` | `127.0.0.1` | Fastify 5 WS + 240Hz Fixed-Point Carrom Engine (`1v1`/`2v2`) | Aurora schema `pod_carrom` · Valkey `game:carrom_clash_021:*` | `http://127.0.0.1:4201/health` | `ACTIVE` |
+| **`tools/nonogram-duel-qa`** (WebGL Proxy) | Local LAN QA | `4175` | `0.0.0.0` | Node HTTP/WS proxy → `game_001` WebGL + `:4200` + `:4250` | None | `http://127.0.0.1:4175/health` | `ACTIVE` |
+| **`tools/carrom-qa`** (WebGL Proxy) | Local LAN QA | `4176` | `0.0.0.0` | Node HTTP/WS proxy → `game_021` WebGL + `:4201` + `:4250` | None | `http://127.0.0.1:4176/health` | `ACTIVE` |
+| **`tools/duel-qa-harness`** | Local QA | `4173` | `127.0.0.1` | Split-screen `#011` Block Grid Zen QA harness | None | `http://127.0.0.1:4173/` | `ACTIVE` |
+| **`tools/ops-dashboard`** | Legacy Local | `4100` | `127.0.0.1` | Static 100-app design studio / registry viewer | Reads `registry/apps/*.json` | `http://127.0.0.1:4100/` | `LEGACY_KEEP` |
+| **`apps/inkclash-admin`** | Retired | `4300` | `127.0.0.1` | Replaced by `apps/ess-super-admin` (`:3300`) | None | Redirects to `:3300` | `DEPRECATED` |
+
+---
+
+## 3. Secrets Manager Variable Names (NEVER Store Values in Git!)
+- `DATABASE_URL` (`ess/prod/platform-core/database-url`)
+- `REDIS_URL` (`ess/prod/platform-core/valkey-url`)
+- `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` & `ADMIN_JWT_SECRET` (`ess/prod/platform-core/jwt-secrets`)
+- `ESS_INTERNAL_SERVICE_KEY` (`ess/prod/platform-core/internal-hmac-key` — shared between Platform Core and Game Pods)
+- `ADMIN_SUPER_EMAIL` & `ADMIN_SUPER_PASSWORD_HASH` (Argon2id hash stored strictly in Secrets Manager)
+
+---
+
+## 4. Storage, Backups & Decommission Registry
+
+| Service / Stack | Backup / Rollback Strategy | Retention Policy | Last Verified Drill | Status |
+| :--- | :--- | :--- | :--- | :---: |
+| `infrastructure/ess-aws-terraform/` | Aurora PITR + KMS snapshot + ECS `deployment_circuit_breaker` auto-rollback + S3 versioning | 14d–35d PITR | `UNVERIFIED (Pending AWS Credentials)` | `ACTIVE` |
+| `infrastructure/aws-terraform/` & `carrom-terraform/` | Superseded by `infrastructure/ess-aws-terraform/` | Retained read-only during cutover | N/A | `DEPRECATED` |
+| `apps/inkclash-admin/` | Superseded by `apps/ess-super-admin/` | Retained with redirect stub | Verified `2026-11-28` | `DEPRECATED` |

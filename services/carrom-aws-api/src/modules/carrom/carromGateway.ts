@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { z } from "zod";
+import { moderateMultiLangChat } from "@emperor/ess-game-shared";
 import {
   CarromMode,
   type CarromMatchState,
@@ -100,7 +101,31 @@ const AimPreviewMsg = z
 const EmoteMsg = z
   .object({
     type: z.literal("EMOTE"),
-    emote: z.enum(["clean", "clutch", "whoa", "gg"]),
+    emote: z.enum(["clean", "clutch", "whoa", "gg", "nice_cut", "rebound", "cover_it", "well_played"]),
+  })
+  .strict();
+
+const SocialChatMsg = z
+  .object({
+    type: z.literal("CHAT_SEND"),
+    kind: z.enum(["text", "quick"]).default("text"),
+    body: z.string().min(1).max(140),
+  })
+  .strict();
+
+const SocialAudioMemeMsg = z
+  .object({
+    type: z.literal("AUDIO_MEME"),
+    clipId: z.string().regex(/^[a-z0-9_-]{4,64}$/),
+    caption: z.string().min(1).max(100),
+  })
+  .strict();
+
+const SocialGiftThrowMsg = z
+  .object({
+    type: z.literal("GIFT_THROW"),
+    giftId: z.string().min(2).max(64),
+    targetSeat: z.number().int().min(0).max(3),
   })
   .strict();
 
@@ -118,6 +143,9 @@ const ClientMessageSchema = z.discriminatedUnion("type", [
   SubmitShotMsg,
   AimPreviewMsg,
   EmoteMsg,
+  SocialChatMsg,
+  SocialAudioMemeMsg,
+  SocialGiftThrowMsg,
   ForfeitMsg,
   RematchMsg,
   PingMsg,
@@ -130,6 +158,9 @@ interface ConnectedClient {
   roomId: string | null;
   lastShotAtMs: number;
   lastAimPreviewAtMs: number;
+  chatTimestamps: number[];
+  lastAudioAtMs: number;
+  giftTimestamps: number[];
 }
 
 interface SeatSlot {
@@ -325,6 +356,9 @@ export class AuthoritativeCarromHub {
       roomId: null,
       lastShotAtMs: 0,
       lastAimPreviewAtMs: 0,
+      chatTimestamps: [],
+      lastAudioAtMs: 0,
+      giftTimestamps: [],
     };
     this.clients.set(profile.userId, client);
 
@@ -409,6 +443,18 @@ export class AuthoritativeCarromHub {
 
       case "EMOTE":
         this.handleEmote(client, msg.emote);
+        return;
+
+      case "CHAT_SEND":
+        this.handleSocialChat(client, msg.kind, msg.body);
+        return;
+
+      case "AUDIO_MEME":
+        this.handleSocialAudio(client, msg.clipId, msg.caption);
+        return;
+
+      case "GIFT_THROW":
+        this.handleSocialGift(client, msg.giftId, msg.targetSeat);
         return;
 
       case "FORFEIT":
@@ -884,6 +930,90 @@ export class AuthoritativeCarromHub {
       seat: slot.seat,
       userId: client.userId,
       emote,
+    });
+  }
+
+  private handleSocialChat(client: ConnectedClient, kind: "text" | "quick", rawBody: string) {
+    if (!client.roomId) return;
+    const room = this.rooms.get(client.roomId);
+    if (!room) return;
+    const slot = room.seats.find((s) => s?.userId === client.userId);
+    if (!slot) return;
+
+    const now = Date.now();
+    client.chatTimestamps = client.chatTimestamps.filter((t) => now - t < 10_000);
+    if (client.chatTimestamps.length >= 4) {
+      this.send(client.socket, { type: "ERROR", code: "CHAT_RATE_LIMITED", message: "Slow down! Max 4 messages per 10s." });
+      return;
+    }
+
+    const mod = moderateMultiLangChat(rawBody, true);
+    if (!mod.allowed) {
+      this.send(client.socket, { type: "ERROR", code: mod.flaggedReasons[0] ?? "CHAT_BLOCKED", message: "Message blocked by safety filter." });
+      return;
+    }
+
+    client.chatTimestamps.push(now);
+    this.broadcastRoom(room, {
+      type: "SOCIAL_CHAT",
+      roomId: room.id,
+      seat: slot.seat,
+      userId: client.userId,
+      displayName: client.profile.displayName,
+      kind,
+      body: mod.sanitizedText,
+      timestampMs: now,
+    });
+  }
+
+  private handleSocialAudio(client: ConnectedClient, clipId: string, caption: string) {
+    if (!client.roomId) return;
+    const room = this.rooms.get(client.roomId);
+    if (!room) return;
+    const slot = room.seats.find((s) => s?.userId === client.userId);
+    if (!slot) return;
+
+    const now = Date.now();
+    if (now - client.lastAudioAtMs < 4000) {
+      this.send(client.socket, { type: "ERROR", code: "AUDIO_COOLDOWN_ACTIVE", message: "Wait 4s between voice lines." });
+      return;
+    }
+    client.lastAudioAtMs = now;
+    this.broadcastRoom(room, {
+      type: "SOCIAL_AUDIO_MEME",
+      roomId: room.id,
+      seat: slot.seat,
+      userId: client.userId,
+      displayName: client.profile.displayName,
+      clipId,
+      caption: caption.slice(0, 100),
+      timestampMs: now,
+    });
+  }
+
+  private handleSocialGift(client: ConnectedClient, giftId: string, targetSeat: number) {
+    if (!client.roomId) return;
+    const room = this.rooms.get(client.roomId);
+    if (!room) return;
+    const slot = room.seats.find((s) => s?.userId === client.userId);
+    if (!slot) return;
+
+    const now = Date.now();
+    client.giftTimestamps = client.giftTimestamps.filter((t) => now - t < 15_000);
+    if (client.giftTimestamps.length >= 3) {
+      this.send(client.socket, { type: "ERROR", code: "GIFT_RATE_LIMITED", message: "Max 3 table gifts per 15s." });
+      return;
+    }
+    client.giftTimestamps.push(now);
+    this.broadcastRoom(room, {
+      type: "SOCIAL_GIFT_THROW",
+      roomId: room.id,
+      fromSeat: slot.seat,
+      targetSeat,
+      userId: client.userId,
+      displayName: client.profile.displayName,
+      giftId,
+      timestampMs: now,
     });
   }
 

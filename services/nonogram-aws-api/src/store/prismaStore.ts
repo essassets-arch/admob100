@@ -378,6 +378,7 @@ export class PrismaInkClashStore implements IInkClashStore {
     if (!spec) return { ok: false, code: "CHARACTER_NOT_FOUND", message: "Unknown Ink Master.", status: 404 };
 
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const user = await tx.user.findUnique({ where: { id: userId }, include: { profile: true } });
       if (!user || !user.profile || user.status !== "ACTIVE") {
         return { ok: false, code: "USER_NOT_FOUND", message: "Player not found.", status: 404 };
@@ -471,6 +472,7 @@ export class PrismaInkClashStore implements IInkClashStore {
 
   async claimDailyReward(userId: string, utcDate: string, doubledViaRewardedAd: boolean): Promise<DailyClaimStoreResult> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const user = await tx.user.findUnique({ where: { id: userId }, include: { profile: true } });
       if (!user || !user.profile || user.status !== "ACTIVE") {
         return { ok: false, code: "USER_NOT_FOUND", message: "Player not found.", status: 404 };
@@ -539,6 +541,7 @@ export class PrismaInkClashStore implements IInkClashStore {
 
   async claimWinChest(userId: string, chestType: "welcome" | "win", winNumber?: number): Promise<ChestClaimStoreResult> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const user = await tx.user.findUnique({ where: { id: userId }, include: { profile: true } });
       if (!user || !user.profile || user.status !== "ACTIVE") {
         return { ok: false, code: "USER_NOT_FOUND", message: "Player not found.", status: 404 };
@@ -684,6 +687,7 @@ export class PrismaInkClashStore implements IInkClashStore {
     decayCfg?: OfflineCoinDecayConfig,
   ): Promise<{ syncedCount: number; xpAwarded: number; coinsAwarded: number; playerLevel: number }> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const user = await tx.user.findUnique({ where: { id: userId }, include: { profile: true } });
       if (!user || !user.profile || user.status !== "ACTIVE") {
         throw new Error("USER_NOT_FOUND");

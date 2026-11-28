@@ -1,24 +1,4 @@
-const DEFAULT_BLOCKLIST = [
-  "fuck",
-  "shit",
-  "bitch",
-  "asshole",
-  "bastard",
-  "cunt",
-  "dick",
-  "slut",
-  "whore",
-  "nigger",
-  "faggot",
-  "retard",
-  "kill yourself",
-  "kys",
-  "scam",
-];
-
-const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-const PHONE_RE = /(?:\+?\d[\d\s\-()]{8,}\d)/g;
-const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
+import { moderateMultiLangChat } from "@emperor/ess-game-shared";
 
 export interface ModerationOutcome {
   allowed: boolean;
@@ -28,35 +8,15 @@ export interface ModerationOutcome {
 
 /**
  * Apple Guideline 1.2 & Google Play UGC-compliant chat sanitizer.
- * Masks profanity, strips raw PII (emails/phones/external URLs), and blocks severe abuse.
+ * Delegates to shared @emperor/ess-game-shared EN/HI/GU/Hinglish filter + PII/UPI/URL blocker.
  */
 export function moderateChatMessage(raw: string, strict = true): ModerationOutcome {
-  const trimmed = raw.replace(/[\r\n\t]+/g, " ").trim().slice(0, 140);
-  if (!trimmed) {
-    return { allowed: false, sanitizedText: "", flaggedReason: "EMPTY_MESSAGE" };
-  }
-
-  let text = trimmed;
-  let flaggedReason: string | undefined;
-
-  if (EMAIL_RE.test(text) || PHONE_RE.test(text) || URL_RE.test(text)) {
-    text = text.replace(EMAIL_RE, "[private]").replace(PHONE_RE, "[private]").replace(URL_RE, "[link removed]");
-    flaggedReason = "PII_OR_LINK_REDACTED";
-  }
-
-  const lower = text.toLowerCase();
-  for (const term of DEFAULT_BLOCKLIST) {
-    if (lower.includes(term)) {
-      if (strict && (term === "kill yourself" || term === "kys" || term === "nigger" || term === "faggot")) {
-        return { allowed: false, sanitizedText: "", flaggedReason: "SEVERE_ABUSE_BLOCKED" };
-      }
-      const rx = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-      text = text.replace(rx, "***");
-      flaggedReason = flaggedReason ?? "PROFANITY_MASKED";
-    }
-  }
-
-  return { allowed: true, sanitizedText: text, flaggedReason };
+  const res = moderateMultiLangChat(raw, strict);
+  return {
+    allowed: res.allowed,
+    sanitizedText: res.sanitizedText,
+    flaggedReason: res.flaggedReasons[0],
+  };
 }
 
 export const SAFE_QUICK_CHAT_PRESETS = [

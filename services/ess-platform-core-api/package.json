@@ -1,0 +1,34 @@
+{
+  "name": "@emperor/ess-platform-core-api",
+  "version": "2.0.0",
+  "private": true,
+  "description": "ESS Unified Multi-Game Platform Core & Master Super Admin API (1 to 100+ Games, ap-south-1 AWS ECS)",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "prisma:validate": "prisma validate",
+    "prisma:generate": "prisma generate"
+  },
+  "dependencies": {
+    "@emperor/ess-game-shared": "workspace:*",
+    "@ess/game-social-hud": "workspace:*",
+    "@fastify/cors": "^10.0.1",
+    "@fastify/helmet": "^13.0.1",
+    "@prisma/client": "^6.5.0",
+    "fastify": "^5.2.1",
+    "ioredis": "^5.5.0",
+    "jose": "^5.9.6",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "prisma": "^6.5.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.7"
+  }
+}

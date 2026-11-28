@@ -1,0 +1,122 @@
+{
+  "gameId": "inkclash_001",
+  "registrySlot": "001",
+  "displayName": "InkClash: Nonogram Duel",
+  "shortName": "InkClash",
+  "genre": "LOGIC_PUZZLE_DUEL",
+  "engine": "unity6",
+  "unityProjectPath": "unity/games/game_001_nonogram_duel_studio",
+  "podService": "services/nonogram-aws-api",
+  "podLocalUrl": "http://127.0.0.1:4200",
+  "webglLocalUrl": "http://127.0.0.1:4175",
+  "worldTheme": {
+    "name": "Sunlit Kyoto Sumi & Washi Paper Atelier",
+    "bgPrimary": "#F5EFE2",
+    "bgSurface": "#EAE0CC",
+    "accentPrimary": "#1E40AF",
+    "accentSecondary": "#C49A6C",
+    "accentDanger": "#D63344",
+    "textPrimary": "#161B26"
+  },
+  "capabilities": [
+    "LIVE_TABLES",
+    "PUZZLE_CHAPTERS",
+    "CHARACTER_ROSTER",
+    "LIVE_GAME_BIBLE",
+    "ADMOB_POLICY",
+    "AUDIO_MEME_STUDIO",
+    "FLEX_COSMETICS",
+    "RETENTION_HOOKS",
+    "LIVE_CHAT",
+    "BOT_MATCHMAKING",
+    "ANTI_CHEAT"
+  ],
+  "defaultBible": {
+    "bibleVersion": 1,
+    "playModes": {
+      "offlinePassAndPlay1v1": true,
+      "offlinePassAndPlay2v2": true,
+      "offlineVsBot": true,
+      "online1v1": true,
+      "online2v2": true,
+      "onlinePrivateRoom": true
+    },
+    "currencies": ["coins", "gems", "trophies", "golden_keys", "stars"],
+    "progression": {
+      "baseXp": 100,
+      "exponent": 1.45,
+      "xpAwards": {
+        "online1v1Win": 100,
+        "online2v2Win": 120,
+        "onlineLoss": 35,
+        "bonusHighlight": 20,
+        "offlinePassPlay": 20,
+        "offlineVsBot": 15,
+        "offlinePassPlayDailyXpCap": 100,
+        "offlineVsBotDailyXpCap": 75
+      },
+      "levelMilestones": [
+        { "level": 2, "rewardCoins": 800, "rewardGems": 5, "unlock": "LACQUER_BUCKET_TIER_2" },
+        { "level": 3, "rewardCoins": 1200, "rewardGems": 10, "unlock": "SAKURA_RIVER_ATELIER" },
+        { "level": 5, "rewardCoins": 2200, "rewardGems": 25, "unlock": "ONLINE_2V2_TEAM_RELAY" },
+        { "level": 10, "rewardCoins": 5000, "rewardGems": 50, "unlock": "GRANDMASTER_SUMI_TRIAL" }
+      ]
+    },
+    "dailyHooks": {
+      "spinner": {
+        "freePerDay": 1,
+        "maxRewardedSpinsPerDay": 2,
+        "slices": [
+          { "id": "n0", "label": "120 Coins", "rewardType": "coins", "amount": 120, "weight": 26 },
+          { "id": "n1", "label": "250 Coins", "rewardType": "coins", "amount": 250, "weight": 20 },
+          { "id": "n2", "label": "3 Smart Hints", "rewardType": "hints", "amount": 3, "weight": 16 },
+          { "id": "n3", "label": "5 Gems", "rewardType": "gems", "amount": 5, "weight": 12 },
+          { "id": "n4", "label": "1 Golden Key", "rewardType": "golden_keys", "amount": 1, "weight": 10 },
+          { "id": "n5", "label": "Streak Saver", "rewardType": "freezes", "amount": 1, "weight": 8 },
+          { "id": "n6", "label": "24h Ink Master", "rewardType": "trial_cosmetic", "amount": 1, "weight": 5 },
+          { "id": "n7", "label": "2,000 Jackpot", "rewardType": "coins", "amount": 2000, "weight": 3 }
+        ]
+      },
+      "coinBucket": {
+        "refillMinutes": 180,
+        "baseCoins": 1000,
+        "levelBonusPerLevel": 60,
+        "rewardedMultiplier": 2
+      },
+      "winChests": {
+        "slots": 4,
+        "winsPerGoldenKey": 3
+      }
+    },
+    "admob": {
+      "enabled": true,
+      "adFreeFirstNGames": 4,
+      "adFreeFirstHours": 12,
+      "interstitialCooldownSec": 150,
+      "interstitialEveryNMatches": 2,
+      "maxInterstitialsPerSession": 6,
+      "suppressInterstitialAfterRewardedSec": 90,
+      "rewardedWinMultiplier": 2,
+      "bannerInGameplay": false,
+      "bannerAllowedScreens": ["LOBBY", "LEAGUES"],
+      "appOpenCooldownHours": 4,
+      "skipAppOpenOnFirstLaunch": true,
+      "androidUnitIds": {
+        "rewarded": "ca-app-pub-3940256099942544/5224354917",
+        "interstitial": "ca-app-pub-3940256099942544/1033173712",
+        "banner": "ca-app-pub-3940256099942544/6300978111",
+        "appOpen": "ca-app-pub-3940256099942544/9257395921"
+      },
+      "iosUnitIds": {
+        "rewarded": "ca-app-pub-3940256099942544/1712485313",
+        "interstitial": "ca-app-pub-3940256099942544/4411468910",
+        "banner": "ca-app-pub-3940256099942544/2934735716",
+        "appOpen": "ca-app-pub-3940256099942544/5575463023"
+      },
+      "futureIapSkus": [
+        { "sku": "inkclash_remove_forced_ads", "title": "Remove Forced Ads", "priceUsd": 3.99, "keepsRewarded": true },
+        { "sku": "inkclash_atelier_pass", "title": "Kyoto Atelier Season Pass", "priceUsd": 4.99, "keepsRewarded": true }
+      ]
+    }
+  }
+}

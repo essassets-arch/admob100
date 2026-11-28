@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webglDir = path.resolve(__dirname, "../../unity/games/game_001_nonogram_duel_studio/Builds/WebGL");
 const assetsDir = path.resolve(__dirname, "../../assets_store/001_nonogram_studio_offline");
+const models3dDir = path.resolve(assetsDir, "models_3d");
 const port = Number(process.env.WEBGL_PORT || "4175");
 const apiHost = process.env.API_UPSTREAM_HOST || "127.0.0.1";
 const apiPort = Number(process.env.API_UPSTREAM_PORT || "4200");
@@ -216,6 +217,8 @@ const BASE_MIME = {
   ".ico": "image/x-icon",
   ".svg": "image/svg+xml",
   ".wav": "audio/wav",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
 };
 
 function getLanIp() {
@@ -359,6 +362,35 @@ const server = http.createServer((req, res) => {
       fs.createReadStream(iconPath).pipe(res);
       return;
     }
+  }
+
+  // Smart-Streaming 3D Hero .glb Model Endpoint (`/models/characters/<id>.glb`)
+  if (urlPath.startsWith("/models/characters/")) {
+    const fileName = urlPath.slice("/models/characters/".length);
+    if (!/^[a-z0-9_]+\.glb$/i.test(fileName)) {
+      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Invalid model name");
+      return;
+    }
+    const modelPath = path.resolve(models3dDir, fileName);
+    const modelBoundary = models3dDir.endsWith(path.sep) ? models3dDir : `${models3dDir}${path.sep}`;
+    if (!modelPath.startsWith(modelBoundary) || !fs.existsSync(modelPath) || fs.statSync(modelPath).isDirectory()) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Model not found");
+      return;
+    }
+    const stat = fs.statSync(modelPath);
+    res.writeHead(200, {
+      "Content-Type": "model/gltf-binary",
+      "Content-Length": stat.size,
+      "Cache-Control": "public, max-age=86400",
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    fs.createReadStream(modelPath).pipe(res);
+    return;
   }
 
   if (urlPath === "/" || urlPath === "/index.html") {

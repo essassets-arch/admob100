@@ -15,6 +15,7 @@ export function registerLiveOpsRoutes(
       service: "inkclash-nonogram-aws-api",
       version: "3.0.0",
       storeBackend: store.backendType,
+      duelCoordinator: hub.coordinatorMode,
       timestampUtc: new Date().toISOString(),
     });
   });
@@ -24,7 +25,7 @@ export function registerLiveOpsRoutes(
     const statusCode = deps.store === "ok" ? 200 : 503;
     return reply.code(statusCode).send({
       status: deps.store === "ok" ? "ready" : "degraded",
-      dependencies: deps,
+      dependencies: { ...deps, duelCoordinator: hub.coordinatorMode },
       timestampUtc: new Date().toISOString(),
     });
   });

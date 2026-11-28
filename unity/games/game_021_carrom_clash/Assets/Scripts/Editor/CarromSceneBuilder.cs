@@ -30,27 +30,31 @@ namespace Emperor.CarromClash.Editor
             BakeStudioTmpFonts();
             GenerateUiSprites();
             EnsureStudioCardMaterial();
+            EnsureTabletop3DMaterials();
             ReimportStudioArtSprites();
+            ReimportStudioAudioClips();
             var buildConfig = EnsureBuildConfigAsset();
             ConfigureStudioPlayerSettings();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // 1. Main Camera (Warm Boric-Chalk Ivory #FAF6F0) + AudioListener
+            // 1. Main Camera (Dark Espresso Walnut #120A06, 22-deg Narrow-FOV Overhead 3D Tabletop Camera) + AudioListener
             var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.980f, 0.965f, 0.941f, 1f);
-            cam.orthographic = true;
+            cam.backgroundColor = new Color(0.071f, 0.039f, 0.024f, 1f);
+            cam.orthographic = false;
+            cam.fieldOfView = 22f;
             camGo.tag = "MainCamera";
 
-            // 2. EventSystem (StandaloneInputModule for rock-solid WebGL iPhone Safari + Desktop + Mobile touch)
+            // 2. EventSystem (StandaloneInputModule for rock-solid WebGL iPhone Safari + Desktop + Android Touch)
             var esGo = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             esGo.GetComponent<EventSystem>().sendNavigationEvents = false;
 
             // 3. Systems GameObject (strictly 1 MonoBehaviour per script file)
             var sysGo = new GameObject("CarromSystems",
                 typeof(CarromSoundStudio),
+                typeof(CarromTabletop3D),
                 typeof(CarromAwsClient),
                 typeof(CarromDuelSocket),
                 typeof(CarromShareCardRenderer),
@@ -112,6 +116,56 @@ namespace Emperor.CarromClash.Editor
             AssetDatabase.SaveAssets();
         }
 
+        private static void EnsureTabletop3DMaterials()
+        {
+            Directory.CreateDirectory("Assets/Resources/Materials");
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableLit.mat",
+                Shader.Find("Standard") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default"));
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableUnlitTex.mat",
+                Shader.Find("Unlit/Texture") ?? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableUnlitAlpha.mat",
+                Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent"));
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void CreateOrUpdateMaterial(string matPath, Shader shader)
+        {
+            if (shader == null) return;
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else
+            {
+                mat.shader = shader;
+            }
+            EditorUtility.SetDirty(mat);
+        }
+
+        private static void ReimportStudioAudioClips()
+        {
+            const string audioFolder = "Assets/Resources/Audio";
+            if (!Directory.Exists(audioFolder)) return;
+            foreach (string file in Directory.GetFiles(audioFolder, "*.wav", SearchOption.TopDirectoryOnly))
+            {
+                string assetPath = file.Replace('\\', '/');
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+                if (AssetImporter.GetAtPath(assetPath) is AudioImporter ai)
+                {
+                    ai.forceToMono = true;
+                    ai.loadInBackground = false;
+                    var sample = ai.defaultSampleSettings;
+                    sample.loadType = assetPath.Contains("amb_") ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+                    sample.compressionFormat = AudioCompressionFormat.Vorbis;
+                    sample.quality = 0.72f;
+                    ai.defaultSampleSettings = sample;
+                    ai.SaveAndReimport();
+                }
+            }
+        }
+
         private static void ReimportStudioArtSprites()
         {
             string[] folders =
@@ -119,7 +173,8 @@ namespace Emperor.CarromClash.Editor
                 "Assets/Resources/Art/Boards3D",
                 "Assets/Resources/Art/Pieces3D",
                 "Assets/Resources/Art/Icons3D",
-                "Assets/Resources/Art/Characters"
+                "Assets/Resources/Art/Characters",
+                "Assets/Resources/Art/Lounge3D"
             };
 
             foreach (string folder in folders)
@@ -139,7 +194,7 @@ namespace Emperor.CarromClash.Editor
                         ti.filterMode = FilterMode.Bilinear;
                         ti.wrapMode = TextureWrapMode.Clamp;
                         ti.textureCompression = TextureImporterCompression.CompressedHQ;
-                        ti.maxTextureSize = folder.EndsWith("Boards3D") ? 1024 : 512;
+                        ti.maxTextureSize = (folder.EndsWith("Boards3D") || folder.EndsWith("Lounge3D")) ? 1024 : 512;
                         var settings = new TextureImporterSettings();
                         ti.ReadTextureSettings(settings);
                         settings.spriteMeshType = SpriteMeshType.FullRect;

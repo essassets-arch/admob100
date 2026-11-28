@@ -39,6 +39,11 @@ function proxyToApi(req, res) {
 
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  if (urlPath === "/") {
+    res.writeHead(302, { Location: process.env.ESS_SUPER_ADMIN_URL || "http://127.0.0.1:3300/" });
+    res.end("Consolidated into ESS Master Super Admin at http://127.0.0.1:3300/");
+    return;
+  }
   if (urlPath.startsWith("/v1/") || urlPath === "/health") {
     proxyToApi(req, res);
     return;

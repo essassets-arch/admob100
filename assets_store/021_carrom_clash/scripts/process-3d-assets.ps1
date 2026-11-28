@@ -7,14 +7,16 @@ $IconsDir    = Join-Path $StoreRoot "icons_3d"
 $BoardsDir   = Join-Path $StoreRoot "boards_and_tiles_3d"
 $PiecesDir   = Join-Path $StoreRoot "pieces_3d"
 $CharsDir    = Join-Path $StoreRoot "characters"
+$LoungeDir   = Join-Path $StoreRoot "lounge_3d"
 
 $UnityArtRoot   = "d:\projects\admob100\unity\games\game_021_carrom_clash\Assets\Resources\Art"
 $UnityIconsDir  = Join-Path $UnityArtRoot "Icons3D"
 $UnityBoardsDir = Join-Path $UnityArtRoot "Boards3D"
 $UnityPiecesDir = Join-Path $UnityArtRoot "Pieces3D"
 $UnityCharsDir  = Join-Path $UnityArtRoot "Characters"
+$UnityLoungeDir = Join-Path $UnityArtRoot "Lounge3D"
 
-New-Item -ItemType Directory -Force -Path $IconsDir, $BoardsDir, $PiecesDir, $CharsDir, $UnityIconsDir, $UnityBoardsDir, $UnityPiecesDir, $UnityCharsDir | Out-Null
+New-Item -ItemType Directory -Force -Path $IconsDir, $BoardsDir, $PiecesDir, $CharsDir, $LoungeDir, $UnityIconsDir, $UnityBoardsDir, $UnityPiecesDir, $UnityCharsDir, $UnityLoungeDir | Out-Null
 
 function Get-LatestArtifact([string]$prefix) {
   $matches = Get-ChildItem -Path $ArtifactDir -File | Where-Object {
@@ -396,16 +398,47 @@ public static class CarromClubAssetProcessor {
             }
         }
     }
+    public static void ProcessBackdropPng(string srcPath, string dstPath, int outW, int outH) {
+        using (var srcRaw = new Bitmap(srcPath))
+        using (var output = new Bitmap(outW, outH, PixelFormat.Format32bppArgb))
+        using (var g = Graphics.FromImage(output)) {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            double srcAspect = (double)srcRaw.Width / srcRaw.Height;
+            double dstAspect = (double)outW / outH;
+            int sx = 0, sy = 0, sw = srcRaw.Width, sh = srcRaw.Height;
+            if (srcAspect > dstAspect) {
+                sw = (int)Math.Round(srcRaw.Height * dstAspect);
+                sx = (srcRaw.Width - sw) / 2;
+            } else {
+                sh = (int)Math.Round(srcRaw.Width / dstAspect);
+                sy = (srcRaw.Height - sh) / 2;
+            }
+            g.DrawImage(srcRaw, new Rectangle(0, 0, outW, outH), new Rectangle(sx, sy, sw, sh), GraphicsUnit.Pixel);
+            output.Save(dstPath, ImageFormat.Png);
+        }
+    }
 }
 "@
 
 Add-Type -TypeDefinition $csharp -ReferencedAssemblies System.Drawing
 
-# 100% Authentic Carrom Club Boards (Mumbai Gymkhana, Royal Jaipur Sandalwood, Midnight Club Mahogany)
+# 100% Authentic 6 City Club Heritage Carrom Boards
 $boards = @(
   @{ prefix = "carrom_board_hinoki_classic"; out = "board_hinoki_maple.png" },
   @{ prefix = "carrom_v2_board_jaipur";      out = "board_kyoto_bamboo.png" },
-  @{ prefix = "carrom_v2_board_mahogany";    out = "board_porcelain_studio.png" }
+  @{ prefix = "carrom_v2_board_mahogany";    out = "board_porcelain_studio.png" },
+  @{ prefix = "carrom_v3_board_kolkata";     out = "board_kolkata_parlour.png" },
+  @{ prefix = "carrom_v3_board_delhi";       out = "board_delhi_durbar.png" },
+  @{ prefix = "carrom_v3_board_dubai";       out = "board_dubai_majlis.png" }
+)
+
+# Dark Heritage Club Lounge Backdrops & Angled 3D Hero Showcase
+$lounge = @(
+  @{ prefix = "carrom_v3_bg_club_walnut";       out = "bg_club_walnut_lounge.png"; w = 720; h = 1280 },
+  @{ prefix = "carrom_v3_bg_royal_lounge";      out = "bg_royal_jaipur_lounge.png"; w = 720; h = 1280 },
+  @{ prefix = "carrom_v3_hero_3d_angled_table"; out = "hero_carrom_club_angled.png"; w = 1024; h = 640 }
 )
 
 # 100% Authentic Carrom Pieces & Tournament Strikers
@@ -434,7 +467,9 @@ $icons = @(
   @{ prefix = "carrom_v2_react_cut";            out = "icon_emote_nice.png" },
   @{ prefix = "carrom_v2_react_rebound";        out = "icon_emote_clutch.png" },
   @{ prefix = "carrom_v2_react_cover";          out = "icon_emote_queen.png" },
-  @{ prefix = "carrom_v2_react_gg";             out = "icon_emote_gg.png" }
+  @{ prefix = "carrom_v2_react_gg";             out = "icon_emote_gg.png" },
+  @{ prefix = "carrom_v3_icon_club_crest";      out = "icon_club_crest.png" },
+  @{ prefix = "carrom_v3_icon_pairs_2v2";       out = "icon_pairs_2v2.png" }
 )
 
 # 100% Authentic Carrom Club Champions (Rohan, Ananya, Kabir Ustad, Tara)
@@ -477,4 +512,12 @@ foreach ($ch in $chars) {
   Write-Host "CHAR OK: $($ch.out) <- $(Split-Path -Leaf $src)"
 }
 
-Write-Host "ALL 28 100% CARROM-NATIVE 3D CLUB ASSETS PROCESSED & MIRRORED TO UNITY!"
+foreach ($lg in $lounge) {
+  $src = Get-LatestArtifact $lg.prefix
+  $dst = Join-Path $LoungeDir $lg.out
+  [CarromClubAssetProcessor]::ProcessBackdropPng($src, $dst, $lg.w, $lg.h)
+  Copy-Item -Force $dst (Join-Path $UnityLoungeDir $lg.out)
+  Write-Host "LOUNGE OK: $($lg.out) <- $(Split-Path -Leaf $src)"
+}
+
+Write-Host "ALL 36 100% CARROM-NATIVE DARK HERITAGE CLUB 3D ASSETS PROCESSED & MIRRORED TO UNITY!"

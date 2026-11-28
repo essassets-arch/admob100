@@ -1,0 +1,299 @@
+// ESS Multi-Game Platform Core & Master Super Admin — Normalized 3NF Aurora PostgreSQL Schema
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(uuid()) @db.Uuid
+  status    String    @default("ACTIVE") @db.VarChar(24) // ACTIVE | SUSPENDED | BANNED | DELETED
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  identities    OAuthIdentity[]
+  refreshTokens RefreshToken[]
+  gameProfiles  GamePlayerProfile[]
+  wallets       WalletAccount[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("users")
+}
+
+model OAuthIdentity {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String   @db.VarChar(16) // guest | google | apple | facebook | phone
+  providerSubject String   @map("provider_subject") @db.VarChar(255)
+  emailMasked     String?  @map("email_masked") @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@map("oauth_identities")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  familyId   String    @map("family_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model AdminAccount {
+  id             String   @id @default(uuid()) @db.Uuid
+  email          String   @unique @db.VarChar(160)
+  displayName    String   @map("display_name") @db.VarChar(80)
+  passwordHash   String   @map("password_hash") @db.VarChar(255)
+  role           String   @db.VarChar(24) // SUPER_ADMIN | LIVE_OPS | FINANCE | RISK | SUPPORT
+  allowedGameIds Json     @map("allowed_game_ids") // ["*"] or ["carrom_clash_021", "inkclash_001"]
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([role, active])
+  @@map("admin_accounts")
+}
+
+model GameRegistry {
+  gameId           String   @id @map("game_id") @db.VarChar(64)
+  registrySlot     String   @map("registry_slot") @db.VarChar(16)
+  displayName      String   @map("display_name") @db.VarChar(96)
+  genre            String   @db.VarChar(48)
+  engine           String   @db.VarChar(24)
+  status           String   @default("ACTIVE") @db.VarChar(24) // ACTIVE | MAINTENANCE | PLANNED
+  podUrl           String?  @map("pod_url") @db.VarChar(255)
+  worldThemeJson   Json     @map("world_theme_json")
+  capabilitiesJson Json     @map("capabilities_json")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  bibleVersions GameBibleVersion[]
+
+  @@index([status, engine])
+  @@map("game_registry")
+}
+
+model GameBibleVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  gameId      String   @map("game_id") @db.VarChar(64)
+  version     Int
+  status      String   @db.VarChar(24) // DRAFT | PUBLISHED | ARCHIVED
+  bibleJson   Json     @map("bible_json")
+  publishedBy String   @map("published_by") @db.VarChar(160)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  game GameRegistry @relation(fields: [gameId], references: [gameId], onDelete: Cascade)
+
+  @@unique([gameId, version])
+  @@index([gameId, status])
+  @@map("game_bible_versions")
+}
+
+model GamePlayerProfile {
+  gameId            String   @map("game_id") @db.VarChar(64)
+  userId            String   @map("user_id") @db.Uuid
+  displayName       String   @map("display_name") @db.VarChar(40)
+  countryCode       String   @default("IN") @map("country_code") @db.Char(2)
+  playerLevel       Int      @default(1) @map("player_level")
+  playerXp          Int      @default(0) @map("player_xp")
+  trophies          Int      @default(1200)
+  goldenKeys        Int      @default(0) @map("golden_keys")
+  winStreak         Int      @default(0) @map("win_streak")
+  onlineWins        Int      @default(0) @map("online_wins")
+  offlineXpUtcDate  String   @default("") @map("offline_xp_utc_date") @db.Char(10)
+  offlinePassXpUsed Int      @default(0) @map("offline_pass_xp_used")
+  offlineBotXpUsed  Int      @default(0) @map("offline_bot_xp_used")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, userId])
+  @@index([gameId, trophies(sort: Desc)])
+  @@map("game_player_profiles")
+}
+
+// Strict integer minor-unit wallet balances reconciled by immutable double_entry_ledger
+model WalletAccount {
+  id           String   @id @default(uuid()) @db.Uuid
+  gameId       String   @map("game_id") @db.VarChar(64)
+  userId       String   @map("user_id") @db.Uuid
+  currency     String   @db.VarChar(16) // coins | gems | freezes | hints
+  balanceMinor BigInt   @default(0) @map("balance_minor")
+  frozen       Boolean  @default(false)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, userId, currency])
+  @@index([userId])
+  @@map("wallet_accounts")
+}
+
+model DoubleEntryLedger {
+  id             String   @id @default(uuid()) @db.Uuid
+  txGroupId      String   @map("tx_group_id") @db.Uuid
+  gameId         String   @map("game_id") @db.VarChar(64)
+  debitAccount   String   @map("debit_account") @db.VarChar(128)
+  creditAccount  String   @map("credit_account") @db.VarChar(128)
+  currency       String   @db.VarChar(16)
+  amountMinor    BigInt   @map("amount_minor")
+  reason         String   @db.VarChar(96)
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(128)
+  actorId        String?  @map("actor_id") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([gameId, idempotencyKey])
+  @@index([gameId, createdAt(sort: Desc)])
+  @@index([debitAccount])
+  @@index([creditAccount])
+  @@map("double_entry_ledger")
+}
+
+model DailySpinClaim {
+  id            String   @id @default(uuid()) @db.Uuid
+  gameId        String   @map("game_id") @db.VarChar(64)
+  userId        String   @map("user_id") @db.Uuid
+  utcDate       String   @map("utc_date") @db.Char(10)
+  spinIndex     Int      @map("spin_index") @db.SmallInt
+  usedRewarded  Boolean  @default(false) @map("used_rewarded")
+  winningSlice  Int      @map("winning_slice") @db.SmallInt
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([gameId, userId, utcDate, spinIndex])
+  @@index([gameId, userId, utcDate])
+  @@map("daily_spin_claims")
+}
+
+model CoinBucketState {
+  gameId          String   @map("game_id") @db.VarChar(64)
+  userId          String   @map("user_id") @db.Uuid
+  lastCollectedAt DateTime @map("last_collected_at") @db.Timestamptz(6)
+  totalCollected  BigInt   @default(0) @map("total_collected")
+
+  @@id([gameId, userId])
+  @@map("coin_bucket_states")
+}
+
+model WinChestSlot {
+  id        String    @id @default(uuid()) @db.Uuid
+  gameId    String    @map("game_id") @db.VarChar(64)
+  userId    String    @map("user_id") @db.Uuid
+  slotIndex Int       @map("slot_index") @db.SmallInt
+  rarity    String    @db.VarChar(24) // bronze | silver | gold | royal
+  unlocksAt DateTime  @map("unlocks_at") @db.Timestamptz(6)
+  openedAt  DateTime? @map("opened_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([gameId, userId, openedAt])
+  @@map("win_chest_slots")
+}
+
+model AudioMemeClip {
+  clipId            String   @id @map("clip_id") @db.VarChar(64)
+  gameId            String?  @map("game_id") @db.VarChar(64) // null = Global Studio Library
+  title             String   @db.VarChar(80)
+  captionText       String   @map("caption_text") @db.VarChar(100)
+  language          String   @db.VarChar(12)
+  triggerType       String   @map("trigger_type") @db.VarChar(32)
+  audioUrl          String   @map("audio_url") @db.VarChar(512)
+  durationMs        Int      @map("duration_ms")
+  loudnessLufs      Float    @map("loudness_lufs")
+  status            String   @default("PENDING_APPROVAL") @db.VarChar(24) // PENDING_APPROVAL | APPROVED | REJECTED | MUTED
+  approvedByAdminId String?  @map("approved_by_admin_id") @db.VarChar(160)
+  rejectionReason   String?  @map("rejection_reason") @db.VarChar(240)
+  unlockMethod      String   @default("FREE_DEFAULT") @map("unlock_method") @db.VarChar(24)
+  priceCoins        Int      @default(0) @map("price_coins")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, gameId])
+  @@map("audio_meme_clips")
+}
+
+model ChatMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  gameId      String   @map("game_id") @db.VarChar(64)
+  channel     String   @db.VarChar(64)
+  userId      String   @map("user_id") @db.Uuid
+  displayName String   @map("display_name") @db.VarChar(40)
+  kind        String   @db.VarChar(16) // text | quick | reaction | audio | gift
+  body        String   @db.VarChar(160)
+  deleted     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([gameId, channel, createdAt(sort: Desc)])
+  @@map("chat_messages")
+}
+
+model ChatReport {
+  id             String   @id @default(uuid()) @db.Uuid
+  gameId         String   @map("game_id") @db.VarChar(64)
+  reportedUserId String   @map("reported_user_id") @db.Uuid
+  reporterUserId String   @map("reporter_user_id") @db.Uuid
+  reason         String   @db.VarChar(120)
+  transcriptJson Json     @map("transcript_json")
+  status         String   @default("OPEN") @db.VarChar(24) // OPEN | MUTED | SHADOW_MUTED | DISMISSED
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, gameId, createdAt(sort: Desc)])
+  @@map("chat_reports")
+}
+
+model UserMute {
+  userId      String   @id @map("user_id") @db.Uuid
+  untilAt     DateTime @map("until_at") @db.Timestamptz(6)
+  shadowMuted Boolean  @default(false) @map("shadow_muted")
+  reason      String   @db.VarChar(160)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("user_mutes")
+}
+
+model GlobalBan {
+  id           String    @id @default(uuid()) @db.Uuid
+  targetType   String    @map("target_type") @db.VarChar(16) // USER | DEVICE | IP_HASH
+  targetValue  String    @map("target_value") @db.VarChar(160)
+  reason       String    @db.VarChar(240)
+  bannedBy     String    @map("banned_by") @db.VarChar(160)
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz(6)
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([targetType, targetValue, active])
+  @@map("global_bans")
+}
+
+model AdminAuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @map("actor_id") @db.VarChar(160)
+  role       String   @db.VarChar(24)
+  gameId     String?  @map("game_id") @db.VarChar(64)
+  action     String   @db.VarChar(64)
+  targetType String   @map("target_type") @db.VarChar(48)
+  targetId   String   @map("target_id") @db.VarChar(96)
+  beforeJson Json?    @map("before_json")
+  afterJson  Json?    @map("after_json")
+  reason     String   @db.VarChar(240)
+  ipHash     String   @map("ip_hash") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([gameId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@map("admin_audit_logs")
+}

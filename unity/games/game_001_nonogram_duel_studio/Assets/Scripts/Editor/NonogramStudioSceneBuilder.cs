@@ -78,7 +78,9 @@ namespace Emperor.NonogramDuel.Editor
                 typeof(InkClashPushAndDeepLink),
                 typeof(UaTelemetryAdapter),
                 typeof(AdMobManager),
-                typeof(InkClashAdPolicyController));
+                typeof(InkClashAdPolicyController),
+                typeof(HeroModel3DLoader),
+                typeof(CharacterTurntable3D));
 
             WireSystemSerializedAssets(sysGo, studioMixer, buildConfig);
 
@@ -91,6 +93,7 @@ namespace Emperor.NonogramDuel.Editor
             scaler.matchWidthOrHeight = 0.5f;
 
             var app = canvasGo.AddComponent<NonogramStudioApp>();
+            app.rosterTurntable3D = sysGo.GetComponent<CharacterTurntable3D>();
 
             // Build all 11 flagship Apple Arcade screens
             BuildLobbyScreen(canvasGo.transform, app);
@@ -331,6 +334,27 @@ namespace Emperor.NonogramDuel.Editor
                 figMat.shader = figShader;
                 if (AssetDatabase.LoadAssetAtPath<Material>(figPath) == null) AssetDatabase.CreateAsset(figMat, figPath);
                 EditorUtility.SetDirty(figMat);
+            }
+
+            // Pre-bake 1-variant True 3D World & Animated River materials inside Resources/Materials so WebGL/IL2CPP NEVER strips them!
+            Shader worldShader = Shader.Find("Emperor/3D/WorldStylized") ?? litShader;
+            if (worldShader != null)
+            {
+                const string worldPath = "Assets/Resources/Materials/WorldStylizedBase.mat";
+                var worldMat = AssetDatabase.LoadAssetAtPath<Material>(worldPath) ?? new Material(worldShader);
+                worldMat.shader = worldShader;
+                if (AssetDatabase.LoadAssetAtPath<Material>(worldPath) == null) AssetDatabase.CreateAsset(worldMat, worldPath);
+                EditorUtility.SetDirty(worldMat);
+            }
+
+            Shader waterShader = Shader.Find("Emperor/3D/AnimatedWater") ?? worldShader;
+            if (waterShader != null)
+            {
+                const string waterPath = "Assets/Resources/Materials/AnimatedWaterBase.mat";
+                var waterMat = AssetDatabase.LoadAssetAtPath<Material>(waterPath) ?? new Material(waterShader);
+                waterMat.shader = waterShader;
+                if (AssetDatabase.LoadAssetAtPath<Material>(waterPath) == null) AssetDatabase.CreateAsset(waterMat, waterPath);
+                EditorUtility.SetDirty(waterMat);
             }
 
             AssetDatabase.SaveAssets();
@@ -584,12 +608,14 @@ namespace Emperor.NonogramDuel.Editor
             var root = CreatePanel(parent, "01_Home_Battle_Hub", new Color(0.16f, 0.45f, 0.82f));
             app.lobbyScreen = root;
 
-            // 100% Edge-to-Edge Full-Screen Sunlit Kyoto Courtyard 3D Stage!
-            var homeBg = CreateRect(root.transform, "HomeWorldBackdrop", Vector2.zero, Vector2.one, Color.white);
-            var homeBgImg = homeBg.GetComponent<Image>();
-            homeBgImg.sprite = Resources.Load<Sprite>("Art/Stages/stage_home_hub_bg");
-            homeBgImg.preserveAspect = false;
-            homeBgImg.raycastTarget = false;
+            // 100% Edge-to-Edge LIVE 3D Sunlit Kyoto Courtyard Stage (Unified 3D World Camera — Zero static JPG!)
+            var home3dGo = new GameObject("HomeWorld3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+            home3dGo.transform.SetParent(root.transform, false);
+            Stretch(home3dGo.GetComponent<RectTransform>());
+            var home3dRaw = home3dGo.GetComponent<RawImage>();
+            home3dRaw.color = Color.white;
+            home3dRaw.raycastTarget = false;
+            app.homeWorld3DViewport = home3dRaw;
 
             // TOP CLUSTER 1 (LEFT): Profile 3D Shield Orb + Level + Auth Badge (Opens Profile & Cloud Sync!)
             var profBtnGo = CreateStudioCard(root.transform, "AuthPill", new Vector2(0.032f, 0.916f), new Vector2(0.320f, 0.974f),
@@ -624,22 +650,24 @@ namespace Emperor.NonogramDuel.Editor
             brandShadow.effectColor = new Color(0.04f, 0.10f, 0.26f, 0.92f);
             brandShadow.effectDistance = new Vector2(0f, -5f);
 
-            // GIANT LIVING JUMPING/SPEAKING 3D HERO STANDING DIRECTLY ON THE SUNLIT KYOTO PLAZA!
-            app.lobbyHeroActor = CreateLivingCharacterStage(root.transform, "LobbyHeroActor", new Vector2(0.205f, 0.360f), new Vector2(0.795f, 0.766f), _auraGoldMat, out Button heroTapBtn);
+            // INTERACTIVE TAP ZONE OVER THE REAL 3D VOLUMETRIC HERO STANDING IN THE SUNLIT KYOTO COURTYARD!
+            var heroHitGo = CreateRect(root.transform, "HomeHeroTapHitbox", new Vector2(0.23f, 0.382f), new Vector2(0.77f, 0.778f), new Color(1f, 1f, 1f, 0.002f));
+            var heroHitImg = heroHitGo.GetComponent<Image>();
+            heroHitImg.raycastTarget = true;
+            var heroTapBtn = heroHitGo.AddComponent<Button>();
+            heroTapBtn.targetGraphic = heroHitImg;
+            heroTapBtn.transition = Selectable.Transition.None;
             app.lobbyHeroTapButton = heroTapBtn;
-            if (app.lobbyHeroActor != null && app.lobbyHeroActor.speechBubbleRoot != null)
-            {
-                var hbrt = app.lobbyHeroActor.speechBubbleRoot.GetComponent<RectTransform>();
-                hbrt.anchorMin = new Vector2(0.03f, 0.855f);
-                hbrt.anchorMax = new Vector2(0.97f, 1.005f);
-                var bubSurf = app.lobbyHeroActor.speechBubbleRoot.GetComponent<StudioCardSurface>();
-                if (bubSurf != null) { bubSurf.cornerRadius = 0.44f; bubSurf.ApplyMaterial(); }
-                if (app.lobbyHeroActor.speechBubbleText != null)
-                {
-                    app.lobbyHeroActor.speechBubbleText.font = _fontDisplay;
-                    app.lobbyHeroActor.speechBubbleText.fontSize = 20;
-                }
-            }
+            app.lobbyHeroActor = null;
+
+            // Sleek Compact Floating Home Speech Pill (positioned high above Hero ears even mid-jump!)
+            var homeSpeechGo = CreateStudioCard(root.transform, "HomeHeroSpeechBubble", new Vector2(0.16f, 0.788f), new Vector2(0.84f, 0.840f),
+                Color.white, new Color(0.95f, 0.98f, 1f), new Color(0.98f, 0.72f, 0.14f), 0.44f, 0f, Color.clear);
+            homeSpeechGo.GetComponent<StudioCardSurface>().specular = 0f;
+            homeSpeechGo.GetComponent<Image>().raycastTarget = false;
+            app.lobbyHeroSpeechText = CreateTmp(homeSpeechGo.transform, "SpeechTxt", "Let's crush the grid!", 21, _fontDisplay, new Color(0.06f, 0.10f, 0.22f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f));
+            app.lobbyHeroSpeechRoot = homeSpeechGo;
+            homeSpeechGo.SetActive(false);
 
             // Sleek Compact Hero Name Pill floating on the plaza rim (Zero 3-line stat walls!)
             var namePill = CreateStudioCard(root.transform, "HeroNamePill", new Vector2(0.24f, 0.326f), new Vector2(0.76f, 0.376f),
@@ -952,21 +980,26 @@ namespace Emperor.NonogramDuel.Editor
             app.victoryHeadline = CreateTmp(card.transform, "Headline", "VICTORY!", 52, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.87f), new Vector2(0.95f, 0.96f));
             app.victoryQuote = CreateTmp(card.transform, "Quote", "\"Folded to perfection!\"", 24, _fontBody, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.80f), new Vector2(0.95f, 0.87f));
 
-            app.victoryHeroActor = CreateLivingCharacterStage(card.transform, "VictoryActor", new Vector2(0.18f, 0.43f), new Vector2(0.82f, 0.78f), _auraGoldMat, out _);
-            if (app.victoryHeroActor != null)
-            {
-                if (app.victoryHeroActor.characterRect != null)
-                {
-                    app.victoryHeroActor.characterRect.anchorMin = new Vector2(0.10f, 0.02f);
-                    app.victoryHeroActor.characterRect.anchorMax = new Vector2(0.90f, 0.76f);
-                }
-                if (app.victoryHeroActor.speechBubbleRoot != null)
-                {
-                    var vbrt = app.victoryHeroActor.speechBubbleRoot.GetComponent<RectTransform>();
-                    vbrt.anchorMin = new Vector2(-0.06f, 0.84f);
-                    vbrt.anchorMax = new Vector2(1.06f, 1.04f);
-                }
-            }
+            // Live 3D Victory Dance Showcase Window (aspect-matched crop of the Unified 3D Courtyard RenderTexture!)
+            var vicFrame = CreateStudioCard(card.transform, "Victory3DFrame", new Vector2(0.14f, 0.442f), new Vector2(0.86f, 0.792f),
+                new Color(0.14f, 0.32f, 0.68f), new Color(0.08f, 0.18f, 0.42f), new Color(0.98f, 0.78f, 0.22f), 0.12f, 0f, Color.clear);
+            vicFrame.GetComponent<StudioCardSurface>().specular = 0f;
+            vicFrame.GetComponent<Image>().raycastTarget = false;
+            vicFrame.AddComponent<RectMask2D>();
+
+            var vic3dGo = new GameObject("VictoryHero3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+            vic3dGo.transform.SetParent(vicFrame.transform, false);
+            var vic3dRt = vic3dGo.GetComponent<RectTransform>();
+            vic3dRt.anchorMin = new Vector2(0.015f, 0.015f);
+            vic3dRt.anchorMax = new Vector2(0.985f, 0.985f);
+            vic3dRt.offsetMin = Vector2.zero;
+            vic3dRt.offsetMax = Vector2.zero;
+            var vicRaw = vic3dGo.GetComponent<RawImage>();
+            vicRaw.color = Color.white;
+            vicRaw.uvRect = new Rect(0f, 0.264f, 1f, 0.472f); // Exact 1:1 aspect crop for 680x505 showcase window!
+            vicRaw.raycastTarget = false;
+            app.victoryHero3DViewport = vicRaw;
+            app.victoryHeroActor = null;
 
             var bsiPill = CreateStudioCard(card.transform, "BsiPill", new Vector2(0.06f, 0.345f), new Vector2(0.94f, 0.430f),
                 new Color(0.08f, 0.14f, 0.28f), new Color(0.05f, 0.09f, 0.19f), new Color(0.24f, 0.52f, 0.98f), 0.28f, 0f, Color.clear);
@@ -990,39 +1023,32 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 05. FULL-BLEED CANDY CRUSH-STYLE CURVED 3D SAGA WORLD MAP
+        // 05. REAL INTERACTIVE 3D SAGA WORLD MAP (LIVE 3D TERRAIN, RIVER, BRIDGES, TREES & 3D HERO!)
         // =========================================================================
         private static void BuildSagaMapScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "05_CandyCrush_Saga_WorldMap", new Color(0.14f, 0.42f, 0.36f));
+            var root = CreatePanel(parent, "05_CandyCrush_Saga_WorldMap", new Color(0.32f, 0.70f, 0.96f));
             app.sagaMapScreen = root;
 
-            // Full-Screen Edge-to-Edge Scrollable 3D Illustrated World Map (0,0 -> 1,1)
-            var scrollGo = CreateRect(root.transform, "SagaScroll", Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f));
-            scrollGo.AddComponent<RectMask2D>();
-            var sr = scrollGo.AddComponent<ScrollRect>();
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Elastic;
-            sr.elasticity = 0.08f;
-            sr.decelerationRate = 0.12f;
-            sr.scrollSensitivity = 48f;
+            // Full-Screen Edge-to-Edge Live 3D Saga World Camera Viewport (Zero static JPG backdrop!)
+            var saga3dGo = new GameObject("SagaWorld3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(SagaWorld3DScene));
+            saga3dGo.transform.SetParent(root.transform, false);
+            Stretch(saga3dGo.GetComponent<RectTransform>());
+            var sagaRaw = saga3dGo.GetComponent<RawImage>();
+            sagaRaw.color = Color.white;
+            sagaRaw.raycastTarget = true;
 
-            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
-            var crt = contentGo.GetComponent<RectTransform>();
-            crt.anchorMin = new Vector2(0f, 1f); crt.anchorMax = new Vector2(1f, 1f); crt.pivot = new Vector2(0.5f, 1f);
-            crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
-            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 0f;
-            vlg.padding = new RectOffset(0, 0, 0, 0);
-            vlg.childControlWidth = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandHeight = false;
-            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            sr.content = crt;
-            app.sagaMapContent = crt;
+            // Child Projected Overlay holds world-projected stage numbers, PLAY! badge & chapter ribbons
+            // (child of SagaWorld3DViewport so drag gestures started on any badge bubble seamlessly to SagaWorld3DScene!)
+            var overlayGo = new GameObject("ProjectedStageOverlay", typeof(RectTransform));
+            overlayGo.transform.SetParent(saga3dGo.transform, false);
+            Stretch(overlayGo.GetComponent<RectTransform>());
+
+            var saga3d = saga3dGo.GetComponent<SagaWorld3DScene>();
+            saga3d.viewportImage = sagaRaw;
+            saga3d.projectedOverlayRoot = overlayGo.GetComponent<RectTransform>();
+            app.sagaWorld3D = saga3d;
+            app.sagaMapContent = null;
 
             // Floating Glossy Circular Top-Left Back Pill (<) — Zero bulky bottom bar!
             app.sagaBackButton = CreateStudioButton(root.transform, "SagaBack", "<",
@@ -1090,45 +1116,15 @@ namespace Emperor.NonogramDuel.Editor
             var root = CreatePanel(parent, "07_InkMasters_Gallery", new Color(0.14f, 0.36f, 0.78f));
             app.rosterScreen = root;
 
-            // 100% Edge-to-Edge Full-Screen Sunlit Kyoto Festival Arena Backdrop!
-            var bgGo = CreateRect(root.transform, "FullBleedArenaBackdrop", Vector2.zero, Vector2.one, Color.white);
-            var bgImg = bgGo.GetComponent<Image>();
-            bgImg.sprite = Resources.Load<Sprite>("Art/Stages/stage_hero_dojo_bg");
-            bgImg.preserveAspect = false;
-            bgImg.raycastTarget = false;
-            app.rosterBackdropImage = bgImg;
-
-            // Rotating Golden Sunburst Energy Aura behind the 3D Hero!
-            var auraGo = CreateRect(root.transform, "StageAuraRays", new Vector2(0.02f, 0.28f), new Vector2(0.98f, 0.88f), new Color(1f, 1f, 1f, 0.72f));
-            var auraImg = auraGo.GetComponent<Image>();
-            auraImg.material = _auraGoldMat;
-            auraImg.raycastTarget = false;
-
-            // Huge Full-Stage 1:1 Interactive 3D Character Turntable standing directly on the marble plaza!
-            var ttContainer = new GameObject("RosterTurntable3DFrame", typeof(RectTransform));
-            ttContainer.transform.SetParent(root.transform, false);
-            var tcrt = ttContainer.GetComponent<RectTransform>();
-            tcrt.anchorMin = new Vector2(0.02f, 0.315f);
-            tcrt.anchorMax = new Vector2(0.98f, 0.845f);
-            tcrt.offsetMin = Vector2.zero;
-            tcrt.offsetMax = Vector2.zero;
-
-            var ttGo = new GameObject("RosterTurntable3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(AspectRatioFitter), typeof(CharacterTurntable3D));
-            ttGo.transform.SetParent(ttContainer.transform, false);
-            var ttrt = ttGo.GetComponent<RectTransform>();
-            ttrt.anchorMin = Vector2.zero;
-            ttrt.anchorMax = Vector2.one;
-            ttrt.offsetMin = Vector2.zero;
-            ttrt.offsetMax = Vector2.zero;
-            var arf = ttGo.GetComponent<AspectRatioFitter>();
-            arf.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            arf.aspectRatio = 1.0f;
+            // 100% Full-Bleed Live 3D Kyoto Courtyard & True 360° Volumetric Hero Stage (Zero static JPG!)
+            var ttGo = new GameObject("RosterTurntable3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(EventTrigger));
+            ttGo.transform.SetParent(root.transform, false);
+            Stretch(ttGo.GetComponent<RectTransform>());
             var ttRaw = ttGo.GetComponent<RawImage>();
             ttRaw.color = Color.white;
             ttRaw.raycastTarget = true;
-            var tt = ttGo.GetComponent<CharacterTurntable3D>();
-            tt.viewportImage = ttRaw;
-            app.rosterTurntable3D = tt;
+            app.rosterViewportImage = ttRaw;
+            app.rosterBackdropImage = null;
 
             // Floating Top Gaming Bar (True-Circle Back < + Rarity Counter + Compact Icon Wallet HUD!)
             app.rosterBackButton = CreateStudioButton(root.transform, "BackBtn", "<",

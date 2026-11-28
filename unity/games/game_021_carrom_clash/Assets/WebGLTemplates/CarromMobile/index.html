@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="theme-color" content="#FAF6F0" />
-  <title>Carrom Clash — Heritage Carrom Club</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#120A06" />
+  <title>Carrom Clash — Dark Heritage Club</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -16,7 +16,7 @@
       overscroll-behavior: none;
       -webkit-user-select: none;
       user-select: none;
-      background: #FAF6F0;
+      background: #120A06;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     body {
@@ -45,11 +45,11 @@
       left: 0;
       width: 100%;
       height: 100%;
-      background: #FAF6F0;
+      background: #120A06;
       overflow: hidden;
     }
     @media (min-width: 540px) and (pointer: fine) {
-      body { background: #E9E0D1; }
+      body { background: radial-gradient(circle at 50% 0%, #24140C 0%, #0A0503 70%); }
       #stage {
         position: relative;
         top: auto;
@@ -57,14 +57,14 @@
         width: min(430px, calc(96dvh * 430 / 932));
         height: min(932px, 96dvh);
         border-radius: 36px;
-        box-shadow: 0 24px 60px rgba(42, 23, 13, 0.24), 0 0 0 1px rgba(42, 23, 13, 0.10);
+        box-shadow: 0 28px 66px rgba(0, 0, 0, 0.72), 0 0 0 1.5px rgba(212, 165, 74, 0.34);
       }
     }
     #unity-canvas {
       display: block;
       width: 100%;
       height: 100%;
-      background: #FAF6F0;
+      background: #120A06;
       touch-action: none;
     }
     #loader {
@@ -76,7 +76,7 @@
       justify-content: center;
       gap: 14px;
       padding: 28px;
-      background: radial-gradient(circle at 50% 36%, #FFFDF9 0%, #FAF6F0 70%);
+      background: radial-gradient(circle at 50% 34%, #2B180E 0%, #120A06 72%);
       transition: opacity 260ms ease;
       z-index: 10;
     }
@@ -85,36 +85,37 @@
       width: 78px;
       height: 78px;
       border-radius: 22px;
-      background: linear-gradient(180deg, #16804B 0%, #0F5936 100%);
-      border: 2.5px solid #C89B3C;
-      box-shadow: 0 10px 24px rgba(15, 89, 54, 0.25), inset 0 1px 0 rgba(255,255,255,0.35);
+      background: linear-gradient(180deg, #1FA862 0%, #0F643A 100%);
+      border: 2.5px solid #F5C75B;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.35);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #F5C247;
+      color: #F5C75B;
       font-weight: 900;
       font-size: 30px;
       letter-spacing: -0.02em;
     }
-    .title { font-size: 24px; font-weight: 900; color: #2A170D; letter-spacing: 0.02em; }
-    .sub { font-size: 12px; font-weight: 700; color: #0F5936; letter-spacing: 0.08em; text-transform: uppercase; }
+    .title { font-size: 24px; font-weight: 900; color: #FAF3E6; letter-spacing: 0.02em; }
+    .sub { font-size: 12px; font-weight: 700; color: #F5C75B; letter-spacing: 0.08em; text-transform: uppercase; }
     .bar-track {
       width: min(260px, 78%);
       height: 12px;
       border-radius: 999px;
-      background: #E5D8C3;
+      background: #2C190F;
+      border: 1px solid rgba(212, 165, 74, 0.35);
       overflow: hidden;
-      box-shadow: inset 0 2px 4px rgba(42, 23, 13, 0.14);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.65);
     }
     .bar-fill {
       width: 4%;
       height: 100%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #16804B 0%, #0F5936 75%, #C47F11 100%);
+      background: linear-gradient(90deg, #1FA862 0%, #0F643A 70%, #F5C75B 100%);
       transition: width 120ms linear;
     }
-    .pct { font-size: 12px; font-weight: 700; color: #735A48; font-variant-numeric: tabular-nums; }
-    .err { display: none; max-width: 300px; text-align: center; font-size: 12px; font-weight: 600; color: #BE1D36; background: #FDF0F2; border: 1px solid #F4BDC6; border-radius: 14px; padding: 10px 14px; }
+    .pct { font-size: 12px; font-weight: 700; color: #D8C7AE; font-variant-numeric: tabular-nums; }
+    .err { display: none; max-width: 300px; text-align: center; font-size: 12px; font-weight: 600; color: #FFB3C1; background: rgba(214,40,67,0.22); border: 1px solid rgba(255,138,160,0.45); border-radius: 14px; padding: 10px 14px; }
   </style>
 </head>
 <body>

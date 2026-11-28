@@ -1,0 +1,45 @@
+# Project Memory Map — ESS AdMob 100 Studio Platform (`d:\projects\admob100`)
+
+- **Project Type:** `MULTI_GAME_PORTFOLIO_AND_SUPER_ADMIN`
+- **Registered Live Game IDs:** `inkclash_001` (InkClash Nonogram), `carrom_clash_021` (Carrom Clash), `block_grid_011` (Block Grid Zen), + 97 portfolio manifests (`registry/apps/001..100`)
+- **Primary Stack:** Unity `6000.3.29f1` LTS (IL2CPP ARM64 + WebGL) + Fastify 5 / Prisma / PostgreSQL / Valkey (`ess-platform-core-api` + isolated WS pods) + React/Vite/Tailwind (`apps/ess-super-admin`) + AWS `ap-south-1` Terraform
+- **Hosting Target:** AWS Cloud `ap-south-1` (Mumbai) ECS Fargate + Multi-AZ Aurora PostgreSQL + ElastiCache Valkey + S3/CloudFront CDN + WAFv2
+- **Last Updated:** `2026-11-28`
+
+## 1. Authoritative Directory Ownership (Never Mix Layers!)
+
+| Directory | Owns | Strictly Forbidden Here |
+| :--- | :--- | :--- |
+| `packages/ess-game-shared/` | Pure `WorldGeometry` math (Carrom & Nonogram), Live Game Bible Zod schemas, EN/HI/GU/Hinglish chat moderation | DOM/React UI, Prisma/DB clients, engine rendering |
+| `packages/game-social-hud/` | Reusable `@ess/game-social-hud` TS/Web UI + protocol types (Chat, 3D Badges, Audio Soundboard, Gifts, Mute/Report) | Game-specific physics or direct DB access |
+| `services/ess-platform-core-api/` | Shared Auth, Scoped RBAC, Double-Entry Ledger, Live Game Bible, AdMob Remote Config, Daily Hooks, Audio/Meme Approval Vault, Global Bans & Chat Mod | Game-specific 240Hz physics or puzzle room state |
+| `services/carrom-aws-api/` & `services/nonogram-aws-api/` | Fault-isolated real-time `1v1`/`2v2` WebSocket room pods (physics / puzzle solver + per-socket rate limits) | Duplicated admin HTML or separate Super Admin auth systems |
+| `apps/ess-super-admin/` | ONE Unified AWS Master Super Admin UI (`All 100 Games` ↔ Searchable Switcher) | Hardcoded production credentials, direct DB access, 1-page mega-dumps |
+| `unity/packages/com.emperorsmartsolutions.core/` | Shared Unity 6.3 runtime (`EssPlatformCoreClient`, `EssDailyHooksController`, `EssGameSocialHud`, `AdMobManager`, `ChestSlotManager`, `RetentionManager`, `EssBackupManager`) | Single-game hardcoded art or board coordinates |
+| `unity/games/game_*/` | Bespoke game worlds, 3D/2.5D renderers reading canonical `WorldGeometry`, game-specific 3D PBR art & `.wav` libraries | Raw Unicode emojis, flat clipart SVGs, active-gameplay banner ads |
+| `infrastructure/ess-aws-terraform/` | ONE unified AWS `ap-south-1` Terraform stack with isolated ECS services per game pod | Plaintext secrets or credentials |
+
+## 2. Critical Source-of-Truth Files (Read Before Editing!)
+- **Carrom Geometry Math:** `packages/ess-game-shared/src/geometry/carrom.geometry.ts` ↔ `unity/games/game_021_carrom_clash/Assets/Scripts/Core/CarromWorldGeometry.cs`
+- **Nonogram Geometry Math:** `packages/ess-game-shared/src/geometry/nonogram.geometry.ts` ↔ `unity/games/game_001_nonogram_duel_studio/Assets/Scripts/Core/NonogramWorldGeometry.cs`
+- **Live Game Bible & AdMob Policy Schema:** `packages/ess-game-shared/src/liveops/gameBible.schema.ts`
+- **Multi-Language Chat Moderation:** `packages/ess-game-shared/src/moderation/chatFilter.ts`
+- **Platform Core Prisma Schema:** `services/ess-platform-core-api/prisma/schema.prisma`
+- **Scoped Admin RBAC & Security Guards:** `services/ess-platform-core-api/src/modules/security/`
+- **Universal In-Match Social HUD:** `packages/game-social-hud/` + `unity/packages/com.emperorsmartsolutions.core/Runtime/EssGameSocialHud.cs`
+- **Infrastructure & Port Ledger:** `docs/ESS_INFRA_REGISTRY.md`
+- **Anti-Loophole Bug Fix Ledger:** `docs/04-DECISIONS-AND-FIX-LOG.md`
+
+## 3. Active Routes, Ports & WebSocket Events Index
+- **Super Admin UI (`:3300`):** `/login`, `/dashboard`, `/portfolio`, `/live-tables`, `/matches`, `/players`, `/players/:id`, `/wallet-ledger`, `/anti-cheat`, `/games/:gameId/bible`, `/games/:gameId/admob`, `/games/:gameId/hooks`, `/audio-vault`, `/chat-moderation`, `/team`, `/audit-logs`
+- **Platform Core API (`:4250`):** `GET /health`, `GET /ready`, `GET /v1/public/games/:gameId/bootstrap`, `POST /v1/auth/*`, `POST /v1/games/:gameId/hooks/spinner/spin`, `GET|POST /v1/games/:gameId/hooks/bucket/*`, `GET|POST /v1/games/:gameId/hooks/chests/*`, `POST /v1/games/:gameId/offline/sync-xp`, `GET|POST /v1/games/:gameId/social/*`, `ALL /v1/admin/*`
+- **Carrom Pod (`:4201`, WebGL Proxy `:4176`):** `WS /v1/ws/carrom` (`JOIN_QUEUE`, `CREATE_ROOM`, `JOIN_ROOM`, `SUBMIT_SHOT`, `CHAT_SEND`, `REACTION_3D`, `AUDIO_MEME`, `GIFT_THROW`, `REPORT_CHAT`)
+- **Nonogram Pod (`:4200`, WebGL Proxy `:4175`):** `WS /v1/ws/duel` (`JOIN_QUEUE` 1v1/2v2, `CREATE_ROOM`, `JOIN_ROOM`, `CELL_MOVE`, `CHAT_SEND`, `REACTION_3D`, `AUDIO_MEME`, `GIFT_THROW`, `REPORT_CHAT`)
+
+## 4. Non-Negotiable Local Invariants (NEVER Break!)
+1. **Zero Visual Sameness & Zero Emojis:** Carrom = Dark Warm Heritage Club (`#120A06`); Nonogram = Sunlit Kyoto Washi Atelier (`#F5EFE2`). ZERO raw Unicode emojis; ZERO flat clipart SVGs; 100% photorealistic 3D PBR PNGs.
+2. **Zero Gameplay Banners:** `admob.bannerInGameplay` MUST stay hard-locked `false` across Zod schemas, Platform Core API, Super Admin UI, and Unity clients.
+3. **Offline vs. Online Economy Split:** Offline `Pass & Play` (`1v1`/`2v2`) and `vs Bot` NEVER mint unlimited Online Coins, Gems, Trophies, or Win Chests (strictly daily capped Practice XP only).
+4. **Double-Entry Financial Integrity:** All coin/gem mutations use integer `BIGINT` minor units inside ACID transactions with ordered locks and unique `idempotencyKey`.
+5. **Single-Source Geometry:** Carrom Queen spawns at exact `BOARD_CENTER (0,0)`, striker Y locked to `activeBaseline.y`, `0` initial overlap; Nonogram grid cells & clue gutters compute from `NonogramWorldGeometry` with `0.00px` drift.
+6. **Zero `CreatePrimitive` in Unity Runtime:** Never attach stripped `PhysicsModule` colliders in WebGL/IL2CPP builds; use collider-free procedural meshes.

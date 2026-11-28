@@ -6,7 +6,8 @@
     "UnityEngine.UI",
     "Unity.TextMeshPro",
     "Unity.Notifications.Android",
-    "Unity.Notifications.iOS"
+    "Unity.Notifications.iOS",
+    "glTFast"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
@@ -15,6 +16,12 @@
   "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [],
-  "versionDefines": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.cloud.gltfast",
+      "expression": "6.0.0",
+      "define": "INKCLASH_GLTFAST"
+    }
+  ],
   "noEngineReferences": false
 }

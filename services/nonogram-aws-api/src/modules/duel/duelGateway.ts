@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { z } from "zod";
+import { moderateMultiLangChat } from "@emperor/ess-game-shared";
 import {
   applyAuthoritativeMove,
   buildBrainSpeedReportFromScore,
@@ -31,10 +32,28 @@ const CreateRoomSchema = z
   .strict();
 
 const WsClientMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("JOIN_QUEUE"), boardSize: z.union([z.literal(5), z.literal(10)]).default(5) }).strict(),
+  z
+    .object({
+      type: z.literal("JOIN_QUEUE"),
+      boardSize: z.union([z.literal(5), z.literal(10)]).default(5),
+      playerCount: z.union([z.literal(2), z.literal(4)]).optional().default(2),
+    })
+    .strict(),
   z.object({ type: z.literal("LEAVE_QUEUE") }).strict(),
-  z.object({ type: z.literal("REQUEST_GHOST_FALLBACK"), boardSize: z.union([z.literal(5), z.literal(10)]).default(5) }).strict(),
-  z.object({ type: z.literal("CREATE_ROOM"), boardSize: z.union([z.literal(5), z.literal(10), z.literal(15)]).default(5) }).strict(),
+  z
+    .object({
+      type: z.literal("REQUEST_GHOST_FALLBACK"),
+      boardSize: z.union([z.literal(5), z.literal(10)]).default(5),
+      playerCount: z.union([z.literal(2), z.literal(4)]).optional().default(2),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("CREATE_ROOM"),
+      boardSize: z.union([z.literal(5), z.literal(10), z.literal(15)]).default(5),
+      playerCount: z.union([z.literal(2), z.literal(4)]).optional().default(2),
+    })
+    .strict(),
   z.object({ type: z.literal("UPDATE_ROOM_BOARD"), roomId: z.string().uuid(), boardSize: z.union([z.literal(5), z.literal(10), z.literal(15)]) }).strict(),
   z.object({ type: z.literal("CANCEL_ROOM"), roomId: z.string().uuid() }).strict(),
   z.object({ type: z.literal("JOIN_ROOM"), code: z.string().min(4).max(16) }).strict(),
@@ -52,6 +71,29 @@ const WsClientMessageSchema = z.discriminatedUnion("type", [
       type: z.literal("EMOTE"),
       roomId: z.string().uuid(),
       emoteId: z.enum(["GG", "FAST", "WOW", "SPLASH"]),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("CHAT_SEND"),
+      roomId: z.string().uuid(),
+      kind: z.enum(["text", "quick"]).default("text"),
+      body: z.string().min(1).max(140),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("AUDIO_MEME"),
+      roomId: z.string().uuid(),
+      clipId: z.string().regex(/^[a-z0-9_-]{4,64}$/),
+      caption: z.string().min(1).max(100),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("GIFT_THROW"),
+      roomId: z.string().uuid(),
+      giftId: z.string().min(2).max(64),
     })
     .strict(),
   z.object({ type: z.literal("FORFEIT"), roomId: z.string().uuid() }).strict(),
@@ -449,6 +491,15 @@ export class AuthoritativeDuelHub {
         return;
       case "EMOTE":
         await this.handleEmote(userId, msg.roomId, msg.emoteId);
+        return;
+      case "CHAT_SEND":
+        this.handleInMatchSocialChat(userId, ws, msg.roomId, msg.kind, msg.body);
+        return;
+      case "AUDIO_MEME":
+        this.handleInMatchAudioMeme(userId, ws, msg.roomId, msg.clipId, msg.caption);
+        return;
+      case "GIFT_THROW":
+        this.handleInMatchGiftThrow(userId, ws, msg.roomId, msg.giftId);
         return;
       case "FORFEIT":
         await this.handleForfeit(userId, msg.roomId);
@@ -979,6 +1030,87 @@ export class AuthoritativeDuelHub {
         fromUserId: userId,
         emoteId,
         atUtc,
+      });
+    }
+  }
+
+  private readonly chatWindowByUser = new Map<string, number[]>();
+  private readonly lastAudioByUser = new Map<string, number>();
+  private readonly giftWindowByUser = new Map<string, number[]>();
+
+  private handleInMatchSocialChat(userId: string, ws: WebSocket, roomId: string, kind: "text" | "quick", rawBody: string): void {
+    const room = this.roomsById.get(roomId);
+    const pState = room?.players.get(userId);
+    if (!room || !pState) return;
+    const now = Date.now();
+    const win = (this.chatWindowByUser.get(userId) ?? []).filter((t) => now - t < 10_000);
+    if (win.length >= 4) {
+      sendJson(ws, { type: "ERROR", code: "CHAT_RATE_LIMITED", message: "Max 4 messages per 10 seconds." });
+      return;
+    }
+    const mod = moderateMultiLangChat(rawBody, true);
+    if (!mod.allowed) {
+      sendJson(ws, { type: "ERROR", code: mod.flaggedReasons[0] ?? "CHAT_BLOCKED", message: "Blocked by safety filter." });
+      return;
+    }
+    win.push(now);
+    this.chatWindowByUser.set(userId, win);
+    for (const p of room.players.values()) {
+      sendJson(p.ws, {
+        type: "SOCIAL_CHAT",
+        roomId,
+        userId,
+        displayName: pState.displayName,
+        kind,
+        body: mod.sanitizedText,
+        timestampMs: now,
+      });
+    }
+  }
+
+  private handleInMatchAudioMeme(userId: string, ws: WebSocket, roomId: string, clipId: string, caption: string): void {
+    const room = this.roomsById.get(roomId);
+    const pState = room?.players.get(userId);
+    if (!room || !pState) return;
+    const now = Date.now();
+    if (now - (this.lastAudioByUser.get(userId) ?? 0) < 4000) {
+      sendJson(ws, { type: "ERROR", code: "AUDIO_COOLDOWN_ACTIVE", message: "Wait 4s between voice lines." });
+      return;
+    }
+    this.lastAudioByUser.set(userId, now);
+    for (const p of room.players.values()) {
+      sendJson(p.ws, {
+        type: "SOCIAL_AUDIO_MEME",
+        roomId,
+        userId,
+        displayName: pState.displayName,
+        clipId,
+        caption: caption.slice(0, 100),
+        timestampMs: now,
+      });
+    }
+  }
+
+  private handleInMatchGiftThrow(userId: string, ws: WebSocket, roomId: string, giftId: string): void {
+    const room = this.roomsById.get(roomId);
+    const pState = room?.players.get(userId);
+    if (!room || !pState) return;
+    const now = Date.now();
+    const win = (this.giftWindowByUser.get(userId) ?? []).filter((t) => now - t < 15_000);
+    if (win.length >= 3) {
+      sendJson(ws, { type: "ERROR", code: "GIFT_RATE_LIMITED", message: "Max 3 gifts per 15 seconds." });
+      return;
+    }
+    win.push(now);
+    this.giftWindowByUser.set(userId, win);
+    for (const p of room.players.values()) {
+      sendJson(p.ws, {
+        type: "SOCIAL_GIFT_THROW",
+        roomId,
+        userId,
+        displayName: pState.displayName,
+        giftId,
+        timestampMs: now,
       });
     }
   }

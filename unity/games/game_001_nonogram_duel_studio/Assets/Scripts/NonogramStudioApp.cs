@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using Emperor.Core;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Emperor.NonogramDuel
@@ -238,9 +239,12 @@ namespace Emperor.NonogramDuel
         public GameObject profileAuthOverlay;
         public GameObject chatLoungeScreen;
 
-        [Header("01 Lobby HUD & Living Hero Stage")]
+        [Header("01 Lobby HUD & Living 3D Courtyard Stage")]
+        public RawImage homeWorld3DViewport;
         public CharacterStageActor lobbyHeroActor;
         public Button lobbyHeroTapButton;
+        public GameObject lobbyHeroSpeechRoot;
+        public TMP_Text lobbyHeroSpeechText;
         public TMP_Text lobbyLevelText;
         public TMP_Text lobbyHeroName;
         public TMP_Text lobbyHeroTitle;
@@ -283,6 +287,7 @@ namespace Emperor.NonogramDuel
         public TMP_Text offlineVaultTierText;
 
         [Header("04 Victory Podium & Viral Share")]
+        public RawImage victoryHero3DViewport;
         public CharacterStageActor victoryHeroActor;
         public TMP_Text victoryHeadline;
         public TMP_Text victoryQuote;
@@ -290,7 +295,8 @@ namespace Emperor.NonogramDuel
         public TMP_Text victoryStats;
         public TMP_Text victoryShareFeedbackText;
 
-        [Header("05 Candy Crush Saga World Map")]
+        [Header("05 Real Interactive 3D Saga World Map")]
+        public SagaWorld3DScene sagaWorld3D;
         public RectTransform sagaMapContent;
         public TMP_Text sagaHeaderSubtitle;
         public TMP_Text sagaCoinsHudText;
@@ -307,6 +313,7 @@ namespace Emperor.NonogramDuel
         public TMP_Text rosterCoinsHudText;
         public TMP_Text rosterSpecialtySpotlightText;
         public CharacterTurntable3D rosterTurntable3D;
+        public RawImage rosterViewportImage;
         public StudioCardSurface rosterStageSurface;
         public Image rosterBackdropImage;
         public Image rosterPerkIconImage;
@@ -469,6 +476,7 @@ namespace Emperor.NonogramDuel
         private bool _isHostingWaitingRoom;
         private int _rosterPreviewIndex;
         private Coroutine _rosterSpeechCo;
+        private Coroutine _homeSpeechCo;
         private string _pendingDeepLinkRoomCode = "";
         private bool _isDuelMode = true;
         private bool _isAuthoritativeWsMatch;
@@ -534,9 +542,21 @@ namespace Emperor.NonogramDuel
             _ua = FindFirstObjectByType<UaTelemetryAdapter>();
             _nativeAuth = NativeAuthProviderFactory.CreateDefault();
 
-            rosterTurntable3D?.BindTapCallback(OnTapRoster3DHero);
-            rosterTurntable3D?.BindSwipeNavigateCallback(StepRosterPreview);
-            rosterTurntable3D?.SetStageActive(false);
+            if (rosterTurntable3D == null) rosterTurntable3D = FindFirstObjectByType<CharacterTurntable3D>();
+            if (rosterTurntable3D != null)
+            {
+                rosterTurntable3D.BindViewportTargets(homeWorld3DViewport, rosterViewportImage, victoryHero3DViewport);
+                rosterTurntable3D.BindTapCallback(OnTapRoster3DHero);
+                rosterTurntable3D.BindSwipeNavigateCallback(StepRosterPreview);
+                rosterTurntable3D.ConfigureGlbStreamBaseUrl(_aws != null ? _aws.ApiBaseUrl : "");
+                rosterTurntable3D.SetStageActive(false);
+                WireRoster3DViewportDragTrigger();
+            }
+            if (sagaWorld3D != null)
+            {
+                sagaWorld3D.Initialize(_fontDisplay, OnSaga3DStageTapped);
+                sagaWorld3D.SetWorldActive(false);
+            }
 
             if (_ws != null)
             {
@@ -1053,6 +1073,55 @@ namespace Emperor.NonogramDuel
             SetActiveSafe(profileAuthOverlay, false);
             SetActiveSafe(chatLoungeScreen, false);
             rosterTurntable3D?.SetStageActive(false);
+            sagaWorld3D?.SetWorldActive(false);
+        }
+
+        private void WireRoster3DViewportDragTrigger()
+        {
+            if (rosterViewportImage == null || rosterTurntable3D == null) return;
+            var trigger = rosterViewportImage.GetComponent<EventTrigger>() ?? rosterViewportImage.gameObject.AddComponent<EventTrigger>();
+            trigger.triggers.Clear();
+
+            void AddEntry(EventTriggerType type, Action<PointerEventData> handler)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(ev => { if (ev is PointerEventData ped) handler(ped); });
+                trigger.triggers.Add(entry);
+            }
+
+            AddEntry(EventTriggerType.BeginDrag, rosterTurntable3D.OnBeginDrag);
+            AddEntry(EventTriggerType.Drag, rosterTurntable3D.OnDrag);
+            AddEntry(EventTriggerType.EndDrag, rosterTurntable3D.OnEndDrag);
+            AddEntry(EventTriggerType.PointerClick, rosterTurntable3D.OnPointerClick);
+        }
+
+        private void ShowHomeSpeechBubble(string line)
+        {
+            if (lobbyHeroSpeechRoot == null || lobbyHeroSpeechText == null || string.IsNullOrEmpty(line)) return;
+            if (_homeSpeechCo != null) StopCoroutine(_homeSpeechCo);
+            _homeSpeechCo = StartCoroutine(HomeSpeechRoutine(line));
+        }
+
+        private IEnumerator HomeSpeechRoutine(string line)
+        {
+            lobbyHeroSpeechText.text = line;
+            lobbyHeroSpeechRoot.SetActive(true);
+            yield return new WaitForSecondsRealtime(2.6f);
+            lobbyHeroSpeechRoot.SetActive(false);
+            _homeSpeechCo = null;
+        }
+
+        private void OnSaga3DStageTapped(int targetLv)
+        {
+            if (targetLv <= _highestSagaLevel)
+            {
+                NonogramSoundStudio.Instance?.PlayUiPop(1.10f);
+                StartSagaNodeLevel(targetLv);
+            }
+            else
+            {
+                NonogramSoundStudio.Instance?.PlayMistakeKnock();
+            }
         }
 
         private void OnBackToLobbyFromBoard()
@@ -1098,6 +1167,13 @@ namespace Emperor.NonogramDuel
 
             HideAllScreens();
             SetActiveSafe(lobbyScreen, true);
+            SetActiveSafe(lobbyHeroSpeechRoot, false);
+            if (rosterTurntable3D != null)
+            {
+                rosterTurntable3D.SetStageActive(true);
+                rosterTurntable3D.SetCameraMode(HeroStageCameraMode.HomeCourtyard, instant: false);
+                rosterTurntable3D.ShowCharacter(_roster.GetEquipped(), null, isLocked: false, entranceDir: 0);
+            }
             SetGameplayAdState(false);
             AdaptiveMusicDirector.Instance?.TransitionTo(MusicMood.Lobby, 0.8f);
             _ua?.SetScreenContext("01_Home_Battle_Hub", activeGameplay: false);
@@ -1113,18 +1189,22 @@ namespace Emperor.NonogramDuel
                 NonogramSoundStudio.Instance?.PlayBrandChime();
             }
             AdaptiveMusicDirector.Instance?.TransitionTo(MusicMood.Lobby, 0.6f);
+            rosterTurntable3D?.TriggerSpecialFlourish();
+            NonogramSoundStudio.Instance?.PlayVoiceBark(ch.voiceCue);
+            ShowHomeSpeechBubble(ch.tauntLine);
             lobbyHeroActor?.PlayJumpCelebrate(72f, playSound: true);
             lobbyHeroActor?.Speak(ch.tauntLine, ch.voiceCue, 2.8f);
             PooledUiParticleSystem.Instance?.PlayMilestoneConfetti(18);
-            Debug.Log($"[InkClash] Home Hero Jumped & Spoke: \"{ch.tauntLine}\"");
+            Debug.Log($"[InkClash] Home 3D Hero Jumped & Spoke: \"{ch.tauntLine}\"");
         }
 
         public void ShowSagaMapScreen()
         {
-            Debug.Log("[InkClash] Screen -> 05 Candy Crush Saga World Map");
+            Debug.Log("[InkClash] Screen -> 05 Real Interactive 3D Saga World Map");
             NonogramSoundStudio.Instance?.PlayUiPop(1.06f);
             HideAllScreens();
             SetActiveSafe(sagaMapScreen, true);
+            sagaWorld3D?.SetWorldActive(true);
             _ua?.SetScreenContext("05_Saga_World_Map", activeGameplay: false);
             BuildSagaWorldMapNodes();
         }
@@ -1143,7 +1223,11 @@ namespace Emperor.NonogramDuel
             NonogramSoundStudio.Instance?.PlayUiPop(1.08f);
             HideAllScreens();
             SetActiveSafe(rosterScreen, true);
-            rosterTurntable3D?.SetStageActive(true);
+            if (rosterTurntable3D != null)
+            {
+                rosterTurntable3D.SetStageActive(true);
+                rosterTurntable3D.SetCameraMode(HeroStageCameraMode.Showcase360, instant: false);
+            }
             _ua?.SetScreenContext("07_Ink_Masters_Roster", activeGameplay: false);
 
             // Start centered on the player's currently equipped Ink Master
@@ -1815,6 +1899,9 @@ namespace Emperor.NonogramDuel
             yield return new WaitForSecondsRealtime(0.28f);
             NonogramSoundStudio.Instance?.PlayChestBurst();
             PooledUiParticleSystem.Instance?.PlayMilestoneConfetti(48);
+            rosterTurntable3D?.TriggerSpecialFlourish();
+            NonogramSoundStudio.Instance?.PlayVoiceBark(_roster.GetEquipped().voiceCue);
+            ShowHomeSpeechBubble($"+{coinsAwarded} Coins! Awesome!");
             lobbyHeroActor?.PlayJumpCelebrate(76f, playSound: true);
             lobbyHeroActor?.Speak($"+{coinsAwarded} Coins! Awesome!", _roster.GetEquipped().voiceCue, 2.6f);
             ShowLobbyToast($"{rarity.ToUpper()} CHEST OPENED: +{coinsAwarded} Earned Coins & +{xpAwarded} XP!");
@@ -3018,6 +3105,13 @@ namespace Emperor.NonogramDuel
 
             var myCh = _roster.GetEquipped();
             SetActiveSafe(victoryOverlay, true);
+            if (rosterTurntable3D != null)
+            {
+                rosterTurntable3D.SetStageActive(true);
+                rosterTurntable3D.SetCameraMode(HeroStageCameraMode.VictoryPodium, instant: true);
+                rosterTurntable3D.ShowCharacter(myCh, null, isLocked: false, entranceDir: 0);
+            }
+            if (won) NonogramSoundStudio.Instance?.PlayVoiceBark(myCh.voiceCue);
             if (victoryHeroActor != null)
             {
                 victoryHeroActor.SetCharacterVisual(LoadCharacterSprite(myCh.id), ParseHex(myCh.inkColorHex, Color.blue), _winStreak >= 3);
@@ -3110,6 +3204,10 @@ namespace Emperor.NonogramDuel
                 lobbyHeroActor.SetCharacterVisual(heroSp, ParseHex(ch.inkColorHex, Color.blue), _winStreak >= 3);
                 if (lobbyHeroActor.characterImage != null) lobbyHeroActor.characterImage.enabled = true;
             }
+            if (lobbyScreen != null && lobbyScreen.activeSelf && rosterTurntable3D != null && rosterTurntable3D.ActiveHeroId != ch.id)
+            {
+                rosterTurntable3D.ShowCharacter(ch, null, isLocked: false, entranceDir: 0);
+            }
             if (lobbyLevelText != null) lobbyLevelText.text = $"LV {_playerLevel}";
             if (lobbyHeroName != null) lobbyHeroName.text = $"{ch.name.ToUpper()}!";
             if (lobbyHeroTitle != null) lobbyHeroTitle.text = $"{ch.title}  ·  BSI {_bestBsi} (TOP {topPct:F1}%)";
@@ -3172,15 +3270,22 @@ namespace Emperor.NonogramDuel
 
         private void BuildSagaWorldMapNodes()
         {
+            if (sagaHeaderSubtitle != null)
+                sagaHeaderSubtitle.text = $"STAGE {_highestSagaLevel}  ·  LV {_playerLevel}";
+            if (sagaCoinsHudText != null)
+                sagaCoinsHudText.text = $"{_offlineVaultConfig.tier1Coins} VAULT!";
+
+            if (sagaWorld3D != null)
+            {
+                sagaWorld3D.RebuildWorld(_highestSagaLevel, _sagaStarsByLevel, _roster?.GetEquipped());
+                return;
+            }
+
             if (sagaMapContent == null) return;
             ClearChildren(sagaMapContent);
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(sagaMapContent);
             _lastSagaMapWidth = sagaMapContent.rect.width;
-            if (sagaHeaderSubtitle != null)
-                sagaHeaderSubtitle.text = $"STAGE {_highestSagaLevel}  ·  LV {_playerLevel}";
-            if (sagaCoinsHudText != null)
-                sagaCoinsHudText.text = $"{_offlineVaultConfig.tier1Coins} VAULT!";
 
             float mapW = sagaMapContent.rect.width > 200f ? sagaMapContent.rect.width : 1080f;
             Sprite circleSprite = Resources.Load<Sprite>("Art/UI/CircleDot");
