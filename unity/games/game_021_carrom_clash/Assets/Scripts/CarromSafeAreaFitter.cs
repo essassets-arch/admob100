@@ -1,0 +1,100 @@
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+namespace Emperor.CarromClash
+{
+    /// <summary>
+    /// Responsive Safe-Area fitter combining Unity Screen.safeArea (Native iOS/Android)
+    /// and live CSS env(safe-area-inset-*) bridged from CarromMobile/index.html on WebGL.
+    /// Prevents headers, bottom tab bars, and gameplay emotes from hiding behind Dynamic Island,
+    /// Safari toolbars, or Android gesture bars while keeping the full-bleed #FAF6F0 canvas behind them.
+    /// </summary>
+    [RequireComponent(typeof(RectTransform))]
+    public class CarromSafeAreaFitter : MonoBehaviour
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern float CarromGetSafeInsetTop();
+        [DllImport("__Internal")] private static extern float CarromGetSafeInsetBottom();
+        [DllImport("__Internal")] private static extern float CarromGetSafeInsetLeft();
+        [DllImport("__Internal")] private static extern float CarromGetSafeInsetRight();
+#endif
+
+        [SerializeField] private float minTopNormalized = 0.012f;
+        [SerializeField] private float minBottomNormalized = 0.014f;
+
+        private RectTransform _rt;
+        private int _lastWidth = -1;
+        private int _lastHeight = -1;
+        private Rect _lastSafeArea = Rect.zero;
+        private float _lastWebTop = -1f;
+        private float _lastWebBottom = -1f;
+
+        private void Awake()
+        {
+            _rt = GetComponent<RectTransform>();
+            ApplySafeArea(force: true);
+        }
+
+        private void OnEnable()
+        {
+            ApplySafeArea(force: true);
+        }
+
+        private void Update()
+        {
+            ApplySafeArea(force: false);
+        }
+
+        public void ApplySafeArea(bool force)
+        {
+            if (_rt == null) _rt = GetComponent<RectTransform>();
+            int w = Screen.width;
+            int h = Screen.height;
+            if (w <= 0 || h <= 0) return;
+
+            Rect sa = Screen.safeArea;
+            float webTop = 0f;
+            float webBottom = 0f;
+            float webLeft = 0f;
+            float webRight = 0f;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+            webTop = Mathf.Max(0f, CarromGetSafeInsetTop());
+            webBottom = Mathf.Max(0f, CarromGetSafeInsetBottom());
+            webLeft = Mathf.Max(0f, CarromGetSafeInsetLeft());
+            webRight = Mathf.Max(0f, CarromGetSafeInsetRight());
+#endif
+
+            if (!force &&
+                w == _lastWidth &&
+                h == _lastHeight &&
+                sa == _lastSafeArea &&
+                Mathf.Approximately(webTop, _lastWebTop) &&
+                Mathf.Approximately(webBottom, _lastWebBottom))
+            {
+                return;
+            }
+
+            _lastWidth = w;
+            _lastHeight = h;
+            _lastSafeArea = sa;
+            _lastWebTop = webTop;
+            _lastWebBottom = webBottom;
+
+            float insetLeft = Mathf.Max(sa.xMin, webLeft);
+            float insetBottom = Mathf.Max(sa.yMin, webBottom);
+            float insetRight = Mathf.Max(w - sa.xMax, webRight);
+            float insetTop = Mathf.Max(h - sa.yMax, webTop);
+
+            float minX = Mathf.Clamp(insetLeft / w, 0f, 0.12f);
+            float maxX = Mathf.Clamp(1f - (insetRight / w), 0.88f, 1f);
+            float minY = Mathf.Clamp(Mathf.Max(insetBottom / h, minBottomNormalized), 0f, 0.14f);
+            float maxY = Mathf.Clamp(1f - Mathf.Max(insetTop / h, minTopNormalized), 0.86f, 1f);
+
+            _rt.anchorMin = new Vector2(minX, minY);
+            _rt.anchorMax = new Vector2(maxX, maxY);
+            _rt.offsetMin = Vector2.zero;
+            _rt.offsetMax = Vector2.zero;
+        }
+    }
+}

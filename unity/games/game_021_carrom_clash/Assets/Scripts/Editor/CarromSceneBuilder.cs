@@ -12,16 +12,15 @@ using UnityEngine.UI;
 namespace Emperor.CarromClash.Editor
 {
     /// <summary>
-    /// One-Click & Batchmode Scene + Static TMP SDF Font + UI Sprite Builder for Carrom Clash (Unity 6.3 LTS).
-    /// Bakes Outfit-Black, PlusJakartaSans-Bold, and JetBrainsMono-Bold SDF atlases (80pt/8px, scale 1.0),
-    /// generates crisp 9-slice RoundedCard and anti-aliased CircleDot sprites, configures Emperor baseline
-    /// PlayerSettings (Splash Screen OFF), and saves `Assets/Scenes/CarromClashStudio.unity`.
+    /// One-Click & Batchmode Scene + Static TMP SDF Font + URP Tactile Material + UI Sprite Builder
+    /// for Carrom Clash (Unity 6.3 LTS).
     /// </summary>
     public static class CarromSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/CarromClashStudio.unity";
         private const string RoundedSpritePath = "Assets/Resources/Art/UI/RoundedCard.png";
         private const string CircleSpritePath = "Assets/Resources/Art/UI/CircleDot.png";
+        private const string StudioCardMatPath = "Assets/Resources/Materials/EmperorStudioCardBase.mat";
         private const string BuildConfigPath = "Assets/Resources/CarromBuildConfig.asset";
 
         [MenuItem("Emperor/Carrom Clash/Build Full Tactile Studio Scene")]
@@ -30,16 +29,18 @@ namespace Emperor.CarromClash.Editor
             EnsureTmpSettingsAsset();
             BakeStudioTmpFonts();
             GenerateUiSprites();
+            EnsureStudioCardMaterial();
+            ReimportStudioArtSprites();
             var buildConfig = EnsureBuildConfigAsset();
             ConfigureStudioPlayerSettings();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // 1. Main Camera (Porcelain Alabaster #F6F7FA) + AudioListener
+            // 1. Main Camera (Warm Boric-Chalk Ivory #FAF6F0) + AudioListener
             var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.965f, 0.969f, 0.980f, 1f);
+            cam.backgroundColor = new Color(0.980f, 0.965f, 0.941f, 1f);
             cam.orthographic = true;
             camGo.tag = "MainCamera";
 
@@ -73,13 +74,80 @@ namespace Emperor.CarromClash.Editor
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = 0.65f;
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath)!);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
-            Debug.Log($"[CarromClash] Built Unity 6.3 Scene cleanly at {ScenePath} with static TMP SDF fonts & BuildConfig.");
+            Debug.Log($"[CarromClash] Built Unity 6.3 Scene cleanly at {ScenePath} with SDF fonts, URP StudioGradientCard material, and 3D PBR art sprites.");
+        }
+
+        private static void EnsureStudioCardMaterial()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(StudioCardMatPath)!);
+            Shader shader = Shader.Find("Emperor/UI/StudioGradientCard");
+            if (shader == null)
+            {
+                AssetDatabase.ImportAsset("Assets/Shaders/UI/EmperorUI_StudioCard.shader", ImportAssetOptions.ForceSynchronousImport);
+                shader = Shader.Find("Emperor/UI/StudioGradientCard");
+            }
+            if (shader == null)
+            {
+                Debug.LogWarning("[CarromClash] Emperor/UI/StudioGradientCard shader not found.");
+                return;
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(StudioCardMatPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, StudioCardMatPath);
+            }
+            else
+            {
+                mat.shader = shader;
+            }
+            EditorUtility.SetDirty(mat);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void ReimportStudioArtSprites()
+        {
+            string[] folders =
+            {
+                "Assets/Resources/Art/Boards3D",
+                "Assets/Resources/Art/Pieces3D",
+                "Assets/Resources/Art/Icons3D",
+                "Assets/Resources/Art/Characters"
+            };
+
+            foreach (string folder in folders)
+            {
+                if (!Directory.Exists(folder)) continue;
+                foreach (string file in Directory.GetFiles(folder, "*.png", SearchOption.TopDirectoryOnly))
+                {
+                    string assetPath = file.Replace('\\', '/');
+                    AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+                    if (AssetImporter.GetAtPath(assetPath) is TextureImporter ti)
+                    {
+                        ti.textureType = TextureImporterType.Sprite;
+                        ti.spriteImportMode = SpriteImportMode.Single;
+                        ti.spritePixelsPerUnit = 100f;
+                        ti.alphaIsTransparency = true;
+                        ti.mipmapEnabled = false;
+                        ti.filterMode = FilterMode.Bilinear;
+                        ti.wrapMode = TextureWrapMode.Clamp;
+                        ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                        ti.maxTextureSize = folder.EndsWith("Boards3D") ? 1024 : 512;
+                        var settings = new TextureImporterSettings();
+                        ti.ReadTextureSettings(settings);
+                        settings.spriteMeshType = SpriteMeshType.FullRect;
+                        ti.SetTextureSettings(settings);
+                        ti.SaveAndReimport();
+                    }
+                }
+            }
         }
 
         private static CarromBuildConfig EnsureBuildConfigAsset()
@@ -196,7 +264,6 @@ namespace Emperor.CarromClash.Editor
         {
             Directory.CreateDirectory(Path.GetDirectoryName(RoundedSpritePath)!);
 
-            // 1. 9-slice RoundedCard.png (128x128, r=28)
             const int size = 128;
             const float radius = 28f;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -225,7 +292,7 @@ namespace Emperor.CarromClash.Editor
                 ti.SaveAndReimport();
             }
 
-            // 2. Smooth Anti-Aliased CircleDot.png (128x128) for pucks, Queen, Striker, pockets, pearls
+            // Smooth radial soft shadow / aim dot disc
             var cTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             float half = size * 0.5f;
             float r = half - 2f;
@@ -237,9 +304,7 @@ namespace Emperor.CarromClash.Editor
                     float dy = (y + 0.5f) - half;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
                     float a = Mathf.Clamp01(r - d + 0.5f);
-                    // Subtle top-left Studio specular shading baked into white disc alpha/luminance
-                    float shade = Mathf.Clamp01(1f - (dx * 0.0018f - dy * 0.0022f));
-                    cTex.SetPixel(x, y, new Color(shade, shade, shade, a));
+                    cTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             }
             cTex.Apply();

@@ -76,6 +76,42 @@ mergeInto(LibraryManager.library, {
     } catch (e) {}
   },
 
+  CarromUnlockWebAudio: function () {
+    try {
+      if (window.__carromUnlockAudio) window.__carromUnlockAudio();
+    } catch (e) {}
+  },
+
+  CarromPlayWebSfx: function (cueId, volume, pitch) {
+    try {
+      if (window.__carromPlaySfx) window.__carromPlaySfx(cueId | 0, volume, pitch);
+    } catch (e) {}
+  },
+
+  CarromGetSafeInsetTop: function () {
+    try {
+      return window.__carromGetSafeInsets ? (window.__carromGetSafeInsets().top || 0) : 0;
+    } catch (e) { return 0; }
+  },
+
+  CarromGetSafeInsetBottom: function () {
+    try {
+      return window.__carromGetSafeInsets ? (window.__carromGetSafeInsets().bottom || 0) : 0;
+    } catch (e) { return 0; }
+  },
+
+  CarromGetSafeInsetLeft: function () {
+    try {
+      return window.__carromGetSafeInsets ? (window.__carromGetSafeInsets().left || 0) : 0;
+    } catch (e) { return 0; }
+  },
+
+  CarromGetSafeInsetRight: function () {
+    try {
+      return window.__carromGetSafeInsets ? (window.__carromGetSafeInsets().right || 0) : 0;
+    } catch (e) { return 0; }
+  },
+
   CarromSharePngCard: function (fileNamePtr, base64PngPtr, shareTextPtr, width, height) {
     var fileName = UTF8ToString(fileNamePtr);
     var b64 = UTF8ToString(base64PngPtr);

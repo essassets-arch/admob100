@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#FAF6F0" />
+  <title>Carrom Clash — Heritage Carrom Club</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      background: #FAF6F0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #safe-area-probe {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      visibility: hidden;
+      pointer-events: none;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+    }
+    #stage {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #FAF6F0;
+      overflow: hidden;
+    }
+    @media (min-width: 540px) and (pointer: fine) {
+      body { background: #E9E0D1; }
+      #stage {
+        position: relative;
+        top: auto;
+        left: auto;
+        width: min(430px, calc(96dvh * 430 / 932));
+        height: min(932px, 96dvh);
+        border-radius: 36px;
+        box-shadow: 0 24px 60px rgba(42, 23, 13, 0.24), 0 0 0 1px rgba(42, 23, 13, 0.10);
+      }
+    }
+    #unity-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #FAF6F0;
+      touch-action: none;
+    }
+    #loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 28px;
+      background: radial-gradient(circle at 50% 36%, #FFFDF9 0%, #FAF6F0 70%);
+      transition: opacity 260ms ease;
+      z-index: 10;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    .club-crest {
+      width: 78px;
+      height: 78px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #16804B 0%, #0F5936 100%);
+      border: 2.5px solid #C89B3C;
+      box-shadow: 0 10px 24px rgba(15, 89, 54, 0.25), inset 0 1px 0 rgba(255,255,255,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #F5C247;
+      font-weight: 900;
+      font-size: 30px;
+      letter-spacing: -0.02em;
+    }
+    .title { font-size: 24px; font-weight: 900; color: #2A170D; letter-spacing: 0.02em; }
+    .sub { font-size: 12px; font-weight: 700; color: #0F5936; letter-spacing: 0.08em; text-transform: uppercase; }
+    .bar-track {
+      width: min(260px, 78%);
+      height: 12px;
+      border-radius: 999px;
+      background: #E5D8C3;
+      overflow: hidden;
+      box-shadow: inset 0 2px 4px rgba(42, 23, 13, 0.14);
+    }
+    .bar-fill {
+      width: 4%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #16804B 0%, #0F5936 75%, #C47F11 100%);
+      transition: width 120ms linear;
+    }
+    .pct { font-size: 12px; font-weight: 700; color: #735A48; font-variant-numeric: tabular-nums; }
+    .err { display: none; max-width: 300px; text-align: center; font-size: 12px; font-weight: 600; color: #BE1D36; background: #FDF0F2; border: 1px solid #F4BDC6; border-radius: 14px; padding: 10px 14px; }
+  </style>
+</head>
+<body>
+  <div id="safe-area-probe" aria-hidden="true"></div>
+  <div id="stage">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loader">
+      <div class="club-crest">CC</div>
+      <div class="title">CARROM CLASH</div>
+      <div class="sub">Mumbai Gymkhana · Racking Table</div>
+      <div class="bar-track"><div class="bar-fill" id="bar-fill"></div></div>
+      <div class="pct" id="pct">Loading club board… 0%</div>
+      <div class="err" id="err"></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const isDesktopFine = window.matchMedia && window.matchMedia("(min-width: 540px) and (pointer: fine)").matches;
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || !isDesktopFine;
+      const effectiveDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+      const stage = document.getElementById("stage");
+      const probe = document.getElementById("safe-area-probe");
+
+      // 1. Live visualViewport sync so iOS Safari / Android Chrome toolbars never hide UI
+      function syncMobileViewport() {
+        if (!isMobile || !stage) return;
+        const vv = window.visualViewport;
+        const w = vv ? Math.round(vv.width) : window.innerWidth;
+        const h = vv ? Math.round(vv.height) : window.innerHeight;
+        const top = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+        const left = vv ? Math.max(0, Math.round(vv.offsetLeft)) : 0;
+        stage.style.width = w + "px";
+        stage.style.height = h + "px";
+        stage.style.top = top + "px";
+        stage.style.left = left + "px";
+      }
+      syncMobileViewport();
+      window.addEventListener("resize", syncMobileViewport);
+      window.addEventListener("orientationchange", function () { setTimeout(syncMobileViewport, 120); });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncMobileViewport);
+        window.visualViewport.addEventListener("scroll", syncMobileViewport);
+      }
+
+      // Expose exact CSS env(safe-area-inset-*) in canvas pixels for Unity CarromSafeAreaFitter
+      window.__carromGetSafeInsets = function () {
+        if (!probe || !isMobile) return { top: 0, bottom: 0, left: 0, right: 0 };
+        const cs = window.getComputedStyle(probe);
+        const topCss = parseFloat(cs.paddingTop) || 0;
+        const bottomCss = parseFloat(cs.paddingBottom) || 0;
+        const leftCss = parseFloat(cs.paddingLeft) || 0;
+        const rightCss = parseFloat(cs.paddingRight) || 0;
+        return {
+          top: topCss * effectiveDpr,
+          bottom: bottomCss * effectiveDpr,
+          left: leftCss * effectiveDpr,
+          right: rightCss * effectiveDpr
+        };
+      };
+
+      // 2. Track EVERY AudioContext (including Unity's WEBAudio.audioContext) for rock-solid iOS/Android unlock
+      window.__carromAudioContexts = [];
+      const NativeAC = window.AudioContext || window.webkitAudioContext;
+      if (NativeAC && !window.__carromAudioPatched) {
+        window.__carromAudioPatched = true;
+        const WrappedAC = function () {
+          const ctx = new NativeAC();
+          window.__carromAudioContexts.push(ctx);
+          return ctx;
+        };
+        WrappedAC.prototype = NativeAC.prototype;
+        try {
+          window.AudioContext = WrappedAC;
+          if (window.webkitAudioContext) window.webkitAudioContext = WrappedAC;
+        } catch (e) {}
+      }
+
+      // Switch iOS 17+ Safari AudioSession to 'playback' so Carrom audio plays even with Silent Switch ON
+      function enablePlaybackSession() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+            navigator.audioSession.type = "playback";
+          }
+        } catch (e) {}
+      }
+      enablePlaybackSession();
+
+      // Tiny silent 1-sample WAV data URI for unlocking older iOS Safari hardware playback route
+      const SILENT_WAV_URI = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      let htmlUnlockEl = null;
+      let htmlUnlocked = false;
+      let synthCtx = null;
+      let synthMaster = null;
+      let noiseBuf = null;
+
+      function ensureSynthContext() {
+        if (!NativeAC) return null;
+        if (!synthCtx) {
+          synthCtx = new NativeAC();
+          window.__carromAudioContexts.push(synthCtx);
+          const comp = synthCtx.createDynamicsCompressor();
+          comp.threshold.value = -10;
+          comp.knee.value = 12;
+          comp.ratio.value = 4;
+          comp.attack.value = 0.002;
+          comp.release.value = 0.08;
+          synthMaster = synthCtx.createGain();
+          synthMaster.gain.value = 0.92;
+          synthMaster.connect(comp);
+          comp.connect(synthCtx.destination);
+
+          // Pre-bake 0.5s reusable white-noise buffer for boric powder, snap, and net swish
+          const len = Math.floor(synthCtx.sampleRate * 0.5);
+          noiseBuf = synthCtx.createBuffer(1, len, synthCtx.sampleRate);
+          const ch = noiseBuf.getChannelData(0);
+          let seed = 1337;
+          for (let i = 0; i < len; i++) {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            ch[i] = ((seed & 0xFFFF) / 32768) - 1;
+          }
+        }
+        return synthCtx;
+      }
+
+      window.__carromUnlockAudio = function () {
+        enablePlaybackSession();
+        if (!htmlUnlocked) {
+          try {
+            if (!htmlUnlockEl) {
+              htmlUnlockEl = document.createElement("audio");
+              htmlUnlockEl.setAttribute("playsinline", "");
+              htmlUnlockEl.src = SILENT_WAV_URI;
+              htmlUnlockEl.volume = 0.01;
+            }
+            const p = htmlUnlockEl.play();
+            if (p && p.then) p.then(function () { htmlUnlocked = true; }).catch(function () {});
+          } catch (e) {}
+        }
+        const ctx = ensureSynthContext();
+        for (let i = 0; i < window.__carromAudioContexts.length; i++) {
+          const c = window.__carromAudioContexts[i];
+          if (c && c.state !== "running" && c.state !== "closed") {
+            try { c.resume().catch(function () {}); } catch (e) {}
+          }
+        }
+        if (ctx && ctx.state === "running") {
+          try {
+            const b = ctx.createBuffer(1, 1, ctx.sampleRate);
+            const s = ctx.createBufferSource();
+            s.buffer = b;
+            s.connect(ctx.destination);
+            s.start(0);
+          } catch (e) {}
+        }
+      };
+
+      // Unlock on ALL iOS Safari / Android Chrome trusted gesture events (including touchend & click!)
+      ["touchstart", "touchend", "pointerdown", "pointerup", "mousedown", "click"].forEach(function (ev) {
+        window.addEventListener(ev, window.__carromUnlockAudio, { passive: true, capture: true });
+      });
+
+      // 3. Zero-Latency Mobile-Mastered Heritage Carrom Club WebAudio Foley Synthesizer
+      function tone(ctx, freq, start, dur, gainPeak, type, endFreq) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        if (endFreq && endFreq > 20) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, start + dur);
+        }
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(Math.max(0.0002, gainPeak), start + 0.0025);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(g);
+        g.connect(synthMaster);
+        osc.start(start);
+        osc.stop(start + dur + 0.015);
+      }
+
+      function noise(ctx, start, dur, gainPeak, filterType, freq, q) {
+        if (!noiseBuf) return;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const filt = ctx.createBiquadFilter();
+        filt.type = filterType || "bandpass";
+        filt.frequency.setValueAtTime(freq || 2400, start);
+        if (q) filt.Q.setValueAtTime(q, start);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(Math.max(0.0002, gainPeak), start + Math.min(0.012, dur * 0.25));
+        g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(synthMaster);
+        src.start(start, Math.random() * 0.25, dur + 0.01);
+      }
+
+      window.__carromPlaySfx = function (cueId, volume, pitch) {
+        const ctx = ensureSynthContext();
+        if (!ctx) return;
+        const run = function () {
+          const v = Math.max(0.05, Math.min(1.0, volume || 0.85));
+          const p = Math.max(0.7, Math.min(1.4, pitch || 1.0));
+          const now = ctx.currentTime;
+          renderCarromCue(ctx, cueId, v, p, now);
+        };
+        if (ctx.state !== "running") {
+          try {
+            const pr = ctx.resume();
+            if (pr && pr.then) pr.then(run).catch(function () {});
+            else run();
+          } catch (e) { run(); }
+        } else {
+          run();
+        }
+      };
+
+      function renderCarromCue(ctx, cueId, v, p, now) {
+        switch (cueId) {
+          case 0: // Wood Coin Tap (rich mobile-audible boxwood Carrom coin click)
+            tone(ctx, 1520 * p, now, 0.070, 0.50 * v, "triangle", 980 * p);
+            tone(ctx, 2940 * p, now, 0.042, 0.26 * v, "sine", 2100 * p);
+            tone(ctx, 335 * p, now, 0.115, 0.44 * v, "sine", 230 * p);
+            noise(ctx, now, 0.032, 0.22 * v, "bandpass", 2200 * p, 2.2);
+            break;
+
+          case 1: // Boric Powder Striker Slide Whisper
+            noise(ctx, now, 0.105, 0.28 * v, "bandpass", 3100 * p, 1.4);
+            tone(ctx, 480 * p, now, 0.075, 0.08 * v, "sine", 420 * p);
+            break;
+
+          case 2: // Aim Tension Wooden Tick
+            tone(ctx, 1220 * p, now, 0.048, 0.34 * v, "triangle", 920 * p);
+            tone(ctx, 390 * p, now, 0.065, 0.24 * v, "sine", 300 * p);
+            break;
+
+          case 3: // Striker Fingernail Flick Snap
+            tone(ctx, 2280 * p, now, 0.065, 0.56 * v, "triangle", 1320 * p);
+            tone(ctx, 4100 * p, now, 0.035, 0.28 * v, "sine", 2600 * p);
+            tone(ctx, 420 * p, now, 0.135, 0.46 * v, "sine", 260 * p);
+            noise(ctx, now, 0.090, 0.32 * v, "bandpass", 2900 * p, 1.6);
+            break;
+
+          case 4: // Acrylic-on-Boxwood Carrom Clack + Hollow Birch Board Resonance
+            tone(ctx, 1940 * p, now, 0.085, 0.62 * v, "triangle", 1280 * p);
+            tone(ctx, 3620 * p, now, 0.048, 0.34 * v, "sine", 2400 * p);
+            tone(ctx, 515 * p, now, 0.145, 0.38 * v, "sine", 340 * p);
+            tone(ctx, 265 * p, now, 0.165, 0.34 * v, "sine", 195 * p);
+            noise(ctx, now, 0.042, 0.34 * v, "bandpass", 2600 * p, 1.8);
+            break;
+
+          case 5: // Rosewood Rail Cushion Knock
+            tone(ctx, 185 * p, now, 0.155, 0.64 * v, "sine", 118 * p);
+            tone(ctx, 395 * p, now, 0.095, 0.34 * v, "triangle", 250 * p);
+            noise(ctx, now, 0.036, 0.26 * v, "lowpass", 1500 * p, 1.0);
+            break;
+
+          case 6: // Cotton Corner Pocket Net Swish + Triple Wooden Coin Rattle
+            noise(ctx, now, 0.140, 0.28 * v, "bandpass", 1900 * p, 1.2);
+            tone(ctx, 350 * p, now, 0.115, 0.48 * v, "sine", 240 * p);
+            tone(ctx, 1420 * p, now, 0.065, 0.30 * v, "triangle", 980 * p);
+            tone(ctx, 270 * p, now + 0.075, 0.110, 0.44 * v, "sine", 190 * p);
+            tone(ctx, 1180 * p, now + 0.075, 0.055, 0.26 * v, "triangle", 820 * p);
+            tone(ctx, 205 * p, now + 0.145, 0.120, 0.34 * v, "sine", 150 * p);
+            break;
+
+          case 7: // Santoor & Brass Queen Chime
+            [587.33, 739.99, 880.00, 1174.66].forEach(function (f, idx) {
+              const t0 = now + idx * 0.055;
+              tone(ctx, f, t0, 0.46, 0.32 * v, "triangle");
+              tone(ctx, f * 2, t0, 0.22, 0.12 * v, "sine");
+            });
+            break;
+
+          case 8: // Foul Double Rosewood Knock
+            tone(ctx, 192, now, 0.130, 0.56 * v, "sine", 132);
+            tone(ctx, 148, now + 0.115, 0.155, 0.56 * v, "sine", 104);
+            break;
+
+          case 9: // Club Kit Box Brass Latch + Coin Cascade
+            tone(ctx, 1850, now, 0.050, 0.32 * v, "triangle", 1200);
+            [523.25, 659.25, 783.99, 1046.50].forEach(function (f, idx) {
+              const t0 = now + 0.035 + idx * 0.052;
+              tone(ctx, f, t0, 0.38, 0.30 * v, "triangle");
+              tone(ctx, f * 2, t0, 0.18, 0.11 * v, "sine");
+            });
+            break;
+
+          case 10: // Victory Club Acoustic Chord
+            [523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51].forEach(function (f, idx) {
+              const t0 = now + idx * 0.055;
+              tone(ctx, f, t0, 0.58, 0.26 * v, "triangle");
+              tone(ctx, f * 2, t0, 0.26, 0.10 * v, "sine");
+            });
+            break;
+        }
+      };
+
+      window.__carromEffectiveDpr = effectiveDpr;
+    })();
+  </script>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById("unity-canvas");
+      const loader = document.getElementById("loader");
+      const barFill = document.getElementById("bar-fill");
+      const pctEl = document.getElementById("pct");
+      const errEl = document.getElementById("err");
+
+      // Scope preventDefault strictly to the Unity canvas so touch gestures stay ultra-responsive
+      canvas.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+      canvas.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+
+      createUnityInstance(canvas, {
+        arguments: [],
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "{{{ COMPANY_NAME }}}",
+        productName: "{{{ PRODUCT_NAME }}}",
+        productVersion: "{{{ PRODUCT_VERSION }}}",
+        devicePixelRatio: window.__carromEffectiveDpr || Math.min(window.devicePixelRatio || 1, 1.5),
+        autoSyncPersistentDataPath: true,
+        webglContextAttributes: {
+          antialias: false,
+          alpha: false,
+          depth: false,
+          stencil: true,
+          powerPreference: "high-performance",
+          preserveDrawingBuffer: false
+        }
+      }, function (progress) {
+        const p = Math.max(4, Math.min(100, Math.round(progress * 100)));
+        barFill.style.width = p + "%";
+        pctEl.textContent = p < 95 ? "Dusting boric powder… " + p + "%" : "Starting Carrom Club…";
+      }).then(function () {
+        barFill.style.width = "100%";
+        loader.classList.add("hidden");
+        setTimeout(function () { loader.remove(); }, 280);
+      }).catch(function (message) {
+        errEl.style.display = "block";
+        errEl.textContent = "Could not load Carrom Clash: " + message;
+      });
+    })();
+  </script>
+</body>
+</html>

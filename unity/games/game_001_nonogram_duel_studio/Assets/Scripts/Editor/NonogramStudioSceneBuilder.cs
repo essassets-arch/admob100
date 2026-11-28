@@ -540,7 +540,7 @@ namespace Emperor.NonogramDuel.Editor
                     ti.spriteImportMode = SpriteImportMode.Single;
                     ti.mipmapEnabled = false;
                     ti.alphaIsTransparency = true;
-                    ti.maxTextureSize = 512;
+                    ti.maxTextureSize = (path.Contains("/Maps/") || path.Contains("/Stages/")) ? 1024 : 512;
                     ti.SaveAndReimport();
                 }
             }
@@ -577,92 +577,177 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 01. HOME BATTLE HUB (LIVING JUMPING/SPEAKING 3D HERO + APPLE ARCADE UI)
+        // 01. ICON-FIRST FULL-BLEED GAMING HOME BATTLE HUB (ZERO CORPORATE TEXT WALLS!)
         // =========================================================================
         private static void BuildLobbyScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "01_Home_Battle_Hub", new Color(0.953f, 0.965f, 0.988f));
+            var root = CreatePanel(parent, "01_Home_Battle_Hub", new Color(0.16f, 0.45f, 0.82f));
             app.lobbyScreen = root;
 
-            // Top Cluster 1: Profile + Level + ELO + Coins
-            var topBar = CreateStudioCard(root.transform, "TopHud", new Vector2(0.04f, 0.905f), new Vector2(0.96f, 0.968f),
-                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.84f, 0.89f, 0.96f), 0.28f, 0f, Color.clear);
+            // 100% Edge-to-Edge Full-Screen Sunlit Kyoto Courtyard 3D Stage!
+            var homeBg = CreateRect(root.transform, "HomeWorldBackdrop", Vector2.zero, Vector2.one, Color.white);
+            var homeBgImg = homeBg.GetComponent<Image>();
+            homeBgImg.sprite = Resources.Load<Sprite>("Art/Stages/stage_home_hub_bg");
+            homeBgImg.preserveAspect = false;
+            homeBgImg.raycastTarget = false;
 
-            app.profileAuthButton = CreateStudioButton(topBar.transform, "AuthPill", "SIGN IN",
-                new Color(0.145f, 0.388f, 0.922f), new Color(0.11f, 0.30f, 0.78f), new Color(0.08f, 0.21f, 0.58f),
-                Color.white, 20, _fontDisplay, new Vector2(0.02f, 0.14f), new Vector2(0.22f, 0.86f), 0.32f, 0.14f, 0f);
-            app.lobbyAuthBadgeText = app.profileAuthButton.GetComponentInChildren<TMP_Text>();
+            // TOP CLUSTER 1 (LEFT): Profile 3D Shield Orb + Level + Auth Badge (Opens Profile & Cloud Sync!)
+            var profBtnGo = CreateStudioCard(root.transform, "AuthPill", new Vector2(0.032f, 0.916f), new Vector2(0.320f, 0.974f),
+                new Color(0.08f, 0.14f, 0.28f, 0.88f), new Color(0.04f, 0.08f, 0.18f, 0.94f), new Color(0.99f, 0.80f, 0.24f, 0.94f), 0.44f, 0f, Color.clear);
+            profBtnGo.GetComponent<StudioCardSurface>().specular = 0f;
+            var profImg = profBtnGo.GetComponent<Image>();
+            profImg.raycastTarget = true;
+            app.profileAuthButton = profBtnGo.AddComponent<Button>();
+            app.profileAuthButton.targetGraphic = profImg;
+            profBtnGo.AddComponent<TactileBevelButton>();
+            AddIcon(profBtnGo.transform, "ProfileShield3D", "Art/Icons/icon_profile_badge", new Vector2(0.04f, 0.06f), new Vector2(0.38f, 0.94f));
+            app.lobbyLevelText = CreateTmp(profBtnGo.transform, "Lv", "LV 1", 25, _fontDisplay, new Color(1f, 0.86f, 0.30f), TextAlignmentOptions.MidlineLeft, new Vector2(0.41f, 0.44f), new Vector2(0.96f, 0.96f));
+            app.lobbyAuthBadgeText = CreateTmp(profBtnGo.transform, "AuthTag", "SIGN IN", 14, _fontDisplay, new Color(0.68f, 0.88f, 1f), TextAlignmentOptions.MidlineLeft, new Vector2(0.41f, 0.06f), new Vector2(0.96f, 0.48f));
 
-            app.lobbyLevelText = CreateTmp(topBar.transform, "Lv", "LV 1", 24, _fontMono, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.23f, 0f), new Vector2(0.35f, 1f));
+            // TOP CLUSTER 2 (RIGHT): Compact 3D Icon Stats Capsule (Trophy ELO · Streak Flame · Gold Coins)
+            var topStats = CreateStudioCard(root.transform, "TopStatsHud", new Vector2(0.340f, 0.916f), new Vector2(0.968f, 0.974f),
+                new Color(0.08f, 0.14f, 0.28f, 0.88f), new Color(0.04f, 0.08f, 0.18f, 0.94f), new Color(0.46f, 0.76f, 1f, 0.85f), 0.44f, 0f, Color.clear);
+            topStats.GetComponent<StudioCardSurface>().specular = 0f;
 
-            AddIcon(topBar.transform, "Trophy", "Art/Icons/icon_trophy_arena", new Vector2(0.35f, 0.15f), new Vector2(0.42f, 0.85f));
-            app.lobbyEloText = CreateTmp(topBar.transform, "Elo", "1,200", 26, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.42f, 0f), new Vector2(0.57f, 1f));
+            AddIcon(topStats.transform, "Trophy", "Art/Icons/icon_trophy_arena", new Vector2(0.03f, 0.10f), new Vector2(0.15f, 0.90f));
+            app.lobbyEloText = CreateTmp(topStats.transform, "Elo", "1,200", 23, _fontDisplay, Color.white, TextAlignmentOptions.MidlineLeft, new Vector2(0.16f, 0f), new Vector2(0.41f, 1f));
 
-            AddIcon(topBar.transform, "Flame", "Art/Icons/icon_flame_aura", new Vector2(0.57f, 0.15f), new Vector2(0.63f, 0.85f));
-            app.lobbyStreakText = CreateTmp(topBar.transform, "Streak", "0", 26, _fontMono, new Color(0.94f, 0.25f, 0.37f), TextAlignmentOptions.MidlineLeft, new Vector2(0.63f, 0f), new Vector2(0.70f, 1f));
+            AddIcon(topStats.transform, "Flame", "Art/Icons/icon_flame_aura", new Vector2(0.42f, 0.10f), new Vector2(0.53f, 0.90f));
+            app.lobbyStreakText = CreateTmp(topStats.transform, "Streak", "0", 23, _fontDisplay, new Color(1f, 0.60f, 0.36f), TextAlignmentOptions.MidlineLeft, new Vector2(0.54f, 0f), new Vector2(0.65f, 1f));
 
-            AddIcon(topBar.transform, "Coin", "Art/Icons/icon_coin_gold", new Vector2(0.70f, 0.15f), new Vector2(0.77f, 0.85f));
-            app.lobbyCoinsText = CreateTmp(topBar.transform, "Coins", "480", 26, _fontMono, new Color(0.76f, 0.42f, 0.02f), TextAlignmentOptions.MidlineLeft, new Vector2(0.77f, 0f), new Vector2(0.98f, 1f));
+            AddIcon(topStats.transform, "Coin", "Art/Icons/icon_coin_gold", new Vector2(0.66f, 0.10f), new Vector2(0.78f, 0.90f));
+            app.lobbyCoinsText = CreateTmp(topStats.transform, "Coins", "480", 23, _fontDisplay, new Color(1f, 0.86f, 0.30f), TextAlignmentOptions.MidlineLeft, new Vector2(0.79f, 0f), new Vector2(0.98f, 1f));
 
-            // Hero Ceramic Showcase Pedestal Card
-            var heroCard = CreateStudioCard(root.transform, "HeroDuelStage", new Vector2(0.04f, 0.435f), new Vector2(0.96f, 0.890f),
-                Color.white, new Color(0.91f, 0.94f, 1f), new Color(0.80f, 0.86f, 0.95f), 0.08f, 0.025f, new Color(0.80f, 0.85f, 0.94f));
+            // Floating Bold Arcade Game Title in Sunlit Sky (Zero corporate subtitle!)
+            var brandTmp = CreateTmp(root.transform, "BrandLogo", "INKCLASH", 58, _fontDisplay, Color.white, TextAlignmentOptions.Center, new Vector2(0.12f, 0.838f), new Vector2(0.88f, 0.906f));
+            var brandShadow = brandTmp.gameObject.AddComponent<Shadow>();
+            brandShadow.effectColor = new Color(0.04f, 0.10f, 0.26f, 0.92f);
+            brandShadow.effectDistance = new Vector2(0f, -5f);
 
-            // Brand Header + Daily Gift Pulse Button
-            CreateTmp(heroCard.transform, "BrandLogo", "INKCLASH", 44, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.885f), new Vector2(0.64f, 0.975f));
-            CreateTmp(heroCard.transform, "BrandSub", "GLOBAL LIVE LOGIC ARENA", 17, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.MidlineLeft, new Vector2(0.05f, 0.835f), new Vector2(0.65f, 0.890f));
-
-            app.dailyGiftButton = CreateStudioButton(heroCard.transform, "DailyGiftBtn", "DAY 1!",
-                new Color(0.99f, 0.78f, 0.18f), new Color(0.95f, 0.56f, 0.04f), new Color(0.72f, 0.34f, 0.02f),
-                new Color(0.24f, 0.10f, 0.01f), 24, _fontDisplay, new Vector2(0.69f, 0.855f), new Vector2(0.95f, 0.968f), 0.24f, 0.14f, 1.1f);
-            app.lobbyDailyBadgeText = app.dailyGiftButton.GetComponentInChildren<TMP_Text>();
-
-            // Clean Apple Arcade Living Jumping/Speaking Hero Stage on Home Screen (3D Turntable lives in 20 Ink Masters!)
-            app.lobbyHeroActor = CreateLivingCharacterStage(heroCard.transform, "LobbyHeroActor", new Vector2(0.10f, 0.335f), new Vector2(0.90f, 0.795f), _auraGoldMat, out Button heroTapBtn);
+            // GIANT LIVING JUMPING/SPEAKING 3D HERO STANDING DIRECTLY ON THE SUNLIT KYOTO PLAZA!
+            app.lobbyHeroActor = CreateLivingCharacterStage(root.transform, "LobbyHeroActor", new Vector2(0.205f, 0.360f), new Vector2(0.795f, 0.766f), _auraGoldMat, out Button heroTapBtn);
             app.lobbyHeroTapButton = heroTapBtn;
+            if (app.lobbyHeroActor != null && app.lobbyHeroActor.speechBubbleRoot != null)
+            {
+                var hbrt = app.lobbyHeroActor.speechBubbleRoot.GetComponent<RectTransform>();
+                hbrt.anchorMin = new Vector2(0.03f, 0.855f);
+                hbrt.anchorMax = new Vector2(0.97f, 1.005f);
+                var bubSurf = app.lobbyHeroActor.speechBubbleRoot.GetComponent<StudioCardSurface>();
+                if (bubSurf != null) { bubSurf.cornerRadius = 0.44f; bubSurf.ApplyMaterial(); }
+                if (app.lobbyHeroActor.speechBubbleText != null)
+                {
+                    app.lobbyHeroActor.speechBubbleText.font = _fontDisplay;
+                    app.lobbyHeroActor.speechBubbleText.fontSize = 20;
+                }
+            }
 
-            app.lobbyHeroName = CreateTmp(heroCard.transform, "HeroName", "Kitsune Hiro", 36, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.268f), new Vector2(0.95f, 0.338f));
-            app.lobbyHeroTitle = CreateTmp(heroCard.transform, "HeroSub", "Paper-Fold Fox  ·  BSI 100 (TOP 56.7%)", 19, _fontBody, new Color(0.32f, 0.40f, 0.54f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.222f), new Vector2(0.95f, 0.268f));
-            app.lobbySpecialtyBadgeText = CreateTmp(heroCard.transform, "HeroSpecialty", "KYOTO BAMBOO VILLAGE  ·  ORIGAMI FORESIGHT", 15, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.178f), new Vector2(0.96f, 0.222f));
-            app.lobbySpecialtyBadgeText.textWrappingMode = TextWrappingModes.NoWrap;
-            app.lobbySpecialtyBadgeText.overflowMode = TextOverflowModes.Ellipsis;
+            // Sleek Compact Hero Name Pill floating on the plaza rim (Zero 3-line stat walls!)
+            var namePill = CreateStudioCard(root.transform, "HeroNamePill", new Vector2(0.24f, 0.326f), new Vector2(0.76f, 0.376f),
+                new Color(0.08f, 0.14f, 0.28f, 0.86f), new Color(0.04f, 0.08f, 0.18f, 0.92f), new Color(1f, 0.84f, 0.30f, 0.94f), 0.46f, 0f, Color.clear);
+            namePill.GetComponent<StudioCardSurface>().specular = 0f;
+            namePill.GetComponent<Image>().raycastTarget = false;
+            app.lobbyHeroName = CreateTmp(namePill.transform, "HeroName", "KITSUNE HIRO!", 29, _fontDisplay, Color.white, TextAlignmentOptions.Center, new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.96f));
+            app.lobbyHeroTitle = null;
+            app.lobbySpecialtyBadgeText = null;
 
-            // Signature Royal Cobalt 3D Beveled Hero CTA with Animated Sheen Sweep!
-            app.play5x5Button = CreateStudioButton(heroCard.transform, "Play1v1Btn", "PLAY LIVE 1v1 DUEL",
-                new Color(0.26f, 0.55f, 0.99f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
-                Color.white, 34, _fontDisplay, new Vector2(0.05f, 0.032f), new Vector2(0.95f, 0.168f), 0.24f, 0.16f, 1.0f, "Art/Icons/icon_duel_crest");
+            // LEFT FLOATING 3D ICON RAIL: Daily Gift Box & Emperor Win Chest!
+            app.dailyGiftButton = CreateFloatingIconMedallion(root.transform, "DailyGiftBtn", "Art/Icons/icon_daily_gift", "DAY 1!",
+                new Color(0.98f, 0.34f, 0.38f), new Color(0.78f, 0.14f, 0.24f), new Color(0.50f, 0.06f, 0.14f),
+                new Color(1f, 0.86f, 0.28f), new Color(0.24f, 0.09f, 0.01f),
+                new Vector2(0.032f, 0.678f), new Vector2(0.208f, 0.772f), 1.1f, out TMP_Text dailyTag);
+            app.lobbyDailyBadgeText = dailyTag;
 
-            // 2x2 Tactile Core Modes Grid (Saga World Map, Friend Room Code, Global Ranks, 20 Ink Masters)
-            app.sagaMapButton = CreateStudioButton(root.transform, "SagaMapBtn", "SAGA WORLD MAP",
-                new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f),
-                Color.white, 26, _fontDisplay, new Vector2(0.04f, 0.325f), new Vector2(0.485f, 0.415f), 0.20f, 0.15f, 0f);
+            app.winChestButton = CreateFloatingIconMedallion(root.transform, "WinChestBtn", "Art/Icons/icon_chest_emperor", "OPEN!",
+                new Color(1f, 0.84f, 0.28f), new Color(0.92f, 0.54f, 0.04f), new Color(0.64f, 0.30f, 0.02f),
+                new Color(0.10f, 0.80f, 0.54f), Color.white,
+                new Vector2(0.032f, 0.554f), new Vector2(0.208f, 0.648f), 0.9f, out TMP_Text chestTag);
+            app.lobbyChestStatusText = chestTag;
 
-            app.friendRoomButton = CreateStudioButton(root.transform, "FriendRoomBtn", "ROOM CODE RACE",
-                new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f),
-                Color.white, 26, _fontDisplay, new Vector2(0.515f, 0.325f), new Vector2(0.96f, 0.415f), 0.20f, 0.15f, 0f);
+            // RIGHT FLOATING 3D ICON RAIL: Global Ranks Trophy & Live Chat Bubble!
+            app.leaderboardButton = CreateFloatingIconMedallion(root.transform, "GlobalLbBtn", "Art/Icons/icon_trophy_arena", "RANKS",
+                new Color(0.99f, 0.74f, 0.16f), new Color(0.88f, 0.48f, 0.04f), new Color(0.62f, 0.28f, 0.02f),
+                new Color(0.08f, 0.14f, 0.28f), new Color(1f, 0.88f, 0.38f),
+                new Vector2(0.792f, 0.678f), new Vector2(0.968f, 0.772f), 0f, out _);
 
-            app.leaderboardButton = CreateStudioButton(root.transform, "GlobalLbBtn", "GLOBAL RANKS",
-                new Color(0.99f, 0.72f, 0.15f), new Color(0.92f, 0.52f, 0.04f), new Color(0.68f, 0.32f, 0.02f),
-                new Color(0.24f, 0.09f, 0.01f), 26, _fontDisplay, new Vector2(0.04f, 0.215f), new Vector2(0.485f, 0.305f), 0.20f, 0.15f, 0f, "Art/Icons/icon_trophy_arena");
+            app.globalChatButton = CreateFloatingIconMedallion(root.transform, "GlobalChatBtn", "Art/Icons/icon_chat_bubble", "CHAT",
+                new Color(0.10f, 0.78f, 0.68f), new Color(0.03f, 0.54f, 0.50f), new Color(0.01f, 0.34f, 0.32f),
+                new Color(0.08f, 0.14f, 0.28f), Color.white,
+                new Vector2(0.792f, 0.554f), new Vector2(0.968f, 0.648f), 0f, out _);
 
-            app.rosterButton = CreateStudioButton(root.transform, "RosterBtn", "20 INK MASTERS",
-                Color.white, new Color(0.93f, 0.95f, 0.99f), new Color(0.76f, 0.82f, 0.91f),
-                new Color(0.06f, 0.09f, 0.16f), 25, _fontDisplay, new Vector2(0.515f, 0.215f), new Vector2(0.96f, 0.305f), 0.20f, 0.15f, 0f, "Art/Icons/icon_crown_kintsugi");
+            // ONE MASSIVE JUICY GAMING PRIMARY CTA (1v1 DUEL!) WITH 3D DUEL CREST & SHIMMER SHEEN!
+            app.play5x5Button = CreateStudioButton(root.transform, "Play1v1Btn", "1v1 DUEL!",
+                new Color(0.24f, 0.60f, 1.0f), new Color(0.11f, 0.35f, 0.92f), new Color(0.07f, 0.20f, 0.64f),
+                Color.white, 48, _fontDisplay, new Vector2(0.075f, 0.194f), new Vector2(0.925f, 0.304f), 0.32f, 0.18f, 1.15f, "Art/Icons/icon_duel_crest");
+            var playShadow = app.play5x5Button.GetComponentInChildren<TMP_Text>().gameObject.AddComponent<Shadow>();
+            playShadow.effectColor = new Color(0.04f, 0.10f, 0.28f, 0.75f);
+            playShadow.effectDistance = new Vector2(0f, -3f);
 
-            // Win Chest Golden Dock + Live Global Chat Lounge CTA
-            app.winChestButton = CreateStudioButton(root.transform, "WinChestBtn", "WELCOME CHEST READY!",
-                new Color(1f, 0.96f, 0.82f), new Color(0.99f, 0.88f, 0.56f), new Color(0.84f, 0.56f, 0.14f),
-                new Color(0.45f, 0.20f, 0.03f), 21, _fontDisplay, new Vector2(0.04f, 0.105f), new Vector2(0.625f, 0.195f), 0.22f, 0.15f, 0.8f, "Art/Icons/icon_chest_emperor");
-            app.lobbyChestStatusText = app.winChestButton.GetComponentInChildren<TMP_Text>();
+            // SLEEK 3-TILE ICON-FIRST BOTTOM GAMING DOCK (MAP · ROOM · HEROES) — ZERO TEXT CLUTTER!
+            var bottomDock = CreateStudioCard(root.transform, "BottomIconDock", new Vector2(0.032f, 0.026f), new Vector2(0.968f, 0.172f),
+                new Color(0.06f, 0.10f, 0.22f, 0.78f), new Color(0.03f, 0.06f, 0.14f, 0.88f), new Color(1f, 1f, 1f, 0.26f), 0.24f, 0f, Color.clear);
+            bottomDock.GetComponent<StudioCardSurface>().specular = 0f;
 
-            app.globalChatButton = CreateStudioButton(root.transform, "GlobalChatBtn", "GLOBAL CHAT",
-                new Color(0.08f, 0.72f, 0.65f), new Color(0.03f, 0.52f, 0.48f), new Color(0.02f, 0.34f, 0.32f),
-                Color.white, 22, _fontDisplay, new Vector2(0.645f, 0.105f), new Vector2(0.96f, 0.195f), 0.22f, 0.15f, 0f);
+            app.sagaMapButton = CreateIconDockTile(bottomDock.transform, "SagaMapBtn", "Art/Icons/icon_world_map", "MAP",
+                new Color(0.12f, 0.78f, 0.56f), new Color(0.02f, 0.56f, 0.38f), new Color(0.01f, 0.36f, 0.24f),
+                Color.white, new Vector2(0.025f, 0.09f), new Vector2(0.335f, 0.91f));
 
-            // Toast notification banner at bottom
-            var toastCard = CreateStudioCard(root.transform, "LobbyToast", new Vector2(0.06f, 0.025f), new Vector2(0.94f, 0.085f),
-                new Color(0.08f, 0.12f, 0.22f), new Color(0.05f, 0.08f, 0.15f), new Color(0.24f, 0.52f, 0.98f), 0.34f, 0f, Color.clear);
-            app.lobbyToastText = CreateTmp(toastCard.transform, "ToastTxt", "Tap Kitsune Hiro to jump & speak · Open 20 Ink Masters for 3D!", 19, _fontBody, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+            app.friendRoomButton = CreateIconDockTile(bottomDock.transform, "FriendRoomBtn", "Art/Icons/icon_room_key", "ROOM",
+                new Color(0.58f, 0.36f, 0.98f), new Color(0.40f, 0.18f, 0.84f), new Color(0.24f, 0.09f, 0.58f),
+                Color.white, new Vector2(0.345f, 0.09f), new Vector2(0.655f, 0.91f));
+
+            app.rosterButton = CreateIconDockTile(bottomDock.transform, "RosterBtn", "Art/Icons/icon_crown_kintsugi", "HEROES",
+                new Color(1.0f, 0.78f, 0.22f), new Color(0.92f, 0.52f, 0.04f), new Color(0.64f, 0.30f, 0.02f),
+                new Color(0.22f, 0.08f, 0.01f), new Vector2(0.665f, 0.09f), new Vector2(0.975f, 0.91f));
+
+            // Temporary Auto-Hiding Toast Pill (hidden by default — zero permanent text bar on Home!)
+            var toastCard = CreateStudioCard(root.transform, "LobbyToast", new Vector2(0.08f, 0.790f), new Vector2(0.92f, 0.842f),
+                new Color(0.06f, 0.11f, 0.22f, 0.94f), new Color(0.03f, 0.07f, 0.16f, 0.96f), new Color(0.99f, 0.82f, 0.26f, 0.95f), 0.44f, 0f, Color.clear);
+            toastCard.GetComponent<StudioCardSurface>().specular = 0f;
+            toastCard.GetComponent<Image>().raycastTarget = false;
+            app.lobbyToastText = CreateTmp(toastCard.transform, "ToastTxt", "", 20, _fontDisplay, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+            toastCard.SetActive(false);
+        }
+
+        private static Button CreateFloatingIconMedallion(Transform parent, string name, string iconPath, string tagLabel,
+            Color top, Color bottom, Color lip, Color tagBg, Color tagFg, Vector2 min, Vector2 max, float sheenSpeed, out TMP_Text tagTmp)
+        {
+            var go = CreateStudioCard(parent, name, min, max, top, bottom, new Color(1f, 1f, 1f, 0.48f), 0.34f, 0.14f, lip, sheenSpeed);
+            var img = go.GetComponent<Image>();
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = img;
+            btn.transition = Selectable.Transition.ColorTint;
+            go.AddComponent<TactileBevelButton>();
+
+            AddIcon(go.transform, "Icon3D", iconPath, new Vector2(0.09f, 0.20f), new Vector2(0.91f, 0.96f));
+
+            var tagPill = CreateStudioCard(go.transform, "TagPill", new Vector2(0.06f, -0.10f), new Vector2(0.94f, 0.24f),
+                tagBg, Color.Lerp(tagBg, Color.black, 0.18f), Color.white, 0.46f, 0f, Color.clear);
+            tagPill.GetComponent<StudioCardSurface>().specular = 0f;
+            tagPill.GetComponent<Image>().raycastTarget = false;
+            tagTmp = CreateTmp(tagPill.transform, "TagTxt", tagLabel, 18, _fontDisplay, tagFg, TextAlignmentOptions.Center, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
+            return btn;
+        }
+
+        private static Button CreateIconDockTile(Transform parent, string name, string iconPath, string label,
+            Color top, Color bottom, Color lip, Color fg, Vector2 min, Vector2 max)
+        {
+            var go = CreateStudioCard(parent, name, min, max, top, bottom, new Color(1f, 1f, 1f, 0.35f), 0.24f, 0.14f, lip, 0f);
+            var img = go.GetComponent<Image>();
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = img;
+            btn.transition = Selectable.Transition.ColorTint;
+            go.AddComponent<TactileBevelButton>();
+
+            AddIcon(go.transform, "Icon3D", iconPath, new Vector2(0.14f, 0.32f), new Vector2(0.86f, 0.96f));
+            var txt = CreateTmp(go.transform, "Label", label, 23, _fontDisplay, fg, TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.36f));
+            var sh = txt.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.35f);
+            sh.effectDistance = new Vector2(0f, -2f);
+            return btn;
         }
 
         // =========================================================================
@@ -905,19 +990,23 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 05. CANDY CRUSH-STYLE OFFLINE SAGA WORLD MAP
+        // 05. FULL-BLEED CANDY CRUSH-STYLE CURVED 3D SAGA WORLD MAP
         // =========================================================================
         private static void BuildSagaMapScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "05_CandyCrush_Saga_WorldMap", new Color(0.94f, 0.97f, 0.96f));
+            var root = CreatePanel(parent, "05_CandyCrush_Saga_WorldMap", new Color(0.14f, 0.42f, 0.36f));
             app.sagaMapScreen = root;
 
-            CreateTmp(root.transform, "Title", "SAGA WORLD ROADMAP", 40, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.915f), new Vector2(0.95f, 0.968f));
-            app.sagaHeaderSubtitle = CreateTmp(root.transform, "Sub", "OFFLINE & CLOUD ROADMAP · STAGE 1 / 1,050", 20, _fontMono, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.875f), new Vector2(0.95f, 0.915f));
-
-            var scrollGo = CreateRect(root.transform, "SagaScroll", new Vector2(0.04f, 0.13f), new Vector2(0.96f, 0.87f), new Color(1f, 1f, 1f, 0.005f));
+            // Full-Screen Edge-to-Edge Scrollable 3D Illustrated World Map (0,0 -> 1,1)
+            var scrollGo = CreateRect(root.transform, "SagaScroll", Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0f));
             scrollGo.AddComponent<RectMask2D>();
-            var sr = scrollGo.AddComponent<ScrollRect>(); sr.horizontal = false; sr.scrollSensitivity = 40f;
+            var sr = scrollGo.AddComponent<ScrollRect>();
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Elastic;
+            sr.elasticity = 0.08f;
+            sr.decelerationRate = 0.12f;
+            sr.scrollSensitivity = 48f;
 
             var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             contentGo.transform.SetParent(scrollGo.transform, false);
@@ -925,14 +1014,31 @@ namespace Emperor.NonogramDuel.Editor
             crt.anchorMin = new Vector2(0f, 1f); crt.anchorMax = new Vector2(1f, 1f); crt.pivot = new Vector2(0.5f, 1f);
             crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
             var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 14f; vlg.padding = new RectOffset(14, 14, 14, 30); vlg.childControlWidth = true; vlg.childForceExpandWidth = true; vlg.childControlHeight = true; vlg.childForceExpandHeight = false;
+            vlg.spacing = 0f;
+            vlg.padding = new RectOffset(0, 0, 0, 0);
+            vlg.childControlWidth = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandHeight = false;
             contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             sr.content = crt;
             app.sagaMapContent = crt;
 
-            app.sagaBackButton = CreateStudioButton(root.transform, "SagaBack", "BACK TO BATTLE HUB",
-                new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
-                Color.white, 28, _fontDisplay, new Vector2(0.05f, 0.035f), new Vector2(0.95f, 0.11f), 0.24f, 0.15f, 0f);
+            // Floating Glossy Circular Top-Left Back Pill (<) — Zero bulky bottom bar!
+            app.sagaBackButton = CreateStudioButton(root.transform, "SagaBack", "<",
+                Color.white, new Color(0.90f, 0.94f, 1f), new Color(0.66f, 0.74f, 0.88f),
+                new Color(0.06f, 0.12f, 0.24f), 40, _fontDisplay, new Vector2(0.035f, 0.918f), new Vector2(0.158f, 0.973f), 0.50f, 0.14f, 0f);
+
+            // Floating Translucent Gaming HUD Capsule (Icons + Punchy Stage/Vault Counter!)
+            var hudPill = CreateStudioCard(root.transform, "SagaTopHudPill", new Vector2(0.182f, 0.918f), new Vector2(0.965f, 0.973f),
+                new Color(0.08f, 0.14f, 0.26f, 0.88f), new Color(0.04f, 0.08f, 0.16f, 0.92f), new Color(0.98f, 0.78f, 0.24f, 0.92f), 0.44f, 0f, Color.clear);
+            hudPill.GetComponent<StudioCardSurface>().specular = 0f;
+
+            AddIcon(hudPill.transform, "StageTrophy", "Art/Icons/icon_trophy_arena", new Vector2(0.03f, 0.12f), new Vector2(0.13f, 0.88f));
+            app.sagaHeaderSubtitle = CreateTmp(hudPill.transform, "Sub", "STAGE 1  ·  LV 1", 22, _fontDisplay, Color.white, TextAlignmentOptions.MidlineLeft, new Vector2(0.14f, 0f), new Vector2(0.56f, 1f));
+
+            AddIcon(hudPill.transform, "VaultCoin", "Art/Icons/icon_coin_gold", new Vector2(0.57f, 0.12f), new Vector2(0.67f, 0.88f));
+            app.sagaCoinsHudText = CreateTmp(hudPill.transform, "VaultMax", "500 VAULT!", 21, _fontDisplay, new Color(0.99f, 0.84f, 0.26f), TextAlignmentOptions.MidlineLeft, new Vector2(0.68f, 0f), new Vector2(0.97f, 1f));
         }
 
         // =========================================================================
@@ -977,47 +1083,33 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 07. SUBWAY SURFERS-STYLE END-TO-END 3D CHARACTER CAROUSEL (20 INK MASTERS)
+        // 07. FULL-BLEED BRAWL STARS / SUBWAY SURFERS 3D HERO ARENA (20 INK MASTERS)
         // =========================================================================
         private static void BuildRosterScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "07_InkMasters_Gallery", new Color(0.953f, 0.965f, 0.988f));
+            var root = CreatePanel(parent, "07_InkMasters_Gallery", new Color(0.14f, 0.36f, 0.78f));
             app.rosterScreen = root;
 
-            CreateTmp(root.transform, "Title", "3D INK MASTERS SHOWCASE", 34, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.930f), new Vector2(0.96f, 0.975f));
-            app.rosterHeaderSubtitle = CreateTmp(root.transform, "Sub", "YOUR LEVEL: LV 1  ·  EARNED COINS: 480  (ZERO PAY-TO-WIN)", 17, _fontMono, new Color(0.145f, 0.388f, 0.922f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.896f), new Vector2(0.96f, 0.930f));
+            // 100% Edge-to-Edge Full-Screen Sunlit Kyoto Festival Arena Backdrop!
+            var bgGo = CreateRect(root.transform, "FullBleedArenaBackdrop", Vector2.zero, Vector2.one, Color.white);
+            var bgImg = bgGo.GetComponent<Image>();
+            bgImg.sprite = Resources.Load<Sprite>("Art/Stages/stage_hero_dojo_bg");
+            bgImg.preserveAspect = false;
+            bgImg.raycastTarget = false;
+            app.rosterBackdropImage = bgImg;
 
-            // Full-Bleed End-to-End 3D Character Stage Card (One Hero at a Time, Swipe Left/Right + 360 Spin!)
-            var stageCard = CreateStudioCard(root.transform, "Roster3DShowcaseStage", new Vector2(0.03f, 0.405f), new Vector2(0.97f, 0.890f),
-                Color.white, new Color(0.90f, 0.94f, 1f), new Color(0.24f, 0.52f, 0.98f), 0.06f, 0.02f, new Color(0.76f, 0.83f, 0.94f));
-            stageCard.GetComponent<StudioCardSurface>().specular = 0f;
-            app.rosterStageSurface = stageCard.GetComponent<StudioCardSurface>();
-
-            // Rotating Golden Aura behind the 3D Stage
-            var auraGo = CreateRect(stageCard.transform, "StageAuraRays", new Vector2(0.08f, 0.10f), new Vector2(0.92f, 0.88f), Color.white);
+            // Rotating Golden Sunburst Energy Aura behind the 3D Hero!
+            var auraGo = CreateRect(root.transform, "StageAuraRays", new Vector2(0.02f, 0.28f), new Vector2(0.98f, 0.88f), new Color(1f, 1f, 1f, 0.72f));
             var auraImg = auraGo.GetComponent<Image>();
             auraImg.material = _auraGoldMat;
             auraImg.raycastTarget = false;
 
-            // Top Badges: Counter + Rarity (Left) & Theme World (Right)
-            var counterPill = CreateStudioCard(stageCard.transform, "CounterPill", new Vector2(0.035f, 0.895f), new Vector2(0.42f, 0.968f),
-                new Color(0.08f, 0.14f, 0.28f), new Color(0.05f, 0.09f, 0.19f), new Color(0.24f, 0.52f, 0.98f), 0.34f, 0f, Color.clear);
-            counterPill.GetComponent<StudioCardSurface>().specular = 0f;
-            app.rosterCounterRarityText = CreateTmp(counterPill.transform, "CounterTxt", "01 / 20  ·  COMMON", 18, _fontMono, new Color(0.99f, 0.82f, 0.28f), TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
-
-            var worldPill = CreateStudioCard(stageCard.transform, "WorldPill", new Vector2(0.44f, 0.895f), new Vector2(0.965f, 0.968f),
-                new Color(0.92f, 0.96f, 1f), new Color(0.86f, 0.92f, 0.99f), new Color(0.72f, 0.82f, 0.95f), 0.34f, 0f, Color.clear);
-            worldPill.GetComponent<StudioCardSurface>().specular = 0f;
-            app.rosterThemeWorldText = CreateTmp(worldPill.transform, "WorldTxt", "KYOTO BAMBOO VILLAGE", 17, _fontMono, new Color(0.10f, 0.24f, 0.56f), TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
-            app.rosterThemeWorldText.textWrappingMode = TextWrappingModes.NoWrap;
-            app.rosterThemeWorldText.overflowMode = TextOverflowModes.Ellipsis;
-
-            // Huge Center Interactive 3D Character Turntable with strict 1:1 AspectRatioFitter (ZERO vertical stretch!)
+            // Huge Full-Stage 1:1 Interactive 3D Character Turntable standing directly on the marble plaza!
             var ttContainer = new GameObject("RosterTurntable3DFrame", typeof(RectTransform));
-            ttContainer.transform.SetParent(stageCard.transform, false);
+            ttContainer.transform.SetParent(root.transform, false);
             var tcrt = ttContainer.GetComponent<RectTransform>();
-            tcrt.anchorMin = new Vector2(0.05f, 0.095f);
-            tcrt.anchorMax = new Vector2(0.95f, 0.805f);
+            tcrt.anchorMin = new Vector2(0.02f, 0.315f);
+            tcrt.anchorMax = new Vector2(0.98f, 0.845f);
             tcrt.offsetMin = Vector2.zero;
             tcrt.offsetMax = Vector2.zero;
 
@@ -1038,46 +1130,74 @@ namespace Emperor.NonogramDuel.Editor
             tt.viewportImage = ttRaw;
             app.rosterTurntable3D = tt;
 
-            // Floating Speech Bubble cleanly ABOVE the 3D figurine head (zero overlap!)
-            var bubGo = CreateStudioCard(stageCard.transform, "RosterSpeechBubble", new Vector2(0.10f, 0.798f), new Vector2(0.90f, 0.888f),
-                Color.white, new Color(0.96f, 0.98f, 1f), new Color(0.145f, 0.388f, 0.922f), 0.34f, 0f, Color.clear);
+            // Floating Top Gaming Bar (True-Circle Back < + Rarity Counter + Compact Icon Wallet HUD!)
+            app.rosterBackButton = CreateStudioButton(root.transform, "BackBtn", "<",
+                Color.white, new Color(0.90f, 0.94f, 1f), new Color(0.66f, 0.74f, 0.88f),
+                new Color(0.06f, 0.12f, 0.24f), 40, _fontDisplay, new Vector2(0.035f, 0.918f), new Vector2(0.158f, 0.973f), 0.50f, 0.14f, 0f);
+
+            var counterPill = CreateStudioCard(root.transform, "CounterPill", new Vector2(0.180f, 0.918f), new Vector2(0.515f, 0.973f),
+                new Color(0.08f, 0.14f, 0.28f, 0.88f), new Color(0.04f, 0.08f, 0.18f, 0.94f), new Color(0.99f, 0.80f, 0.24f, 0.95f), 0.44f, 0f, Color.clear);
+            counterPill.GetComponent<StudioCardSurface>().specular = 0f;
+            app.rosterCounterRarityText = CreateTmp(counterPill.transform, "CounterTxt", "1/20  ·  STARTER", 19, _fontDisplay, new Color(0.99f, 0.84f, 0.28f), TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+
+            var walletPill = CreateStudioCard(root.transform, "WalletHudPill", new Vector2(0.535f, 0.918f), new Vector2(0.965f, 0.973f),
+                new Color(0.08f, 0.14f, 0.28f, 0.88f), new Color(0.04f, 0.08f, 0.18f, 0.94f), new Color(0.45f, 0.74f, 1f, 0.85f), 0.44f, 0f, Color.clear);
+            walletPill.GetComponent<StudioCardSurface>().specular = 0f;
+            AddIcon(walletPill.transform, "LvCrown", "Art/Icons/icon_crown_kintsugi", new Vector2(0.04f, 0.14f), new Vector2(0.19f, 0.86f));
+            app.rosterHeaderSubtitle = CreateTmp(walletPill.transform, "Sub", "LV 1", 21, _fontMono, Color.white, TextAlignmentOptions.MidlineLeft, new Vector2(0.21f, 0f), new Vector2(0.50f, 1f));
+            AddIcon(walletPill.transform, "CoinIcon", "Art/Icons/icon_coin_gold", new Vector2(0.51f, 0.14f), new Vector2(0.66f, 0.86f));
+            app.rosterCoinsHudText = CreateTmp(walletPill.transform, "Coins", "480", 21, _fontMono, new Color(1f, 0.86f, 0.30f), TextAlignmentOptions.MidlineLeft, new Vector2(0.68f, 0f), new Vector2(0.96f, 1f));
+
+            // Sleek Compact Floating Speech Bubble strictly above hero's head when swiped/tapped!
+            var bubGo = CreateStudioCard(root.transform, "RosterSpeechBubble", new Vector2(0.11f, 0.844f), new Vector2(0.89f, 0.898f),
+                Color.white, new Color(0.96f, 0.98f, 1f), new Color(0.98f, 0.72f, 0.14f), 0.42f, 0f, Color.clear);
             bubGo.GetComponent<StudioCardSurface>().specular = 0f;
             bubGo.GetComponent<Image>().raycastTarget = false;
-            app.rosterSpeechBubbleText = CreateTmp(bubGo.transform, "BubTxt", "Ready to test your brain speed?", 19, _fontBody, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f));
+            app.rosterSpeechBubbleText = CreateTmp(bubGo.transform, "BubTxt", "Let's crush the grid!", 24, _fontDisplay, new Color(0.06f, 0.10f, 0.20f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f));
             app.rosterSpeechBubbleRoot = bubGo;
             bubGo.SetActive(false);
 
-            // Tactile Left (<) & Right (>) Carousel Navigation Arrows flanking the 3D Stage
-            app.rosterPrevButton = CreateStudioButton(stageCard.transform, "PrevCharBtn", "<",
-                Color.white, new Color(0.91f, 0.95f, 1f), new Color(0.74f, 0.81f, 0.92f),
-                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.025f, 0.42f), new Vector2(0.145f, 0.575f), 0.34f, 0.14f, 0f);
+            // True-Circle Left (<) & Right (>) Swipe Arrows flanking the 3D Hero (130x130px!)
+            app.rosterPrevButton = CreateStudioButton(root.transform, "PrevCharBtn", "<",
+                new Color(1f, 1f, 1f, 0.94f), new Color(0.88f, 0.94f, 1f, 0.94f), new Color(0.56f, 0.68f, 0.88f, 0.96f),
+                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.025f, 0.540f), new Vector2(0.145f, 0.594f), 0.50f, 0.14f, 0f);
 
-            app.rosterNextButton = CreateStudioButton(stageCard.transform, "NextCharBtn", ">",
-                Color.white, new Color(0.91f, 0.95f, 1f), new Color(0.74f, 0.81f, 0.92f),
-                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.855f, 0.42f), new Vector2(0.975f, 0.575f), 0.34f, 0.14f, 0f);
+            app.rosterNextButton = CreateStudioButton(root.transform, "NextCharBtn", ">",
+                new Color(1f, 1f, 1f, 0.94f), new Color(0.88f, 0.94f, 1f, 0.94f), new Color(0.56f, 0.68f, 0.88f, 0.96f),
+                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.855f, 0.540f), new Vector2(0.975f, 0.594f), 0.50f, 0.14f, 0f);
 
-            // Bottom Hint & Dedicated 360 Spin Button inside Stage
-            CreateTmp(stageCard.transform, "SwipeHint", "SWIPE LEFT / RIGHT  ·  TAP HERO TO JUMP", 16, _fontMono, new Color(0.28f, 0.38f, 0.54f), TextAlignmentOptions.MidlineLeft, new Vector2(0.04f, 0.025f), new Vector2(0.68f, 0.105f));
-            app.rosterSpin360Button = CreateStudioButton(stageCard.transform, "Spin360Btn", "SPIN 360",
-                new Color(0.55f, 0.36f, 0.96f), new Color(0.42f, 0.19f, 0.85f), new Color(0.28f, 0.11f, 0.62f),
-                Color.white, 17, _fontDisplay, new Vector2(0.70f, 0.022f), new Vector2(0.965f, 0.108f), 0.30f, 0.14f, 0f);
+            // True-Circle Glossy "360" Spin Badge tucked cleanly on right edge
+            app.rosterSpin360Button = CreateStudioButton(root.transform, "Spin360Btn", "360",
+                new Color(0.62f, 0.36f, 0.99f), new Color(0.45f, 0.18f, 0.88f), new Color(0.28f, 0.09f, 0.62f),
+                Color.white, 22, _fontDisplay, new Vector2(0.835f, 0.354f), new Vector2(0.960f, 0.410f), 0.50f, 0.14f, 0.6f);
 
-            // Character Name, Title & Offline Saga Specialty Detail Card
-            var infoCard = CreateStudioCard(root.transform, "CharacterInfoCard", new Vector2(0.03f, 0.282f), new Vector2(0.97f, 0.394f),
-                new Color(0.09f, 0.15f, 0.30f), new Color(0.05f, 0.09f, 0.19f), new Color(0.98f, 0.76f, 0.20f), 0.14f, 0f, Color.clear);
-            infoCard.GetComponent<StudioCardSurface>().specular = 0f;
-            app.rosterCharNameText = CreateTmp(infoCard.transform, "CharNameTitle", "KITSUNE HIRO  ·  Paper-Fold Fox", 28, _fontDisplay, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0.56f), new Vector2(0.96f, 0.94f));
-            app.rosterSpecialtySpotlightText = CreateTmp(infoCard.transform, "SpecialtyDesc", "ORIGAMI FORESIGHT: +15s grace on Tier-1 500-Coin Vault in Offline Saga", 17, _fontBody, new Color(0.99f, 0.88f, 0.45f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.22f), new Vector2(0.96f, 0.58f));
-            app.rosterSpecialtySpotlightText.textWrappingMode = TextWrappingModes.Normal;
-            CreateTmp(infoCard.transform, "FairPlayTag", "SPECIALTY ACTIVE IN OFFLINE SAGA  ·  PURE SKILL IN RANKED 1v1", 13, _fontMono, new Color(0.62f, 0.74f, 0.92f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.23f));
+            // High-Contrast Arcade Hero Name Ribbon Plate (12:1 contrast over bright sunlit plaza!)
+            var namePlate = CreateStudioCard(root.transform, "HeroNamePlate", new Vector2(0.12f, 0.278f), new Vector2(0.88f, 0.342f),
+                new Color(0.09f, 0.17f, 0.36f, 0.90f), new Color(0.04f, 0.09f, 0.22f, 0.95f), new Color(0.99f, 0.82f, 0.24f, 0.98f), 0.44f, 0f, Color.clear);
+            namePlate.GetComponent<StudioCardSurface>().specular = 0f;
+            app.rosterCharNameText = CreateTmp(namePlate.transform, "CharNameTitle", "KITSUNE HIRO!", 40, _fontDisplay, Color.white, TextAlignmentOptions.Center, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
+            var nameShadow = app.rosterCharNameText.gameObject.AddComponent<Shadow>();
+            nameShadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
+            nameShadow.effectDistance = new Vector2(0f, -3f);
 
-            // Horizontal Swipeable Subway Surfers Mini-Portrait Strip (all 20 Ink Masters!)
-            var stripScrollGo = CreateRect(root.transform, "CharacterStripScroll", new Vector2(0.03f, 0.198f), new Vector2(0.97f, 0.274f), new Color(1f, 1f, 1f, 0.005f));
+            // Icon-First Ultra-Short Cheerful Power Perk Pill (Zero walls of text!)
+            var perkPill = CreateStudioCard(root.transform, "PerkPowerPill", new Vector2(0.11f, 0.212f), new Vector2(0.89f, 0.268f),
+                new Color(0.08f, 0.14f, 0.28f, 0.88f), new Color(0.04f, 0.08f, 0.18f, 0.94f), new Color(0.99f, 0.80f, 0.22f, 0.96f), 0.42f, 0f, Color.clear);
+            perkPill.GetComponent<StudioCardSurface>().specular = 0f;
+            app.rosterPerkIconImage = AddIcon(perkPill.transform, "PerkIcon3D", "Art/Icons/icon_coin_gold", new Vector2(0.04f, 0.10f), new Vector2(0.16f, 0.90f));
+            app.rosterSpecialtySpotlightText = CreateTmp(perkPill.transform, "PerkLabel", "+15s GOLD VAULT!", 24, _fontDisplay, new Color(0.99f, 0.88f, 0.36f), TextAlignmentOptions.MidlineLeft, new Vector2(0.18f, 0f), new Vector2(0.96f, 1f));
+
+            // Floating Glass Horizontal 20-Hero Avatar Rail
+            var stripDock = CreateStudioCard(root.transform, "HeroStripDock", new Vector2(0.025f, 0.114f), new Vector2(0.975f, 0.198f),
+                new Color(0.06f, 0.11f, 0.22f, 0.56f), new Color(0.04f, 0.07f, 0.15f, 0.68f), new Color(1f, 1f, 1f, 0.32f), 0.24f, 0f, Color.clear);
+            stripDock.GetComponent<StudioCardSurface>().specular = 0f;
+
+            var stripScrollGo = CreateRect(stripDock.transform, "CharacterStripScroll", new Vector2(0.015f, 0.06f), new Vector2(0.985f, 0.94f), new Color(1f, 1f, 1f, 0.005f));
             stripScrollGo.AddComponent<RectMask2D>();
             var stripSr = stripScrollGo.AddComponent<ScrollRect>();
             stripSr.horizontal = true;
             stripSr.vertical = false;
-            stripSr.scrollSensitivity = 36f;
+            stripSr.scrollSensitivity = 40f;
 
             var stripContentGo = new GameObject("StripContent", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
             stripContentGo.transform.SetParent(stripScrollGo.transform, false);
@@ -1086,7 +1206,7 @@ namespace Emperor.NonogramDuel.Editor
             scrt.offsetMin = Vector2.zero; scrt.offsetMax = Vector2.zero;
             var shlg = stripContentGo.GetComponent<HorizontalLayoutGroup>();
             shlg.spacing = 12f;
-            shlg.padding = new RectOffset(8, 8, 6, 6);
+            shlg.padding = new RectOffset(8, 8, 4, 4);
             shlg.childControlWidth = false;
             shlg.childControlHeight = true;
             shlg.childForceExpandWidth = false;
@@ -1096,16 +1216,13 @@ namespace Emperor.NonogramDuel.Editor
             stripSr.content = scrt;
             app.rosterGridContent = scrt;
 
-            // Primary Character Action CTA (EQUIPPED / EQUIP / UNLOCK WITH LEVEL + COINS / LOCKED)
-            app.rosterActionButton = CreateStudioButton(root.transform, "RosterActionBtn", "EQUIPPED",
-                new Color(0.08f, 0.74f, 0.53f), new Color(0.02f, 0.56f, 0.39f), new Color(0.01f, 0.38f, 0.26f),
-                Color.white, 26, _fontDisplay, new Vector2(0.04f, 0.116f), new Vector2(0.96f, 0.188f), 0.24f, 0.15f, 0.8f);
+            // ONE GIANT JUICY GAME CTA AT THE BOTTOM (With 3D Icon!)
+            app.rosterActionButton = CreateStudioButton(root.transform, "RosterActionBtn", "READY TO PLAY!",
+                new Color(0.10f, 0.80f, 0.54f), new Color(0.02f, 0.60f, 0.38f), new Color(0.01f, 0.40f, 0.24f),
+                Color.white, 32, _fontDisplay, new Vector2(0.08f, 0.024f), new Vector2(0.92f, 0.102f), 0.28f, 0.18f, 1.0f, "Art/Icons/icon_crown_kintsugi", out Image actionIcon);
             app.rosterActionButtonText = app.rosterActionButton.GetComponentInChildren<TMP_Text>();
             app.rosterActionButtonSurface = app.rosterActionButton.GetComponent<StudioCardSurface>();
-
-            app.rosterBackButton = CreateStudioButton(root.transform, "BackBtn", "BACK TO BATTLE HUB",
-                new Color(0.24f, 0.53f, 0.98f), new Color(0.13f, 0.36f, 0.91f), new Color(0.09f, 0.23f, 0.68f),
-                Color.white, 26, _fontDisplay, new Vector2(0.04f, 0.030f), new Vector2(0.96f, 0.102f), 0.24f, 0.15f, 0f);
+            app.rosterActionIconImage = actionIcon;
         }
 
         // =========================================================================

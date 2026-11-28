@@ -38,7 +38,7 @@ namespace Emperor.CarromClash.Editor
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.initialMemorySize = 64;
             PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
-            PlayerSettings.WebGL.template = "APPLICATION:Minimal";
+            PlayerSettings.WebGL.template = "PROJECT:CarromMobile";
 
             AssetDatabase.SaveAssets();
 

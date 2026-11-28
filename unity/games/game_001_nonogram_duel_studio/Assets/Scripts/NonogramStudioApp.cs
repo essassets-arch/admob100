@@ -293,6 +293,7 @@ namespace Emperor.NonogramDuel
         [Header("05 Candy Crush Saga World Map")]
         public RectTransform sagaMapContent;
         public TMP_Text sagaHeaderSubtitle;
+        public TMP_Text sagaCoinsHudText;
 
         [Header("06 Daily Rewards Modal")]
         public RectTransform dailyCardsContainer;
@@ -303,9 +304,13 @@ namespace Emperor.NonogramDuel
         [Header("07 Subway Surfers-Style 3D Ink Masters Carousel")]
         public RectTransform rosterGridContent;
         public TMP_Text rosterHeaderSubtitle;
+        public TMP_Text rosterCoinsHudText;
         public TMP_Text rosterSpecialtySpotlightText;
         public CharacterTurntable3D rosterTurntable3D;
         public StudioCardSurface rosterStageSurface;
+        public Image rosterBackdropImage;
+        public Image rosterPerkIconImage;
+        public Image rosterActionIconImage;
         public TMP_Text rosterCounterRarityText;
         public TMP_Text rosterThemeWorldText;
         public TMP_Text rosterCharNameText;
@@ -449,6 +454,7 @@ namespace Emperor.NonogramDuel
         private int _gamesPlayedCount = 0;
         private int _highestSagaLevel = 1;
         private int _activeSagaLevel = 1;
+        private bool _lastMatchWon;
         private float _masterVolume = 0.92f;
         private float _sfxVolume = 0.92f;
         private float _voiceVolume = 0.95f;
@@ -910,9 +916,9 @@ namespace Emperor.NonogramDuel
             BindButton(emoteWowButton, () => SendBattleEmote("WOW", "WHOA! Close race!"));
             BindButton(emoteSplashButton, () => SendBattleEmote("SPLASH", "INK SPLASH INCOMING!"));
 
-            BindButton(rematchButton, () => StartLiveDuelMatch(_lastMatchBoardSize, isFriendRace: false));
+            BindButton(rematchButton, OnVictoryPrimaryActionClicked);
             BindButton(shareRankButton, TriggerViralScoreShare);
-            BindButton(victoryHomeButton, ShowLobby);
+            BindButton(victoryHomeButton, OnVictorySecondaryActionClicked);
 
             BindButton(sagaBackButton, ShowLobby);
             BindButton(dailyClaimButton, () => ClaimDailyReward(doubled: false));
@@ -2291,8 +2297,21 @@ namespace Emperor.NonogramDuel
             var myCh = _roster.GetEquipped();
             if (!isDuel && myCh != null)
             {
-                if (myCh.specialtyCode == "mistake_shield") _specialtyMistakeShieldsLeft = Math.Max(1, myCh.specialtyValue);
-                else if (myCh.specialtyCode == "bonus_hint") _specialtyBonusHintsLeft = Math.Max(1, myCh.specialtyValue);
+                bool isBossStage = _activeSagaLevel % 5 == 0;
+                if (myCh.specialtyCode == "mistake_shield")
+                {
+                    _specialtyMistakeShieldsLeft = myCh.id == "char_09_daruma_ken"
+                        ? (isBossStage ? Math.Max(2, myCh.specialtyValue) : 1)
+                        : Math.Max(1, myCh.specialtyValue);
+                }
+                else if (myCh.specialtyCode == "grandmaster_trinity")
+                {
+                    _specialtyMistakeShieldsLeft = 1;
+                }
+                else if (myCh.specialtyCode == "free_temp_hint" || myCh.specialtyCode == "bonus_hint")
+                {
+                    _specialtyBonusHintsLeft = Math.Max(1, myCh.specialtyValue);
+                }
             }
 
             if (hudPlayerAvatar != null) hudPlayerAvatar.sprite = LoadCharacterSprite(myCh.id);
@@ -2335,15 +2354,45 @@ namespace Emperor.NonogramDuel
             UpdateTugOfWarUi();
             if (!isDuel) UpdateOfflineCoinVaultHud();
 
-            // Character Specialty: Start-of-Stage Safe Ink Reveals (strictly Offline Saga only — fair play in Ranked 1v1!)
-            if (!isDuel && myCh != null && myCh.specialtyCode == "start_reveal_cells" && myCh.specialtyValue > 0)
+            // Character Specialties: Start-of-Stage Safe Reveals (strictly Offline Saga only — 100% pure skill in Ranked 1v1!)
+            if (!isDuel && myCh != null)
             {
-                int reveals = Math.Clamp(myCh.specialtyValue, 1, 3);
-                for (int k = 0; k < reveals; k++)
+                if (myCh.specialtyCode == "auto_zero_lines")
                 {
-                    if (NonogramSolver.TryDeduceNextHintCell(puzzle, _board, out int rr, out int cc))
+                    // Sora Crane: auto-cross any 0-clue lines & reveal 1 logical starter anchor
+                    for (int r = 0; r < puzzle.Size; r++)
                     {
-                        HandleCellInteract(rr, cc, isDrag: false, forceFill: true);
+                        if (puzzle.RowClues[r].Length == 1 && puzzle.RowClues[r][0] == 0)
+                            for (int c = 0; c < puzzle.Size; c++) HandleCellInteract(r, c, isDrag: false, forceFill: false);
+                    }
+                    if (NonogramSolver.TryDeduceNextHintCell(puzzle, _board, out int sr, out int sc))
+                        HandleCellInteract(sr, sc, isDrag: false, forceFill: true);
+                }
+                else if ((myCh.specialtyCode == "starter_anchors" || myCh.specialtyCode == "start_reveal_cells") && myCh.specialtyValue > 0)
+                {
+                    int reveals = puzzle.Size >= 10 ? Math.Clamp(myCh.specialtyValue, 1, 3) : 1;
+                    for (int k = 0; k < reveals; k++)
+                    {
+                        if (NonogramSolver.TryDeduceNextHintCell(puzzle, _board, out int rr, out int cc))
+                            HandleCellInteract(rr, cc, isDrag: false, forceFill: true);
+                    }
+                }
+                else if (myCh.specialtyCode == "starter_row_clear" && puzzle.Solution != null)
+                {
+                    // Tengu Raijin (10x10+: 1 row) / Wave Spirit (15x15+: 1 row + 1 col); smaller boards reveal 1 safe cell
+                    if (puzzle.Size >= 10)
+                    {
+                        for (int c = 0; c < puzzle.Size; c++)
+                            if (puzzle.Solution[0, c] == 1) HandleCellInteract(0, c, isDrag: false, forceFill: true);
+                        if (myCh.specialtyValue >= 2 && puzzle.Size >= 15)
+                        {
+                            for (int r = 0; r < puzzle.Size; r++)
+                                if (puzzle.Solution[r, 0] == 1) HandleCellInteract(r, 0, isDrag: false, forceFill: true);
+                        }
+                    }
+                    else if (NonogramSolver.TryDeduceNextHintCell(puzzle, _board, out int tr, out int tc))
+                    {
+                        HandleCellInteract(tr, tc, isDrag: false, forceFill: true);
                     }
                 }
             }
@@ -2359,14 +2408,42 @@ namespace Emperor.NonogramDuel
         private OfflineVaultQuote EvaluateCurrentOfflineVault()
         {
             var myCh = _roster?.GetEquipped();
-            int graceSec = (myCh != null && myCh.specialtyCode == "vault_grace_sec") ? Math.Max(0, myCh.specialtyValue) : 0;
-            float decaySlow = (myCh != null && myCh.specialtyCode == "vault_decay_slow_pct") ? myCh.specialtyValue / 100f : 0f;
+            int graceSec = 0;
+            float decaySlow = 0f;
             float coinBonus = 0f;
             bool isBoss = _activeSagaLevel % 5 == 0;
             if (myCh != null)
             {
-                if (myCh.specialtyCode == "saga_coin_bonus_pct") coinBonus += myCh.specialtyValue / 100f;
-                else if (myCh.specialtyCode == "boss_coin_bonus_pct" && isBoss) coinBonus += myCh.specialtyValue / 100f;
+                switch (myCh.specialtyCode)
+                {
+                    case "vault_grace_sec":
+                        graceSec = Math.Max(0, myCh.specialtyValue);
+                        break;
+                    case "decay_slow_pct":
+                    case "vault_decay_slow_pct":
+                        decaySlow = myCh.specialtyValue / 100f;
+                        break;
+                    case "coin_bonus_pct":
+                    case "saga_coin_bonus_pct":
+                        if (myCh.id == "char_17_obsidian_kuro")
+                            coinBonus += _matchMistakes == 0 ? myCh.specialtyValue / 100f : 0f;
+                        else if (myCh.id == "char_15_shogun_beetle")
+                            coinBonus += isBoss ? myCh.specialtyValue / 100f : 0.08f;
+                        else
+                            coinBonus += myCh.specialtyValue / 100f;
+                        break;
+                    case "boss_coin_bonus_pct":
+                        if (isBoss) coinBonus += myCh.specialtyValue / 100f;
+                        break;
+                    case "imperial_mint":
+                        graceSec = 20;
+                        coinBonus += Math.Max(15, myCh.specialtyValue) / 100f;
+                        break;
+                    case "grandmaster_trinity":
+                        graceSec = 30;
+                        coinBonus += Math.Max(20, myCh.specialtyValue) / 100f;
+                        break;
+                }
             }
             int size = _activePuzzle != null ? _activePuzzle.Size : 5;
             return OfflineCoinVaultCalculator.Evaluate(
@@ -2839,13 +2916,22 @@ namespace Emperor.NonogramDuel
                     ? (vaultQuote.Coins + extraSpecialtyCoins)
                     : Math.Max(40, improvedStars * 35);
                 xpGain = !hadPrev ? (90 + stars * 25) : 15;
-                if (myCh != null && myCh.specialtyCode == "saga_xp_bonus_pct")
+                if (myCh != null && (myCh.specialtyCode == "xp_bonus_pct" || myCh.specialtyCode == "saga_xp_bonus_pct" || (myCh.id == "char_15_shogun_beetle" && _activeSagaLevel % 5 == 0)))
                 {
                     xpGain = Mathf.RoundToInt(xpGain * (1f + myCh.specialtyValue / 100f));
                 }
+                if (myCh != null && myCh.specialtyCode == "hint_drop_pct" && !hadPrev)
+                {
+                    // Deterministic 20% lucky hint crystal drop (every 5th new stage or random roll)
+                    if ((_activeSagaLevel % 5 == 0) || UnityEngine.Random.Range(0, 100) < Math.Clamp(myCh.specialtyValue, 1, 50))
+                    {
+                        _hintsOwned++;
+                        Debug.Log($"[InkClash] {myCh.name} Lucky Bell dropped +1 free Hint Crystal!");
+                    }
+                }
 
                 _sagaStarsByLevel[_activeSagaLevel] = Math.Max(prevStars, stars);
-                if (_activeSagaLevel >= _highestSagaLevel) _highestSagaLevel = _activeSagaLevel + 1;
+                if (_activeSagaLevel >= _highestSagaLevel) _highestSagaLevel = Math.Min(1050, _activeSagaLevel + 1);
                 _save.pendingSagaSync.Add(new PendingSagaRunDto
                 {
                     levelNumber = _activeSagaLevel,
@@ -2896,8 +2982,31 @@ namespace Emperor.NonogramDuel
             ShowVictoryPodium(won, leveledUp, eloDelta, coinsGain, bsi, _matchElapsedSec);
         }
 
+        private void OnVictoryPrimaryActionClicked()
+        {
+            if (!_isDuelMode)
+            {
+                int nextStage = _lastMatchWon ? Math.Min(1050, _activeSagaLevel + 1) : _activeSagaLevel;
+                Debug.Log($"[InkClash] Victory CTA -> Launching Saga Stage {nextStage}");
+                StartSagaNodeLevel(nextStage);
+                return;
+            }
+            StartLiveDuelMatch(_lastMatchBoardSize, isFriendRace: false);
+        }
+
+        private void OnVictorySecondaryActionClicked()
+        {
+            if (!_isDuelMode)
+            {
+                ShowSagaMapScreen();
+                return;
+            }
+            ShowLobby();
+        }
+
         private void ShowVictoryPodium(bool won, bool leveledUp, int eloDelta, int coinsGain, BrainSpeedReport bsi, float solveSec)
         {
+            _lastMatchWon = won;
             _lastMatchBsi = bsi;
             _lastMatchSolveSec = solveSec;
             if (won)
@@ -2915,7 +3024,19 @@ namespace Emperor.NonogramDuel
                 if (won) victoryHeroActor.PlayVictoryDance();
                 victoryHeroActor.Speak(myCh.victoryLine, myCh.voiceCue, 3.5f);
             }
-            if (victoryHeadline != null) victoryHeadline.text = won ? (leveledUp ? $"LEVEL {_playerLevel} VICTORY!" : "VICTORY!") : "DUEL COMPLETE";
+            if (victoryHeadline != null)
+            {
+                if (!_isDuelMode)
+                {
+                    victoryHeadline.text = won
+                        ? (leveledUp ? $"STAGE {_activeSagaLevel} · LV {_playerLevel}!" : $"STAGE {_activeSagaLevel} CLEARED!")
+                        : $"STAGE {_activeSagaLevel}";
+                }
+                else
+                {
+                    victoryHeadline.text = won ? (leveledUp ? $"LEVEL {_playerLevel} VICTORY!" : "VICTORY!") : "DUEL COMPLETE";
+                }
+            }
             if (victoryQuote != null) victoryQuote.text = $"\"{myCh.victoryLine}\" — {myCh.name}";
             if (victoryBsiHeadline != null) victoryBsiHeadline.text = $"BRAIN SPEED {bsi.BsiScore}  ·  TOP {bsi.GlobalTopPercent:F1}% WORLDWIDE";
             if (victoryStats != null)
@@ -2926,7 +3047,44 @@ namespace Emperor.NonogramDuel
             {
                 victoryShareFeedbackText.text = !string.IsNullOrEmpty(_activeRoomCode)
                     ? $"Matched in Room {_activeRoomCode} — Share your Brain Speed Card!"
-                    : "Export your 1080x1920 Brain Speed Story Card to challenge friends!";
+                    : !_isDuelMode && won
+                        ? $"Stage {Math.Min(1050, _activeSagaLevel + 1)} Unlocked! Tap NEXT STAGE to keep climbing!"
+                        : "Export your 1080x1920 Brain Speed Story Card to challenge friends!";
+            }
+
+            // Context-aware Victory Podium CTAs: Saga advances straight to NEXT STAGE! 1v1 Duel offers 1-TAP REMATCH!
+            if (rematchButton != null)
+            {
+                var remLabel = rematchButton.GetComponentInChildren<TMP_Text>();
+                if (remLabel != null)
+                {
+                    remLabel.text = !_isDuelMode
+                        ? (won ? $"NEXT STAGE {Math.Min(1050, _activeSagaLevel + 1)}!" : $"RETRY STAGE {_activeSagaLevel}")
+                        : "1-TAP REMATCH";
+                }
+                var remSurf = rematchButton.GetComponent<StudioCardSurface>();
+                if (remSurf != null)
+                {
+                    if (!_isDuelMode && won)
+                    {
+                        remSurf.topColor = new Color(0.10f, 0.80f, 0.54f);
+                        remSurf.bottomColor = new Color(0.02f, 0.58f, 0.38f);
+                        remSurf.lipColor = new Color(0.01f, 0.38f, 0.24f);
+                    }
+                    else
+                    {
+                        remSurf.topColor = new Color(0.26f, 0.55f, 0.99f);
+                        remSurf.bottomColor = new Color(0.13f, 0.36f, 0.91f);
+                        remSurf.lipColor = new Color(0.09f, 0.23f, 0.68f);
+                    }
+                    remSurf.ApplyMaterial();
+                }
+            }
+            if (victoryHomeButton != null)
+            {
+                var homeLabel = victoryHomeButton.GetComponentInChildren<TMP_Text>();
+                if (homeLabel != null)
+                    homeLabel.text = !_isDuelMode ? "SAGA WORLD MAP" : "BACK TO HUB";
             }
         }
 
@@ -2953,7 +3111,7 @@ namespace Emperor.NonogramDuel
                 if (lobbyHeroActor.characterImage != null) lobbyHeroActor.characterImage.enabled = true;
             }
             if (lobbyLevelText != null) lobbyLevelText.text = $"LV {_playerLevel}";
-            if (lobbyHeroName != null) lobbyHeroName.text = ch.name;
+            if (lobbyHeroName != null) lobbyHeroName.text = $"{ch.name.ToUpper()}!";
             if (lobbyHeroTitle != null) lobbyHeroTitle.text = $"{ch.title}  ·  BSI {_bestBsi} (TOP {topPct:F1}%)";
             if (lobbySpecialtyBadgeText != null)
             {
@@ -2965,19 +3123,14 @@ namespace Emperor.NonogramDuel
             if (lobbyCoinsText != null) lobbyCoinsText.text = _coins.ToString("N0");
             if (lobbyStreakText != null) lobbyStreakText.text = _winStreak.ToString();
             if (lobbyChestStatusText != null)
-                lobbyChestStatusText.text = _readyChestType == "welcome"
-                    ? "WELCOME CHEST READY!"
-                    : (_readyChestType == "win" && _chests?.Slots[0] != null)
-                        ? $"{_chests.Slots[0].rarity.ToUpper()} CHEST READY!"
-                        : "WIN 1v1 FOR A CHEST";
+                lobbyChestStatusText.text = !string.IsNullOrEmpty(_readyChestType) ? "OPEN!" : "CHEST";
             if (lobbyAuthBadgeText != null)
                 lobbyAuthBadgeText.text = _aws != null && _aws.AuthProvider != "guest" ? _aws.AuthProvider.ToUpper() : "SIGN IN";
             if (lobbyDailyBadgeText != null)
-                lobbyDailyBadgeText.text = _daily.CanClaimToday(DateTime.UtcNow) ? $"DAY {_daily.CurrentStreakDay}!" : "CLAIMED";
-            if (lobbyToastText != null && _toastCoroutine == null)
+                lobbyDailyBadgeText.text = _daily.CanClaimToday(DateTime.UtcNow) ? $"DAY {_daily.CurrentStreakDay}!" : "DONE";
+            if (lobbyToastText != null && _toastCoroutine == null && lobbyToastText.transform.parent != null)
             {
-                lobbyToastText.gameObject.SetActive(true);
-                lobbyToastText.text = $"Tap {ch.name} to jump & speak · Open 20 Ink Masters for 3D!";
+                lobbyToastText.transform.parent.gameObject.SetActive(false);
             }
         }
 
@@ -3025,215 +3178,345 @@ namespace Emperor.NonogramDuel
             LayoutRebuilder.ForceRebuildLayoutImmediate(sagaMapContent);
             _lastSagaMapWidth = sagaMapContent.rect.width;
             if (sagaHeaderSubtitle != null)
-                sagaHeaderSubtitle.text = $"NO TIME LIMIT · UNDER 3:00 = {_offlineVaultConfig.tier1Coins} COINS · STAGE {_highestSagaLevel}/1,050";
+                sagaHeaderSubtitle.text = $"STAGE {_highestSagaLevel}  ·  LV {_playerLevel}";
+            if (sagaCoinsHudText != null)
+                sagaCoinsHudText.text = $"{_offlineVaultConfig.tier1Coins} VAULT!";
 
-            const float rowHeight = 160f;
-            const float rowSpacing = 14f;
-            float availW = sagaMapContent.rect.width > 200f ? sagaMapContent.rect.width - 28f : 964f;
+            float mapW = sagaMapContent.rect.width > 200f ? sagaMapContent.rect.width : 1080f;
             Sprite circleSprite = Resources.Load<Sprite>("Art/UI/CircleDot");
             Sprite crownSprite = Resources.Load<Sprite>("Art/Icons/icon_crown_kintsugi");
             Sprite trophySprite = Resources.Load<Sprite>("Art/Icons/icon_trophy_arena");
             Sprite crestSprite = Resources.Load<Sprite>("Art/Icons/icon_duel_crest");
+            Sprite chestSprite = Resources.Load<Sprite>("Art/Icons/icon_chest_emperor");
+            Sprite heroSprite = LoadCharacterSprite(_roster != null ? _roster.EquippedCharacterId : "char_01_kitsune_hiro");
 
-            float[] xs = { 0.25f, 0.50f, 0.75f, 0.50f };
-            string lastChapter = "";
-            for (int lv = 1; lv <= 30; lv++)
+            string[] mapBackdropPaths =
             {
-                string chapter = CuratedArtLibrary.GetChapterNameForLevel(lv);
-                Color chapCol = ParseHex(CuratedArtLibrary.GetChapterAccentHex(lv), new Color(0.02f, 0.59f, 0.41f));
+                "Art/Maps/map_ch1_kyoto_bamboo",
+                "Art/Maps/map_ch2_sakura_river",
+                "Art/Maps/map_ch3_golden_temple"
+            };
+            string[] scenicChapterNames =
+            {
+                "KYOTO BAMBOO VILLAGE",
+                "SAKURA RIVER CROSSING",
+                "GOLDEN TEMPLE CLOUDS",
+                "EMERALD KOI BRIDGE",
+                "BLOSSOM LANTERN FALLS",
+                "IMPERIAL SKY CITADEL"
+            };
+            string[] scenicChapterHexes =
+            {
+                "#059669",
+                "#DB2777",
+                "#D97706",
+                "#0D9488",
+                "#E11D48",
+                "#7C3AED"
+            };
 
-                if (chapter != lastChapter)
+            const int visibleChapters = 6; // Sliding window of 30 scenic nodes spanning all 1,050 levels!
+            const int stagesPerChapter = 5;
+            const int maxTotalChapters = 210; // 210 * 5 = 1,050 playable Saga stages
+            const float chapterHeight = 1560f;
+            int currentChap = Math.Clamp((_highestSagaLevel - 1) / stagesPerChapter, 0, maxTotalChapters - 1);
+            int startChap = Math.Clamp(currentChap >= 4 ? currentChap - 1 : 0, 0, maxTotalChapters - visibleChapters);
+
+            for (int localIdx = 0; localIdx < visibleChapters; localIdx++)
+            {
+                int chapIdx = startChap + localIdx;
+                int firstLv = chapIdx * stagesPerChapter + 1;
+                string baseName = scenicChapterNames[chapIdx % scenicChapterNames.Length];
+                string chapterName = chapIdx < 6 ? baseName : $"CH {chapIdx + 1} · {baseName}";
+                Color chapCol = ParseHex(scenicChapterHexes[chapIdx % scenicChapterHexes.Length], new Color(0.02f, 0.59f, 0.41f));
+
+                var chapPanel = new GameObject($"WorldChapter_{chapIdx + 1}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+                chapPanel.transform.SetParent(sagaMapContent, false);
+                var chapLe = chapPanel.GetComponent<LayoutElement>();
+                chapLe.preferredHeight = chapterHeight;
+                chapLe.minHeight = chapterHeight;
+
+                var bgImg = chapPanel.GetComponent<Image>();
+                Sprite mapBg = Resources.Load<Sprite>(mapBackdropPaths[chapIdx % mapBackdropPaths.Length]);
+                if (mapBg != null)
                 {
-                    lastChapter = chapter;
-                    var banner = new GameObject($"Chapter_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(StudioCardSurface), typeof(LayoutElement));
-                    banner.transform.SetParent(sagaMapContent, false);
-                    banner.GetComponent<LayoutElement>().preferredHeight = 76f;
-                    var bs = banner.GetComponent<StudioCardSurface>();
-                    bs.topColor = chapCol;
-                    bs.bottomColor = Color.Lerp(chapCol, Color.black, 0.22f);
-                    bs.cornerRadius = 0.28f;
-                    bs.ApplyMaterial();
-                    var bt = CreateTmpText(banner.GetComponent<RectTransform>(), "Title", $"CHAPTER: {chapter.ToUpper()}", 26, _fontDisplay, Color.white, TextAlignmentOptions.Center);
-                    StretchFull(bt.rectTransform, 6f);
-                }
-
-                var row = new GameObject($"SagaRow_{lv}", typeof(RectTransform), typeof(LayoutElement));
-                row.transform.SetParent(sagaMapContent, false);
-                row.GetComponent<LayoutElement>().preferredHeight = rowHeight;
-
-                float cx = xs[(lv - 1) % 4];
-                bool unlocked = lv <= _highestSagaLevel;
-                bool isCurrent = lv == _highestSagaLevel;
-                bool isBoss = lv % 5 == 0;
-                int stars = _sagaStarsByLevel.TryGetValue(lv, out int st) ? st : 0;
-                bool mastered = stars >= 3;
-
-                // Subtle Apple Arcade winding path connector (soft halo casing + smooth road ribbon + crisp circular stepping pearls)
-                bool hasNextInChapter = lv < 30 && CuratedArtLibrary.GetChapterNameForLevel(lv + 1) == chapter;
-                if (hasNextInChapter)
-                {
-                    float nextCx = xs[lv % 4];
-                    Vector2 p0 = new Vector2((cx - 0.5f) * availW, 0f);
-                    Vector2 p1 = new Vector2((nextCx - 0.5f) * availW, -(rowHeight + rowSpacing));
-                    Vector2 delta = p1 - p0;
-                    float length = delta.magnitude;
-                    float angleDeg = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
-                    bool pathCleared = lv < _highestSagaLevel;
-
-                    // Outer soft path casing for crisp contrast on alabaster canvas
-                    var casingGo = new GameObject($"PathCasing_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                    casingGo.transform.SetParent(row.transform, false);
-                    var crt = casingGo.GetComponent<RectTransform>();
-                    crt.anchorMin = new Vector2(0.5f, 0.5f);
-                    crt.anchorMax = new Vector2(0.5f, 0.5f);
-                    crt.sizeDelta = new Vector2(length, 20f);
-                    crt.anchoredPosition = (p0 + p1) * 0.5f;
-                    crt.localRotation = Quaternion.Euler(0f, 0f, angleDeg);
-                    var cImg = casingGo.GetComponent<Image>();
-                    cImg.color = pathCleared
-                        ? new Color(1f, 0.94f, 0.72f, 0.92f)
-                        : new Color(0.86f, 0.90f, 0.96f, 0.90f);
-                    cImg.raycastTarget = false;
-
-                    // Inner smooth path track
-                    var ribbonGo = new GameObject($"PathConnector_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                    ribbonGo.transform.SetParent(row.transform, false);
-                    var rrt = ribbonGo.GetComponent<RectTransform>();
-                    rrt.anchorMin = new Vector2(0.5f, 0.5f);
-                    rrt.anchorMax = new Vector2(0.5f, 0.5f);
-                    rrt.sizeDelta = new Vector2(length, 10f);
-                    rrt.anchoredPosition = (p0 + p1) * 0.5f;
-                    rrt.localRotation = Quaternion.Euler(0f, 0f, angleDeg);
-                    var rImg = ribbonGo.GetComponent<Image>();
-                    rImg.color = pathCleared
-                        ? new Color(0.95f, 0.68f, 0.12f, 0.78f)
-                        : new Color(0.68f, 0.75f, 0.86f, 0.72f);
-                    rImg.raycastTarget = false;
-
-                    // Clean circular stepping-stone pearls evenly spaced along the visible gap between nodes
-                    float[] beadTs = { 0.39f, 0.50f, 0.61f };
-                    foreach (float btVal in beadTs)
-                    {
-                        Vector2 bPos = Vector2.Lerp(p0, p1, btVal);
-                        var haloGo = new GameObject($"PathPearlHalo_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                        haloGo.transform.SetParent(row.transform, false);
-                        var hrt = haloGo.GetComponent<RectTransform>();
-                        hrt.anchorMin = new Vector2(0.5f, 0.5f);
-                        hrt.anchorMax = new Vector2(0.5f, 0.5f);
-                        hrt.sizeDelta = new Vector2(20f, 20f);
-                        hrt.anchoredPosition = bPos;
-                        var hImg = haloGo.GetComponent<Image>();
-                        if (circleSprite != null) hImg.sprite = circleSprite;
-                        hImg.color = new Color(1f, 1f, 1f, 0.95f);
-                        hImg.raycastTarget = false;
-
-                        var dotGo = new GameObject($"PathPearl_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                        dotGo.transform.SetParent(row.transform, false);
-                        var drt = dotGo.GetComponent<RectTransform>();
-                        drt.anchorMin = new Vector2(0.5f, 0.5f);
-                        drt.anchorMax = new Vector2(0.5f, 0.5f);
-                        drt.sizeDelta = new Vector2(13f, 13f);
-                        drt.anchoredPosition = bPos;
-                        var dImg = dotGo.GetComponent<Image>();
-                        if (circleSprite != null) dImg.sprite = circleSprite;
-                        dImg.color = pathCleared
-                            ? new Color(0.94f, 0.58f, 0.04f, 1f)
-                            : new Color(0.56f, 0.65f, 0.79f, 0.96f);
-                        dImg.raycastTarget = false;
-                    }
-                }
-
-                var nodeGo = new GameObject($"Node_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(StudioCardSurface), typeof(Button), typeof(TactileBevelButton));
-                nodeGo.transform.SetParent(row.transform, false);
-                var nrt = nodeGo.GetComponent<RectTransform>();
-                nrt.anchorMin = new Vector2(cx - 0.22f, 0.10f);
-                nrt.anchorMax = new Vector2(cx + 0.22f, 0.90f);
-                nrt.offsetMin = Vector2.zero; nrt.offsetMax = Vector2.zero;
-
-                var ns = nodeGo.GetComponent<StudioCardSurface>();
-                if (isCurrent)
-                {
-                    ns.topColor = new Color(0.24f, 0.54f, 0.99f);
-                    ns.bottomColor = new Color(0.13f, 0.36f, 0.91f);
-                    ns.borderColor = new Color(0.98f, 0.82f, 0.26f);
-                    ns.lipColor = new Color(0.09f, 0.23f, 0.68f);
-                }
-                else if (mastered)
-                {
-                    ns.topColor = new Color(1f, 0.98f, 0.90f);
-                    ns.bottomColor = new Color(0.99f, 0.92f, 0.68f);
-                    ns.borderColor = new Color(0.95f, 0.64f, 0.06f);
-                    ns.lipColor = new Color(0.82f, 0.50f, 0.04f);
-                }
-                else if (unlocked)
-                {
-                    ns.topColor = Color.white;
-                    ns.bottomColor = new Color(0.93f, 0.96f, 1f);
-                    ns.borderColor = isBoss ? new Color(0.95f, 0.62f, 0.04f) : chapCol;
-                    ns.lipColor = new Color(0.68f, 0.76f, 0.86f);
+                    bgImg.sprite = mapBg;
+                    bgImg.color = Color.white;
+                    bgImg.preserveAspect = false;
                 }
                 else
                 {
-                    ns.topColor = new Color(0.89f, 0.92f, 0.96f);
-                    ns.bottomColor = new Color(0.81f, 0.85f, 0.91f);
-                    ns.borderColor = isBoss ? new Color(0.85f, 0.62f, 0.24f) : new Color(0.72f, 0.78f, 0.86f);
-                    ns.lipColor = new Color(0.65f, 0.70f, 0.79f);
+                    bgImg.color = Color.Lerp(chapCol, new Color(0.90f, 0.96f, 0.94f), 0.72f);
                 }
-                ns.lipHeight = 0.13f;
-                ns.cornerRadius = 0.22f;
-                ns.borderWidth = isCurrent || mastered || isBoss ? 0.015f : 0.010f;
-                ns.sheenSpeed = isCurrent ? 1.2f : mastered ? 0.45f : 0f;
-                ns.ApplyMaterial();
+                bgImg.raycastTarget = false;
 
-                Sprite badgeIcon = mastered ? crownSprite : stars > 0 ? trophySprite : (isBoss || isCurrent) ? crestSprite : null;
-                float textLeftAnchor = badgeIcon != null ? 0.24f : 0.05f;
-                if (badgeIcon != null)
+                var chapRt = chapPanel.GetComponent<RectTransform>();
+
+                // Joyful Floating Chapter Ribbon Banner (extra top breathing room on first visible chapter below floating HUD!)
+                float ribbonTopOffset = localIdx == 0 ? 186f : 40f;
+                var ribbonGo = new GameObject($"Ribbon_{chapIdx + 1}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(StudioCardSurface));
+                ribbonGo.transform.SetParent(chapRt, false);
+                var rrt = ribbonGo.GetComponent<RectTransform>();
+                rrt.anchorMin = new Vector2(0.14f, 1f);
+                rrt.anchorMax = new Vector2(0.86f, 1f);
+                rrt.pivot = new Vector2(0.5f, 1f);
+                rrt.sizeDelta = new Vector2(0f, 74f);
+                rrt.anchoredPosition = new Vector2(0f, -ribbonTopOffset);
+                var rs = ribbonGo.GetComponent<StudioCardSurface>();
+                rs.topColor = Color.Lerp(chapCol, Color.white, 0.16f);
+                rs.bottomColor = Color.Lerp(chapCol, Color.black, 0.24f);
+                rs.borderColor = new Color(0.99f, 0.84f, 0.30f);
+                rs.lipColor = Color.Lerp(chapCol, Color.black, 0.45f);
+                rs.lipHeight = 0.16f;
+                rs.borderWidth = 0.018f;
+                rs.cornerRadius = 0.42f;
+                rs.ApplyMaterial();
+                var rTxt = CreateTmpText(rrt, "ChapTitle", $"{chapterName}!", 26, _fontDisplay, Color.white, TextAlignmentOptions.Center);
+                StretchFull(rTxt.rectTransform, 6f);
+                var rSh = rTxt.gameObject.AddComponent<Shadow>();
+                rSh.effectColor = new Color(0f, 0f, 0f, 0.48f);
+                rSh.effectDistance = new Vector2(0f, -2f);
+
+                // Compute smooth organic Candy Crush S-curve node centers with clear sky below ribbon!
+                var nodePoints = new Vector2[stagesPerChapter];
+                float startY = localIdx == 0 ? -445f : -305f;
+                float stepY = localIdx == 0 ? 236f : 276f;
+                for (int k = 0; k < stagesPerChapter; k++)
                 {
-                    var iconGo = new GameObject("Badge3D", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                    iconGo.transform.SetParent(nrt, false);
-                    var irt = iconGo.GetComponent<RectTransform>();
-                    irt.anchorMin = new Vector2(0.04f, 0.18f);
-                    irt.anchorMax = new Vector2(0.22f, 0.86f);
-                    irt.offsetMin = Vector2.zero; irt.offsetMax = Vector2.zero;
-                    var iImg = iconGo.GetComponent<Image>();
-                    iImg.sprite = badgeIcon;
-                    iImg.preserveAspect = true;
-                    iImg.raycastTarget = false;
+                    int lv = firstLv + k;
+                    float wave = Mathf.Sin((lv - 1) * 1.05f + 0.35f);
+                    float xNorm = 0.50f + wave * 0.24f;
+                    float px = (xNorm - 0.5f) * mapW;
+                    float py = startY - k * stepY;
+                    nodePoints[k] = new Vector2(px, py);
                 }
 
-                string titleLabel = isBoss ? $"BOSS {lv}" : $"STAGE {lv}";
-                string subLabel = FormatSagaNodeSubtitle(stars, isCurrent, isBoss, unlocked);
-                Color titleCol = isCurrent ? Color.white : unlocked ? new Color(0.06f, 0.09f, 0.16f) : new Color(0.36f, 0.42f, 0.52f);
-                Color subCol = isCurrent
-                    ? new Color(1f, 0.93f, 0.64f)
-                    : mastered
-                        ? new Color(0.68f, 0.36f, 0.02f)
-                        : stars > 0
-                            ? new Color(0.02f, 0.52f, 0.36f)
-                            : isBoss
-                                ? new Color(0.76f, 0.38f, 0.02f)
-                                : new Color(0.42f, 0.48f, 0.58f);
-
-                var titleTmp = CreateTmpText(nrt, "StageTitle", titleLabel, 26, _fontDisplay, titleCol, badgeIcon != null ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center);
-                titleTmp.rectTransform.anchorMin = new Vector2(textLeftAnchor, 0.46f);
-                titleTmp.rectTransform.anchorMax = new Vector2(0.95f, 0.90f);
-                titleTmp.rectTransform.offsetMin = Vector2.zero; titleTmp.rectTransform.offsetMax = Vector2.zero;
-
-                var subTmp = CreateTmpText(nrt, "StageSub", subLabel, 17, _fontMono, subCol, badgeIcon != null ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center);
-                subTmp.rectTransform.anchorMin = new Vector2(textLeftAnchor, 0.14f);
-                subTmp.rectTransform.anchorMax = new Vector2(0.95f, 0.48f);
-                subTmp.rectTransform.offsetMin = Vector2.zero; subTmp.rectTransform.offsetMax = Vector2.zero;
-                subTmp.textWrappingMode = TextWrappingModes.NoWrap;
-                subTmp.overflowMode = TextOverflowModes.Ellipsis;
-
-                int targetLv = lv;
-                var btn = nodeGo.GetComponent<Button>();
-                btn.targetGraphic = nodeGo.GetComponent<Image>();
-                btn.onClick.AddListener(() =>
+                // 1. Render Curvy Cubic Bezier Candy-Crush Stepping-Stone Trail BEFORE nodes so medallions sit cleanly on top!
+                for (int k = 0; k < stagesPerChapter - 1; k++)
                 {
-                    if (targetLv <= _highestSagaLevel) StartSagaNodeLevel(targetLv);
-                    else NonogramSoundStudio.Instance?.PlayMistakeKnock();
-                });
+                    int lv = firstLv + k;
+                    bool cleared = lv < _highestSagaLevel;
+                    Vector2 p0 = nodePoints[k];
+                    Vector2 p3 = nodePoints[k + 1];
+                    float bendY = (p3.y - p0.y) * 0.48f;
+                    Vector2 c1 = new Vector2(p0.x, p0.y + bendY);
+                    Vector2 c2 = new Vector2(p3.x, p3.y - bendY);
+
+                    const int stones = 11;
+                    for (int s = 1; s < stones; s++)
+                    {
+                        float t = s / (float)stones;
+                        float omt = 1f - t;
+                        Vector2 pos = omt * omt * omt * p0 + 3f * omt * omt * t * c1 + 3f * omt * t * t * c2 + t * t * t * p3;
+
+                        var shadowDot = new GameObject($"TrailShadow_{lv}_{s}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                        shadowDot.transform.SetParent(chapRt, false);
+                        var srt = shadowDot.GetComponent<RectTransform>();
+                        srt.anchorMin = new Vector2(0.5f, 1f); srt.anchorMax = new Vector2(0.5f, 1f);
+                        srt.sizeDelta = new Vector2(30f, 30f);
+                        srt.anchoredPosition = pos + new Vector2(0f, -4f);
+                        var sImg = shadowDot.GetComponent<Image>();
+                        if (circleSprite != null) sImg.sprite = circleSprite;
+                        sImg.color = new Color(0.04f, 0.08f, 0.16f, 0.38f);
+                        sImg.raycastTarget = false;
+
+                        var pearl = new GameObject($"TrailPearl_{lv}_{s}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                        pearl.transform.SetParent(chapRt, false);
+                        var prt = pearl.GetComponent<RectTransform>();
+                        prt.anchorMin = new Vector2(0.5f, 1f); prt.anchorMax = new Vector2(0.5f, 1f);
+                        prt.sizeDelta = new Vector2(22f, 22f);
+                        prt.anchoredPosition = pos;
+                        var pImg = pearl.GetComponent<Image>();
+                        if (circleSprite != null) pImg.sprite = circleSprite;
+                        pImg.color = cleared ? new Color(0.99f, 0.80f, 0.16f, 0.98f) : new Color(1f, 0.98f, 0.92f, 0.95f);
+                        pImg.raycastTarget = false;
+                    }
+                }
+
+                // 2. Render Chunky Glossy 3D Circular Candy-Crush Level Medallions!
+                for (int k = 0; k < stagesPerChapter; k++)
+                {
+                    int lv = firstLv + k;
+                    bool unlocked = lv <= _highestSagaLevel;
+                    bool isCurrent = lv == _highestSagaLevel;
+                    bool isBoss = lv % 5 == 0;
+                    int stars = _sagaStarsByLevel.TryGetValue(lv, out int st) ? st : 0;
+                    bool mastered = stars >= 3;
+
+                    float dia = isBoss ? 172f : isCurrent ? 156f : 134f;
+                    Vector2 pos = nodePoints[k];
+
+                    // Soft circular drop shadow grounding medallion onto the 3D landscape
+                    var dropGo = new GameObject($"NodeShadow_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    dropGo.transform.SetParent(chapRt, false);
+                    var drt = dropGo.GetComponent<RectTransform>();
+                    drt.anchorMin = new Vector2(0.5f, 1f); drt.anchorMax = new Vector2(0.5f, 1f);
+                    drt.sizeDelta = new Vector2(dia * 1.12f, dia * 0.65f);
+                    drt.anchoredPosition = pos + new Vector2(0f, -dia * 0.34f);
+                    var dImg = dropGo.GetComponent<Image>();
+                    if (circleSprite != null) dImg.sprite = circleSprite;
+                    dImg.color = new Color(0.03f, 0.08f, 0.16f, 0.42f);
+                    dImg.raycastTarget = false;
+
+                    var nodeGo = new GameObject($"Node_{lv}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(StudioCardSurface), typeof(Button), typeof(TactileBevelButton));
+                    nodeGo.transform.SetParent(chapRt, false);
+                    var nrt = nodeGo.GetComponent<RectTransform>();
+                    nrt.anchorMin = new Vector2(0.5f, 1f);
+                    nrt.anchorMax = new Vector2(0.5f, 1f);
+                    nrt.sizeDelta = new Vector2(dia, dia);
+                    nrt.anchoredPosition = pos;
+
+                    var ns = nodeGo.GetComponent<StudioCardSurface>();
+                    if (isCurrent)
+                    {
+                        ns.topColor = new Color(0.22f, 0.68f, 1.0f);
+                        ns.bottomColor = new Color(0.11f, 0.36f, 0.94f);
+                        ns.borderColor = new Color(1f, 0.88f, 0.28f);
+                        ns.lipColor = new Color(0.07f, 0.20f, 0.66f);
+                    }
+                    else if (mastered)
+                    {
+                        ns.topColor = new Color(1f, 0.88f, 0.28f);
+                        ns.bottomColor = new Color(0.95f, 0.56f, 0.05f);
+                        ns.borderColor = Color.white;
+                        ns.lipColor = new Color(0.68f, 0.32f, 0.02f);
+                    }
+                    else if (unlocked)
+                    {
+                        ns.topColor = new Color(0.16f, 0.82f, 0.56f);
+                        ns.bottomColor = new Color(0.03f, 0.58f, 0.38f);
+                        ns.borderColor = Color.white;
+                        ns.lipColor = new Color(0.01f, 0.38f, 0.24f);
+                    }
+                    else if (isBoss)
+                    {
+                        ns.topColor = new Color(0.66f, 0.38f, 0.98f);
+                        ns.bottomColor = new Color(0.42f, 0.16f, 0.78f);
+                        ns.borderColor = new Color(0.99f, 0.82f, 0.28f);
+                        ns.lipColor = new Color(0.25f, 0.08f, 0.52f);
+                    }
+                    else
+                    {
+                        ns.topColor = new Color(0.96f, 0.97f, 1f, 0.94f);
+                        ns.bottomColor = new Color(0.79f, 0.84f, 0.93f, 0.94f);
+                        ns.borderColor = Color.white;
+                        ns.lipColor = new Color(0.56f, 0.64f, 0.78f, 0.96f);
+                    }
+                    ns.cornerRadius = 0.50f; // True round Candy Crush medallion!
+                    ns.lipHeight = 0.14f;
+                    ns.borderWidth = isCurrent || isBoss ? 0.042f : 0.032f;
+                    ns.sheenSpeed = isCurrent ? 1.25f : mastered ? 0.6f : 0f;
+                    ns.ApplyMaterial();
+
+                    // Big Joyful Level Number centered on the circular medallion!
+                    Color numCol = (isCurrent || unlocked || isBoss) ? Color.white : new Color(0.32f, 0.38f, 0.50f);
+                    var numTmp = CreateTmpText(nrt, "LvNum", lv.ToString(), isBoss ? 54 : 46, _fontDisplay, numCol, TextAlignmentOptions.Center);
+                    numTmp.rectTransform.anchorMin = new Vector2(0.06f, 0.16f);
+                    numTmp.rectTransform.anchorMax = new Vector2(0.94f, 0.94f);
+                    numTmp.rectTransform.offsetMin = Vector2.zero; numTmp.rectTransform.offsetMax = Vector2.zero;
+                    if (isCurrent || unlocked || isBoss)
+                    {
+                        var sh = numTmp.gameObject.AddComponent<Shadow>();
+                        sh.effectColor = new Color(0f, 0f, 0f, 0.45f);
+                        sh.effectDistance = new Vector2(0f, -3f);
+                    }
+
+                    // Active Current Stage: Bouncing 3D Equipped Hero Pin + "PLAY!" Pop Tag!
+                    if (isCurrent)
+                    {
+                        var playTag = new GameObject("PlayPop", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(StudioCardSurface));
+                        playTag.transform.SetParent(nrt, false);
+                        var ptrt = playTag.GetComponent<RectTransform>();
+                        ptrt.anchorMin = new Vector2(0.10f, -0.18f);
+                        ptrt.anchorMax = new Vector2(0.90f, 0.18f);
+                        ptrt.offsetMin = Vector2.zero; ptrt.offsetMax = Vector2.zero;
+                        var ps = playTag.GetComponent<StudioCardSurface>();
+                        ps.topColor = new Color(1f, 0.84f, 0.22f);
+                        ps.bottomColor = new Color(0.95f, 0.54f, 0.04f);
+                        ps.borderColor = Color.white;
+                        ps.cornerRadius = 0.45f;
+                        ps.ApplyMaterial();
+                        var pt = CreateTmpText(ptrt, "Go", "PLAY!", 24, _fontDisplay, new Color(0.24f, 0.09f, 0.01f), TextAlignmentOptions.Center);
+                        StretchFull(pt.rectTransform, 2f);
+
+                        if (heroSprite != null)
+                        {
+                            var pinGo = new GameObject("HeroAvatarPin", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                            pinGo.transform.SetParent(nrt, false);
+                            var pinRt = pinGo.GetComponent<RectTransform>();
+                            pinRt.anchorMin = new Vector2(0.08f, 0.68f);
+                            pinRt.anchorMax = new Vector2(0.92f, 1.46f);
+                            pinRt.offsetMin = Vector2.zero; pinRt.offsetMax = Vector2.zero;
+                            var pinImg = pinGo.GetComponent<Image>();
+                            pinImg.sprite = heroSprite;
+                            pinImg.preserveAspect = true;
+                            pinImg.raycastTarget = false;
+                            pinGo.AddComponent<BreathingFloat>();
+                        }
+                    }
+                    else if (isBoss)
+                    {
+                        // Boss Crest Crown floating proudly above Boss Medallion + Treasure Chest Milestone beside it!
+                        if (crestSprite != null)
+                        {
+                            var bIcon = new GameObject("BossCrest", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                            bIcon.transform.SetParent(nrt, false);
+                            var brt = bIcon.GetComponent<RectTransform>();
+                            brt.anchorMin = new Vector2(0.24f, 0.72f);
+                            brt.anchorMax = new Vector2(0.76f, 1.24f);
+                            brt.offsetMin = Vector2.zero; brt.offsetMax = Vector2.zero;
+                            var bImg = bIcon.GetComponent<Image>();
+                            bImg.sprite = crestSprite;
+                            bImg.preserveAspect = true;
+                            bImg.raycastTarget = false;
+                        }
+                        if (chestSprite != null)
+                        {
+                            float sideDir = pos.x >= 0f ? -1f : 1f;
+                            var chProp = new GameObject("BossChestProp", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                            chProp.transform.SetParent(chapRt, false);
+                            var chRt = chProp.GetComponent<RectTransform>();
+                            chRt.anchorMin = new Vector2(0.5f, 1f); chRt.anchorMax = new Vector2(0.5f, 1f);
+                            chRt.sizeDelta = new Vector2(122f, 122f);
+                            chRt.anchoredPosition = pos + new Vector2(sideDir * 174f, 8f);
+                            var chImg = chProp.GetComponent<Image>();
+                            chImg.sprite = chestSprite;
+                            chImg.preserveAspect = true;
+                            chImg.raycastTarget = false;
+                            // Add BreathingFloat AFTER anchoredPosition so OnEnable captures the true boss chest coordinates!
+                            chProp.AddComponent<BreathingFloat>();
+                        }
+                    }
+                    else if (stars > 0 && (crownSprite != null || trophySprite != null))
+                    {
+                        // Gleaming 3D Mastery Crown/Trophy Badges arcing above cleared Candy Crush nodes!
+                        Sprite winBadge = mastered ? crownSprite : trophySprite;
+                        for (int b = 0; b < stars; b++)
+                        {
+                            float bx = stars == 1 ? 0.5f : stars == 2 ? (0.30f + b * 0.40f) : (0.18f + b * 0.32f);
+                            float by = (stars == 3 && b == 1) ? 1.12f : 1.02f;
+                            var starGo = new GameObject($"Star3D_{b}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                            starGo.transform.SetParent(nrt, false);
+                            var stRt = starGo.GetComponent<RectTransform>();
+                            stRt.anchorMin = new Vector2(bx - 0.16f, by - 0.16f);
+                            stRt.anchorMax = new Vector2(bx + 0.16f, by + 0.16f);
+                            stRt.offsetMin = Vector2.zero; stRt.offsetMax = Vector2.zero;
+                            var stImg = starGo.GetComponent<Image>();
+                            stImg.sprite = winBadge;
+                            stImg.preserveAspect = true;
+                            stImg.raycastTarget = false;
+                        }
+                    }
+
+                    int targetLv = lv;
+                    var btn = nodeGo.GetComponent<Button>();
+                    btn.targetGraphic = nodeGo.GetComponent<Image>();
+                    btn.onClick.AddListener(() =>
+                    {
+                        if (targetLv <= _highestSagaLevel) StartSagaNodeLevel(targetLv);
+                        else NonogramSoundStudio.Instance?.PlayMistakeKnock();
+                    });
+                }
             }
         }
 
@@ -3290,7 +3573,9 @@ namespace Emperor.NonogramDuel
         private void BuildRosterGalleryCards()
         {
             if (rosterHeaderSubtitle != null)
-                rosterHeaderSubtitle.text = $"YOUR LEVEL: LV {_playerLevel}  ·  EARNED COINS: {_coins:N0}  (ZERO PAY-TO-WIN)";
+                rosterHeaderSubtitle.text = $"LV {_playerLevel}";
+            if (rosterCoinsHudText != null)
+                rosterCoinsHudText.text = $"{_coins:N0}";
 
             if (rosterGridContent == null || _roster == null || _roster.Roster.Count == 0) return;
             ClearChildren(rosterGridContent);
@@ -3307,31 +3592,31 @@ namespace Emperor.NonogramDuel
                 var thumb = new GameObject($"Thumb_{i}_{ch.id}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(StudioCardSurface), typeof(Button), typeof(LayoutElement));
                 thumb.transform.SetParent(rosterGridContent, false);
                 var le = thumb.GetComponent<LayoutElement>();
-                le.preferredWidth = 112f;
-                le.minWidth = 112f;
+                le.preferredWidth = 114f;
+                le.minWidth = 114f;
 
                 var surf = thumb.GetComponent<StudioCardSurface>();
-                surf.topColor = selected ? Color.Lerp(Color.white, accent, 0.25f) : Color.white;
-                surf.bottomColor = ParseHex(ch.cardBgHex, new Color(0.94f, 0.96f, 1f));
-                surf.borderColor = selected ? new Color(0.98f, 0.72f, 0.08f) : equipped ? accent : new Color(0.80f, 0.86f, 0.93f);
-                surf.borderWidth = selected ? 0.032f : 0.015f;
-                surf.cornerRadius = 0.22f;
+                surf.topColor = selected ? Color.Lerp(Color.white, new Color(1f, 0.92f, 0.56f), 0.45f) : new Color(1f, 1f, 1f, 0.92f);
+                surf.bottomColor = selected ? new Color(1f, 0.88f, 0.42f) : ParseHex(ch.cardBgHex, new Color(0.92f, 0.95f, 1f));
+                surf.borderColor = selected ? new Color(1f, 0.80f, 0.14f) : equipped ? new Color(0.10f, 0.82f, 0.54f) : new Color(1f, 1f, 1f, 0.55f);
+                surf.borderWidth = selected ? 0.042f : 0.018f;
+                surf.cornerRadius = 0.26f;
                 surf.ApplyMaterial();
 
                 var imgGo = new GameObject("Portrait", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
                 imgGo.transform.SetParent(thumb.transform, false);
                 var imgRt = imgGo.GetComponent<RectTransform>();
-                imgRt.anchorMin = new Vector2(0.08f, 0.16f);
-                imgRt.anchorMax = new Vector2(0.92f, 0.94f);
+                imgRt.anchorMin = new Vector2(0.06f, 0.16f);
+                imgRt.anchorMax = new Vector2(0.94f, 0.96f);
                 imgRt.offsetMin = Vector2.zero; imgRt.offsetMax = Vector2.zero;
                 var pImg = imgGo.GetComponent<Image>();
                 pImg.sprite = LoadCharacterSprite(ch.id);
                 pImg.preserveAspect = true;
                 pImg.raycastTarget = false;
-                pImg.color = unlocked ? Color.white : new Color(0.62f, 0.66f, 0.74f, 0.95f);
+                pImg.color = unlocked ? Color.white : new Color(0.58f, 0.62f, 0.72f, 0.92f);
 
-                string numTag = equipped ? "EQ" : unlocked ? $"{i + 1:00}" : $"L{ch.requiredPlayerLevel}";
-                var numTxt = CreateTmpText(thumb.GetComponent<RectTransform>(), "Num", numTag, 15, _fontMono, selected ? accent : new Color(0.28f, 0.36f, 0.48f), TextAlignmentOptions.Center);
+                string numTag = equipped ? "ON" : unlocked ? $"{i + 1}" : $"L{ch.requiredPlayerLevel}";
+                var numTxt = CreateTmpText(thumb.GetComponent<RectTransform>(), "Num", numTag, 16, _fontDisplay, selected ? new Color(0.24f, 0.09f, 0.01f) : new Color(0.18f, 0.25f, 0.38f), TextAlignmentOptions.Center);
                 numTxt.rectTransform.anchorMin = new Vector2(0.05f, 0.01f);
                 numTxt.rectTransform.anchorMax = new Vector2(0.95f, 0.20f);
                 numTxt.rectTransform.offsetMin = Vector2.zero; numTxt.rectTransform.offsetMax = Vector2.zero;
@@ -3385,64 +3670,73 @@ namespace Emperor.NonogramDuel
                 rosterTurntable3D.ShowCharacter(ch, LoadCharacterSprite(ch.id), isLocked: !unlocked, entranceDir: entranceDir);
             }
 
-            if (rosterStageSurface != null)
+            if (rosterBackdropImage != null)
             {
-                Color accent = ParseHex(ch.inkColorHex, new Color(0.145f, 0.388f, 0.922f));
-                Color bgTint = ParseHex(ch.cardBgHex, new Color(0.92f, 0.95f, 1f));
-                rosterStageSurface.topColor = Color.white;
-                rosterStageSurface.bottomColor = bgTint;
-                rosterStageSurface.borderColor = accent;
-                rosterStageSurface.ApplyMaterial();
+                Color tint = ParseHex(ch.inkColorHex, Color.white);
+                rosterBackdropImage.color = Color.Lerp(Color.white, tint, 0.14f);
             }
 
+            string rarityBadge = _rosterPreviewIndex == 0
+                ? "STARTER"
+                : string.Equals(ch.rarity, "common", StringComparison.OrdinalIgnoreCase)
+                    ? "HERO"
+                    : ch.rarity.ToUpper();
             if (rosterCounterRarityText != null)
-                rosterCounterRarityText.text = $"{_rosterPreviewIndex + 1:00} / {_roster.Roster.Count:00}  ·  {ch.rarity.ToUpper()}";
+                rosterCounterRarityText.text = $"{_rosterPreviewIndex + 1}/{_roster.Roster.Count} · {rarityBadge}";
             if (rosterThemeWorldText != null)
                 rosterThemeWorldText.text = (string.IsNullOrEmpty(ch.themeWorld) ? ch.chapterName : ch.themeWorld).ToUpper();
             if (rosterCharNameText != null)
-                rosterCharNameText.text = $"{ch.name.ToUpper()}  ·  {ch.title}";
+                rosterCharNameText.text = $"{ch.name.ToUpper()}!";
 
             UpdateRosterSpotlight(ch);
 
             if (rosterActionButtonText != null)
             {
                 if (equipped)
-                    rosterActionButtonText.text = $"EQUIPPED  ·  {ch.name.ToUpper()}";
+                    rosterActionButtonText.text = "READY TO PLAY!";
                 else if (unlocked)
-                    rosterActionButtonText.text = $"EQUIP {ch.name.ToUpper()}";
+                    rosterActionButtonText.text = "PLAY HERO!";
                 else if (levelMet && canAfford)
-                    rosterActionButtonText.text = $"UNLOCK NOW  ·  {ch.coinCost:N0} EARNED COINS";
-                else if (levelMet)
-                    rosterActionButtonText.text = $"NEED {ch.coinCost - _coins:N0} MORE COINS (COST: {ch.coinCost:N0}C)";
+                    rosterActionButtonText.text = $"UNLOCK!  {ch.coinCost:N0}";
                 else
-                    rosterActionButtonText.text = $"LOCKED  ·  REACH LV {ch.requiredPlayerLevel} + {ch.coinCost:N0} COINS";
+                    rosterActionButtonText.text = $"LV {ch.requiredPlayerLevel}  ·  {ch.coinCost:N0}";
+            }
+
+            if (rosterActionIconImage != null)
+            {
+                string iconPath = equipped
+                    ? "Art/Icons/icon_crown_kintsugi"
+                    : unlocked
+                        ? "Art/Icons/icon_duel_crest"
+                        : "Art/Icons/icon_coin_gold";
+                rosterActionIconImage.sprite = Resources.Load<Sprite>(iconPath);
             }
 
             if (rosterActionButtonSurface != null)
             {
                 if (equipped)
                 {
-                    rosterActionButtonSurface.topColor = new Color(0.24f, 0.53f, 0.98f);
-                    rosterActionButtonSurface.bottomColor = new Color(0.13f, 0.36f, 0.91f);
-                    rosterActionButtonSurface.lipColor = new Color(0.09f, 0.23f, 0.68f);
+                    rosterActionButtonSurface.topColor = new Color(0.10f, 0.80f, 0.54f);
+                    rosterActionButtonSurface.bottomColor = new Color(0.02f, 0.60f, 0.38f);
+                    rosterActionButtonSurface.lipColor = new Color(0.01f, 0.40f, 0.24f);
                 }
                 else if (unlocked)
                 {
-                    rosterActionButtonSurface.topColor = new Color(0.08f, 0.74f, 0.53f);
-                    rosterActionButtonSurface.bottomColor = new Color(0.02f, 0.56f, 0.39f);
-                    rosterActionButtonSurface.lipColor = new Color(0.01f, 0.38f, 0.26f);
+                    rosterActionButtonSurface.topColor = new Color(0.24f, 0.56f, 1.0f);
+                    rosterActionButtonSurface.bottomColor = new Color(0.12f, 0.36f, 0.92f);
+                    rosterActionButtonSurface.lipColor = new Color(0.08f, 0.22f, 0.66f);
                 }
                 else if (levelMet && canAfford)
                 {
-                    rosterActionButtonSurface.topColor = new Color(0.99f, 0.78f, 0.18f);
-                    rosterActionButtonSurface.bottomColor = new Color(0.94f, 0.54f, 0.04f);
+                    rosterActionButtonSurface.topColor = new Color(1f, 0.82f, 0.20f);
+                    rosterActionButtonSurface.bottomColor = new Color(0.95f, 0.54f, 0.04f);
                     rosterActionButtonSurface.lipColor = new Color(0.68f, 0.32f, 0.02f);
                 }
                 else
                 {
-                    rosterActionButtonSurface.topColor = new Color(0.32f, 0.38f, 0.49f);
-                    rosterActionButtonSurface.bottomColor = new Color(0.22f, 0.27f, 0.36f);
-                    rosterActionButtonSurface.lipColor = new Color(0.14f, 0.18f, 0.25f);
+                    rosterActionButtonSurface.topColor = new Color(0.26f, 0.32f, 0.46f);
+                    rosterActionButtonSurface.bottomColor = new Color(0.15f, 0.20f, 0.32f);
+                    rosterActionButtonSurface.lipColor = new Color(0.08f, 0.11f, 0.20f);
                 }
                 rosterActionButtonSurface.ApplyMaterial();
             }
@@ -3501,7 +3795,6 @@ namespace Emperor.NonogramDuel
                 if (!attempt.Success)
                 {
                     NonogramSoundStudio.Instance?.PlayMistakeKnock();
-                    if (rosterHeaderSubtitle != null) rosterHeaderSubtitle.text = attempt.Reason;
                     ShowRosterSpeechBubble(attempt.Reason);
                     Debug.Log($"[InkClash] Merit Gate Blocked: {attempt.Reason}");
                     return;
@@ -3530,7 +3823,7 @@ namespace Emperor.NonogramDuel
                         }
                         else
                         {
-                            if (rosterHeaderSubtitle != null && !string.IsNullOrEmpty(err)) rosterHeaderSubtitle.text = err;
+                            if (!string.IsNullOrEmpty(err)) ShowRosterSpeechBubble(err);
                             SyncProfileFromAws();
                         }
                     });
@@ -3550,10 +3843,84 @@ namespace Emperor.NonogramDuel
 
         private void UpdateRosterSpotlight(InkMasterCharacter ch)
         {
-            if (rosterSpecialtySpotlightText == null || ch == null) return;
-            string specName = string.IsNullOrEmpty(ch.specialtyName) ? "Logic Mastery" : ch.specialtyName;
-            string specDesc = string.IsNullOrEmpty(ch.specialtyDescription) ? "Active in Offline Saga (Pure Skill in Ranked 1v1)" : ch.specialtyDescription;
-            rosterSpecialtySpotlightText.text = $"{specName.ToUpper()}: {specDesc}";
+            if (ch == null) return;
+            string iconPath = "Art/Icons/icon_coin_gold";
+            string shortPerk;
+            switch (ch.specialtyCode)
+            {
+                case "vault_grace_sec":
+                    iconPath = "Art/Icons/icon_coin_gold";
+                    shortPerk = $"+{ch.specialtyValue}s GOLD VAULT!";
+                    break;
+                case "mistake_shield":
+                    iconPath = "Art/Icons/icon_crown_kintsugi";
+                    shortPerk = ch.specialtyValue > 1 ? $"{ch.specialtyValue}x MISTAKE SHIELD!" : "MISTAKE SHIELD!";
+                    break;
+                case "auto_zero_lines":
+                case "auto_cross_first_row":
+                    iconPath = "Art/Icons/icon_stamp_brush";
+                    shortPerk = "AUTO-ZERO + ANCHOR!";
+                    break;
+                case "xp_bonus_pct":
+                case "saga_xp_bonus_pct":
+                    iconPath = "Art/Icons/icon_trophy_arena";
+                    shortPerk = $"+{ch.specialtyValue}% BONUS XP!";
+                    break;
+                case "cross_bonus_coins":
+                    iconPath = "Art/Icons/icon_flame_aura";
+                    shortPerk = $"+{ch.specialtyValue} CROSS COINS!";
+                    break;
+                case "hint_drop_pct":
+                    iconPath = "Art/Icons/icon_hint_crystal";
+                    shortPerk = $"{ch.specialtyValue}% HINT DROP!";
+                    break;
+                case "free_temp_hint":
+                case "bonus_hint":
+                    iconPath = "Art/Icons/icon_hint_crystal";
+                    shortPerk = "FREE HINT POWER!";
+                    break;
+                case "coin_bonus_pct":
+                case "saga_coin_bonus_pct":
+                    iconPath = "Art/Icons/icon_coin_gold";
+                    shortPerk = $"+{ch.specialtyValue}% COIN BOOST!";
+                    break;
+                case "decay_slow_pct":
+                case "vault_decay_slow_pct":
+                    iconPath = "Art/Icons/icon_chest_emperor";
+                    shortPerk = $"-{ch.specialtyValue}% VAULT DECAY!";
+                    break;
+                case "starter_anchors":
+                case "start_reveal_cells":
+                    iconPath = "Art/Icons/icon_hint_crystal";
+                    shortPerk = $"REVEALS {ch.specialtyValue} CELLS!";
+                    break;
+                case "starter_row_clear":
+                    iconPath = "Art/Icons/icon_duel_crest";
+                    shortPerk = ch.specialtyValue >= 2 ? "AUTO-CLEAR ROW+COL!" : "AUTO-CLEAR 1 ROW!";
+                    break;
+                case "imperial_mint":
+                    iconPath = "Art/Icons/icon_coin_gold";
+                    shortPerk = "+15% COINS & +20s!";
+                    break;
+                case "grandmaster_trinity":
+                    iconPath = "Art/Icons/icon_crown_kintsugi";
+                    shortPerk = "+20% COINS · SHIELD · +30s!";
+                    break;
+                case "boss_coin_bonus_pct":
+                    iconPath = "Art/Icons/icon_duel_crest";
+                    shortPerk = $"+{ch.specialtyValue}% BOSS LOOT!";
+                    break;
+                case "combo_bonus_coins":
+                    iconPath = "Art/Icons/icon_flame_aura";
+                    shortPerk = "COMBO COIN RUSH!";
+                    break;
+                default:
+                    iconPath = "Art/Icons/icon_crown_kintsugi";
+                    shortPerk = !string.IsNullOrEmpty(ch.specialtyName) ? $"{ch.specialtyName.ToUpper()}!" : "MASTER POWER!";
+                    break;
+            }
+            if (rosterPerkIconImage != null) rosterPerkIconImage.sprite = Resources.Load<Sprite>(iconPath);
+            if (rosterSpecialtySpotlightText != null) rosterSpecialtySpotlightText.text = shortPerk;
         }
 
         // =========================================================================
@@ -3976,12 +4343,14 @@ namespace Emperor.NonogramDuel
 
         private IEnumerator ToastRoutine(string msg)
         {
+            if (lobbyToastText.transform.parent != null)
+                lobbyToastText.transform.parent.gameObject.SetActive(true);
             lobbyToastText.gameObject.SetActive(true);
             lobbyToastText.text = msg;
-            yield return new WaitForSecondsRealtime(3.2f);
+            yield return new WaitForSecondsRealtime(2.8f);
             _toastCoroutine = null;
-            string heroName = _roster?.GetEquipped()?.name ?? "Kitsune Hiro";
-            lobbyToastText.text = $"Tap {heroName} to hear a jump & taunt!";
+            if (lobbyToastText.transform.parent != null)
+                lobbyToastText.transform.parent.gameObject.SetActive(false);
         }
 
         private static Sprite LoadCharacterSprite(string charId) => Resources.Load<Sprite>($"Art/Characters/{charId}");

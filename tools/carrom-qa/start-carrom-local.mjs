@@ -25,8 +25,8 @@ const proxyProc = spawn(process.execPath, [path.join(__dirname, "serve-carrom-ip
   cwd: __dirname,
   env: {
     ...process.env,
-    CARROM_QA_PORT: "4176",
-    CARROM_QA_HOST: "127.0.0.1",
+    CARROM_QA_PORT: process.env.CARROM_QA_PORT || "4176",
+    CARROM_QA_HOST: process.env.CARROM_QA_HOST || "0.0.0.0",
     CARROM_API_HOST: "127.0.0.1",
     CARROM_API_PORT: "4201",
   },

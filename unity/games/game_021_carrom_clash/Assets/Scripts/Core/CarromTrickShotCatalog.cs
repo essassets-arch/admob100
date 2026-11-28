@@ -124,7 +124,7 @@ namespace Emperor.CarromClash.Core
             },
             new TrickShotDefinition
             {
-                Id = 16, Chapter = 3, Title = "Dojo Master Queen", ParShots = 2, MaxShots = 4, CoinReward = 250, RequireQueenCover = true,
+                Id = 16, Chapter = 3, Title = "Club Ustad Queen", ParShots = 2, MaxShots = 4, CoinReward = 250, RequireQueenCover = true,
                 Pieces = new[]
                 {
                     new TrickShotPieceSpec(PieceKind.Queen, 0L, 120_000L),
@@ -145,7 +145,7 @@ namespace Emperor.CarromClash.Core
             },
             new TrickShotDefinition
             {
-                Id = 18, Chapter = 3, Title = "Lotus Core Break", ParShots = 3, MaxShots = 5, CoinReward = 320, RequireQueenCover = true,
+                Id = 18, Chapter = 3, Title = "Center Rose Break", ParShots = 3, MaxShots = 5, CoinReward = 320, RequireQueenCover = true,
                 Pieces = new[]
                 {
                     new TrickShotPieceSpec(PieceKind.Queen, 0L, 0L),
@@ -167,7 +167,7 @@ namespace Emperor.CarromClash.Core
             },
             new TrickShotDefinition
             {
-                Id = 20, Chapter = 3, Title = "Emperor Crown Finale", ParShots = 3, MaxShots = 6, CoinReward = 500, RequireQueenCover = true,
+                Id = 20, Chapter = 3, Title = "Championship Break Finale", ParShots = 3, MaxShots = 6, CoinReward = 500, RequireQueenCover = true,
                 Pieces = new[]
                 {
                     new TrickShotPieceSpec(PieceKind.Queen, 0L, 0L),

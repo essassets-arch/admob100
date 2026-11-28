@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.join(__dirname, "renders");
+const studioAssetsDir = path.resolve(__dirname, "..", "..", "..", "assets_store", "021_carrom_clash");
 fs.mkdirSync(outDir, { recursive: true });
 
 const mimeTypes = {
@@ -17,18 +18,33 @@ const mimeTypes = {
   ".ttf": "font/ttf",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
 };
 
 const server = http.createServer((req, res) => {
   const cleanUrl = (req.url || "/").split("?")[0];
-  const rel = cleanUrl === "/" ? "index.html" : cleanUrl.replace(/^\/+/, "");
-  const filePath = path.resolve(__dirname, rel);
-  if (!filePath.startsWith(__dirname) || !fs.existsSync(filePath)) {
+  let filePath = null;
+
+  if (cleanUrl.startsWith("/studio-assets/")) {
+    const relAsset = cleanUrl.slice("/studio-assets/".length);
+    const resolved = path.resolve(studioAssetsDir, relAsset);
+    if (resolved.startsWith(studioAssetsDir) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+      filePath = resolved;
+    }
+  } else {
+    const rel = cleanUrl === "/" ? "index.html" : cleanUrl.replace(/^\/+/, "");
+    const resolved = path.resolve(__dirname, rel);
+    if (resolved.startsWith(__dirname) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+      filePath = resolved;
+    }
+  }
+
+  if (!filePath) {
     res.writeHead(404);
     res.end("Not Found");
     return;
   }
-  const ext = path.extname(filePath);
+  const ext = path.extname(filePath).toLowerCase();
   res.writeHead(200, { "Content-Type": mimeTypes[ext] || "application/octet-stream" });
   fs.createReadStream(filePath).pipe(res);
 });
@@ -66,10 +82,11 @@ try {
         `--user-data-dir=${profileDir}`,
         `--force-device-scale-factor=${t.dpr}`,
         `--window-size=${t.w},${t.h}`,
+        "--virtual-time-budget=3000",
         `--screenshot=${dest}`,
         t.url,
       ],
-      { timeout: 25000 }
+      { timeout: 30000 }
     );
     const stat = fs.statSync(dest);
     console.log(`Captured ${t.name} (${stat.size} bytes)`);

@@ -97,7 +97,7 @@ export const TRICK_SHOT_CATALOG: ReadonlyArray<TrickShotDefinition> = [
     ],
   },
   {
-    id: 16, chapter: 3, title: "Dojo Master Queen", parShots: 2, maxShots: 4, coinReward: 250, requireQueenCover: true,
+    id: 16, chapter: 3, title: "Club Ustad Queen", parShots: 2, maxShots: 4, coinReward: 250, requireQueenCover: true,
     pieces: [
       { kind: PieceKind.Queen, x: 0n, y: 120_000n },
       { kind: PieceKind.White, x: -160_000n, y: 280_000n },
@@ -114,7 +114,7 @@ export const TRICK_SHOT_CATALOG: ReadonlyArray<TrickShotDefinition> = [
     ],
   },
   {
-    id: 18, chapter: 3, title: "Lotus Core Break", parShots: 3, maxShots: 5, coinReward: 320, requireQueenCover: true,
+    id: 18, chapter: 3, title: "Center Rose Break", parShots: 3, maxShots: 5, coinReward: 320, requireQueenCover: true,
     pieces: [
       { kind: PieceKind.Queen, x: 0n, y: 0n },
       { kind: PieceKind.White, x: 0n, y: -55_000n },
@@ -132,7 +132,7 @@ export const TRICK_SHOT_CATALOG: ReadonlyArray<TrickShotDefinition> = [
     ],
   },
   {
-    id: 20, chapter: 3, title: "Emperor Crown Finale", parShots: 3, maxShots: 6, coinReward: 500, requireQueenCover: true,
+    id: 20, chapter: 3, title: "Championship Break Finale", parShots: 3, maxShots: 6, coinReward: 500, requireQueenCover: true,
     pieces: [
       { kind: PieceKind.Queen, x: 0n, y: 0n },
       { kind: PieceKind.White, x: -240_000n, y: 240_000n },

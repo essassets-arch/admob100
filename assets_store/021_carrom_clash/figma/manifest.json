@@ -1,0 +1,13 @@
+{
+  "name": "Emperor #021 Carrom Clash — Master 3D Tactile UI Builder",
+  "id": "emperor-carrom-clash-studio-ui-builder",
+  "api": "1.0.0",
+  "main": "code.js",
+  "capabilities": [],
+  "enableProposedApi": false,
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"]
+  }
+}

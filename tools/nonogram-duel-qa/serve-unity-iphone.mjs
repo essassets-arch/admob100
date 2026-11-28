@@ -361,17 +361,6 @@ const server = http.createServer((req, res) => {
     }
   }
 
-  // Support Universal Link paths (/r/INK-XXXX and /room/INK-XXXX) directly on local/LAN iPhone Safari!
-  const deepLinkMatch = urlPath.match(/^\/(?:r|room)\/([A-Za-z0-9-]{4,12})\/?$/);
-  if (deepLinkMatch) {
-    res.writeHead(302, {
-      Location: `/?room=${encodeURIComponent(deepLinkMatch[1].toUpperCase())}`,
-      "Cache-Control": "no-store",
-    });
-    res.end();
-    return;
-  }
-
   if (urlPath === "/" || urlPath === "/index.html") {
     if (!fs.existsSync(path.join(webglDir, "Build"))) {
       res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" });

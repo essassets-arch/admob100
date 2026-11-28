@@ -107,21 +107,11 @@ namespace Emperor.NonogramDuel
 
         private void BindMixerGroups()
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // Unity WebGL WebAudio backend does not implement FMOD AudioMixer DSP routing (avoids FMOD_ERR_UNIMPLEMENTED spam)
-            return;
-#else
             if (studioMixer == null) return;
             AssignFirstGroup(_brandUiSource, "BrandAndUI");
             AssignFirstGroup(_foleySource, "GameplayFoley");
             AssignFirstGroup(_voiceSource, "CharacterVoice");
             AssignFirstGroup(_ambientSource, "AmbientMusic");
-            var ambientGroups = studioMixer.FindMatchingGroups("AmbientMusic");
-            if (ambientGroups != null && ambientGroups.Length > 0)
-            {
-                AdaptiveMusicDirector.Instance?.SetMixerGroup(ambientGroups[0]);
-            }
-#endif
         }
 
         private void AssignFirstGroup(AudioSource src, string groupName)
@@ -152,7 +142,6 @@ namespace Emperor.NonogramDuel
         private void ApplyMixerLevels()
         {
             float effMaster = isMuted ? 0f : masterVolume;
-#if !UNITY_WEBGL || UNITY_EDITOR
             if (studioMixer != null)
             {
                 studioMixer.SetFloat("MasterVol", LinearToDecibels(effMaster));
@@ -161,39 +150,12 @@ namespace Emperor.NonogramDuel
                 studioMixer.SetFloat("CharacterVoiceVol", LinearToDecibels(voiceVolume));
                 studioMixer.SetFloat("AmbientMusicVol", LinearToDecibels(musicVolume));
             }
-#endif
             if (_ambientSource != null)
             {
-                _ambientSource.volume = UseMixerAttenuation(_ambientSource) ? 1f : (effMaster * musicVolume);
+                _ambientSource.volume = effMaster * musicVolume;
                 _ambientSource.mute = isMuted;
             }
-            var musicDir = AdaptiveMusicDirector.Instance;
-            if (musicDir != null)
-            {
-#if !UNITY_WEBGL || UNITY_EDITOR
-                if (studioMixer != null && musicDir.OutputMixerGroup == null)
-                {
-                    var ambientGroups = studioMixer.FindMatchingGroups("AmbientMusic");
-                    if (ambientGroups != null && ambientGroups.Length > 0) musicDir.SetMixerGroup(ambientGroups[0]);
-                }
-#endif
-                // Avoid double-attenuation on native builds where StudioAudioMixer already attenuates MasterVol + AmbientMusicVol
-                musicDir.SetMusicVolume(UseMixerAttenuation(musicDir.OutputMixerGroup) ? (isMuted ? 0f : 1f) : (effMaster * musicVolume));
-            }
-        }
-
-        private bool UseMixerAttenuation(AudioSource src)
-        {
-            return src != null && UseMixerAttenuation(src.outputAudioMixerGroup);
-        }
-
-        private bool UseMixerAttenuation(AudioMixerGroup group)
-        {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            return false;
-#else
-            return studioMixer != null && group != null;
-#endif
+            AdaptiveMusicDirector.Instance?.SetMusicVolume(effMaster * musicVolume);
         }
 
         public AudioClip GetClip(string cueName) => _clips.TryGetValue(cueName, out var c) ? c : null;
@@ -208,8 +170,7 @@ namespace Emperor.NonogramDuel
             AudioSource target = BrandAndUiCues.Contains(cueName) ? _brandUiSource : _foleySource;
             if (target == null) return;
             target.pitch = Mathf.Clamp(pitch, 0.5f, 2.2f);
-            float gain = UseMixerAttenuation(target) ? volumeScale : (masterVolume * sfxVolume * volumeScale);
-            target.PlayOneShot(clip, gain);
+            target.PlayOneShot(clip, masterVolume * sfxVolume * volumeScale);
         }
 
         public void PlayVoiceBark(string voiceCue, float pitchJitter = 0.04f)
@@ -220,8 +181,7 @@ namespace Emperor.NonogramDuel
             if (clip.loadState != AudioDataLoadState.Loaded) return;
             AdaptiveMusicDirector.Instance?.DuckBriefly(0.95f);
             _voiceSource.pitch = 1f + UnityEngine.Random.Range(-pitchJitter, pitchJitter);
-            float gain = UseMixerAttenuation(_voiceSource) ? 1f : (masterVolume * voiceVolume);
-            _voiceSource.PlayOneShot(clip, gain);
+            _voiceSource.PlayOneShot(clip, masterVolume * voiceVolume);
         }
 
         public void PlayBrandChime()

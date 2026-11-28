@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.0574119">
+  <test-suite type="TestSuite" id="1000" name="Carrom Clash" fullname="Carrom Clash" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.057412" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1009" name="Emperor.CarromClash.Tests.dll" fullname="D:/projects/admob100/unity/games/game_021_carrom_clash/Library/ScriptAssemblies/Emperor.CarromClash.Tests.dll" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.053643" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="15724" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1010" name="Emperor" fullname="Emperor" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.053477" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1011" name="CarromClash" fullname="Emperor.CarromClash" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.053408" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1012" name="Tests" fullname="Emperor.CarromClash.Tests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.053330" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1001" name="CarromClashTests" fullname="Emperor.CarromClash.Tests.CarromClashTests" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.052764" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1002" name="BuildConfig_ResolvesSameOriginPort4176_AndBlocksUnsafeSchemes" fullname="Emperor.CarromClash.Tests.CarromClashTests.BuildConfig_ResolvesSameOriginPort4176_AndBlocksUnsafeSchemes" methodname="BuildConfig_ResolvesSameOriginPort4176_AndBlocksUnsafeSchemes" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" seed="295475540" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.016715" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1005" name="CarromEngine_2v2SeatRotation_AndTrickShot3Stars" fullname="Emperor.CarromClash.Tests.CarromClashTests.CarromEngine_2v2SeatRotation_AndTrickShot3Stars" methodname="CarromEngine_2v2SeatRotation_AndTrickShot3Stars" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" seed="463303125" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.004682" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1004" name="CarromEngine_ClassicQueenCover_AndUncoveredReturn" fullname="Emperor.CarromClash.Tests.CarromClashTests.CarromEngine_ClassicQueenCover_AndUncoveredReturn" methodname="CarromEngine_ClassicQueenCover_AndUncoveredReturn" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" seed="1228396482" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.001750" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1003" name="CarromEngine_StandardRack_ZeroOverlap_AndEqualPhysicsStriker" fullname="Emperor.CarromClash.Tests.CarromClashTests.CarromEngine_StandardRack_ZeroOverlap_AndEqualPhysicsStriker" methodname="CarromEngine_StandardRack_ZeroOverlap_AndEqualPhysicsStriker" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" seed="8397562" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.003595" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1007" name="CosmeticsCatalog_ZeroPayToWinGuarantee_Verified" fullname="Emperor.CarromClash.Tests.CarromClashTests.CosmeticsCatalog_ZeroPayToWinGuarantee_Verified" methodname="CosmeticsCatalog_ZeroPayToWinGuarantee_Verified" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" seed="1388697730" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.001680" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1006" name="SaveStore_EssBackupV2_RoundTrip_AndTamperDetection" fullname="Emperor.CarromClash.Tests.CarromClashTests.SaveStore_EssBackupV2_RoundTrip_AndTamperDetection" methodname="SaveStore_EssBackupV2_RoundTrip_AndTamperDetection" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" seed="594740570" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.004676" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1008" name="ShareCardRenderer_GeneratesValidPngWithMagicBytes" fullname="Emperor.CarromClash.Tests.CarromClashTests.ShareCardRenderer_GeneratesValidPngWithMagicBytes" methodname="ShareCardRenderer_GeneratesValidPngWithMagicBytes" classname="Emperor.CarromClash.Tests.CarromClashTests" runstate="Runnable" seed="1857708333" result="Passed" start-time="2026-11-27 13:39:18Z" end-time="2026-11-27 13:39:18Z" duration="0.006822" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/SYSTEM3/AppData/LocalLow/Emperor Smart Solutions/Carrom Clash\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,5 +1,6 @@
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
 
 const PORT = Number(process.env.CARROM_QA_PORT || 4176);
-const HOST = process.env.CARROM_QA_HOST || "127.0.0.1";
+const HOST = process.env.CARROM_QA_HOST || "0.0.0.0";
 const API_HOST = process.env.CARROM_API_HOST || "127.0.0.1";
 const API_PORT = Number(process.env.CARROM_API_PORT || 4201);
 
@@ -192,4 +193,15 @@ server.listen(PORT, HOST, () => {
   console.log(
     `[Carrom Clash QA Proxy] Listening on http://${HOST}:${PORT}/ -> WebGL (${webGlDir}) + API proxy (http://${API_HOST}:${API_PORT})`
   );
+  console.log(`[Carrom Clash QA Proxy] Desktop: http://127.0.0.1:${PORT}/`);
+  if (HOST === "0.0.0.0") {
+    const nets = os.networkInterfaces();
+    for (const [name, addrs] of Object.entries(nets)) {
+      for (const addr of addrs || []) {
+        if (addr.family === "IPv4" && !addr.internal && !addr.address.startsWith("169.254.")) {
+          console.log(`[Carrom Clash QA Proxy] Mobile Wi-Fi (${name}): http://${addr.address}:${PORT}/`);
+        }
+      }
+    }
+  }
 });
