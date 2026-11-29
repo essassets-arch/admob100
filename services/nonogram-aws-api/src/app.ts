@@ -4,6 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { loadEnv, type AppEnv } from "./config/env.js";
+import { startPlatformHeartbeatLoop } from "./lib/platformCoreSync.js";
 import { registerAdminRoutes } from "./modules/admin/adminRoutes.js";
 import { registerAuthRoutes } from "./modules/auth/authRoutes.js";
 import { TokenService } from "./modules/auth/tokenService.js";
@@ -39,8 +40,9 @@ export async function buildApp(
   });
   const chat = new SocialChatService();
   const coordinator = customCoordinator ?? createDuelCoordinator(env.REDIS_URL);
-  const hub = new AuthoritativeDuelHub(store, env.NODE_ENV === "test", coordinator);
+  const hub = new AuthoritativeDuelHub(store, env.NODE_ENV === "test", coordinator, env);
   await hub.ready();
+  const stopHeartbeat = startPlatformHeartbeatLoop(env, "inkclash_001", () => hub.getTelemetryBreakdown());
 
   const app = Fastify({
     logger:
@@ -91,6 +93,7 @@ export async function buildApp(
 
   // Register graceful WebSocket drain BEFORE @fastify/websocket so SERVER_DRAINING + 1001 reaches clients first
   app.addHook("preClose", async () => {
+    stopHeartbeat();
     await hub.drainAndClose();
   });
 
@@ -139,11 +142,12 @@ export async function buildApp(
   registerAuthRoutes(app, store, tokens);
   registerProgressionRoutes(app, store, tokens, liveOps);
   registerLeaderboardRoutes(app, store);
-  registerDuelRoutes(app, store, tokens, hub);
+  registerDuelRoutes(app, env, store, tokens, hub);
   registerChatRoutes(app, store, tokens, hub, liveOps, chat);
   registerAdminRoutes(app, env, store, tokens, hub, liveOps, chat);
 
   app.addHook("onClose", async () => {
+    stopHeartbeat();
     await hub.drainAndClose();
     await store.close();
   });

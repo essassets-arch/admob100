@@ -30,6 +30,8 @@ export interface PlayerSnapshot {
   emailMasked?: string;
   displayName: string;
   countryCode: string;
+  avatarUrl?: string;
+  avatarProvider?: string;
   playerLevel: number;
   playerXp: number;
   eloRating: number;
@@ -137,10 +139,12 @@ export interface ICarromStore {
 
   linkOAuthIdentity(
     userId: string,
-    provider: "google" | "apple",
+    provider: "google" | "apple" | "facebook" | "snapchat",
     providerSubject: string,
     emailMasked?: string,
-    displayName?: string
+    displayName?: string,
+    avatarUrl?: string,
+    avatarProvider?: string
   ): Promise<PlayerSnapshot>;
 
   unlockCosmetic(userId: string, cosmeticId: string): Promise<PlayerSnapshot>;
@@ -418,10 +422,12 @@ export class InMemoryCarromStore implements ICarromStore {
 
   async linkOAuthIdentity(
     userId: string,
-    provider: "google" | "apple",
+    provider: "google" | "apple" | "facebook" | "snapchat",
     providerSubject: string,
     emailMasked?: string,
-    displayName?: string
+    displayName?: string,
+    avatarUrl?: string,
+    avatarProvider?: string
   ): Promise<PlayerSnapshot> {
     const current = this.users.get(userId);
     if (!current || current.status !== "ACTIVE") {
@@ -433,7 +439,8 @@ export class InMemoryCarromStore implements ICarromStore {
     if (existingOwner && existingOwner !== userId) {
       const target = this.users.get(existingOwner);
       if (target && target.status === "ACTIVE") {
-        // Return existing linked OAuth account (cross-device restore)
+        if (avatarUrl) target.avatarUrl = avatarUrl;
+        if (avatarProvider) target.avatarProvider = avatarProvider;
         return this.clone(target);
       }
     }
@@ -441,6 +448,8 @@ export class InMemoryCarromStore implements ICarromStore {
     this.identityToUser.set(oauthKey, userId);
     current.provider = provider;
     if (emailMasked) current.emailMasked = emailMasked;
+    if (avatarUrl) current.avatarUrl = avatarUrl;
+    if (avatarProvider) current.avatarProvider = avatarProvider;
     if (displayName && current.displayName.startsWith("Striker_")) {
       current.displayName = displayName.slice(0, 32);
     }

@@ -4,7 +4,8 @@
 - **Registered Live Game IDs:** `inkclash_001` (InkClash Nonogram), `carrom_clash_021` (Carrom Clash), `block_grid_011` (Block Grid Zen), + 97 portfolio manifests (`registry/apps/001..100`)
 - **Primary Stack:** Unity `6000.3.29f1` LTS (IL2CPP ARM64 + WebGL) + Fastify 5 / Prisma / PostgreSQL / Valkey (`ess-platform-core-api` + isolated WS pods) + React/Vite/Tailwind (`apps/ess-super-admin`) + AWS `ap-south-1` Terraform
 - **Hosting Target:** AWS Cloud `ap-south-1` (Mumbai) ECS Fargate + Multi-AZ Aurora PostgreSQL + ElastiCache Valkey + S3/CloudFront CDN + WAFv2
-- **Last Updated:** `2026-11-28`
+- **Last Updated:** `2026-11-29`
+- **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (ports `:3300`, `:4250`, `:4200`, `:4201`, `:4175`, `:4176`)
 
 ## 1. Authoritative Directory Ownership (Never Mix Layers!)
 
@@ -20,24 +21,25 @@
 | `infrastructure/ess-aws-terraform/` | ONE unified AWS `ap-south-1` Terraform stack with isolated ECS services per game pod | Plaintext secrets or credentials |
 
 ## 2. Critical Source-of-Truth Files (Read Before Editing!)
-- **Carrom Geometry Math:** `packages/ess-game-shared/src/geometry/carrom.geometry.ts` ↔ `unity/games/game_021_carrom_clash/Assets/Scripts/Core/CarromWorldGeometry.cs`
+- **Carrom Geometry & Procedural 3D Art:** `packages/ess-game-shared/src/geometry/carrom.geometry.ts` ↔ `unity/games/game_021_carrom_clash/Assets/Scripts/Core/CarromWorldGeometry.cs`, `ProceduralCarromBoardBuilder.cs` (6 procedural City Boards, `0.000mm` exact), `ProceduralCarromPieces3D.cs` (6 sculpted acrylic/jewel strikers, brushed metallic rail, frosted compass aim dial)
 - **Nonogram Geometry Math:** `packages/ess-game-shared/src/geometry/nonogram.geometry.ts` ↔ `unity/games/game_001_nonogram_duel_studio/Assets/Scripts/Core/NonogramWorldGeometry.cs`
 - **Live Game Bible & AdMob Policy Schema:** `packages/ess-game-shared/src/liveops/gameBible.schema.ts`
 - **Multi-Language Chat Moderation:** `packages/ess-game-shared/src/moderation/chatFilter.ts`
 - **Platform Core Prisma Schema:** `services/ess-platform-core-api/prisma/schema.prisma`
 - **Scoped Admin RBAC & Security Guards:** `services/ess-platform-core-api/src/modules/security/`
-- **Universal In-Match Social HUD:** `packages/game-social-hud/` + `unity/packages/com.emperorsmartsolutions.core/Runtime/EssGameSocialHud.cs`
+- **Universal In-Match Social HUD:** `packages/game-social-hud/` + `unity/packages/com.emperorsmartsolutions.core/Runtime/UI/EssGameSocialHud.cs`
+- **Platform Core Store (Prisma ACID + RAM fallback):** `services/ess-platform-core-api/src/store/prismaPlatformStore.ts` & `platformStore.ts`
 - **Infrastructure & Port Ledger:** `docs/ESS_INFRA_REGISTRY.md`
 - **Anti-Loophole Bug Fix Ledger:** `docs/04-DECISIONS-AND-FIX-LOG.md`
 
 ## 3. Active Routes, Ports & WebSocket Events Index
 - **Super Admin UI (`:3300`):** `/login`, `/dashboard`, `/portfolio`, `/live-tables`, `/matches`, `/players`, `/players/:id`, `/wallet-ledger`, `/anti-cheat`, `/games/:gameId/bible`, `/games/:gameId/admob`, `/games/:gameId/hooks`, `/audio-vault`, `/chat-moderation`, `/team`, `/audit-logs`
-- **Platform Core API (`:4250`):** `GET /health`, `GET /ready`, `GET /v1/public/games/:gameId/bootstrap`, `POST /v1/auth/*`, `POST /v1/games/:gameId/hooks/spinner/spin`, `GET|POST /v1/games/:gameId/hooks/bucket/*`, `GET|POST /v1/games/:gameId/hooks/chests/*`, `POST /v1/games/:gameId/offline/sync-xp`, `GET|POST /v1/games/:gameId/social/*`, `ALL /v1/admin/*`
+- **Platform Core API (`:4250`):** `GET /health`, `GET /ready`, `GET /v1/public/games/:gameId/bootstrap`, `GET /v1/public/audio/:clipId`, `POST /v1/auth/*`, `POST /v1/games/:gameId/hooks/spinner/spin`, `GET|POST /v1/games/:gameId/hooks/bucket/*`, `GET|POST /v1/games/:gameId/hooks/chests/*`, `POST /v1/games/:gameId/offline/sync-xp`, `GET|POST /v1/games/:gameId/social/*`, `GET /v1/internal/bans/check`, `POST /v1/internal/pods/heartbeat`, `POST /v1/internal/matches/settle`, `GET /v1/admin/live-tables`, `GET|POST /v1/admin/bans`, `POST /v1/admin/bans/:banId/revoke`, `ALL /v1/admin/*`
 - **Carrom Pod (`:4201`, WebGL Proxy `:4176`):** `WS /v1/ws/carrom` (`JOIN_QUEUE`, `CREATE_ROOM`, `JOIN_ROOM`, `SUBMIT_SHOT`, `CHAT_SEND`, `REACTION_3D`, `AUDIO_MEME`, `GIFT_THROW`, `REPORT_CHAT`)
 - **Nonogram Pod (`:4200`, WebGL Proxy `:4175`):** `WS /v1/ws/duel` (`JOIN_QUEUE` 1v1/2v2, `CREATE_ROOM`, `JOIN_ROOM`, `CELL_MOVE`, `CHAT_SEND`, `REACTION_3D`, `AUDIO_MEME`, `GIFT_THROW`, `REPORT_CHAT`)
 
 ## 4. Non-Negotiable Local Invariants (NEVER Break!)
-1. **Zero Visual Sameness & Zero Emojis:** Carrom = Dark Warm Heritage Club (`#120A06`); Nonogram = Sunlit Kyoto Washi Atelier (`#F5EFE2`). ZERO raw Unicode emojis; ZERO flat clipart SVGs; 100% photorealistic 3D PBR PNGs.
+1. **Zero Visual Sameness & Zero Emojis:** Carrom Clash (`#021`) = **Palette A Royal Sapphire & Sunlit Honey Maple** (`#061230` → `#1D459B` shell + 6 distinct 100% procedural code-generated City Carrom Boards, zero AI board PNGs); InkClash Nonogram (`#001`) = Sunlit Kyoto Washi Atelier (`#F5EFE2`). ZERO raw Unicode emojis; ZERO flat clipart SVGs.
 2. **Zero Gameplay Banners:** `admob.bannerInGameplay` MUST stay hard-locked `false` across Zod schemas, Platform Core API, Super Admin UI, and Unity clients.
 3. **Offline vs. Online Economy Split:** Offline `Pass & Play` (`1v1`/`2v2`) and `vs Bot` NEVER mint unlimited Online Coins, Gems, Trophies, or Win Chests (strictly daily capped Practice XP only).
 4. **Double-Entry Financial Integrity:** All coin/gem mutations use integer `BIGINT` minor units inside ACID transactions with ordered locks and unique `idempotencyKey`.

@@ -98,14 +98,14 @@
       "suppressInterstitialAfterRewardedSec": 90,
       "rewardedWinMultiplier": 2,
       "bannerInGameplay": false,
-      "bannerAllowedScreens": [],
+      "bannerAllowedScreens": ["LOBBY", "LEAGUES", "SHOP"],
       "appOpenCooldownHours": 4,
       "skipAppOpenOnFirstLaunch": true,
       "androidUnitIds": {
-        "rewarded": "ca-app-pub-3940256099942544/5224354917",
-        "interstitial": "ca-app-pub-3940256099942544/1033173712",
-        "banner": "",
-        "appOpen": "ca-app-pub-3940256099942544/9257395921"
+        "rewarded": "ca-app-pub-9661048212416719/9463603533",
+        "interstitial": "ca-app-pub-9661048212416719/1395869265",
+        "banner": "ca-app-pub-9661048212416719/3281338563",
+        "appOpen": ""
       },
       "iosUnitIds": {
         "rewarded": "ca-app-pub-3940256099942544/1712485313",

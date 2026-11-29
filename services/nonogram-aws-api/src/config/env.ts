@@ -23,6 +23,8 @@ const EnvSchema = z.object({
   ADDRESSABLES_CDN_URL: z.string().default("https://cdn.inkclash.app/liveops/v3/catalog.json"),
   LIVEOPS_SEASON: z.string().default("Season 1: Kyoto Dawn"),
   MIN_BINARY_VERSION: z.string().default("2.0.0"),
+  PLATFORM_CORE_URL: z.string().optional().default(""),
+  ESS_INTERNAL_SERVICE_KEY: z.string().default("dev-only-ess-internal-pod-hmac-key-2026"),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

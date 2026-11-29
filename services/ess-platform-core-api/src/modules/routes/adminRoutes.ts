@@ -77,6 +77,12 @@ const GlobalBanSchema = z
   })
   .strict();
 
+const RevokeBanSchema = z
+  .object({
+    reason: z.string().min(3).max(240).default("Ban revoked by Risk & Safety review"),
+  })
+  .strict();
+
 async function requireAdmin(
   req: FastifyRequest,
   reply: FastifyReply,
@@ -122,7 +128,7 @@ export function registerAdminRoutes(
     }
 
     const emailKey = parsed.data.email.trim().toLowerCase();
-    // Composite IP + email rate-limit penalty box (5 attempts / 5 mins)
+    // Composite IP + email rate-limit penalty box (10 attempts / 5 mins)
     const rl = await limiter.consume(`admin:login:${ipHash}:${emailKey}`, 10, 300_000, true);
     if (!rl.allowed) {
       return reply.code(429).send({ statusCode: 429, code: "LOGIN_RATE_LIMITED", retryAfterSec: rl.retryAfterSec });
@@ -176,6 +182,7 @@ export function registerAdminRoutes(
     const activeTables = visibleGames.reduce((s, g) => s + g.livePodTelemetry.activeTables, 0);
     const pendingAudioCount = Array.from(store.audioVault.values()).filter((c) => c.status === "PENDING_APPROVAL").length;
     const openChatReports = Array.from(store.chatReports.values()).filter((r) => r.status === "OPEN").length;
+    const activeGlobalBans = Array.from(store.globalBans.values()).filter((b) => b.active).length;
     const economyVolume24h = store.ledger.reduce((s, l) => s + l.amountMinor, 0);
     const unhealthyPods = visibleGames.filter((g) => g.isFlagshipUnity && !g.livePodTelemetry.healthy).length;
 
@@ -187,6 +194,7 @@ export function registerAdminRoutes(
         economyVolume24h,
         pendingAudioCount,
         openChatReports,
+        activeGlobalBans,
         unhealthyPods,
       },
       pinnedFlagships: visibleGames.filter((g) => g.isFlagshipUnity),
@@ -199,6 +207,52 @@ export function registerAdminRoutes(
           : []),
       ],
       recentAudit: store.auditLogs.slice(0, 8),
+    });
+  });
+
+  // Live Tables & Isolated ECS Pod Telemetry (Real-time CCU + 1v1 / 2v2 / Private breakdown)
+  app.get<{ Querystring: { gameId?: string } }>("/v1/admin/live-tables", async (req, reply) => {
+    const admin = await requireAdmin(req, reply, tokens, ["SUPER_ADMIN", "LIVE_OPS", "RISK", "SUPPORT"]);
+    if (!admin) return;
+
+    const nowMs = Date.now();
+    const filterGid = req.query.gameId;
+    const pods = Array.from(store.games.values())
+      .filter((g) => (g.isFlagshipUnity || g.podLocalUrl !== null) && adminCanAccessGame(admin, g.gameId))
+      .filter((g) => !filterGid || g.gameId === filterGid)
+      .map((g) => {
+        const hbMs = g.livePodTelemetry.lastHeartbeatAt ? new Date(g.livePodTelemetry.lastHeartbeatAt).getTime() : null;
+        const heartbeatAgeSec = hbMs !== null ? Math.max(0, Math.round((nowMs - hbMs) / 1000)) : null;
+        return {
+          gameId: g.gameId,
+          registrySlot: g.registrySlot,
+          displayName: g.displayName,
+          genre: g.genre,
+          status: g.status,
+          podLocalUrl: g.podLocalUrl,
+          webglLocalUrl: g.webglLocalUrl,
+          worldTheme: g.worldTheme,
+          ccu: g.livePodTelemetry.ccu,
+          activeTables: g.livePodTelemetry.activeTables,
+          mode1v1Tables: g.livePodTelemetry.modeBreakdown.oneVsOne,
+          mode2v2Tables: g.livePodTelemetry.modeBreakdown.twoVsTwo,
+          privateRooms: g.livePodTelemetry.modeBreakdown.privateRooms,
+          healthy: g.livePodTelemetry.healthy,
+          lastHeartbeatAt: g.livePodTelemetry.lastHeartbeatAt,
+          heartbeatAgeSec,
+        };
+      });
+
+    return reply.code(200).send({
+      summary: {
+        totalPods: pods.length,
+        healthyPods: pods.filter((p) => p.healthy).length,
+        totalCcu: pods.reduce((s, p) => s + p.ccu, 0),
+        totalActiveTables: pods.reduce((s, p) => s + p.activeTables, 0),
+        total1v1Tables: pods.reduce((s, p) => s + p.mode1v1Tables, 0),
+        total2v2Tables: pods.reduce((s, p) => s + p.mode2v2Tables, 0),
+      },
+      pods,
     });
   });
 
@@ -358,7 +412,7 @@ export function registerAdminRoutes(
 
     const buf = Buffer.from(parsed.data.audioBase64, "base64");
     const magic = verifyAudioMagicBytes(buf);
-    if (!magic.valid) {
+    if (!magic.valid || !magic.mime) {
       return reply.code(422).send({ statusCode: 422, code: magic.reason, message: "Uploaded audio failed magic-byte/size check." });
     }
 
@@ -370,7 +424,7 @@ export function registerAdminRoutes(
       captionText: parsed.data.captionText,
       language: parsed.data.language,
       triggerType: parsed.data.triggerType,
-      audioUrl: `/audio/vault/${parsed.data.clipId}.wav`,
+      audioUrl: `/v1/public/audio/${parsed.data.clipId}`,
       durationMs: parsed.data.durationMs,
       loudnessLufs: parsed.data.loudnessLufs,
       status: "PENDING_APPROVAL" as const, // ALWAYS quarantined until approved!
@@ -382,6 +436,19 @@ export function registerAdminRoutes(
       updatedAt: now,
     };
     store.audioVault.set(clip.clipId, clip);
+    store.audioBinaries.set(clip.clipId, { buf, mime: magic.mime });
+    store.recordAdminAudit({
+      actorId: admin.email,
+      role: admin.role,
+      gameId: clip.gameId,
+      action: "AUDIO_CLIP_UPLOADED_QUARANTINE",
+      targetType: "audio_meme_clip",
+      targetId: clip.clipId,
+      beforeJson: null,
+      afterJson: { title: clip.title, language: clip.language, mime: magic.mime, bytes: buf.length },
+      reason: "Uploaded into PENDING_APPROVAL quarantine",
+      ipHash: sha256Hex(extractTrustedClientIp(req, env.TRUST_PROXY_HOPS)),
+    });
     return reply.code(201).send({ quarantined: true, mimeDetected: magic.mime, clip });
   });
 
@@ -570,10 +637,17 @@ export function registerAdminRoutes(
     return reply.code(200).send({ moderated: true, report: rep });
   });
 
-  app.get("/v1/admin/bans", async (req, reply) => {
+  app.get<{ Querystring: { page?: string; limit?: string; activeOnly?: string } }>("/v1/admin/bans", async (req, reply) => {
     const admin = await requireAdmin(req, reply, tokens, ["SUPER_ADMIN", "RISK"]);
     if (!admin) return;
-    return reply.code(200).send({ items: Array.from(store.globalBans.values()) });
+    const page = Math.max(1, Number(req.query.page ?? 1));
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 25)));
+    const activeOnly = req.query.activeOnly === "true";
+    const all = Array.from(store.globalBans.values())
+      .filter((b) => !activeOnly || b.active)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const start = (page - 1) * limit;
+    return reply.code(200).send({ total: all.length, page, limit, items: all.slice(start, start + limit) });
   });
 
   app.post("/v1/admin/bans", async (req, reply) => {
@@ -605,6 +679,29 @@ export function registerAdminRoutes(
       ipHash: sha256Hex(extractTrustedClientIp(req, env.TRUST_PROXY_HOPS)),
     });
     return reply.code(201).send({ ban });
+  });
+
+  app.post<{ Params: { banId: string } }>("/v1/admin/bans/:banId/revoke", async (req, reply) => {
+    const admin = await requireAdmin(req, reply, tokens, ["SUPER_ADMIN", "RISK"]);
+    if (!admin) return;
+    const parsed = RevokeBanSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
+    const revoked = store.revokeGlobalBan(req.params.banId);
+    if (!revoked) return reply.code(404).send({ statusCode: 404, code: "BAN_NOT_FOUND" });
+
+    store.recordAdminAudit({
+      actorId: admin.email,
+      role: admin.role,
+      gameId: null,
+      action: "GLOBAL_BAN_REVOKED",
+      targetType: revoked.targetType,
+      targetId: revoked.targetValue,
+      beforeJson: { active: true },
+      afterJson: { active: false },
+      reason: parsed.data.reason,
+      ipHash: sha256Hex(extractTrustedClientIp(req, env.TRUST_PROXY_HOPS)),
+    });
+    return reply.code(200).send({ revoked: true, ban: revoked });
   });
 
   app.get("/v1/admin/team", async (req, reply) => {

@@ -3,10 +3,12 @@ import helmet from "@fastify/helmet";
 import Fastify, { type FastifyInstance } from "fastify";
 import { loadPlatformEnv, type PlatformEnv } from "./config/env.js";
 import { registerAdminRoutes } from "./modules/routes/adminRoutes.js";
+import { registerAnalyticsRoutes } from "./modules/routes/analyticsRoutes.js";
 import { registerHooksAndSocialRoutes } from "./modules/routes/hooksAndSocialRoutes.js";
 import { registerPublicAndAuthRoutes } from "./modules/routes/publicAndAuthRoutes.js";
 import { DistributedRateLimiter, PlatformTokenService } from "./modules/security/securityFortress.js";
-import { PlatformCoreStore } from "./store/platformStore.js";
+import type { PlatformCoreStore } from "./store/platformStore.js";
+import { createPlatformCoreStore } from "./store/prismaPlatformStore.js";
 
 export interface BuiltPlatformCore {
   app: FastifyInstance;
@@ -16,9 +18,12 @@ export interface BuiltPlatformCore {
   limiter: DistributedRateLimiter;
 }
 
-export async function buildPlatformCoreApp(envOverrides?: Partial<Record<string, string>>): Promise<BuiltPlatformCore> {
+export async function buildPlatformCoreApp(
+  envOverrides?: Partial<Record<string, string>>,
+  customStore?: PlatformCoreStore,
+): Promise<BuiltPlatformCore> {
   const env = loadPlatformEnv(envOverrides);
-  const store = new PlatformCoreStore(env);
+  const store = customStore ?? createPlatformCoreStore(env);
   const tokens = new PlatformTokenService(env);
   const limiter = new DistributedRateLimiter(env.REDIS_URL);
 
@@ -75,9 +80,11 @@ export async function buildPlatformCoreApp(envOverrides?: Partial<Record<string,
   registerPublicAndAuthRoutes(app, env, store, tokens, limiter);
   registerHooksAndSocialRoutes(app, store, tokens, limiter);
   registerAdminRoutes(app, env, store, tokens, limiter);
+  registerAnalyticsRoutes(app, env, tokens, limiter);
 
   app.addHook("onClose", async () => {
     await limiter.close();
+    await store.close();
   });
 
   return { app, env, store, tokens, limiter };

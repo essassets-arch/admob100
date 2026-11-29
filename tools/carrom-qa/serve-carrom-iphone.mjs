@@ -12,6 +12,8 @@ const PORT = Number(process.env.CARROM_QA_PORT || 4176);
 const HOST = process.env.CARROM_QA_HOST || "0.0.0.0";
 const API_HOST = process.env.CARROM_API_HOST || "127.0.0.1";
 const API_PORT = Number(process.env.CARROM_API_PORT || 4201);
+const CORE_HOST = process.env.PLATFORM_CORE_HOST || "127.0.0.1";
+const CORE_PORT = Number(process.env.PLATFORM_CORE_PORT || 4250);
 
 const webGlDir = path.join(repoRoot, "unity", "games", "game_021_carrom_clash", "Builds", "WebGL");
 const designBoardDir = path.join(__dirname, "design-board");
@@ -27,7 +29,18 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml",
   ".ttf": "font/ttf",
   ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
 };
+
+function isPlatformCorePath(pathname) {
+  return (
+    pathname.startsWith("/v1/public/games/") ||
+    pathname.startsWith("/v1/public/audio/") ||
+    pathname.startsWith("/v1/games/") ||
+    pathname.startsWith("/v1/auth/platform/")
+  );
+}
 
 function safeResolve(baseDir, rawRelPath) {
   let decoded;
@@ -36,7 +49,6 @@ function safeResolve(baseDir, rawRelPath) {
   } catch {
     return null;
   }
-  // Reject null bytes, backslashes, or traversal attempts
   if (decoded.includes("\0") || decoded.includes("\\")) return null;
   const normalized = path.posix.normalize("/" + decoded).replace(/^\/+/, "");
   const resolved = path.resolve(baseDir, normalized);
@@ -61,7 +73,7 @@ function serveStaticFile(res, baseDir, relPath) {
   let ext = path.extname(fullPath).toLowerCase();
   const headers = {
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300",
+    "Cache-Control": "no-store, must-revalidate",
   };
 
   if (ext === ".gz") {
@@ -77,17 +89,17 @@ function serveStaticFile(res, baseDir, relPath) {
   fs.createReadStream(fullPath).pipe(res);
 }
 
-function proxyHttpToApi(req, res) {
+function proxyHttpUpstream(req, res, targetHost, targetPort, overridePath) {
   const forwardHeaders = { ...req.headers };
-  forwardHeaders.host = `${API_HOST}:${API_PORT}`;
+  forwardHeaders.host = `${targetHost}:${targetPort}`;
   forwardHeaders["x-forwarded-for"] = req.socket.remoteAddress || "127.0.0.1";
   forwardHeaders["x-forwarded-proto"] = "http";
 
   const proxyReq = http.request(
     {
-      hostname: API_HOST,
-      port: API_PORT,
-      path: req.url,
+      hostname: targetHost,
+      port: targetPort,
+      path: overridePath || req.url,
       method: req.method,
       headers: forwardHeaders,
       timeout: 10_000,
@@ -102,14 +114,14 @@ function proxyHttpToApi(req, res) {
     proxyReq.destroy();
     if (!res.headersSent) {
       res.writeHead(504, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ statusCode: 504, code: "UPSTREAM_TIMEOUT", message: "Carrom API timed out." }));
+      res.end(JSON.stringify({ statusCode: 504, code: "UPSTREAM_TIMEOUT", message: "Upstream API timed out." }));
     }
   });
 
   proxyReq.on("error", () => {
     if (!res.headersSent) {
       res.writeHead(502, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ statusCode: 502, code: "UPSTREAM_UNAVAILABLE", message: "Carrom API unreachable on :4201." }));
+      res.end(JSON.stringify({ statusCode: 502, code: "UPSTREAM_UNAVAILABLE", message: `Upstream unreachable on :${targetPort}.` }));
     }
   });
 
@@ -120,8 +132,16 @@ const server = http.createServer((req, res) => {
   const urlStr = req.url || "/";
   const pathname = urlStr.split("?")[0];
 
+  if (isPlatformCorePath(pathname)) {
+    const rewritten = urlStr.startsWith("/v1/auth/platform/")
+      ? urlStr.replace("/v1/auth/platform/", "/v1/auth/")
+      : urlStr;
+    proxyHttpUpstream(req, res, CORE_HOST, CORE_PORT, rewritten);
+    return;
+  }
+
   if (pathname.startsWith("/v1/") || pathname === "/health" || pathname === "/ready") {
-    proxyHttpToApi(req, res);
+    proxyHttpUpstream(req, res, API_HOST, API_PORT, urlStr);
     return;
   }
 
@@ -134,7 +154,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Serve Unity WebGL build at `/` (with clean fallback to design-board if WebGL not built yet)
   if (!fs.existsSync(path.join(webGlDir, "index.html"))) {
     serveStaticFile(res, designBoardDir, pathname === "/" ? "index.html" : pathname.slice(1));
     return;
@@ -144,7 +163,6 @@ const server = http.createServer((req, res) => {
   serveStaticFile(res, webGlDir, rel);
 });
 
-// Hardened WebSocket Upgrade Proxy strictly for `/v1/ws/carrom` -> 127.0.0.1:4201
 server.on("upgrade", (req, socket, head) => {
   const urlStr = req.url || "";
   const pathname = urlStr.split("?")[0];
@@ -191,7 +209,7 @@ server.on("upgrade", (req, socket, head) => {
 
 server.listen(PORT, HOST, () => {
   console.log(
-    `[Carrom Clash QA Proxy] Listening on http://${HOST}:${PORT}/ -> WebGL (${webGlDir}) + API proxy (http://${API_HOST}:${API_PORT})`
+    `[Carrom Clash QA Proxy] Listening on http://${HOST}:${PORT}/ -> WebGL (${webGlDir}) + Pod (:${API_PORT}) + Core (:${CORE_PORT})`
   );
   console.log(`[Carrom Clash QA Proxy] Desktop: http://127.0.0.1:${PORT}/`);
   if (HOST === "0.0.0.0") {

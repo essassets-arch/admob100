@@ -60,6 +60,7 @@ namespace Emperor.NonogramDuel
         public bool sentD7Return = false;
         public bool hasSharedStoryCard = false;
         public bool hasJoinedFriendRoom = false;
+        public EssDailyHooksSaveData dailyHooks = new EssDailyHooksSaveData();
         public List<string> unlockedCharIds = new List<string>();
         public List<SagaStarEntryDto> sagaStars = new List<SagaStarEntryDto>();
         public List<PendingSagaRunDto> pendingSagaSync = new List<PendingSagaRunDto>();
@@ -142,6 +143,7 @@ namespace Emperor.NonogramDuel
                 parsed.unlockedCharIds = new List<string> { "char_01_kitsune_hiro" };
             if (parsed.sagaStars == null) parsed.sagaStars = new List<SagaStarEntryDto>();
             if (parsed.pendingSagaSync == null) parsed.pendingSagaSync = new List<PendingSagaRunDto>();
+            if (parsed.dailyHooks == null) parsed.dailyHooks = new EssDailyHooksSaveData();
             parsed.schemaVersion = 3;
             return parsed;
         }

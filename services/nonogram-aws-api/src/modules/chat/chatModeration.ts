@@ -8,10 +8,11 @@ export interface ModerationOutcome {
 
 /**
  * Apple Guideline 1.2 & Google Play UGC-compliant chat sanitizer.
- * Delegates to shared @emperor/ess-game-shared EN/HI/GU/Hinglish filter + PII/UPI/URL blocker.
+ * Delegates to shared @emperor/ess-game-shared EN/HI/GU/Hinglish filter + UPI/scam blocker,
+ * redacting generic URLs/emails/phone numbers while hard-blocking UPI scams, wa.me links, and severe abuse.
  */
 export function moderateChatMessage(raw: string, strict = true): ModerationOutcome {
-  const res = moderateMultiLangChat(raw, strict);
+  const res = moderateMultiLangChat(raw, strict, { blockGenericUrls: false });
   return {
     allowed: res.allowed,
     sanitizedText: res.sanitizedText,

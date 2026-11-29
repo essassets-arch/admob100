@@ -4,6 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { loadEnv, type AppEnv } from "./config/env.js";
+import { startPlatformHeartbeatLoop } from "./lib/platformCoreSync.js";
 import { registerAuthRoutes } from "./modules/auth/authRoutes.js";
 import { TokenService } from "./modules/auth/tokenService.js";
 import { AuthoritativeCarromHub, registerCarromWsRoutes } from "./modules/carrom/carromGateway.js";
@@ -27,7 +28,8 @@ export async function buildCarromApp(
   const env = loadEnv(envOverrides);
   const store = customStore ?? createCarromStore(env.DATABASE_URL, env.REDIS_URL);
   const tokens = new TokenService(env);
-  const hub = new AuthoritativeCarromHub(store, env.NODE_ENV === "test");
+  const hub = new AuthoritativeCarromHub(store, env.NODE_ENV === "test", env);
+  const stopHeartbeat = startPlatformHeartbeatLoop(env, "carrom_clash_021", () => hub.getTelemetryBreakdown());
 
   const app = Fastify({
     logger:
@@ -77,6 +79,7 @@ export async function buildCarromApp(
   });
 
   app.addHook("preClose", async () => {
+    stopHeartbeat();
     await hub.drainAndClose();
   });
 
@@ -84,7 +87,6 @@ export async function buildCarromApp(
     options: { maxPayload: 16 * 1024 },
   });
 
-  // Accept empty JSON bodies from Unity/mobile DELETE & POST requests cleanly
   app.removeContentTypeParser("application/json");
   app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
     const raw = typeof body === "string" ? body.trim() : "";
@@ -99,7 +101,6 @@ export async function buildCarromApp(
     }
   });
 
-  // Centralized error handler — zero stack traces leaked in production
   app.setErrorHandler((err: unknown, req, reply) => {
     const statusCode =
       typeof err === "object" &&
@@ -129,9 +130,32 @@ export async function buildCarromApp(
   registerAuthRoutes(app, store, tokens);
   registerProgressionRoutes(app, store, tokens);
   registerLeaderboardRoutes(app, store);
-  registerCarromWsRoutes(app, store, tokens, hub);
+  registerCarromWsRoutes(app, env, store, tokens, hub);
+
+  // Google AdMob & Google Play Store mandatory public compliance endpoints
+  app.get("/app-ads.txt", async (_req, reply) => {
+    reply
+      .header("Content-Type", "text/plain; charset=utf-8")
+      .header("Cache-Control", "public, max-age=3600")
+      .send("google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0\n");
+  });
+
+  app.get("/privacy", async (_req, reply) => {
+    reply
+      .header("Content-Type", "text/html; charset=utf-8")
+      .header("Cache-Control", "public, max-age=3600")
+      .send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carrom Clash Privacy Policy — Emperor Smart Solutions</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6;color:#0f172a;background:#f8fafc}h1,h2{color:#0b1633}code{background:#e2e8f0;padding:2px 6px;border-radius:4px}</style></head><body><h1>Carrom Clash — Privacy Policy</h1><p><strong>Operator:</strong> Emperor Smart Solutions (<code>emperorsmartsolutions.com</code>)<br><strong>Contact:</strong> emperorsmartsolutions@gmail.com<br><strong>Effective:</strong> 2026</p><h2>1. Data We Collect</h2><ul><li>Account &amp; optional OAuth sign-in identifiers (Google, Snapchat Login Kit / Bitmoji avatar URL, Facebook, Apple) and chosen display name.</li><li>Gameplay telemetry: match outcomes, trophies/ELO, virtual coin ledger, device hash for anti-cheat &amp; crash diagnostics.</li><li>Advertising identifiers managed by Google AdMob &amp; Google User Messaging Platform (UMP) consent choices.</li></ul><h2>2. No Real-Money Gambling</h2><p>Carrom Clash uses virtual in-game coins only. Coins hold zero real-world monetary value and cannot be withdrawn or exchanged for cash.</p><h2>3. Account Deletion &amp; Data Rights</h2><p>You may permanently erase your account and personal identifiers at any time inside the app (<strong>Settings &rarr; Delete Account</strong>) or at <a href="/account-deletion">/account-deletion</a>.</p></body></html>`);
+  });
+
+  app.get("/account-deletion", async (_req, reply) => {
+    reply
+      .header("Content-Type", "text/html; charset=utf-8")
+      .header("Cache-Control", "public, max-age=3600")
+      .send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account Deletion — Carrom Clash</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#0f172a;background:#f8fafc}h1{color:#0b1633}.box{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:20px}</style></head><body><h1>Carrom Clash — Account &amp; Data Deletion</h1><div class="box"><p><strong>Instant In-App Deletion:</strong> Open Carrom Clash &rarr; Settings &rarr; <em>Delete Account</em>. This immediately calls <code>DELETE /v1/auth/account</code>, revokes all active sessions, unlinks Google/Snapchat/Facebook identities, and permanently anonymizes your profile.</p><p><strong>Email Deletion Request:</strong> Email <strong>emperorsmartsolutions@gmail.com</strong> from your linked email address with subject <code>Delete Carrom Clash Account</code> and your in-game Display Name. Requests are completed within 7 days.</p></div></body></html>`);
+  });
 
   app.addHook("onClose", async () => {
+    stopHeartbeat();
     await hub.drainAndClose();
     await store.close();
   });

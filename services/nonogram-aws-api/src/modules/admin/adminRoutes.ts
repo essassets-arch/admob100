@@ -113,6 +113,22 @@ export function registerAdminRoutes(
   liveOps: LiveOpsConfigService,
   chat: SocialChatService,
 ): void {
+  // Legacy standalone admin routes are deprecated in favor of ONE AWS Master Super Admin (apps/ess-super-admin :3300 + ess-platform-core-api :4250)
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (req.url.startsWith("/v1/admin")) {
+      reply.header("Deprecation", "true");
+      reply.header("X-ESS-Superseded-By", "http://127.0.0.1:3300");
+    }
+    return payload;
+  });
+  // Legacy standalone admin routes are deprecated in favor of ONE AWS Master Super Admin (apps/ess-super-admin :3300 + ess-platform-core-api :4250)
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (req.url.startsWith("/v1/admin")) {
+      reply.header("Deprecation", "true");
+      reply.header("X-ESS-Superseded-By", "http://127.0.0.1:3300");
+    }
+    return payload;
+  });
   app.post("/v1/admin/login", async (req, reply) => {
     const parsed = AdminLoginSchema.safeParse(req.body ?? {});
     if (!parsed.success) {

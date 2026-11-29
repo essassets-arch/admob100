@@ -2,8 +2,8 @@
 
 > **Canonical 1-Page ESS Master SOP Index:** Also see [00-MEMORY-MAP.md](file:///d:/projects/admob100/docs/00-MEMORY-MAP.md) (`docs/00` through `docs/04`) and [ESS_INFRA_REGISTRY.md](file:///d:/projects/admob100/docs/ESS_INFRA_REGISTRY.md). Keep this document updated in the **same turn** whenever folders, services, ports, games, or geometry contracts change.
 
-- **Last Updated:** `2026-11-28`
-- **Architecture Pattern:** ONE AWS Master Super Admin (`apps/ess-super-admin`) + ONE Multi-Game Platform Core API (`services/ess-platform-core-api`) + Fault-Isolated Real-Time Multiplayer Pods (ECS `ap-south-1` Mumbai) + Shared Mathematical `WorldGeometry` & Universal `@ess/game-social-hud` + Hybrid Track A (Unity 6.3 LTS) / Track B (Expo SDK 53).
+- **Last Updated:** `2026-11-29`
+- **Architecture Pattern:** ONE AWS Master Super Admin (`apps/ess-super-admin`) + ONE Multi-Game Platform Core API (`services/ess-platform-core-api` with `PrismaPlatformCoreStore` PostgreSQL ACID + RAM fallback) + Fault-Isolated Real-Time Multiplayer Pods (`nonogram-aws-api`, `carrom-aws-api`) + Unified 6-Service Local Orchestrator (`tools/start-ess-studio.mjs`) + Shared Mathematical `WorldGeometry` & Universal `@ess/game-social-hud` + Hybrid Track A (Unity 6.3 LTS) / Track B (Expo SDK 53).
 
 ---
 
@@ -78,5 +78,6 @@ d:\projects\admob100\
 | `pnpm --filter @emperor/ess-platform-core-api run test` | Run Platform Core API unit, double-entry ledger, daily hooks, audio vault & Red-Team security tests |
 | `pnpm --filter @emperor/carrom-aws-api run test` | Run Carrom 240Hz bit-exact TS ↔ C# parity (`69` shots) & `1v1`/`2v2` WS tests |
 | `pnpm --filter @emperor/nonogram-aws-api run test` | Run Nonogram `1v1`/`2v2` WS, duel coordinator & moderation tests |
+| `node tools/start-ess-studio.mjs` | Launch all 6 consolidated ESS local services (`:3300`, `:4250`, `:4200`, `:4201`, `:4175`, `:4176`) |
 | `pnpm --filter @emperor/ess-super-admin run dev` | Start ONE AWS Master Super Admin UI on `http://127.0.0.1:3300/` |
 | `pnpm run typecheck` / `pnpm run test` | Run workspace-wide strict TypeScript checks & Vitest suites |

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { z } from "zod";
 import { moderateMultiLangChat } from "@emperor/ess-game-shared";
+import type { AppEnv } from "../../config/env.js";
 import {
   applyAuthoritativeMove,
   buildBrainSpeedReportFromScore,
@@ -13,6 +14,11 @@ import {
   type AuthoritativePuzzle,
   type CellMark,
 } from "../../engine/nonogramEngine.js";
+import {
+  checkGlobalBanWithCore,
+  settleMatchWithCore,
+  type PodHeartbeatMetrics,
+} from "../../lib/platformCoreSync.js";
 import type { IInkClashStore } from "../../store/dataStore.js";
 import { requireAuth } from "../auth/authRoutes.js";
 import type { TokenService } from "../auth/tokenService.js";
@@ -27,7 +33,8 @@ import {
 const CreateRoomSchema = z
   .object({
     boardSize: z.union([z.literal(5), z.literal(10), z.literal(15)]).default(5),
-    mode: z.enum(["first_to_solve", "best_of_3"]).default("first_to_solve"),
+    mode: z.enum(["first_to_solve", "best_of_3", "team_2v2"]).default("first_to_solve"),
+    playerCount: z.union([z.literal(2), z.literal(4)]).optional().default(2),
   })
   .strict();
 
@@ -105,6 +112,8 @@ interface PlayerRoomState {
   charId: string;
   eloBefore: number;
   nodeId: string;
+  seat: number;
+  team: 0 | 1;
   board: CellMark[];
   clearedRows: Set<number>;
   clearedCols: Set<number>;
@@ -123,6 +132,7 @@ interface ActiveDuelRoom {
   roomId: string;
   roomCode?: string;
   mode: "ranked_5" | "ranked_10" | "friend_room" | "verified_ghost";
+  playerCount: 2 | 4;
   boardSize: number;
   puzzleSeed: string;
   puzzle: AuthoritativePuzzle;
@@ -131,6 +141,7 @@ interface ActiveDuelRoom {
   startedAtMs?: number;
   finishedAtMs?: number;
   winnerUserId?: string;
+  winnerTeam?: 0 | 1;
   ghostTimer?: ReturnType<typeof setInterval>;
   ghostBoard?: CellMark[];
   ghostInkOrder?: number[];
@@ -138,6 +149,14 @@ interface ActiveDuelRoom {
   players: Map<string, PlayerRoomState>;
   matchFoundSentTo: Set<string>;
   finalizedLocally: boolean;
+}
+
+interface Team2v2QueueTicket {
+  userId: string;
+  displayName: string;
+  charId: string;
+  eloBefore: number;
+  ws: WebSocket;
 }
 
 const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -165,6 +184,7 @@ export class AuthoritativeDuelHub {
   private readonly roomsById = new Map<string, ActiveDuelRoom>();
   private readonly roomIdByCode = new Map<string, string>();
   private readonly socketsByUser = new Map<string, WebSocket>();
+  private readonly team2v2Queues = new Map<number, Team2v2QueueTicket[]>();
   private readonly cleanupInterval: ReturnType<typeof setInterval>;
   private readonly coordinator: IDuelCoordinator;
   private readonly readyPromise: Promise<void>;
@@ -174,6 +194,7 @@ export class AuthoritativeDuelHub {
     private readonly store: IInkClashStore,
     private readonly isTestEnv = false,
     coordinator?: IDuelCoordinator,
+    private readonly env?: AppEnv,
   ) {
     this.coordinator = coordinator ?? new InMemoryDuelCoordinator();
     this.readyPromise = this.coordinator.subscribeNode((evt) => {
@@ -195,7 +216,6 @@ export class AuthoritativeDuelHub {
     await this.readyPromise;
   }
 
-  /** Synchronous close kept for compatibility; use drainAndClose() during graceful SIGTERM shutdown. */
   close(): void {
     void this.drainAndClose();
   }
@@ -204,6 +224,7 @@ export class AuthoritativeDuelHub {
     if (this.closed) return;
     this.closed = true;
     clearInterval(this.cleanupInterval);
+    this.team2v2Queues.clear();
 
     for (const [userId, ws] of this.socketsByUser.entries()) {
       await this.coordinator.leaveRankedQueue(userId).catch(() => {});
@@ -235,12 +256,39 @@ export class AuthoritativeDuelHub {
     return this.roomsById.size;
   }
 
+  getTelemetryBreakdown(): PodHeartbeatMetrics {
+    let mode1v1Tables = 0;
+    let mode2v2Tables = 0;
+    let privateRooms = 0;
+    for (const room of this.roomsById.values()) {
+      if (room.status === "FINISHED") continue;
+      if (room.roomCode) privateRooms++;
+      if (room.playerCount === 4) mode2v2Tables++;
+      else mode1v1Tables++;
+    }
+    return {
+      ccu: this.socketsByUser.size,
+      activeTables: mode1v1Tables + mode2v2Tables,
+      mode1v1Tables,
+      mode2v2Tables,
+      privateRooms,
+    };
+  }
+
   broadcastGlobalChat(message: unknown): void {
     const payload = JSON.stringify({ type: "CHAT_MESSAGE", message });
     for (const sock of this.socketsByUser.values()) {
       if (sock && sock.readyState === 1) {
         sock.send(payload);
       }
+    }
+  }
+
+  private removeFromTeam2v2Queue(userId: string): void {
+    for (const [size, q] of this.team2v2Queues.entries()) {
+      const idx = q.findIndex((t) => t.userId === userId);
+      if (idx >= 0) q.splice(idx, 1);
+      if (q.length === 0) this.team2v2Queues.delete(size);
     }
   }
 
@@ -259,7 +307,7 @@ export class AuthoritativeDuelHub {
     }
   }
 
-  async createPrivateRoom(hostUserId: string, boardSize: 5 | 10 | 15): Promise<ActiveDuelRoom> {
+  async createPrivateRoom(hostUserId: string, boardSize: 5 | 10 | 15, playerCount: 2 | 4 = 2): Promise<ActiveDuelRoom> {
     await this.readyPromise;
     const user = await this.store.getUser(hostUserId);
     if (!user) throw new Error("USER_NOT_FOUND");
@@ -303,6 +351,7 @@ export class AuthoritativeDuelHub {
       roomId,
       roomCode: code,
       mode: "friend_room",
+      playerCount,
       boardSize,
       puzzleSeed: seed,
       puzzle,
@@ -312,7 +361,7 @@ export class AuthoritativeDuelHub {
       matchFoundSentTo: new Set(),
       finalizedLocally: false,
     };
-    room.players.set(user.id, this.makePlayerState(hostMeta, boardSize, this.socketsByUser.get(user.id)));
+    room.players.set(user.id, this.makePlayerState(hostMeta, boardSize, 0, this.socketsByUser.get(user.id)));
     this.roomsById.set(roomId, room);
     this.roomIdByCode.set(code, roomId);
     await this.coordinator.subscribeRoom(roomId, (evt) => {
@@ -328,7 +377,7 @@ export class AuthoritativeDuelHub {
 
   async getRoomSummaryByCode(
     code: string,
-  ): Promise<{ roomId: string; roomCode: string; boardSize: number; status: string; playerCount: number } | undefined> {
+  ): Promise<{ roomId: string; roomCode: string; boardSize: number; status: string; playerCount: number; maxPlayers: number } | undefined> {
     const local = this.getRoomByCode(code);
     if (local) {
       return {
@@ -337,6 +386,7 @@ export class AuthoritativeDuelHub {
         boardSize: local.boardSize,
         status: local.status,
         playerCount: local.players.size,
+        maxPlayers: local.playerCount,
       };
     }
     const shared = await this.coordinator.getRoomByCode(code);
@@ -347,6 +397,7 @@ export class AuthoritativeDuelHub {
       boardSize: shared.boardSize,
       status: shared.status,
       playerCount: shared.guest ? 2 : 1,
+      maxPlayers: 2,
     };
   }
 
@@ -365,6 +416,7 @@ export class AuthoritativeDuelHub {
     if (this.socketsByUser.get(userId) === ws) {
       this.socketsByUser.delete(userId);
     }
+    this.removeFromTeam2v2Queue(userId);
     void this.coordinator.leaveRankedQueue(userId);
 
     for (const room of this.roomsById.values()) {
@@ -418,18 +470,19 @@ export class AuthoritativeDuelHub {
     const msg = parsed.data;
     switch (msg.type) {
       case "JOIN_QUEUE":
-        await this.handleJoinQueue(userId, ws, msg.boardSize);
+        await this.handleJoinQueue(userId, ws, msg.boardSize, msg.playerCount);
         return;
       case "LEAVE_QUEUE":
+        this.removeFromTeam2v2Queue(userId);
         await this.coordinator.leaveRankedQueue(userId);
         sendJson(ws, { type: "QUEUE_LEFT" });
         return;
       case "REQUEST_GHOST_FALLBACK":
-        await this.startVerifiedGhostMatch(userId, ws, msg.boardSize);
+        await this.startVerifiedGhostMatch(userId, ws, msg.boardSize, msg.playerCount);
         return;
       case "CREATE_ROOM": {
         try {
-          const room = await this.createPrivateRoom(userId, msg.boardSize);
+          const room = await this.createPrivateRoom(userId, msg.boardSize, msg.playerCount);
           const hostState = room.players.get(userId);
           if (hostState) hostState.ws = ws;
           sendJson(ws, {
@@ -437,6 +490,7 @@ export class AuthoritativeDuelHub {
             roomId: room.roomId,
             roomCode: room.roomCode,
             boardSize: room.boardSize,
+            playerCount: room.playerCount,
             status: room.status,
           });
         } catch {
@@ -470,6 +524,7 @@ export class AuthoritativeDuelHub {
           roomId: room.roomId,
           roomCode: room.roomCode,
           boardSize: room.boardSize,
+          playerCount: room.playerCount,
         });
         return;
       }
@@ -507,10 +562,62 @@ export class AuthoritativeDuelHub {
     }
   }
 
-  private async handleJoinQueue(userId: string, ws: WebSocket, boardSize: 5 | 10): Promise<void> {
+  private async handleJoinQueue(userId: string, ws: WebSocket, boardSize: 5 | 10, playerCount: 2 | 4 = 2): Promise<void> {
     await this.readyPromise;
     const user = await this.store.getUser(userId);
     if (!user) return;
+
+    // 4-player 2v2 Team Logic Relay queue
+    if (playerCount === 4) {
+      this.removeFromTeam2v2Queue(userId);
+      const q = (this.team2v2Queues.get(boardSize) ?? []).filter((t) => t.ws.readyState === 1);
+      q.push({
+        userId: user.id,
+        displayName: user.displayName,
+        charId: user.equippedCharId,
+        eloBefore: user.eloRating,
+        ws,
+      });
+      this.team2v2Queues.set(boardSize, q);
+
+      if (q.length < 4) {
+        sendJson(ws, { type: "QUEUE_JOINED", boardSize, playerCount: 4, queuedCount: q.length, estimatedWaitSec: 6 });
+        return;
+      }
+
+      const matched = q.splice(0, 4);
+      const roomId = crypto.randomUUID();
+      const seed = `team2v2-${boardSize}-${roomId.slice(0, 8)}`;
+      const now = Date.now();
+      const room: ActiveDuelRoom = {
+        roomId,
+        mode: boardSize === 5 ? "ranked_5" : "ranked_10",
+        playerCount: 4,
+        boardSize,
+        puzzleSeed: seed,
+        puzzle: generateDeterministicDuelPuzzle(seed, boardSize),
+        status: "LIVE",
+        createdAtMs: now,
+        startedAtMs: now,
+        players: new Map(),
+        matchFoundSentTo: new Set(),
+        finalizedLocally: false,
+      };
+      matched.forEach((m, idx) => {
+        room.players.set(
+          m.userId,
+          this.makePlayerState(
+            { userId: m.userId, displayName: m.displayName, charId: m.charId, eloBefore: m.eloBefore, nodeId: this.coordinator.nodeId },
+            boardSize,
+            idx,
+            m.ws,
+          ),
+        );
+      });
+      this.roomsById.set(roomId, room);
+      this.broadcastMatchFoundToLocalPlayers(room, "live_human");
+      return;
+    }
 
     const now = Date.now();
     const entry = {
@@ -525,12 +632,11 @@ export class AuthoritativeDuelHub {
     for (let attempt = 0; attempt < 3; attempt++) {
       const matchRes = await this.coordinator.enqueueOrMatchRanked(boardSize, entry, Date.now());
       if (!matchRes.matched) {
-        sendJson(ws, { type: "QUEUE_JOINED", boardSize, estimatedWaitSec: 4 });
+        sendJson(ws, { type: "QUEUE_JOINED", boardSize, playerCount: 2, estimatedWaitSec: 4 });
         return;
       }
 
       const rival = matchRes.rival;
-      // If rival is on this same node, verify their socket is still alive
       if (rival.nodeId === this.coordinator.nodeId) {
         const rivalWs = this.socketsByUser.get(rival.userId);
         if (!rivalWs || rivalWs.readyState !== 1) {
@@ -587,12 +693,13 @@ export class AuthoritativeDuelHub {
       return;
     }
 
-    sendJson(ws, { type: "QUEUE_JOINED", boardSize, estimatedWaitSec: 4 });
+    sendJson(ws, { type: "QUEUE_JOINED", boardSize, playerCount: 2, estimatedWaitSec: 4 });
   }
 
-  private async startVerifiedGhostMatch(userId: string, ws: WebSocket, boardSize: 5 | 10): Promise<void> {
+  private async startVerifiedGhostMatch(userId: string, ws: WebSocket, boardSize: 5 | 10, playerCount: 2 | 4 = 2): Promise<void> {
     const user = await this.store.getUser(userId);
     if (!user) return;
+    this.removeFromTeam2v2Queue(userId);
     await this.coordinator.leaveRankedQueue(userId);
 
     const roomId = crypto.randomUUID();
@@ -618,6 +725,7 @@ export class AuthoritativeDuelHub {
     const room: ActiveDuelRoom = {
       roomId,
       mode: "verified_ghost",
+      playerCount,
       boardSize,
       puzzleSeed: seed,
       puzzle,
@@ -627,7 +735,7 @@ export class AuthoritativeDuelHub {
       ghostBoard: Array.from({ length: boardSize * boardSize }, () => 0 as CellMark),
       ghostInkOrder: inkCells,
       ghostCursor: 0,
-      players: new Map([[user.id, this.makePlayerState(playerMeta, boardSize, ws)]]),
+      players: new Map([[user.id, this.makePlayerState(playerMeta, boardSize, 0, ws)]]),
       matchFoundSentTo: new Set([user.id]),
       finalizedLocally: false,
     };
@@ -637,8 +745,11 @@ export class AuthoritativeDuelHub {
       type: "MATCH_FOUND",
       roomId: room.roomId,
       mode: room.mode,
+      playerCount,
+      seat: 0,
+      team: 0,
       opponentType: "verified_ghost",
-      opponentLabel: "Verified Speed Ghost (Recorded Run)",
+      opponentLabel: playerCount === 4 ? "2v2 Team Relay (Verified Ghosts)" : "Verified Speed Ghost (Recorded Run)",
       startAtUtc: new Date(room.startedAtMs!).toISOString(),
       puzzle: stripSolutionForClient(room.puzzle),
       rival: {
@@ -675,7 +786,7 @@ export class AuthoritativeDuelHub {
       });
 
       if (pct >= 100 && room.status === "LIVE") {
-        void this.requestMatchFinalize(room, "verified-ghost-runner", Date.now());
+        void this.requestMatchFinalize(room, "verified-ghost-runner", Date.now(), 1);
       }
     }, tickMs);
     room.ghostTimer.unref?.();
@@ -685,6 +796,65 @@ export class AuthoritativeDuelHub {
     await this.readyPromise;
     const user = await this.store.getUser(userId);
     if (!user) return;
+
+    const normalizedCode = code.trim().toUpperCase();
+    const localRoom = this.getRoomByCode(normalizedCode);
+
+    // 4-player 2v2 Team Logic Relay private room path
+    if (localRoom && localRoom.playerCount === 4) {
+      if (localRoom.status !== "WAITING") {
+        sendJson(ws, { type: "ERROR", code: "ROOM_FULL", message: `Room ${normalizedCode} is already live or finished.` });
+        return;
+      }
+      if (!localRoom.players.has(user.id)) {
+        if (localRoom.players.size >= 4) {
+          sendJson(ws, { type: "ERROR", code: "ROOM_FULL", message: `Room ${normalizedCode} is full (4/4).` });
+          return;
+        }
+        const nextSeat = localRoom.players.size;
+        localRoom.players.set(
+          user.id,
+          this.makePlayerState(
+            {
+              userId: user.id,
+              displayName: user.displayName,
+              charId: user.equippedCharId,
+              eloBefore: user.eloRating,
+              nodeId: this.coordinator.nodeId,
+            },
+            localRoom.boardSize,
+            nextSeat,
+            ws,
+          ),
+        );
+      } else {
+        localRoom.players.get(user.id)!.ws = ws;
+      }
+
+      if (localRoom.players.size === 4) {
+        localRoom.status = "LIVE";
+        localRoom.startedAtMs = Date.now();
+        this.broadcastMatchFoundToLocalPlayers(localRoom, "live_human");
+      } else {
+        const seats = [...localRoom.players.values()].map((p) => ({
+          seat: p.seat,
+          team: p.team,
+          userId: p.userId,
+          displayName: p.displayName,
+        }));
+        for (const p of localRoom.players.values()) {
+          sendJson(p.ws, {
+            type: "ROOM_WAITING",
+            roomId: localRoom.roomId,
+            roomCode: localRoom.roomCode,
+            playerCount: 4,
+            players: localRoom.players.size,
+            seats,
+          });
+        }
+      }
+      return;
+    }
 
     const guestMeta: SharedPlayerMeta = {
       userId: user.id,
@@ -734,12 +904,12 @@ export class AuthoritativeDuelHub {
   private ensureLocalRoomFromShared(shared: SharedRoomRecord): ActiveDuelRoom {
     let room = this.roomsById.get(shared.roomId);
     if (!room) {
-      // Deterministic reconstruction: server ALWAYS owns puzzle solution; never transmitted to clients!
       const puzzle = generateDeterministicDuelPuzzle(shared.puzzleSeed, shared.boardSize);
       room = {
         roomId: shared.roomId,
         roomCode: shared.roomCode,
         mode: shared.mode,
+        playerCount: 2,
         boardSize: shared.boardSize,
         puzzleSeed: shared.puzzleSeed,
         puzzle,
@@ -763,41 +933,63 @@ export class AuthoritativeDuelHub {
       if (shared.winnerUserId) room.winnerUserId = shared.winnerUserId;
     }
 
-    const upsertPlayer = (meta: SharedPlayerMeta | undefined) => {
+    const upsertPlayer = (meta: SharedPlayerMeta | undefined, seat: number) => {
       if (!meta) return;
       const existing = room!.players.get(meta.userId);
       const localWs = this.socketsByUser.get(meta.userId);
       if (!existing) {
-        room!.players.set(meta.userId, this.makePlayerState(meta, shared.boardSize, localWs));
+        room!.players.set(meta.userId, this.makePlayerState(meta, shared.boardSize, seat, localWs));
       } else if (localWs) {
         existing.ws = localWs;
         existing.nodeId = this.coordinator.nodeId;
       }
     };
 
-    upsertPlayer(shared.host);
-    upsertPlayer(shared.guest);
+    upsertPlayer(shared.host, 0);
+    upsertPlayer(shared.guest, 1);
     return room;
   }
 
   private broadcastMatchFoundToLocalPlayers(room: ActiveDuelRoom, opponentType: "live_human" | "verified_ghost"): void {
-    // CRITICAL ANTI-CHEAT: Solution matrix is NEVER sent to clients!
     const publicPuzzle = stripSolutionForClient(room.puzzle);
     const list = [...room.players.values()];
+    const participants = list.map((x) => ({
+      userId: x.userId,
+      displayName: x.displayName,
+      eloRating: x.eloBefore,
+      charId: x.charId,
+      seat: x.seat,
+      team: x.team,
+    }));
+
     for (const p of list) {
       if (!p.ws || p.ws.readyState !== 1) continue;
       if (room.matchFoundSentTo.has(p.userId)) continue;
       room.matchFoundSentTo.add(p.userId);
-      const rival = list.find((other) => other.userId !== p.userId);
+      const rival = list.find((other) => other.team !== p.team) ?? list.find((other) => other.userId !== p.userId);
+      const teammate = room.playerCount === 4 ? list.find((other) => other.team === p.team && other.userId !== p.userId) : undefined;
+
       sendJson(p.ws, {
         type: "MATCH_FOUND",
         roomId: room.roomId,
         roomCode: room.roomCode,
         mode: room.mode,
+        playerCount: room.playerCount,
+        seat: p.seat,
+        team: p.team,
         opponentType,
-        opponentLabel: opponentType === "live_human" ? "Live Human Duel" : "Verified Speed Ghost (Recorded Run)",
+        opponentLabel:
+          room.playerCount === 4
+            ? "2v2 Team Logic Relay"
+            : opponentType === "live_human"
+              ? "Live Human Duel"
+              : "Verified Speed Ghost (Recorded Run)",
         startAtUtc: new Date(room.startedAtMs ?? Date.now()).toISOString(),
         puzzle: publicPuzzle,
+        participants,
+        teammate: teammate
+          ? { userId: teammate.userId, displayName: teammate.displayName, eloRating: teammate.eloBefore, charId: teammate.charId }
+          : null,
         rival: rival
           ? {
               userId: rival.userId,
@@ -821,7 +1013,6 @@ export class AuthoritativeDuelHub {
         });
         this.broadcastMatchFoundToLocalPlayers(room, evt.opponentType);
 
-        // If our expected local participant disconnected right before match delivery, inform rival node
         for (const p of room.players.values()) {
           if (p.nodeId === this.coordinator.nodeId && (!p.ws || p.ws.readyState !== 1)) {
             await this.coordinator.publishRoomEvent(room.roomId, {
@@ -908,6 +1099,24 @@ export class AuthoritativeDuelHub {
     }
   }
 
+  private computeTeamTotals(room: ActiveDuelRoom): {
+    team0ProgressPct: number;
+    team1ProgressPct: number;
+    team0Score: number;
+    team1Score: number;
+  } {
+    const t0 = [...room.players.values()].filter((p) => p.team === 0);
+    const t1 = [...room.players.values()].filter((p) => p.team === 1);
+    const avg = (arr: PlayerRoomState[]) =>
+      arr.length === 0 ? 0 : Math.round(arr.reduce((s, p) => s + p.progressPct, 0) / arr.length);
+    return {
+      team0ProgressPct: avg(t0),
+      team1ProgressPct: avg(t1),
+      team0Score: t0.reduce((s, p) => s + p.score, 0),
+      team1Score: t1.reduce((s, p) => s + p.score, 0),
+    };
+  }
+
   private async handleCellMove(
     userId: string,
     ws: WebSocket,
@@ -927,7 +1136,6 @@ export class AuthoritativeDuelHub {
       return;
     }
 
-    // Anti-Cheat Speed Bound: flag/throttle sustained inhumane sub-12ms automated bot bursts in non-test environments
     const now = Date.now();
     if (!this.isTestEnv && pState.lastMoveAtMs > 0) {
       const deltaMs = now - pState.lastMoveAtMs;
@@ -985,13 +1193,28 @@ export class AuthoritativeDuelHub {
           type: "RIVAL_UPDATE",
           roomId,
           rivalUserId: userId,
+          rivalTeam: pState.team,
           progressPct: pState.progressPct,
           score: pState.score,
           miniGridBitmask: bitmask,
           inkSplashAttack: outcome.triggeredCrossClearInkSplash,
         });
       }
-      if (room.mode !== "verified_ghost") {
+
+      if (room.playerCount === 4) {
+        const totals = this.computeTeamTotals(room);
+        for (const member of room.players.values()) {
+          sendJson(member.ws, {
+            type: "TEAM_UPDATE",
+            roomId,
+            actorUserId: userId,
+            actorTeam: pState.team,
+            ...totals,
+          });
+        }
+      }
+
+      if (room.mode !== "verified_ghost" && room.playerCount === 2) {
         await this.coordinator.publishRoomEvent(roomId, {
           type: "RIVAL_UPDATE",
           originNodeId: this.coordinator.nodeId,
@@ -1007,10 +1230,17 @@ export class AuthoritativeDuelHub {
       }
     }
 
-    // FIRST TO 100% SOLVE WINS!
     if (outcome.completedBoard && room.status === "LIVE") {
       pState.finishedAtMs = now;
-      await this.requestMatchFinalize(room, userId, now);
+      if (room.playerCount === 4 && room.mode !== "verified_ghost") {
+        // 2v2 Team Logic Relay: team wins when ALL teammates on that team hit 100% completion!
+        const teammates = [...room.players.values()].filter((m) => m.team === pState.team);
+        if (teammates.every((m) => m.progressPct >= 100)) {
+          await this.requestMatchFinalize(room, userId, now, pState.team);
+        }
+      } else {
+        await this.requestMatchFinalize(room, userId, now, pState.team);
+      }
     }
   }
 
@@ -1022,7 +1252,7 @@ export class AuthoritativeDuelHub {
       if (other.userId === userId) continue;
       sendJson(other.ws, { type: "RIVAL_EMOTE", roomId, fromUserId: userId, emoteId, atUtc });
     }
-    if (room.mode !== "verified_ghost") {
+    if (room.mode !== "verified_ghost" && room.playerCount === 2) {
       await this.coordinator.publishRoomEvent(roomId, {
         type: "EMOTE",
         originNodeId: this.coordinator.nodeId,
@@ -1117,24 +1347,32 @@ export class AuthoritativeDuelHub {
 
   private async handleForfeit(userId: string, roomId: string): Promise<void> {
     const room = this.roomsById.get(roomId);
-    if (!room || room.status !== "LIVE" || !room.players.has(userId)) return;
-    const other = [...room.players.values()].find((p) => p.userId !== userId);
+    const forfeiter = room?.players.get(userId);
+    if (!room || room.status !== "LIVE" || !forfeiter) return;
+    const rivalTeam: 0 | 1 = forfeiter.team === 0 ? 1 : 0;
+    const other = [...room.players.values()].find((p) => p.team === rivalTeam);
     const winnerId = other ? other.userId : "verified-ghost-runner";
-    await this.requestMatchFinalize(room, winnerId, Date.now());
+    await this.requestMatchFinalize(room, winnerId, Date.now(), rivalTeam);
   }
 
-  private async requestMatchFinalize(room: ActiveDuelRoom, winnerUserId: string, finishedAtMs: number): Promise<void> {
+  private async requestMatchFinalize(
+    room: ActiveDuelRoom,
+    winnerUserId: string,
+    finishedAtMs: number,
+    winnerTeam?: 0 | 1,
+  ): Promise<void> {
     if (room.status !== "LIVE") return;
 
-    if (room.mode !== "verified_ghost") {
+    if (room.mode !== "verified_ghost" && room.playerCount === 2) {
       const claimed = await this.coordinator.tryClaimMatchFinish(room.roomId, winnerUserId, finishedAtMs);
       if (!claimed) return;
     }
 
     const elapsedMs = Math.max(1500, finishedAtMs - (room.startedAtMs ?? finishedAtMs));
     const winnerState = room.players.get(winnerUserId);
+    const resolvedTeam: 0 | 1 = winnerTeam ?? winnerState?.team ?? 0;
 
-    if (room.mode !== "verified_ghost") {
+    if (room.mode !== "verified_ghost" && room.playerCount === 2) {
       await this.coordinator.publishRoomEvent(room.roomId, {
         type: "MATCH_RESULT",
         originNodeId: this.coordinator.nodeId,
@@ -1155,7 +1393,7 @@ export class AuthoritativeDuelHub {
       });
     }
 
-    await this.applyFinalizedMatchLocally(room, winnerUserId, finishedAtMs, elapsedMs, true);
+    await this.applyFinalizedMatchLocally(room, winnerUserId, finishedAtMs, elapsedMs, true, resolvedTeam);
   }
 
   private async applyFinalizedMatchLocally(
@@ -1164,12 +1402,15 @@ export class AuthoritativeDuelHub {
     finishedAtMs: number,
     elapsedMs: number,
     recordMatchSummary: boolean,
+    winnerTeam?: 0 | 1,
   ): Promise<void> {
     if (room.finalizedLocally) return;
     room.finalizedLocally = true;
     room.status = "FINISHED";
     room.finishedAtMs = finishedAtMs;
     room.winnerUserId = winnerUserId;
+    const resolvedWinnerTeam: 0 | 1 = winnerTeam ?? room.players.get(winnerUserId)?.team ?? 0;
+    room.winnerTeam = resolvedWinnerTeam;
     if (room.ghostTimer) {
       clearInterval(room.ghostTimer);
       room.ghostTimer = undefined;
@@ -1178,10 +1419,15 @@ export class AuthoritativeDuelHub {
     const elapsedSec = elapsedMs / 1000;
     const list = [...room.players.values()];
     const participantsSummary = [];
+    const winnerIdsForCore: string[] = [];
+    const loserIdsForCore: string[] = [];
 
     for (const p of list) {
-      const won = p.userId === winnerUserId;
-      const rival = list.find((o) => o.userId !== p.userId);
+      const won = room.playerCount === 4 && room.mode !== "verified_ghost" ? p.team === resolvedWinnerTeam : p.userId === winnerUserId;
+      if (won) winnerIdsForCore.push(p.userId);
+      else loserIdsForCore.push(p.userId);
+
+      const rival = list.find((o) => o.team !== p.team) ?? list.find((o) => o.userId !== p.userId);
       const rivalElo = rival ? rival.eloBefore : p.eloBefore;
       const eloDelta = computeEloDelta(p.eloBefore, rivalElo, won);
       const solvedFullBoard = p.progressPct >= 100;
@@ -1195,8 +1441,8 @@ export class AuthoritativeDuelHub {
             p.crossClears,
           )
         : undefined;
-      const coinsGain = won ? 140 : 45;
-      const xpGain = won ? 160 : 50;
+      const coinsGain = won ? (room.playerCount === 4 ? 160 : 140) : 45;
+      const xpGain = won ? (room.playerCount === 4 ? 120 : 160) : 50;
 
       participantsSummary.push({
         userId: p.userId,
@@ -1209,7 +1455,6 @@ export class AuthoritativeDuelHub {
         bsiSample: computedBsi ? computedBsi.bsiScore : 0,
       });
 
-      // Only the node owning this player's connection persists their outcome & sends MATCH_RESULT
       const isOwnedByThisNode = Boolean(p.ws) || p.nodeId === this.coordinator.nodeId;
       if (!isOwnedByThisNode) continue;
 
@@ -1231,7 +1476,9 @@ export class AuthoritativeDuelHub {
         type: "MATCH_RESULT",
         roomId: room.roomId,
         roomCode: room.roomCode ?? "",
+        playerCount: room.playerCount,
         winnerUserId,
+        winnerTeam: resolvedWinnerTeam,
         won,
         solveTimeSec: Number(elapsedSec.toFixed(2)),
         finalScore: p.score,
@@ -1260,16 +1507,29 @@ export class AuthoritativeDuelHub {
           participants: participantsSummary,
         })
         .catch(() => {});
+
+      if (this.env && winnerIdsForCore.length > 0) {
+        void settleMatchWithCore(this.env, {
+          gameId: "inkclash_001",
+          matchId: room.roomId,
+          winnerUserIds: winnerIdsForCore.slice(0, 2),
+          loserUserIds: loserIdsForCore.slice(0, 2),
+          coinRewardPerWinner: room.playerCount === 4 ? 160 : 140,
+          is2v2: room.playerCount === 4,
+        });
+      }
     }
   }
 
-  private makePlayerState(meta: SharedPlayerMeta, boardSize: number, ws?: WebSocket): PlayerRoomState {
+  private makePlayerState(meta: SharedPlayerMeta, boardSize: number, seat: number, ws?: WebSocket): PlayerRoomState {
     return {
       userId: meta.userId,
       displayName: meta.displayName,
       charId: meta.charId,
       eloBefore: meta.eloBefore,
       nodeId: meta.nodeId,
+      seat,
+      team: seat % 2 === 0 ? 0 : 1,
       board: Array.from({ length: boardSize * boardSize }, () => 0 as CellMark),
       clearedRows: new Set<number>(),
       clearedCols: new Set<number>(),
@@ -1287,6 +1547,7 @@ export class AuthoritativeDuelHub {
 
 export function registerDuelRoutes(
   app: FastifyInstance,
+  env: AppEnv,
   store: IInkClashStore,
   tokens: TokenService,
   hub: AuthoritativeDuelHub,
@@ -1304,11 +1565,13 @@ export function registerDuelRoutes(
       });
     }
     try {
-      const room = await hub.createPrivateRoom(claims.sub, parsed.data.boardSize);
+      const pCount: 2 | 4 = parsed.data.mode === "team_2v2" ? 4 : parsed.data.playerCount;
+      const room = await hub.createPrivateRoom(claims.sub, parsed.data.boardSize, pCount);
       return reply.code(201).send({
         roomId: room.roomId,
         roomCode: room.roomCode,
         boardSize: room.boardSize,
+        playerCount: room.playerCount,
         mode: parsed.data.mode,
         inviteUrl: `https://play.inkclash.app/r/${room.roomCode}`,
       });
@@ -1352,6 +1615,12 @@ export function registerDuelRoutes(
     const activeUser = await store.getUser(claims.sub);
     if (!activeUser) {
       socket.close(4001, "Account inactive");
+      return;
+    }
+
+    const banCheck = await checkGlobalBanWithCore(env, claims.sub);
+    if (banCheck.banned) {
+      socket.close(4003, banCheck.reason ?? "Globally banned");
       return;
     }
 

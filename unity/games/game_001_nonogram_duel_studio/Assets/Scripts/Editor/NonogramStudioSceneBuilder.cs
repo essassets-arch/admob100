@@ -55,11 +55,11 @@ namespace Emperor.NonogramDuel.Editor
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // 1. Camera (Porcelain Alabaster #F6F7FA) + AudioListener
+            // 1. Camera (Sunlit Kyoto Kinari Washi Paper #F5EFE2 — ZERO Porcelain sameness!) + AudioListener
             var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.965f, 0.969f, 0.980f, 1f);
+            cam.backgroundColor = new Color(0.961f, 0.937f, 0.886f, 1f);
             cam.orthographic = true;
             camGo.tag = "MainCamera";
 
@@ -67,11 +67,12 @@ namespace Emperor.NonogramDuel.Editor
             var esGo = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             esGo.GetComponent<EventSystem>().sendNavigationEvents = false;
 
-            // 3. Systems (Brand Sound Studio + StudioAudioMixer, Adaptive BGM Director, AWS LiveOps Client, OTA Update Manager, Viral 1080x1920 Share Card, Cross-Platform Duel WebSocket, Push & Deep-Link, $1M UA Telemetry, Zero-Banner AdMob + Honeymoon Policy)
+            // 3. Systems (Brand Sound Studio + StudioAudioMixer, Adaptive BGM Director, AWS LiveOps Client, ESS Platform Core, OTA Update Manager, Viral 1080x1920 Share Card, Cross-Platform Duel WebSocket, Push & Deep-Link, $1M UA Telemetry, Zero-Banner AdMob + Honeymoon Policy)
             var sysGo = new GameObject("EmperorSystems",
                 typeof(NonogramSoundStudio),
                 typeof(AdaptiveMusicDirector),
                 typeof(AwsLiveClient),
+                typeof(EssPlatformCoreClient),
                 typeof(OtaLiveOpsManager),
                 typeof(ViralShareCardRenderer),
                 typeof(InkClashDuelSocket),
@@ -678,41 +679,58 @@ namespace Emperor.NonogramDuel.Editor
             app.lobbyHeroTitle = null;
             app.lobbySpecialtyBadgeText = null;
 
-            // LEFT FLOATING 3D ICON RAIL: Daily Gift Box & Emperor Win Chest!
+            // LEFT FLOATING 3D ICON RAIL: Daily Gift · Kyoto Lucky Spinner · Lacquer Coin Bucket!
             app.dailyGiftButton = CreateFloatingIconMedallion(root.transform, "DailyGiftBtn", "Art/Icons/icon_daily_gift", "DAY 1!",
-                new Color(0.98f, 0.34f, 0.38f), new Color(0.78f, 0.14f, 0.24f), new Color(0.50f, 0.06f, 0.14f),
-                new Color(1f, 0.86f, 0.28f), new Color(0.24f, 0.09f, 0.01f),
-                new Vector2(0.032f, 0.678f), new Vector2(0.208f, 0.772f), 1.1f, out TMP_Text dailyTag);
+                new Color(0.839f, 0.200f, 0.267f), new Color(0.620f, 0.110f, 0.170f), new Color(0.420f, 0.060f, 0.100f),
+                new Color(0.961f, 0.937f, 0.886f), new Color(0.086f, 0.106f, 0.149f),
+                new Vector2(0.028f, 0.710f), new Vector2(0.202f, 0.796f), 1.0f, out TMP_Text dailyTag);
             app.lobbyDailyBadgeText = dailyTag;
 
-            app.winChestButton = CreateFloatingIconMedallion(root.transform, "WinChestBtn", "Art/Icons/icon_chest_emperor", "OPEN!",
-                new Color(1f, 0.84f, 0.28f), new Color(0.92f, 0.54f, 0.04f), new Color(0.64f, 0.30f, 0.02f),
-                new Color(0.10f, 0.80f, 0.54f), Color.white,
-                new Vector2(0.032f, 0.554f), new Vector2(0.208f, 0.648f), 0.9f, out TMP_Text chestTag);
-            app.lobbyChestStatusText = chestTag;
+            app.luckySpinButton = CreateFloatingIconMedallion(root.transform, "LuckySpinBtn", "Art/Icons/icon_lucky_spinner_kyoto", "SPIN!",
+                new Color(0.855f, 0.690f, 0.440f), new Color(0.640f, 0.455f, 0.235f), new Color(0.420f, 0.285f, 0.130f),
+                new Color(0.118f, 0.251f, 0.686f), Color.white,
+                new Vector2(0.028f, 0.598f), new Vector2(0.202f, 0.684f), 0.95f, out TMP_Text spinTag);
+            app.lobbySpinBadgeText = spinTag;
 
-            // RIGHT FLOATING 3D ICON RAIL: Global Ranks Trophy & Live Chat Bubble!
+            app.coinBucketButton = CreateFloatingIconMedallion(root.transform, "CoinBucketBtn", "Art/Icons/icon_coin_bucket_lacquer", "BUCKET",
+                new Color(0.165f, 0.195f, 0.260f), new Color(0.086f, 0.106f, 0.149f), new Color(0.045f, 0.055f, 0.080f),
+                new Color(0.980f, 0.800f, 0.240f), new Color(0.160f, 0.080f, 0.015f),
+                new Vector2(0.028f, 0.486f), new Vector2(0.202f, 0.572f), 0f, out TMP_Text bucketTag);
+            app.lobbyBucketBadgeText = bucketTag;
+
+            // RIGHT FLOATING 3D ICON RAIL: Global Ranks · Live Chat · 4-Slot Win Chests & Golden Key!
             app.leaderboardButton = CreateFloatingIconMedallion(root.transform, "GlobalLbBtn", "Art/Icons/icon_trophy_arena", "RANKS",
-                new Color(0.99f, 0.74f, 0.16f), new Color(0.88f, 0.48f, 0.04f), new Color(0.62f, 0.28f, 0.02f),
-                new Color(0.08f, 0.14f, 0.28f), new Color(1f, 0.88f, 0.38f),
-                new Vector2(0.792f, 0.678f), new Vector2(0.968f, 0.772f), 0f, out _);
+                new Color(0.960f, 0.720f, 0.180f), new Color(0.820f, 0.460f, 0.060f), new Color(0.560f, 0.280f, 0.025f),
+                new Color(0.086f, 0.106f, 0.149f), new Color(0.980f, 0.860f, 0.380f),
+                new Vector2(0.798f, 0.710f), new Vector2(0.972f, 0.796f), 0f, out _);
 
             app.globalChatButton = CreateFloatingIconMedallion(root.transform, "GlobalChatBtn", "Art/Icons/icon_chat_bubble", "CHAT",
-                new Color(0.10f, 0.78f, 0.68f), new Color(0.03f, 0.54f, 0.50f), new Color(0.01f, 0.34f, 0.32f),
-                new Color(0.08f, 0.14f, 0.28f), Color.white,
-                new Vector2(0.792f, 0.554f), new Vector2(0.968f, 0.648f), 0f, out _);
+                new Color(0.118f, 0.345f, 0.790f), new Color(0.075f, 0.215f, 0.560f), new Color(0.045f, 0.130f, 0.380f),
+                new Color(0.961f, 0.937f, 0.886f), new Color(0.086f, 0.106f, 0.149f),
+                new Vector2(0.798f, 0.598f), new Vector2(0.972f, 0.684f), 0f, out _);
 
-            // ONE MASSIVE JUICY GAMING PRIMARY CTA (1v1 DUEL!) WITH 3D DUEL CREST & SHIMMER SHEEN!
-            app.play5x5Button = CreateStudioButton(root.transform, "Play1v1Btn", "1v1 DUEL!",
-                new Color(0.24f, 0.60f, 1.0f), new Color(0.11f, 0.35f, 0.92f), new Color(0.07f, 0.20f, 0.64f),
-                Color.white, 48, _fontDisplay, new Vector2(0.075f, 0.194f), new Vector2(0.925f, 0.304f), 0.32f, 0.18f, 1.15f, "Art/Icons/icon_duel_crest");
+            app.winChestButton = CreateFloatingIconMedallion(root.transform, "WinChestBtn", "Art/Icons/icon_chest_emperor", "CHESTS",
+                new Color(0.990f, 0.800f, 0.240f), new Color(0.880f, 0.500f, 0.050f), new Color(0.580f, 0.290f, 0.020f),
+                new Color(0.080f, 0.640f, 0.440f), Color.white,
+                new Vector2(0.798f, 0.486f), new Vector2(0.972f, 0.572f), 0.85f, out TMP_Text chestTag);
+            app.lobbyChestStatusText = chestTag;
+
+            // ONE DOMINANT HERO CTA: PLAY ONLINE (Indigo Aizome 1v1 / 2v2 Team Relay / Private Room!)
+            app.play5x5Button = CreateStudioButton(root.transform, "Play1v1Btn", "PLAY ONLINE",
+                new Color(0.180f, 0.390f, 0.860f), new Color(0.118f, 0.251f, 0.686f), new Color(0.065f, 0.145f, 0.460f),
+                Color.white, 44, _fontDisplay, new Vector2(0.055f, 0.236f), new Vector2(0.945f, 0.320f), 0.30f, 0.18f, 1.15f, "Art/Icons/icon_duel_crest");
             var playShadow = app.play5x5Button.GetComponentInChildren<TMP_Text>().gameObject.AddComponent<Shadow>();
             playShadow.effectColor = new Color(0.04f, 0.10f, 0.28f, 0.75f);
             playShadow.effectDistance = new Vector2(0f, -3f);
 
-            // SLEEK 3-TILE ICON-FIRST BOTTOM GAMING DOCK (MAP · ROOM · HEROES) — ZERO TEXT CLUTTER!
-            var bottomDock = CreateStudioCard(root.transform, "BottomIconDock", new Vector2(0.032f, 0.026f), new Vector2(0.968f, 0.172f),
-                new Color(0.06f, 0.10f, 0.22f, 0.78f), new Color(0.03f, 0.06f, 0.14f, 0.88f), new Color(1f, 1f, 1f, 0.26f), 0.24f, 0f, Color.clear);
+            // CLEAR SECONDARY ENTRY: PLAY OFFLINE (Pass & Play 1v1/2v2 + vs AI Bot + 1,050 Saga — Kyoto Washi & Hinoki!)
+            app.playOfflineButton = CreateStudioButton(root.transform, "PlayOfflineBtn", "PLAY OFFLINE · PASS & PLAY · BOT",
+                new Color(0.961f, 0.937f, 0.886f), new Color(0.902f, 0.855f, 0.769f), new Color(0.769f, 0.604f, 0.424f),
+                new Color(0.086f, 0.106f, 0.149f), 25, _fontDisplay, new Vector2(0.055f, 0.168f), new Vector2(0.945f, 0.228f), 0.28f, 0.14f, 0f, "Art/Icons/icon_offline_dojo");
+
+            // SLEEK 3-TILE ICON-FIRST BOTTOM GAMING DOCK (MAP · ROOM · HEROES) — SUNLIT SUMI & HINOKI!
+            var bottomDock = CreateStudioCard(root.transform, "BottomIconDock", new Vector2(0.032f, 0.022f), new Vector2(0.968f, 0.156f),
+                new Color(0.086f, 0.106f, 0.149f, 0.86f), new Color(0.045f, 0.058f, 0.095f, 0.94f), new Color(0.769f, 0.604f, 0.424f, 0.72f), 0.24f, 0f, Color.clear);
             bottomDock.GetComponent<StudioCardSurface>().specular = 0f;
 
             app.sagaMapButton = CreateIconDockTile(bottomDock.transform, "SagaMapBtn", "Art/Icons/icon_world_map", "MAP",
@@ -847,15 +865,15 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 03. LIVE 1v1 & CURATED PIXEL-ART BOARD (ZERO BANNER AD + EMOTES + SIDEKICK)
+        // 03. SUNLIT KYOTO SUMI & WASHI ATELIER BOARD (ZERO PORCELAIN SAMENESS · ZERO BANNER AD)
         // =========================================================================
         private static void BuildGameplayScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "03_Live_1v1_Nonogram_Board", new Color(0.953f, 0.965f, 0.988f));
+            var root = CreatePanel(parent, "03_Live_1v1_Nonogram_Board", new Color(0.961f, 0.937f, 0.886f)); // #F5EFE2 Kinari Washi
             app.gameplayScreen = root;
 
             var hud = CreateStudioCard(root.transform, "DuelHud", new Vector2(0.04f, 0.845f), new Vector2(0.96f, 0.965f),
-                Color.white, new Color(0.95f, 0.97f, 1f), new Color(0.82f, 0.87f, 0.95f), 0.16f, 0f, Color.clear);
+                new Color(0.984f, 0.969f, 0.933f), new Color(0.929f, 0.890f, 0.816f), new Color(0.769f, 0.604f, 0.424f), 0.16f, 0f, Color.clear);
 
             var pAv = CreateRect(hud.transform, "PlayerAv", new Vector2(0.02f, 0.28f), new Vector2(0.15f, 0.94f), Color.white);
             app.hudPlayerAvatar = pAv.GetComponent<Image>(); app.hudPlayerAvatar.preserveAspect = true; app.hudPlayerAvatar.raycastTarget = false;
@@ -902,9 +920,9 @@ namespace Emperor.NonogramDuel.Editor
             tugFill.GetComponent<Image>().raycastTarget = false;
             app.tugFillPlayer = tugFill.GetComponent<Image>();
 
-            // Recessed Ceramic Board Tray
+            // Recessed Warm Hinoki & Washi Atelier Board Tray (Distinct Kyoto Sumi & Washi Aesthetic!)
             var tray = CreateStudioCard(root.transform, "RecessedCeramicTray", new Vector2(0.04f, 0.295f), new Vector2(0.96f, 0.830f),
-                new Color(0.86f, 0.90f, 0.95f), new Color(0.80f, 0.85f, 0.92f), new Color(0.74f, 0.80f, 0.89f), 0.05f, 0f, Color.clear);
+                new Color(0.918f, 0.878f, 0.800f), new Color(0.875f, 0.820f, 0.722f), new Color(0.769f, 0.604f, 0.424f), 0.05f, 0f, Color.clear);
 
             // Living Character Sidekick perched in the top-left corner of the tray!
             app.boardSidekickActor = CreateLivingCharacterStage(tray.transform, "SidekickActor", new Vector2(0.01f, 0.81f), new Vector2(0.20f, 0.99f), _auraBlueMat, out _);
@@ -933,7 +951,7 @@ namespace Emperor.NonogramDuel.Editor
             app.rowCluesContainer = rowClues.GetComponent<RectTransform>();
 
             var cells = CreateStudioCard(tray.transform, "BoardCells", new Vector2(0.20f, 0.04f), new Vector2(0.96f, 0.80f),
-                new Color(0.68f, 0.74f, 0.83f), new Color(0.62f, 0.69f, 0.79f), new Color(0.55f, 0.62f, 0.73f), 0.04f, 0f, Color.clear);
+                new Color(0.785f, 0.715f, 0.605f), new Color(0.735f, 0.658f, 0.545f), new Color(0.610f, 0.510f, 0.380f), 0.04f, 0f, Color.clear);
             cells.GetComponent<StudioCardSurface>().specular = 0f;
             cells.AddComponent<GridLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             app.boardCellsContainer = cells.GetComponent<RectTransform>();
@@ -1226,7 +1244,7 @@ namespace Emperor.NonogramDuel.Editor
         // =========================================================================
         private static void BuildLeaderboardScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "08_Global_Leaderboards", new Color(0.953f, 0.965f, 0.988f));
+            var root = CreatePanel(parent, "08_Global_Leaderboards", new Color(0.961f, 0.937f, 0.886f));
             app.leaderboardScreen = root;
 
             CreateTmp(root.transform, "Title", "GLOBAL RANKINGS", 42, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.915f), new Vector2(0.95f, 0.968f));
@@ -1261,7 +1279,7 @@ namespace Emperor.NonogramDuel.Editor
         // =========================================================================
         private static void BuildFriendRoomScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "09_Friend_Room_Lobby", new Color(0.953f, 0.965f, 0.988f));
+            var root = CreatePanel(parent, "09_Friend_Room_Lobby", new Color(0.961f, 0.937f, 0.886f));
             app.friendRoomScreen = root;
 
             CreateTmp(root.transform, "Title", "PRIVATE FRIEND ROOM", 42, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.96f));
@@ -1400,7 +1418,7 @@ namespace Emperor.NonogramDuel.Editor
         // =========================================================================
         private static void BuildChatLoungeScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "11_Global_Chat_Lounge", new Color(0.953f, 0.965f, 0.988f));
+            var root = CreatePanel(parent, "11_Global_Chat_Lounge", new Color(0.961f, 0.937f, 0.886f));
             app.chatLoungeScreen = root;
 
             CreateTmp(root.transform, "Title", "GLOBAL CHAT LOUNGE", 38, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.925f), new Vector2(0.96f, 0.972f));

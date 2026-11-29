@@ -29,7 +29,7 @@ namespace Emperor.CarromClash.Editor
             PlayerSettings.SplashScreen.showUnityLogo = false;
 
             PlayerSettings.stripEngineCode = true;
-            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Medium);
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.High);
 
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = false;
@@ -39,6 +39,7 @@ namespace Emperor.CarromClash.Editor
             PlayerSettings.WebGL.initialMemorySize = 64;
             PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
             PlayerSettings.WebGL.template = "PROJECT:CarromMobile";
+            UnityEditor.WebGL.UserBuildSettings.codeOptimization = UnityEditor.WebGL.WasmCodeOptimization.RuntimeSpeedLTO;
 
             AssetDatabase.SaveAssets();
 

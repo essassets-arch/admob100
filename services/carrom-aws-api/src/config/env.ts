@@ -10,9 +10,14 @@ const EnvSchema = z.object({
     .default("dev-only-carrom-clash-jwt-secret-must-be-32-chars-minimum-021"),
   GOOGLE_CLIENT_IDS: z.string().default(""),
   APPLE_CLIENT_IDS: z.string().default(""),
+  FACEBOOK_APP_ID: z.string().default(""),
+  FACEBOOK_APP_SECRET: z.string().default(""),
+  SNAPCHAT_CLIENT_ID: z.string().default(""),
   CORS_ALLOWED_ORIGINS: z
     .string()
-    .default("http://127.0.0.1:4176,http://localhost:4176,https://play.carromclash.app"),
+    .default(
+      "http://127.0.0.1:4176,http://localhost:4176,https://carrom.emperorsmartsolutions.com,https://admin.emperorsmartsolutions.com"
+    ),
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
   ALLOW_DEV_OAUTH_TOKENS: z
@@ -22,6 +27,8 @@ const EnvSchema = z.object({
   ADDRESSABLES_CDN_URL: z.string().default("https://cdn.carromclash.app/liveops/v1/catalog.json"),
   LIVEOPS_SEASON: z.string().default("Season 1: Maple Pavilion"),
   MIN_BINARY_VERSION: z.string().default("1.0.0"),
+  PLATFORM_CORE_URL: z.string().optional().default(""),
+  ESS_INTERNAL_SERVICE_KEY: z.string().default("dev-only-ess-internal-pod-hmac-key-2026"),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

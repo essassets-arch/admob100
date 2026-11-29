@@ -36,7 +36,8 @@ export function registerPublicAndAuthRoutes(
     return reply.code(200).send({
       status: "ok",
       service: "ess-platform-core-api",
-      version: "2.0.0",
+      version: "2.1.0",
+      storageMode: store.storageMode,
       registeredGames: store.games.size,
       timestampUtc: new Date().toISOString(),
     });
@@ -45,6 +46,7 @@ export function registerPublicAndAuthRoutes(
   app.get("/ready", async (_req, reply) => {
     return reply.code(200).send({
       status: "ready",
+      storageMode: store.storageMode,
       registeredGames: store.games.size,
       timestampUtc: new Date().toISOString(),
     });
@@ -84,6 +86,54 @@ export function registerPublicAndAuthRoutes(
       approvedAudioPack: approvedAudio,
     });
   });
+
+  /**
+   * Public & Admin-Preview Approved Audio Vault binary streaming endpoint.
+   * Immediately blocks PENDING_APPROVAL, REJECTED, and 1-Click MUTED clips with 403 for public traffic,
+   * while allowing verified Super Admin / LiveOps / Risk tokens to audit quarantined clips before approving.
+   */
+  app.get<{ Params: { clipId: string }; Querystring: { adminToken?: string } }>(
+    "/v1/public/audio/:clipId",
+    async (req, reply) => {
+      const clip = store.audioVault.get(req.params.clipId);
+      if (!clip) {
+        return reply.code(404).send({ statusCode: 404, code: "CLIP_NOT_FOUND" });
+      }
+
+      let isAdminPreview = false;
+      if (clip.status !== "APPROVED") {
+        const authHdr = req.headers.authorization;
+        const candidateToken = authHdr?.startsWith("Bearer ")
+          ? authHdr.slice(7).trim()
+          : (req.query.adminToken ?? "").trim();
+        if (candidateToken) {
+          try {
+            await tokens.verifyAdminAccessToken(candidateToken);
+            isAdminPreview = true;
+          } catch {
+            isAdminPreview = false;
+          }
+        }
+        if (!isAdminPreview) {
+          return reply.code(403).send({
+            statusCode: 403,
+            code: "AUDIO_CLIP_NOT_APPROVED",
+            message: `Audio clip is currently ${clip.status} and blocked from playback.`,
+          });
+        }
+      }
+
+      const blob = store.audioBinaries.get(clip.clipId);
+      if (!blob) {
+        return reply.code(404).send({ statusCode: 404, code: "AUDIO_BINARY_MISSING" });
+      }
+
+      reply.header("Content-Type", blob.mime);
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("Cache-Control", isAdminPreview ? "no-store" : "public, max-age=30");
+      return reply.code(200).send(blob.buf);
+    },
+  );
 
   app.post("/v1/auth/guest", async (req, reply) => {
     const clientIp = extractTrustedClientIp(req, env.TRUST_PROXY_HOPS);

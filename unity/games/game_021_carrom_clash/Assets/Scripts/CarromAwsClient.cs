@@ -22,6 +22,8 @@ namespace Emperor.CarromClash
         public string userId;
         public string provider;
         public string displayName;
+        public string avatarUrl;
+        public string avatarProvider;
         public string countryCode;
         public int playerLevel;
         public int playerXp;
@@ -136,6 +138,28 @@ namespace Emperor.CarromClash
                 else
                 {
                     onError?.Invoke("Malformed auth response");
+                }
+            }, onError));
+        }
+
+        public void LinkSocialProvider(
+            string provider,
+            string idToken,
+            Action<CarromAuthResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            string body = $"{{\"provider\":\"{Escape(provider)}\",\"idToken\":\"{Escape(idToken)}\"}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/link", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromAuthResponseDto>(raw);
+                if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                {
+                    AccessToken = dto.accessToken;
+                    onSuccess?.Invoke(dto);
+                }
+                else
+                {
+                    onError?.Invoke("Malformed OAuth link response");
                 }
             }, onError));
         }

@@ -53,7 +53,8 @@ const PROFANITY_TERMS = [
 const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const UPI_RE = /\b[a-z0-9._-]{2,}@(okaxis|okhdfcbank|okicici|oksbi|ybl|paytm|ibl|axl|upi|airtel|apl|fbl|jupiteraxis)\b/gi;
 const PHONE_RE = /(?:\+?\d[\d\s\-().]{8,}\d)/g;
-const URL_RE = /\b(?:https?:\/\/\S+|www\.\S+|wa\.me\/\S+|t\.me\/\S+|chat\.whatsapp\.com\/\S+)/gi;
+const SCAM_MESSAGING_URL_RE = /\b(?:https?:\/\/)?(?:wa\.me\/\S+|t\.me\/\S+|chat\.whatsapp\.com\/\S+|telegram\.me\/\S+)/gi;
+const GENERIC_URL_RE = /\b(?:https?:\/\/\S+|www\.\S+)/gi;
 
 function normalizeForScan(input: string): string {
   return input
@@ -66,6 +67,21 @@ function normalizeForScan(input: string): string {
     .replace(/[\s._\-*]+/g, "");
 }
 
+function testAndReplace(input: string, rx: RegExp, replacement: string): { matched: boolean; text: string } {
+  rx.lastIndex = 0;
+  if (!rx.test(input)) return { matched: false, text: input };
+  rx.lastIndex = 0;
+  return { matched: true, text: input.replace(rx, replacement) };
+}
+
+export interface ChatModerationOptions {
+  /**
+   * When true (default when `strict` is true), generic http/www URLs hard-block the message.
+   * When false, generic URLs are redacted to `[link removed]` while UPI IDs & WhatsApp/Telegram scam links remain hard-blocked.
+   */
+  blockGenericUrls?: boolean;
+}
+
 export interface ChatModerationResult {
   allowed: boolean;
   sanitizedText: string;
@@ -73,31 +89,45 @@ export interface ChatModerationResult {
   blockedForScamOrSevere: boolean;
 }
 
-export function moderateMultiLangChat(raw: string, strict = true): ChatModerationResult {
+export function moderateMultiLangChat(
+  raw: string,
+  strict = true,
+  options?: ChatModerationOptions,
+): ChatModerationResult {
   const cleaned = raw.replace(/[\r\n\t]+/g, " ").trim().slice(0, 140);
   if (!cleaned) {
     return { allowed: false, sanitizedText: "", flaggedReasons: ["EMPTY_MESSAGE"], blockedForScamOrSevere: false };
   }
 
+  const blockGenericUrls = options?.blockGenericUrls ?? strict;
   const reasons: string[] = [];
   let text = cleaned;
 
-  // Block UPI IDs, WhatsApp/external links, emails, and phone numbers immediately
-  if (UPI_RE.test(text)) {
+  // Block UPI IDs, WhatsApp/Telegram scam links, generic external links, emails, and phone numbers
+  const upiRes = testAndReplace(text, UPI_RE, "[blocked]");
+  if (upiRes.matched) {
     reasons.push("UPI_SCAM_BLOCKED");
-    text = text.replace(UPI_RE, "[blocked]");
+    text = upiRes.text;
   }
-  if (URL_RE.test(text)) {
+  const scamLinkRes = testAndReplace(text, SCAM_MESSAGING_URL_RE, "[link removed]");
+  if (scamLinkRes.matched) {
+    reasons.push("SCAM_LINK_BLOCKED");
+    text = scamLinkRes.text;
+  }
+  const genericUrlRes = testAndReplace(text, GENERIC_URL_RE, "[link removed]");
+  if (genericUrlRes.matched) {
     reasons.push("EXTERNAL_LINK_BLOCKED");
-    text = text.replace(URL_RE, "[link removed]");
+    text = genericUrlRes.text;
   }
-  if (EMAIL_RE.test(text)) {
+  const emailRes = testAndReplace(text, EMAIL_RE, "[private]");
+  if (emailRes.matched) {
     reasons.push("EMAIL_PII_REDACTED");
-    text = text.replace(EMAIL_RE, "[private]");
+    text = emailRes.text;
   }
-  if (PHONE_RE.test(text)) {
+  const phoneRes = testAndReplace(text, PHONE_RE, "[private]");
+  if (phoneRes.matched) {
     reasons.push("PHONE_PII_REDACTED");
-    text = text.replace(PHONE_RE, "[private]");
+    text = phoneRes.text;
   }
 
   const collapsed = normalizeForScan(cleaned);
@@ -113,7 +143,11 @@ export function moderateMultiLangChat(raw: string, strict = true): ChatModeratio
     }
   }
 
-  if (strict && (reasons.includes("UPI_SCAM_BLOCKED") || reasons.includes("EXTERNAL_LINK_BLOCKED"))) {
+  if (
+    reasons.includes("UPI_SCAM_BLOCKED") ||
+    reasons.includes("SCAM_LINK_BLOCKED") ||
+    (strict && blockGenericUrls && reasons.includes("EXTERNAL_LINK_BLOCKED"))
+  ) {
     return {
       allowed: false,
       sanitizedText: "",
@@ -122,13 +156,15 @@ export function moderateMultiLangChat(raw: string, strict = true): ChatModeratio
     };
   }
 
+  const collapsedSanitized = normalizeForScan(text);
   for (const term of PROFANITY_TERMS) {
     const compact = term.replace(/\s+/g, "");
     const rx = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
     if (rx.test(text)) {
+      rx.lastIndex = 0;
       text = text.replace(rx, "***");
       if (!reasons.includes("PROFANITY_MASKED")) reasons.push("PROFANITY_MASKED");
-    } else if (compact.length >= 4 && collapsed.includes(compact)) {
+    } else if (compact.length >= 4 && collapsedSanitized.includes(compact)) {
       if (!reasons.includes("PROFANITY_OBFUSCATED_BLOCKED")) reasons.push("PROFANITY_OBFUSCATED_BLOCKED");
       return {
         allowed: false,

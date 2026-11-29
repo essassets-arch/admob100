@@ -39,6 +39,11 @@ export interface RegisteredGameRecord {
   livePodTelemetry: {
     ccu: number;
     activeTables: number;
+    modeBreakdown: {
+      oneVsOne: number;
+      twoVsTwo: number;
+      privateRooms: number;
+    };
     lastHeartbeatAt: string | null;
     healthy: boolean;
   };
@@ -119,6 +124,11 @@ export interface AudioVaultItem extends AudioMemeClip {
   updatedAt: string;
 }
 
+export interface AudioBinaryBlob {
+  buf: Buffer;
+  mime: string;
+}
+
 export interface ChatMessageRecord {
   id: string;
   gameId: string;
@@ -181,6 +191,40 @@ interface RefreshTokenRecord {
   used: boolean;
   revoked: boolean;
   expiresAtMs: number;
+}
+
+export function buildSeedWavClip(baseFreqHz: number, durationMs = 450): Buffer {
+  const sampleRate = 16000;
+  const numSamples = Math.max(800, Math.floor((sampleRate * durationMs) / 1000));
+  const dataBytes = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write("RIFF", 0, "ascii");
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write("WAVE", 8, "ascii");
+  buf.write("fmt ", 12, "ascii");
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write("data", 36, "ascii");
+  buf.writeUInt32LE(dataBytes, 40);
+
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const progress = i / numSamples;
+    const env = Math.min(1, progress * 14) * Math.exp(-progress * 3.2);
+    const freq = baseFreqHz * (progress > 0.45 ? 1.25 : 1.0);
+    const sample =
+      0.55 * Math.sin(2 * Math.PI * freq * t) +
+      0.25 * Math.sin(2 * Math.PI * freq * 1.5 * t) +
+      0.12 * Math.sin(2 * Math.PI * freq * 2.0 * t);
+    const pcm = Math.max(-32767, Math.min(32767, Math.round(sample * env * 22000)));
+    buf.writeInt16LE(pcm, 44 + i * 2);
+  }
+  return buf;
 }
 
 function defaultBibleForPortfolioApp(slot: string): ExecutableGameBible {
@@ -255,6 +299,7 @@ function defaultBibleForPortfolioApp(slot: string): ExecutableGameBible {
 }
 
 export class PlatformCoreStore {
+  public readonly storageMode: "memory" | "prisma" = "memory";
   public readonly games = new Map<string, RegisteredGameRecord>();
   public readonly bibles = new Map<string, BibleVersionEntry[]>();
   public readonly admins = new Map<string, AdminAccountRecord>();
@@ -262,21 +307,22 @@ export class PlatformCoreStore {
   private readonly deviceToUserId = new Map<string, string>();
   private readonly refreshTokens = new Map<string, RefreshTokenRecord>();
   public readonly gameProfiles = new Map<string, PlayerGameProfileRecord>();
-  private readonly walletBalances = new Map<string, bigint>(); // `${gameId}:${userId}:${currency}` -> BigInt
-  private readonly ledgerIdempotency = new Map<string, DoubleEntryRecord>();
+  protected readonly walletBalances = new Map<string, bigint>();
+  protected readonly ledgerIdempotency = new Map<string, DoubleEntryRecord>();
   public readonly ledger: DoubleEntryRecord[] = [];
   private readonly accountLocks = new Map<string, Promise<void>>();
-  private readonly spinClaims = new Map<string, number>(); // `${gameId}:${userId}:${utcDate}` -> count
-  private readonly bucketLastCollected = new Map<string, number>(); // `${gameId}:${userId}` -> epoch ms
-  public readonly winChests = new Map<string, WinChestRecord[]>(); // `${gameId}:${userId}` -> slots
+  private readonly spinClaims = new Map<string, number>();
+  private readonly bucketLastCollected = new Map<string, number>();
+  public readonly winChests = new Map<string, WinChestRecord[]>();
   public readonly audioVault = new Map<string, AudioVaultItem>();
+  public readonly audioBinaries = new Map<string, AudioBinaryBlob>();
   public readonly chatMessages: ChatMessageRecord[] = [];
   public readonly chatReports = new Map<string, ChatReportRecord>();
   public readonly userMutes = new Map<string, UserMuteRecord>();
   public readonly globalBans = new Map<string, GlobalBanRecord>();
   public readonly auditLogs: AdminAuditRecord[] = [];
 
-  constructor(private readonly env: PlatformEnv) {
+  constructor(protected readonly env: PlatformEnv) {
     this.seedPortfolioAndFlagshipGames();
     this.seedAdmins();
     this.seedInitialAudioVault();
@@ -284,7 +330,6 @@ export class PlatformCoreStore {
   }
 
   private seedPortfolioAndFlagshipGames(): void {
-    // 1. Load all 100 portfolio manifests from registry/apps/
     const appsDir = path.join(REPO_ROOT, "registry", "apps");
     if (fs.existsSync(appsDir)) {
       const files = fs.readdirSync(appsDir).filter((f) => f.endsWith(".json")).sort();
@@ -315,7 +360,13 @@ export class PlatformCoreStore {
               textPrimary: raw.designIdentity?.surfaceTheme === "dark" ? "#F8FAFC" : "#0F172A",
             },
             capabilities: ["LIVE_GAME_BIBLE", "ADMOB_POLICY", "RETENTION_HOOKS"],
-            livePodTelemetry: { ccu: 0, activeTables: 0, lastHeartbeatAt: null, healthy: true },
+            livePodTelemetry: {
+              ccu: 0,
+              activeTables: 0,
+              modeBreakdown: { oneVsOne: 0, twoVsTwo: 0, privateRooms: 0 },
+              lastHeartbeatAt: null,
+              healthy: true,
+            },
           };
           this.games.set(gameId, rec);
           this.bibles.set(gameId, [
@@ -333,7 +384,6 @@ export class PlatformCoreStore {
       }
     }
 
-    // 2. Overlay Flagship Unity Multiplayer Manifests from registry/games/*.manifest.json
     const gamesDir = path.join(REPO_ROOT, "registry", "games");
     if (fs.existsSync(gamesDir)) {
       const files = fs.readdirSync(gamesDir).filter((f) => f.endsWith(".manifest.json")).sort();
@@ -357,6 +407,12 @@ export class PlatformCoreStore {
           livePodTelemetry: {
             ccu: raw.gameId === "carrom_clash_021" ? 184 : raw.gameId === "inkclash_001" ? 142 : 36,
             activeTables: raw.gameId === "carrom_clash_021" ? 48 : raw.gameId === "inkclash_001" ? 39 : 11,
+            modeBreakdown:
+              raw.gameId === "carrom_clash_021"
+                ? { oneVsOne: 28, twoVsTwo: 14, privateRooms: 6 }
+                : raw.gameId === "inkclash_001"
+                  ? { oneVsOne: 24, twoVsTwo: 10, privateRooms: 5 }
+                  : { oneVsOne: 11, twoVsTwo: 0, privateRooms: 0 },
             lastHeartbeatAt: new Date().toISOString(),
             healthy: true,
           },
@@ -424,99 +480,120 @@ export class PlatformCoreStore {
 
   private seedInitialAudioVault(): void {
     const now = new Date().toISOString();
-    const seedClips: AudioVaultItem[] = [
+    const seedClips: Array<{ item: AudioVaultItem; freqHz: number }> = [
       {
-        clipId: "clip_guj_rani_pappa_01",
-        gameId: "carrom_clash_021",
-        title: "Rani To Pappa Ni!",
-        captionText: "Rani to pappa ni!",
-        language: "gu-IN",
-        triggerType: "ON_QUEEN_POCKET",
-        audioUrl: "/audio/sfx_queen_santoor.wav",
-        durationMs: 1850,
-        loudnessLufs: -14.0,
-        status: "APPROVED",
-        approvedByAdminId: this.env.ADMIN_SUPER_EMAIL,
-        rejectionReason: null,
-        unlockMethod: "FREE_DEFAULT",
-        priceCoins: 0,
-        createdAt: now,
-        updatedAt: now,
+        freqHz: 523.25,
+        item: {
+          clipId: "clip_guj_rani_pappa_01",
+          gameId: "carrom_clash_021",
+          title: "Rani To Pappa Ni!",
+          captionText: "Rani to pappa ni!",
+          language: "gu-IN",
+          triggerType: "ON_QUEEN_POCKET",
+          audioUrl: "/v1/public/audio/clip_guj_rani_pappa_01",
+          durationMs: 1850,
+          loudnessLufs: -14.0,
+          status: "APPROVED",
+          approvedByAdminId: this.env.ADMIN_SUPER_EMAIL,
+          rejectionReason: null,
+          unlockMethod: "FREE_DEFAULT",
+          priceCoins: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
       },
       {
-        clipId: "clip_hin_ustad_shot_02",
-        gameId: "carrom_clash_021",
-        title: "Kya Shot Hai Ustad!",
-        captionText: "Kya cut mara hai ustad!",
-        language: "hi-IN",
-        triggerType: "MANUAL_SOUNDBOARD",
-        audioUrl: "/audio/sfx_clack_hard.wav",
-        durationMs: 1420,
-        loudnessLufs: -14.2,
-        status: "APPROVED",
-        approvedByAdminId: this.env.ADMIN_SUPER_EMAIL,
-        rejectionReason: null,
-        unlockMethod: "FREE_DEFAULT",
-        priceCoins: 0,
-        createdAt: now,
-        updatedAt: now,
+        freqHz: 587.33,
+        item: {
+          clipId: "clip_hin_ustad_shot_02",
+          gameId: "carrom_clash_021",
+          title: "Kya Shot Hai Ustad!",
+          captionText: "Kya cut mara hai ustad!",
+          language: "hi-IN",
+          triggerType: "MANUAL_SOUNDBOARD",
+          audioUrl: "/v1/public/audio/clip_hin_ustad_shot_02",
+          durationMs: 1420,
+          loudnessLufs: -14.2,
+          status: "APPROVED",
+          approvedByAdminId: this.env.ADMIN_SUPER_EMAIL,
+          rejectionReason: null,
+          unlockMethod: "FREE_DEFAULT",
+          priceCoins: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
       },
       {
-        clipId: "clip_en_cross_clear_03",
-        gameId: "inkclash_001",
-        title: "Cross-Clear Sensei!",
-        captionText: "Pure logic cross-clear!",
-        language: "en-IN",
-        triggerType: "ON_CROSS_CLEAR",
-        audioUrl: "/audio/sfx_victory_club.wav",
-        durationMs: 1350,
-        loudnessLufs: -13.9,
-        status: "APPROVED",
-        approvedByAdminId: this.env.ADMIN_SUPER_EMAIL,
-        rejectionReason: null,
-        unlockMethod: "FREE_DEFAULT",
-        priceCoins: 0,
-        createdAt: now,
-        updatedAt: now,
+        freqHz: 659.25,
+        item: {
+          clipId: "clip_en_cross_clear_03",
+          gameId: "inkclash_001",
+          title: "Cross-Clear Sensei!",
+          captionText: "Pure logic cross-clear!",
+          language: "en-IN",
+          triggerType: "ON_CROSS_CLEAR",
+          audioUrl: "/v1/public/audio/clip_en_cross_clear_03",
+          durationMs: 1350,
+          loudnessLufs: -13.9,
+          status: "APPROVED",
+          approvedByAdminId: this.env.ADMIN_SUPER_EMAIL,
+          rejectionReason: null,
+          unlockMethod: "FREE_DEFAULT",
+          priceCoins: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
       },
       {
-        clipId: "clip_pending_guj_foul_04",
-        gameId: "carrom_clash_021",
-        title: "Arey Striker Gayo!",
-        captionText: "Arey striker pocket ma gayo!",
-        language: "gu-IN",
-        triggerType: "ON_FOUL",
-        audioUrl: "/audio/sfx_foul_knock.wav",
-        durationMs: 1620,
-        loudnessLufs: -14.1,
-        status: "PENDING_APPROVAL",
-        approvedByAdminId: null,
-        rejectionReason: null,
-        unlockMethod: "SHOP_COINS",
-        priceCoins: 1500,
-        createdAt: now,
-        updatedAt: now,
+        freqHz: 392.0,
+        item: {
+          clipId: "clip_pending_guj_foul_04",
+          gameId: "carrom_clash_021",
+          title: "Arey Striker Gayo!",
+          captionText: "Arey striker pocket ma gayo!",
+          language: "gu-IN",
+          triggerType: "ON_FOUL",
+          audioUrl: "/v1/public/audio/clip_pending_guj_foul_04",
+          durationMs: 1620,
+          loudnessLufs: -14.1,
+          status: "PENDING_APPROVAL",
+          approvedByAdminId: null,
+          rejectionReason: null,
+          unlockMethod: "SHOP_COINS",
+          priceCoins: 1500,
+          createdAt: now,
+          updatedAt: now,
+        },
       },
       {
-        clipId: "clip_pending_hin_win_05",
-        gameId: null,
-        title: "Aaj Ka Champion!",
-        captionText: "Aaj ka table champion!",
-        language: "hi-IN",
-        triggerType: "ON_WIN",
-        audioUrl: "/audio/sfx_victory_club.wav",
-        durationMs: 1940,
-        loudnessLufs: -13.8,
-        status: "PENDING_APPROVAL",
-        approvedByAdminId: null,
-        rejectionReason: null,
-        unlockMethod: "SHOP_COINS",
-        priceCoins: 2000,
-        createdAt: now,
-        updatedAt: now,
+        freqHz: 698.46,
+        item: {
+          clipId: "clip_pending_hin_win_05",
+          gameId: null,
+          title: "Aaj Ka Champion!",
+          captionText: "Aaj ka table champion!",
+          language: "hi-IN",
+          triggerType: "ON_WIN",
+          audioUrl: "/v1/public/audio/clip_pending_hin_win_05",
+          durationMs: 1940,
+          loudnessLufs: -13.8,
+          status: "PENDING_APPROVAL",
+          approvedByAdminId: null,
+          rejectionReason: null,
+          unlockMethod: "SHOP_COINS",
+          priceCoins: 2000,
+          createdAt: now,
+          updatedAt: now,
+        },
       },
     ];
-    for (const c of seedClips) this.audioVault.set(c.clipId, c);
+    for (const entry of seedClips) {
+      this.audioVault.set(entry.item.clipId, entry.item);
+      this.audioBinaries.set(entry.item.clipId, {
+        buf: buildSeedWavClip(entry.freqHz, 420),
+        mime: "audio/wav",
+      });
+    }
   }
 
   private seedInitialSamplePlayers(): void {
@@ -526,7 +603,6 @@ export class PlatformCoreStore {
     this.ensureGameProfile("inkclash_001", p1.userId);
     this.ensureGameProfile("inkclash_001", p2.userId);
 
-    // Seed 1 open chat report for immediate Admin QA visibility
     const repId = crypto.randomUUID();
     this.chatReports.set(repId, {
       id: repId,
@@ -613,7 +689,6 @@ export class PlatformCoreStore {
     const rec = this.refreshTokens.get(hash);
     if (!rec) return { ok: false, code: "REFRESH_INVALID" };
     if (rec.revoked || rec.used) {
-      // Security Fortress Level 2: Refresh Token Reuse Detection -> revoke ENTIRE family!
       for (const item of this.refreshTokens.values()) {
         if (item.familyId === rec.familyId) item.revoked = true;
       }
@@ -647,7 +722,6 @@ export class PlatformCoreStore {
         frozen: false,
       };
       this.gameProfiles.set(key, prof);
-      // Starter virtual coins via double-entry treasury grant
       this.transferDoubleEntrySync({
         gameId,
         debitAccount: `treasury:${gameId}`,
@@ -658,7 +732,6 @@ export class PlatformCoreStore {
         idempotencyKey: `starter:${gameId}:${userId}`,
         actorId: "system",
       });
-      // Seed 1 ready bronze starter chest + 4-hour full initial bucket
       this.bucketLastCollected.set(key, Date.now() - 4 * 60 * 60 * 1000);
       this.winChests.set(key, [
         {
@@ -679,9 +752,6 @@ export class PlatformCoreStore {
     return Number(this.walletBalances.get(`${gameId}:${userId}:${currency}`) ?? 0n);
   }
 
-  /**
-   * Concurrency-safe atomic double-entry transfer (ordered lock chain + idempotency + non-negative player guard).
-   */
   async transferDoubleEntry(params: {
     gameId: string;
     debitAccount: string;
@@ -708,7 +778,7 @@ export class PlatformCoreStore {
     }
   }
 
-  private transferDoubleEntrySync(params: {
+  protected transferDoubleEntrySync(params: {
     gameId: string;
     debitAccount: string;
     creditAccount: string;
@@ -819,14 +889,31 @@ export class PlatformCoreStore {
     return { level: prof.level, xp: prof.xp, leveledUp: prof.level > prevLevel };
   }
 
-  isTargetBanned(userId: string, deviceKey: string, ipHash: string): boolean {
+  getActiveBan(userId: string, deviceKey: string, ipHash: string): GlobalBanRecord | null {
     for (const ban of this.globalBans.values()) {
       if (!ban.active) continue;
-      if (ban.targetType === "USER" && ban.targetValue === userId) return true;
-      if (ban.targetType === "DEVICE" && ban.targetValue === deviceKey) return true;
-      if (ban.targetType === "IP_HASH" && ban.targetValue === ipHash) return true;
+      if (ban.targetType === "USER" && userId && ban.targetValue === userId) return ban;
+      if (ban.targetType === "DEVICE" && deviceKey && ban.targetValue === deviceKey) return ban;
+      if (ban.targetType === "IP_HASH" && ipHash && ban.targetValue === ipHash) return ban;
     }
-    return false;
+    return null;
+  }
+
+  isTargetBanned(userId: string, deviceKey: string, ipHash: string): boolean {
+    return this.getActiveBan(userId, deviceKey, ipHash) !== null;
+  }
+
+  revokeGlobalBan(banId: string): GlobalBanRecord | null {
+    const ban = this.globalBans.get(banId);
+    if (!ban) return null;
+    ban.active = false;
+    if (ban.targetType === "USER" && this.players.has(ban.targetValue)) {
+      const stillBanned = this.isTargetBanned(ban.targetValue, "", "");
+      if (!stillBanned) {
+        this.players.get(ban.targetValue)!.status = "ACTIVE";
+      }
+    }
+    return ban;
   }
 
   recordAdminAudit(params: Omit<AdminAuditRecord, "id" | "createdAt">): AdminAuditRecord {
@@ -838,5 +925,9 @@ export class PlatformCoreStore {
     this.auditLogs.unshift(rec);
     if (this.auditLogs.length > 5000) this.auditLogs.pop();
     return rec;
+  }
+
+  async close(): Promise<void> {
+    // No external connections to tear down in in-memory mode
   }
 }

@@ -2,7 +2,8 @@
 
 > **SECURITY LAW:** NEVER commit passwords, API tokens, SSH keys, `.env` secrets, or credentialed `DATABASE_URL` strings here. Record ONLY host aliases, secret vault paths, env var names, and port allocations.
 
-- **Last Updated:** `2026-11-28`
+- **Last Updated:** `2026-11-29`
+- **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (starts `:4250`, `:3300`, `:4200`, `:4201`, `:4175`, `:4176`; intentionally excludes retired `apps/inkclash-admin` `:4300`)
 - **Unified AWS IaC Directory:** `infrastructure/ess-aws-terraform/` (consolidating legacy `infrastructure/aws-terraform/` and `infrastructure/carrom-terraform/`)
 
 ---
@@ -11,7 +12,8 @@
 
 | Host Alias | Platform / Provider | Role & Primary Workloads | Access Method (No Secrets) | Backup Target & Schedule |
 | :--- | :--- | :--- | :--- | :--- |
-| `aws-prod-mumbai` | AWS Cloud (`ap-south-1` Mumbai) | **ESS Master Super Admin** (`ess-super-admin`) + **Platform Core API** (`ess-platform-core-api`) + **Isolated Game Pods** (`pod-nonogram-001`, `pod-carrom-021`) on ECS Fargate, Multi-AZ Aurora PostgreSQL, ElastiCache Valkey, S3 + CloudFront CDN, AWS WAFv2, Secrets Manager | AWS IAM SSO profile `ess-prod` (MFA required; Secrets Manager ARN refs) | Aurora automated snapshots (14–35d PITR, KMS encrypted) + S3 versioned CDN bucket |
+| `aws-prod-survival` | AWS Cloud (`ap-southeast-2` Sydney, Account `772530610652`) | **LIVE Ultra-Lean Survival Stack (~\$15.90/mo)** — EC2 `t4g.small` (`i-0e26ecd0613bc6f67`, Static IP `13.54.107.62`) running Caddy Auto-HTTPS + `ess-super-admin` + `ess-platform-core-api` + `carrom-aws-api` + PostgreSQL 16 + Redis 7 + AWS Budgets (`\$10/\$15/\$25`) | AWS CLI SSO `ess-prod` + Zero-SSH AWS SSM Session Manager (`C:\Users\SYSTEM3\.ess-vault\aws_survival_super_admin.txt`) | Automated daily 03:00 UTC encrypted `pg_dump` → S3 `ess-prod-survival-backups-20261129141649884600000001` (30d retention) |
+| `aws-prod-mumbai` | AWS Cloud (`ap-south-1` Mumbai — Scale-Up Blueprint) | **Enterprise Multi-AZ Scale-Up IaC** (`infrastructure/ess-aws-terraform/`) for ECS Fargate + Multi-AZ Aurora + Valkey + WAF once traffic scales past 5,000+ CCU | AWS IAM profile `ess-prod` | Aurora automated snapshots (14–35d PITR, KMS encrypted) + S3 versioned CDN bucket |
 | `local-dev-win` | Local Windows Workstation (`DESKTOP-OSKHQLU`) | Unity `6000.3.29f1` LTS builds (WebGL + Android IL2CPP ARM64), local Super Admin, Platform Core API, isolated WS game pods & LAN phone QA (`192.168.1.7`) | Local shell / ADB (`C:\Android\Sdk\platform-tools\adb.exe`) | Git repo (`d:\projects\admob100`) + local `.essbackup` v2 tests |
 | `cf-ess-edge` | Cloudflare | DNS, WAF, Bot Protection, SSL Full (Strict), legacy CF Workers (`game-server-cf`, `nonogram-duel-cf`) | `wrangler` / `cf` OAuth profile | DNS zone JSON snapshot before mutations |
 
@@ -35,12 +37,20 @@ All local backend/admin ports bind strictly to `127.0.0.1` except mobile LAN QA 
 
 ---
 
-## 3. Secrets Manager Variable Names (NEVER Store Values in Git!)
-- `DATABASE_URL` (`ess/prod/platform-core/database-url`)
-- `REDIS_URL` (`ess/prod/platform-core/valkey-url`)
-- `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` & `ADMIN_JWT_SECRET` (`ess/prod/platform-core/jwt-secrets`)
-- `ESS_INTERNAL_SERVICE_KEY` (`ess/prod/platform-core/internal-hmac-key` — shared between Platform Core and Game Pods)
-- `ADMIN_SUPER_EMAIL` & `ADMIN_SUPER_PASSWORD_HASH` (Argon2id hash stored strictly in Secrets Manager)
+## 3. Production Domains, Secrets Manager Keys & Local Keystore Vault (NEVER Store Values in Git!)
+- **Root Domain (Hostinger DNS):** `emperorsmartsolutions.com` (Root + Subdomain `app-ads.txt`: `google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0`)
+- **AWS `ap-south-1` Subdomains (`emperorsmartsolutions@gmail.com`):**
+  - `https://admin.emperorsmartsolutions.com` → `ess-super-admin:3300`
+  - `https://api.emperorsmartsolutions.com` → `ess-platform-core-api:4250`
+  - `https://carrom.emperorsmartsolutions.com` (+ `wss://.../v1/ws/carrom`) → `carrom-aws-api:4201`
+- **Local Android Play Upload Keystore (Outside Git!):** `C:\Users\SYSTEM3\.ess-vault\carrom_clash_upload.jks` (Alias: `carrom_upload`, Env Vars: `CARROM_KEYSTORE_PATH`, `CARROM_KEYSTORE_PASS`, `CARROM_KEY_ALIAS`, `CARROM_KEY_PASS`)
+- **AWS Secrets Manager Variable Names:**
+  - `DATABASE_URL` (`ess/prod/platform-core/database-url`)
+  - `REDIS_URL` (`ess/prod/platform-core/valkey-url`)
+  - `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` & `ADMIN_JWT_SECRET` (`ess/prod/platform-core/jwt-secrets`)
+  - `ESS_INTERNAL_SERVICE_KEY` (`ess/prod/platform-core/internal-hmac-key` — shared between Platform Core and Game Pods)
+  - `ADMIN_SUPER_EMAIL` & `ADMIN_SUPER_PASSWORD_HASH` (Argon2id hash stored strictly in Secrets Manager)
+  - `GOOGLE_CLIENT_IDS`, `SNAPCHAT_CLIENT_ID`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` (`ess/prod/carrom/oauth-secrets`)
 
 ---
 

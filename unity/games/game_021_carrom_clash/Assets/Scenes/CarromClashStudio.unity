@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &32351682
+--- !u!1 &72107793
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 32351685}
-  - component: {fileID: 32351684}
-  - component: {fileID: 32351683}
+  - component: {fileID: 72107796}
+  - component: {fileID: 72107795}
+  - component: {fileID: 72107794}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -137,21 +137,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &32351683
+--- !u!81 &72107794
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 32351682}
+  m_GameObject: {fileID: 72107793}
   m_Enabled: 1
---- !u!20 &32351684
+--- !u!20 &72107795
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 32351682}
+  m_GameObject: {fileID: 72107793}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -196,13 +196,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &32351685
+--- !u!4 &72107796
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 32351682}
+  m_GameObject: {fileID: 72107793}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -211,7 +211,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &89232295
+--- !u!1 &611699830
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -219,11 +219,11 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 89232300}
-  - component: {fileID: 89232299}
-  - component: {fileID: 89232298}
-  - component: {fileID: 89232297}
-  - component: {fileID: 89232296}
+  - component: {fileID: 611699835}
+  - component: {fileID: 611699834}
+  - component: {fileID: 611699833}
+  - component: {fileID: 611699832}
+  - component: {fileID: 611699831}
   m_Layer: 0
   m_Name: CarromClashCanvas
   m_TagString: Untagged
@@ -231,25 +231,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &89232296
+--- !u!114 &611699831
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 89232295}
+  m_GameObject: {fileID: 611699830}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e2fa10bd0e21fd04bb73ef22be4a1b7c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emperor.CarromClash::Emperor.CarromClash.CarromClashApp
---- !u!114 &89232297
+--- !u!114 &611699832
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 89232295}
+  m_GameObject: {fileID: 611699830}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dc42784cf147c0c48a680349fa168899, type: 3}
@@ -260,13 +260,13 @@ MonoBehaviour:
   m_BlockingMask:
     serializedVersion: 2
     m_Bits: 4294967295
---- !u!114 &89232298
+--- !u!114 &611699833
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 89232295}
+  m_GameObject: {fileID: 611699830}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
@@ -283,13 +283,13 @@ MonoBehaviour:
   m_DefaultSpriteDPI: 96
   m_DynamicPixelsPerUnit: 1
   m_PresetInfoIsWorld: 0
---- !u!223 &89232299
+--- !u!223 &611699834
 Canvas:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 89232295}
+  m_GameObject: {fileID: 611699830}
   m_Enabled: 1
   serializedVersion: 3
   m_RenderMode: 0
@@ -306,13 +306,13 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
---- !u!224 &89232300
+--- !u!224 &611699835
 RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 89232295}
+  m_GameObject: {fileID: 611699830}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0, y: 0, z: 0}
@@ -325,7 +325,7 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
---- !u!1 &1491327508
+--- !u!1 &1298551007
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -333,9 +333,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1491327511}
-  - component: {fileID: 1491327510}
-  - component: {fileID: 1491327509}
+  - component: {fileID: 1298551010}
+  - component: {fileID: 1298551009}
+  - component: {fileID: 1298551008}
   m_Layer: 0
   m_Name: EventSystem
   m_TagString: Untagged
@@ -343,13 +343,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1491327509
+--- !u!114 &1298551008
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1491327508}
+  m_GameObject: {fileID: 1298551007}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4f231c4fb786f3946a6b90b886c48677, type: 3}
@@ -363,13 +363,13 @@ MonoBehaviour:
   m_InputActionsPerSecond: 10
   m_RepeatDelay: 0.5
   m_ForceModuleActive: 0
---- !u!114 &1491327510
+--- !u!114 &1298551009
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1491327508}
+  m_GameObject: {fileID: 1298551007}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
@@ -378,13 +378,13 @@ MonoBehaviour:
   m_FirstSelected: {fileID: 0}
   m_sendNavigationEvents: 0
   m_DragThreshold: 10
---- !u!4 &1491327511
+--- !u!4 &1298551010
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1491327508}
+  m_GameObject: {fileID: 1298551007}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -393,7 +393,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2073844525
+--- !u!1 &1464182151
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -401,13 +401,14 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2073844532}
-  - component: {fileID: 2073844531}
-  - component: {fileID: 2073844530}
-  - component: {fileID: 2073844529}
-  - component: {fileID: 2073844528}
-  - component: {fileID: 2073844527}
-  - component: {fileID: 2073844526}
+  - component: {fileID: 1464182159}
+  - component: {fileID: 1464182158}
+  - component: {fileID: 1464182157}
+  - component: {fileID: 1464182156}
+  - component: {fileID: 1464182155}
+  - component: {fileID: 1464182154}
+  - component: {fileID: 1464182153}
+  - component: {fileID: 1464182152}
   m_Layer: 0
   m_Name: CarromSystems
   m_TagString: Untagged
@@ -415,13 +416,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2073844526
+--- !u!114 &1464182152
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073844525}
+  m_GameObject: {fileID: 1464182151}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c210e7597ffb3c046af69db64cd13d8c, type: 3}
@@ -430,74 +431,88 @@ MonoBehaviour:
   interstitialCooldownSec: 150
   postRewardedSuppressionSec: 90
   maxInterstitialsPerSession: 8
---- !u!114 &2073844527
+--- !u!114 &1464182153
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073844525}
+  m_GameObject: {fileID: 1464182151}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aaa876a6a424f1b45912cc4edb1ec0af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emperor.Core::Emperor.Core.EssPlatformCoreClient
+  localCoreApiUrl: http://127.0.0.1:4250
+  productionCoreApiUrl: https://api.emperorsmartsolutions.com
+--- !u!114 &1464182154
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1464182151}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6288a7c2403d80143bad697536634be1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emperor.CarromClash::Emperor.CarromClash.CarromShareCardRenderer
---- !u!114 &2073844528
+--- !u!114 &1464182155
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073844525}
+  m_GameObject: {fileID: 1464182151}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d0271ad574a59eb46a9c38d2daebc7f6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emperor.CarromClash::Emperor.CarromClash.CarromDuelSocket
---- !u!114 &2073844529
+--- !u!114 &1464182156
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073844525}
+  m_GameObject: {fileID: 1464182151}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3357a3e51bd46fd4588199d727b7b386, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emperor.CarromClash::Emperor.CarromClash.CarromAwsClient
   buildConfig: {fileID: 0}
---- !u!114 &2073844530
+--- !u!114 &1464182157
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073844525}
+  m_GameObject: {fileID: 1464182151}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c099bf74bd1b00b44a09cac9af63b381, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emperor.CarromClash::Emperor.CarromClash.CarromTabletop3D
---- !u!114 &2073844531
+--- !u!114 &1464182158
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073844525}
+  m_GameObject: {fileID: 1464182151}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f5c20577b0014bb4fade1d744c7f937c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emperor.CarromClash::Emperor.CarromClash.CarromSoundStudio
---- !u!4 &2073844532
+--- !u!4 &1464182159
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2073844525}
+  m_GameObject: {fileID: 1464182151}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -510,7 +525,7 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 32351685}
-  - {fileID: 1491327511}
-  - {fileID: 2073844532}
-  - {fileID: 89232300}
+  - {fileID: 72107796}
+  - {fileID: 1298551010}
+  - {fileID: 1464182159}
+  - {fileID: 611699835}

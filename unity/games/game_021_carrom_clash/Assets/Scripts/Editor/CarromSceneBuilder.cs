@@ -58,6 +58,7 @@ namespace Emperor.CarromClash.Editor
                 typeof(CarromAwsClient),
                 typeof(CarromDuelSocket),
                 typeof(CarromShareCardRenderer),
+                typeof(EssPlatformCoreClient),
                 typeof(AdMobManager));
 
             var aws = sysGo.GetComponent<CarromAwsClient>();

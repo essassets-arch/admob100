@@ -51,6 +51,7 @@ export enum ShotRejectReason {
   PowerOutOfRange = 4,
   SlideOutOfRange = 5,
   StrikerOverlapsPiece = 6,
+  BoostAlreadyUsed = 7,
 }
 
 export const BOARD_HALF = 500_000n;
@@ -69,19 +70,21 @@ export const STRIKER_INV_MASS = 370_370n; // 1 / 2.7 (Equal physics across ALL c
 export const BASELINE_COORD = 345_000n;
 export const BASELINE_HALF_SPAN = 285_000n;
 
-export const MIN_LAUNCH_SPEED = 260_000n;
-export const MAX_LAUNCH_SPEED = 2_400_000n;
+export const MIN_LAUNCH_SPEED = 290_000n;
+export const MAX_LAUNCH_SPEED = 2_820_000n;
+export const POWER_SHOT_SPEED_NUM = 1_350_000n; // 1.35x one-time Thunder Break impulse
 
 export const SUBSTEPS_PER_SEC = 240n;
 export const MAX_SIM_SUBSTEPS = 3360; // 14.0 seconds max shot duration
 export const FRICTION_DECEL_PER_SUBSTEP = 1_750n;
+export const FRICTION_DECEL_POWDER_PER_SUBSTEP = 1_190n; // -32% friction with Boric Powder!
 export const DRAG_NUM = 9994n;
 export const DRAG_DEN = 10000n;
 export const SLEEP_SPEED = 3_500n;
 export const SLEEP_SPEED_SQ = SLEEP_SPEED * SLEEP_SPEED;
 
-export const RESTITUTION_PIECE = 890_000n;
-export const RESTITUTION_WALL = 820_000n;
+export const RESTITUTION_PIECE = 905_000n;
+export const RESTITUTION_WALL = 840_000n;
 export const POS_CORRECTION_NUM = 800_000n;
 export const POS_SLOP = 100n;
 export const SOLVER_ITERS = 3;
@@ -147,6 +150,10 @@ export interface CarromMatchState {
   trickParShots: number;
   trickMaxShots: number;
   trickStarsEarned: number;
+  powderTurnsRemaining: number;
+  powderUsedMask: number;
+  powerShotUsedMask: number;
+  proSightUsedMask: number;
   pieces: PieceState[]; // 0..N-1 board pucks + final entry is Striker (id = 99)
 }
 
@@ -156,6 +163,9 @@ export interface ShotCommand {
   aimDirXMicro: bigint;      // arbitrary non-zero integer vector (normalized deterministically)
   aimDirYMicro: bigint;
   powerMicro: bigint;        // [0, 1_000_000]
+  useBoricPowder?: boolean;
+  usePowerShot?: boolean;
+  useProSight?: boolean;
 }
 
 export interface PocketEvent {
@@ -312,6 +322,10 @@ export function createStandardMatch(
     trickParShots: 0,
     trickMaxShots: 0,
     trickStarsEarned: 0,
+    powderTurnsRemaining: 0,
+    powderUsedMask: 0,
+    powerShotUsedMask: 0,
+    proSightUsedMask: 0,
     pieces,
   };
 }
@@ -364,6 +378,10 @@ export function createTrickShotMatch(def: TrickShotDefinition): CarromMatchState
     trickParShots: def.parShots,
     trickMaxShots: def.maxShots,
     trickStarsEarned: 0,
+    powderTurnsRemaining: 0,
+    powderUsedMask: 0,
+    powerShotUsedMask: 0,
+    proSightUsedMask: 0,
     pieces,
   };
 }
@@ -480,6 +498,16 @@ export function validateShot(
   if (cmd.aimDirXMicro === 0n && cmd.aimDirYMicro === 0n) {
     return ShotRejectReason.ZeroAimVector;
   }
+  const seatBit = 1 << (cmd.seat & 3);
+  if (cmd.useBoricPowder && (state.powderUsedMask & seatBit) !== 0) {
+    return ShotRejectReason.BoostAlreadyUsed;
+  }
+  if (cmd.usePowerShot && (state.powerShotUsedMask & seatBit) !== 0) {
+    return ShotRejectReason.BoostAlreadyUsed;
+  }
+  if (cmd.useProSight && (state.proSightUsedMask & seatBit) !== 0) {
+    return ShotRejectReason.BoostAlreadyUsed;
+  }
   const strikerPos = getStrikerBaselinePosition(
     cmd.seat,
     state.playerCount,
@@ -574,6 +602,18 @@ export function executeShot(
     };
   }
 
+  const seatBit = 1 << (cmd.seat & 3);
+  if (cmd.useBoricPowder) {
+    state.powderUsedMask |= seatBit;
+    state.powderTurnsRemaining = 2;
+  }
+  if (cmd.usePowerShot) {
+    state.powerShotUsedMask |= seatBit;
+  }
+  if (cmd.useProSight) {
+    state.proSightUsedMask |= seatBit;
+  }
+
   const striker = state.pieces[state.pieces.length - 1];
   const strikerPos = getStrikerBaselinePosition(
     cmd.seat,
@@ -590,8 +630,11 @@ export function executeShot(
   const dirX = (cmd.aimDirXMicro * SCALE) / aimMag;
   const dirY = (cmd.aimDirYMicro * SCALE) / aimMag;
 
-  const launchSpeed =
+  let launchSpeed =
     MIN_LAUNCH_SPEED + mulFix(MAX_LAUNCH_SPEED - MIN_LAUNCH_SPEED, cmd.powerMicro);
+  if (cmd.usePowerShot) {
+    launchSpeed = mulFix(launchSpeed, POWER_SHOT_SPEED_NUM);
+  }
   striker.vx = mulFix(dirX, launchSpeed);
   striker.vy = mulFix(dirY, launchSpeed);
 
@@ -771,6 +814,10 @@ export function executeShot(
     }
 
     // 6. Powder friction + viscous drag + sleep stop
+    const activeFriction =
+      state.powderTurnsRemaining > 0
+        ? FRICTION_DECEL_POWDER_PER_SUBSTEP
+        : FRICTION_DECEL_PER_SUBSTEP;
     let anyMoving = false;
     for (let i = 0; i < n; i++) {
       const p = state.pieces[i];
@@ -783,7 +830,7 @@ export function executeShot(
         p.vy = 0n;
       } else {
         const speed = isqrt64(speedSq);
-        const newSpeed = speed - FRICTION_DECEL_PER_SUBSTEP;
+        const newSpeed = speed - activeFriction;
         if (newSpeed <= SLEEP_SPEED) {
           p.vx = 0n;
           p.vy = 0n;
@@ -817,6 +864,9 @@ export function executeShot(
   }
 
   state.shotCount++;
+  if (state.powderTurnsRemaining > 0) {
+    state.powderTurnsRemaining--;
+  }
 
   // ==================== RULES EVALUATION ====================
   const activeTeam = getTeamForSeat(cmd.seat, state.playerCount);

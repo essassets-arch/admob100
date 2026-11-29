@@ -109,6 +109,8 @@ model GamePlayerProfile {
   gameId            String   @map("game_id") @db.VarChar(64)
   userId            String   @map("user_id") @db.Uuid
   displayName       String   @map("display_name") @db.VarChar(40)
+  avatarUrl         String?  @map("avatar_url") @db.VarChar(512)
+  avatarProvider    String   @default("default") @map("avatar_provider") @db.VarChar(24)
   countryCode       String   @default("IN") @map("country_code") @db.Char(2)
   playerLevel       Int      @default(1) @map("player_level")
   playerXp          Int      @default(0) @map("player_xp")
@@ -296,4 +298,20 @@ model AdminAuditLog {
   @@index([gameId, createdAt(sort: Desc)])
   @@index([action, createdAt(sort: Desc)])
   @@map("admin_audit_logs")
+}
+
+model AnalyticsEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  gameId       String   @map("game_id") @db.VarChar(64)
+  eventType    String   @map("event_type") @db.VarChar(40)
+  userId       String?  @map("user_id") @db.VarChar(64)
+  deviceHash   String?  @map("device_hash") @db.VarChar(64)
+  platform     String   @default("android") @db.VarChar(16)
+  countryCode  String   @default("IN") @map("country_code") @db.Char(2)
+  metadataJson Json     @default("{}") @map("metadata_json")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([gameId, eventType, createdAt(sort: Desc)])
+  @@index([gameId, createdAt(sort: Desc)])
+  @@map("analytics_events")
 }

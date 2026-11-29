@@ -1,0 +1,144 @@
+using System;
+using NUnit.Framework;
+
+namespace Emperor.Core.Tests
+{
+    public class EssPlatformHooksAndSocialTests
+    {
+        [Test]
+        public void DailyLuckySpinner_HonorsFreeAndRewardedDailyCaps()
+        {
+            var now = new DateTime(2026, 11, 29, 10, 0, 0, DateTimeKind.Utc);
+            var hooks = new EssDailyHooksController(null, now);
+
+            Assert.IsTrue(hooks.CanSpinFreeToday(now));
+            var free1 = hooks.SpinLuckyWheel(now, viaRewardedAd: false, deterministicRoll: 5);
+            Assert.IsTrue(free1.Spun);
+            Assert.IsFalse(hooks.CanSpinFreeToday(now));
+            Assert.Greater(free1.CoinsAwarded, 0);
+
+            var free2 = hooks.SpinLuckyWheel(now.AddMinutes(5), viaRewardedAd: false, deterministicRoll: 15);
+            Assert.IsFalse(free2.Spun);
+            Assert.AreEqual("FREE_SPIN_ALREADY_USED_TODAY", free2.RejectReason);
+
+            var ad1 = hooks.SpinLuckyWheel(now.AddMinutes(10), viaRewardedAd: true, deterministicRoll: 99);
+            Assert.IsTrue(ad1.Spun);
+            Assert.AreEqual(1500, ad1.CoinsAwarded);
+            Assert.AreEqual(1, ad1.GoldenKeysAwarded);
+            Assert.AreEqual(1, hooks.State.goldenKeys);
+
+            var ad2 = hooks.SpinLuckyWheel(now.AddMinutes(15), viaRewardedAd: true, deterministicRoll: 40);
+            Assert.IsTrue(ad2.Spun);
+            Assert.AreEqual(0, hooks.RemainingRewardedSpinsToday(now.AddMinutes(15)));
+
+            var ad3 = hooks.SpinLuckyWheel(now.AddMinutes(20), viaRewardedAd: true, deterministicRoll: 40);
+            Assert.IsFalse(ad3.Spun);
+            Assert.AreEqual("DAILY_REWARDED_SPIN_LIMIT_REACHED", ad3.RejectReason);
+        }
+
+        [Test]
+        public void TimedCoinBucket_AccruesOver3Point5HoursAndSupports2xRewardedBoost()
+        {
+            var start = new DateTime(2026, 11, 29, 6, 0, 0, DateTimeKind.Utc);
+            var save = new EssDailyHooksSaveData { coinBucketStartedUtc = start.ToString("O") };
+            var hooks = new EssDailyHooksController(save, start) { BucketCapacityCoins = 600 };
+
+            var half = hooks.GetCoinBucketSnapshot(start.AddSeconds(EssDailyHooksController.DefaultBucketFillDurationSec / 2));
+            Assert.AreEqual(0.5f, half.FillRatio, 0.01f);
+            Assert.AreEqual(300, half.AccumulatedCoins);
+            Assert.IsFalse(half.IsFull);
+
+            var fullAt = start.AddSeconds(EssDailyHooksController.DefaultBucketFillDurationSec);
+            var full = hooks.GetCoinBucketSnapshot(fullAt);
+            Assert.IsTrue(full.IsFull);
+            Assert.AreEqual(600, full.AccumulatedCoins);
+
+            var claim2x = hooks.ClaimCoinBucket(fullAt, doubledViaRewardedAd: true);
+            Assert.IsTrue(claim2x.Claimed);
+            Assert.AreEqual(1200, claim2x.CoinsAwarded);
+            Assert.IsTrue(claim2x.DoubledViaRewardedAd);
+
+            var immediateRetry = hooks.ClaimCoinBucket(fullAt.AddSeconds(30), doubledViaRewardedAd: false);
+            Assert.IsFalse(immediateRetry.Claimed);
+            Assert.AreEqual("BUCKET_MIN_25_COINS_REQUIRED", immediateRetry.RejectReason);
+        }
+
+        [Test]
+        public void OfflineVsOnlineAntiCheatSplit_AwardsZeroCoinsKeysTrophiesOfflineAndCapsPracticeXp()
+        {
+            var now = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+            var hooks = new EssDailyHooksController(null, now) { DailyOfflineXpCap = 100 };
+
+            var r1 = hooks.RecordOfflinePracticeMatch(now, requestedXp: 60);
+            Assert.AreEqual(60, r1.AwardedXp);
+            Assert.AreEqual(0, r1.CoinsAwarded);
+            Assert.AreEqual(0, r1.TrophiesAwarded);
+            Assert.AreEqual(0, r1.GoldenKeysAwarded);
+            Assert.IsFalse(r1.CapReached);
+
+            var r2 = hooks.RecordOfflinePracticeMatch(now.AddMinutes(5), requestedXp: 60);
+            Assert.AreEqual(40, r2.AwardedXp);
+            Assert.IsTrue(r2.CapReached);
+
+            var r3 = hooks.RecordOfflinePracticeMatch(now.AddMinutes(10), requestedXp: 60);
+            Assert.AreEqual(0, r3.AwardedXp);
+
+            // Online matches ONLY earn Golden Keys toward the 10-Key Golden Vault Chest
+            for (int k = 1; k < EssDailyHooksController.GoldenKeysPerVaultChest; k++)
+            {
+                Assert.IsFalse(hooks.AwardOnlineMatchGoldenKey(out int count));
+                Assert.AreEqual(k, count);
+            }
+            Assert.IsTrue(hooks.AwardOnlineMatchGoldenKey(out int fullCount));
+            Assert.AreEqual(EssDailyHooksController.GoldenKeysPerVaultChest, fullCount);
+
+            Assert.IsTrue(hooks.TryOpenGoldenKeyVault(out int coins, out int xp));
+            Assert.AreEqual(850, coins);
+            Assert.AreEqual(220, xp);
+            Assert.AreEqual(0, hooks.State.goldenKeys);
+        }
+
+        [Test]
+        public void UniversalSocialChatEngine_BlocksMultiLangAbuseUpiEnforcesRateLimitsAndKillSwitch()
+        {
+            var social = new EssSocialChatEngine("carrom_clash_021");
+
+            Assert.AreEqual(EssChatModerationDecision.Block, EssSocialChatEngine.ModerateMessage("pay 500 to scammer@okaxis").Decision);
+            Assert.AreEqual(EssChatModerationDecision.Block, EssSocialChatEngine.ModerateMessage("whatsapp me +91 9876543210").Decision);
+            Assert.AreEqual(EssChatModerationDecision.Block, EssSocialChatEngine.ModerateMessage("abe chutiya bot").Decision);
+            Assert.AreEqual(EssChatModerationDecision.Block, EssSocialChatEngine.ModerateMessage("visit https://bad-cheat.xyz").Decision);
+            Assert.AreEqual(EssChatModerationDecision.Allow, EssSocialChatEngine.ModerateMessage("Nice rebound shot!").Decision);
+
+            // 4 msgs / 10s rate limit
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.IsTrue(social.TryPrepareChatSend($"Shot {i}", isQuickPreset: false, 100.0 + i * 0.5, out _, out _));
+            }
+            Assert.IsFalse(social.TryPrepareChatSend("Spam 5", false, 103.0, out _, out string rlReason));
+            Assert.AreEqual("RATE_LIMITED_4_PER_10S", rlReason);
+
+            // Audio 4s cooldown + Admin Global Kill-Switch
+            Assert.IsTrue(social.TryTriggerAudioMeme("meme_rani_to_pappa_ni", 200.0, out var slot, out _));
+            Assert.AreEqual("Rani to Pappa ni!", slot.title);
+            Assert.IsFalse(social.TryTriggerAudioMeme("meme_jordaar_shot", 202.0, out _, out string cdReason));
+            Assert.AreEqual("AUDIO_COOLDOWN_4S", cdReason);
+
+            social.GlobalAudioKillSwitch = true;
+            Assert.IsFalse(social.TryTriggerAudioMeme("meme_jordaar_shot", 210.0, out _, out string ksReason));
+            Assert.AreEqual("GLOBAL_AUDIO_KILL_SWITCH_ACTIVE", ksReason);
+
+            // Under-13 Safe Chat blocks free text, permits quick presets
+            social.IsUnder13SafeChat = true;
+            Assert.IsFalse(social.TryPrepareChatSend("Hello free text", false, 300.0, out _, out string u13Reason));
+            Assert.AreEqual("UNDER_13_QUICK_CHAT_ONLY", u13Reason);
+            Assert.IsTrue(social.TryPrepareChatSend("Nice Cut!", true, 301.0, out _, out _));
+
+            // 1-tap Mute + 15-msg Report Snapshot
+            social.RecordEntry("u1", "Rohan", "Good shot", "chat");
+            Assert.IsTrue(social.ToggleMuteSender("u2"));
+            social.RecordEntry("u2", "MutedRival", "Should be hidden", "chat");
+            var report = social.BuildReportSnapshot("CAR-9K4P", "u2", "harassment");
+            Assert.AreEqual(1, report.last15Messages.Count);
+        }
+    }
+}

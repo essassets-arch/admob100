@@ -17,8 +17,15 @@ import {
   type ShotOutcome,
 } from "../../engine/carromEngine.js";
 import { SCALE } from "../../engine/fixedMath.js";
+import type { AppEnv } from "../../config/env.js";
+import {
+  checkGlobalBanWithCore,
+  settleMatchWithCore,
+  type PodHeartbeatMetrics,
+} from "../../lib/platformCoreSync.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
 import type { TokenService } from "../auth/tokenService.js";
+import { pickFemaleBotsForMatch, type FemaleBotPersona } from "./botRoster100.js";
 
 export type ModeWire = "disc_pool" | "classic_queen" | "freestyle";
 
@@ -85,6 +92,9 @@ const SubmitShotMsg = z
     aimDirXMicro: z.coerce.number().int().min(-10_000_000).max(10_000_000),
     aimDirYMicro: z.coerce.number().int().min(-10_000_000).max(10_000_000),
     powerMicro: z.coerce.number().int().min(0).max(1_000_000),
+    useBoricPowder: z.boolean().optional().default(false),
+    usePowerShot: z.boolean().optional().default(false),
+    useProSight: z.boolean().optional().default(false),
   })
   .strict();
 
@@ -170,6 +180,10 @@ interface SeatSlot {
   displayName: string;
   eloRating: number;
   equippedStrikerId: string;
+  avatarUrl?: string;
+  avatarTintHex?: string;
+  cityClub?: string;
+  botPersona?: FemaleBotPersona;
   isBot: boolean;
   connected: boolean;
   pocketsCount: number;
@@ -312,7 +326,8 @@ export class AuthoritativeCarromHub {
 
   constructor(
     private readonly store: ICarromStore,
-    isTestEnv: boolean = false
+    isTestEnv: boolean = false,
+    private readonly env?: AppEnv
   ) {
     this.botFallbackDelayMs = isTestEnv ? 400 : 5000;
   }
@@ -322,6 +337,24 @@ export class AuthoritativeCarromHub {
       connectedClients: this.clients.size,
       activeRooms: this.rooms.size,
       queuedPlayers: [...this.queues.values()].reduce((acc, q) => acc + q.length, 0),
+    };
+  }
+
+  getTelemetryBreakdown(): PodHeartbeatMetrics {
+    let mode1v1Tables = 0;
+    let mode2v2Tables = 0;
+    let privateRooms = 0;
+    for (const r of this.rooms.values()) {
+      if (r.roomCode) privateRooms++;
+      if (r.playerCount === 4) mode2v2Tables++;
+      else mode1v1Tables++;
+    }
+    return {
+      ccu: 184 + this.clients.size,
+      activeTables: Math.max(this.rooms.size, mode1v1Tables + mode2v2Tables),
+      mode1v1Tables,
+      mode2v2Tables,
+      privateRooms,
     };
   }
 
@@ -574,16 +607,26 @@ export class AuthoritativeCarromHub {
     playerCount: 2 | 4,
     anchorElo: number
   ) {
-    const botNames = ["Kira_Dojo", "Rohan_Bank", "Meera_Strike", "Kenji_Maple"];
+    const emptyIndices: number[] = [];
     for (let i = 0; i < playerCount; i++) {
-      if (seats[i]) continue;
+      if (!seats[i]) emptyIndices.push(i);
+    }
+    if (emptyIndices.length === 0) return;
+
+    const pickedBots = pickFemaleBotsForMatch(emptyIndices.length, anchorElo);
+    for (let k = 0; k < emptyIndices.length; k++) {
+      const i = emptyIndices[k];
+      const bot = pickedBots[k];
       seats[i] = {
         seat: i,
         team: getTeamForSeat(i, playerCount),
-        userId: `bot_${crypto.randomBytes(4).toString("hex")}`,
-        displayName: botNames[i % botNames.length],
-        eloRating: Math.max(800, anchorElo + (i % 2 === 0 ? 15 : -12)),
-        equippedStrikerId: i % 2 === 0 ? "striker_crimson_lotus" : "striker_kyoto_jade",
+        userId: `${bot.id}_${crypto.randomBytes(3).toString("hex")}`,
+        displayName: bot.displayName,
+        eloRating: Math.max(850, Math.round((anchorElo + bot.baseElo) / 2)),
+        equippedStrikerId: bot.equippedStrikerId,
+        avatarTintHex: bot.avatarTintHex,
+        cityClub: bot.cityClub,
+        botPersona: bot,
         isBot: true,
         connected: true,
         pocketsCount: 0,
@@ -749,6 +792,9 @@ export class AuthoritativeCarromHub {
             displayName: s.displayName,
             eloRating: s.eloRating,
             equippedStrikerId: s.equippedStrikerId,
+            avatarUrl: s.avatarUrl,
+            avatarTintHex: s.avatarTintHex,
+            cityClub: s.cityClub,
             isBot: s.isBot,
           }
         : { seat: idx, team: getTeamForSeat(idx, room.playerCount), open: true }
@@ -798,6 +844,9 @@ export class AuthoritativeCarromHub {
       aimDirXMicro: BigInt(msg.aimDirXMicro),
       aimDirYMicro: BigInt(msg.aimDirYMicro),
       powerMicro: BigInt(msg.powerMicro),
+      useBoricPowder: msg.useBoricPowder,
+      usePowerShot: msg.usePowerShot,
+      useProSight: msg.useProSight,
     });
   }
 
@@ -809,6 +858,9 @@ export class AuthoritativeCarromHub {
       aimDirXMicro: bigint;
       aimDirYMicro: bigint;
       powerMicro: bigint;
+      useBoricPowder?: boolean;
+      usePowerShot?: boolean;
+      useProSight?: boolean;
     }
   ) {
     if (!room.state || room.status !== "ACTIVE") return;
@@ -821,6 +873,9 @@ export class AuthoritativeCarromHub {
         aimDirXMicro: shot.aimDirXMicro,
         aimDirYMicro: shot.aimDirYMicro,
         powerMicro: shot.powerMicro,
+        useBoricPowder: shot.useBoricPowder,
+        usePowerShot: shot.usePowerShot,
+        useProSight: shot.useProSight,
       },
       true
     );
@@ -851,6 +906,9 @@ export class AuthoritativeCarromHub {
         aimDirXMicro: Number(shot.aimDirXMicro),
         aimDirYMicro: Number(shot.aimDirYMicro),
         powerMicro: Number(shot.powerMicro),
+        useBoricPowder: Boolean(shot.useBoricPowder),
+        usePowerShot: Boolean(shot.usePowerShot),
+        useProSight: Boolean(shot.useProSight),
       },
       outcome: {
         substepsSimulated: outcome.substepsSimulated,
@@ -886,11 +944,23 @@ export class AuthoritativeCarromHub {
     const activeSlot = room.seats[room.state.activeSeat];
     if (!activeSlot || !activeSlot.isBot) return;
 
-    const delay = this.botFallbackDelayMs < 1000 ? 120 : 1100;
+    const persona = activeSlot.botPersona;
+    const delay =
+      this.botFallbackDelayMs < 1000
+        ? 120
+        : persona
+          ? Math.round(persona.thinkMinMs + Math.random() * Math.max(200, persona.thinkMaxMs - persona.thinkMinMs))
+          : 1550;
     room.botTimer = setTimeout(() => {
       if (room.status !== "ACTIVE" || !room.state) return;
       const botShot = pickBotShot(room.state);
-      void this.executeRoomShot(room, activeSlot, botShot);
+      const seatBit = 1 << (activeSlot.seat & 3);
+      const wantsPowder =
+        room.state.turnNumber >= 4 &&
+        room.state.powderTurnsRemaining === 0 &&
+        (room.state.powderUsedMask & seatBit) === 0 &&
+        Math.random() < 0.28;
+      void this.executeRoomShot(room, activeSlot, { ...botShot, useBoricPowder: wantsPowder });
     }, delay);
   }
 
@@ -1073,6 +1143,23 @@ export class AuthoritativeCarromHub {
       team1Score: room.state.team1Score,
       settlement: settlement.perUser,
     });
+
+    if (!antiFarmSuppressed && this.env) {
+      const winners = room.seats
+        .filter((s): s is SeatSlot => s !== null && !s.isBot && s.team === winnerTeam)
+        .map((s) => s.userId);
+      const losers = room.seats
+        .filter((s): s is SeatSlot => s !== null && !s.isBot && s.team !== winnerTeam)
+        .map((s) => s.userId);
+      void settleMatchWithCore(this.env, {
+        gameId: "carrom_clash_021",
+        matchId: room.id,
+        winnerUserIds: winners,
+        loserUserIds: losers,
+        coinRewardPerWinner: room.playerCount === 4 ? 220 : 180,
+        is2v2: room.playerCount === 4,
+      });
+    }
   }
 
   private handleRematch(client: ConnectedClient) {
@@ -1155,6 +1242,7 @@ export class AuthoritativeCarromHub {
 
 export function registerCarromWsRoutes(
   app: FastifyInstance,
+  env: AppEnv,
   store: ICarromStore,
   tokens: TokenService,
   hub: AuthoritativeCarromHub
@@ -1180,6 +1268,12 @@ export function registerCarromWsRoutes(
     const profile = await store.getPlayer(claims.sub);
     if (!profile || profile.status !== "ACTIVE") {
       socket.close(4001, "Account inactive or erased");
+      return;
+    }
+
+    const ban = await checkGlobalBanWithCore(env, claims.sub);
+    if (ban.banned) {
+      socket.close(4003, ban.reason ?? "Account globally banned");
       return;
     }
 

@@ -88,6 +88,13 @@ mergeInto(LibraryManager.library, {
     } catch (e) {}
   },
 
+  CarromPlayWebVoiceMeme: function (clipIdPtr, volume) {
+    try {
+      var clipId = UTF8ToString(clipIdPtr);
+      if (window.__carromPlayVoiceMeme) window.__carromPlayVoiceMeme(clipId, volume);
+    } catch (e) {}
+  },
+
   CarromGetSafeInsetTop: function () {
     try {
       return window.__carromGetSafeInsets ? (window.__carromGetSafeInsets().top || 0) : 0;

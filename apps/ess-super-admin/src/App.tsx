@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { apiFetch, getStoredToken, setStoredToken, type AdminUser } from "./api";
+import { AnalyticsAndTrafficView } from "./components/AnalyticsAndTrafficView";
 import { AudioVaultView } from "./components/AudioVaultView";
 import { GameSwitcherModal } from "./components/GameSwitcherModal";
 import { LiveGameBibleView } from "./components/LiveGameBibleView";
+import { LiveTablesAndAntiCheatView } from "./components/LiveTablesAndAntiCheatView";
 import { LoginView } from "./components/LoginView";
 import { ModerationAndSystemView } from "./components/ModerationAndSystemView";
 import { PlayersAndLedgerView } from "./components/PlayersAndLedgerView";
@@ -10,22 +12,53 @@ import type { GameRecord, PortfolioOverview } from "./types";
 
 type RouteKey =
   | "dashboard"
+  | "analytics"
   | "portfolio"
+  | "live-tables"
   | "bible"
   | "admob"
   | "hooks"
   | "audio-vault"
   | "players"
   | "ledger"
+  | "anti-cheat"
   | "chat"
   | "team"
   | "audit";
 
+const VALID_ROUTES: readonly RouteKey[] = [
+  "dashboard",
+  "analytics",
+  "portfolio",
+  "live-tables",
+  "bible",
+  "admob",
+  "hooks",
+  "audio-vault",
+  "players",
+  "ledger",
+  "anti-cheat",
+  "chat",
+  "team",
+  "audit",
+];
+
+function readInitialUrlState(): { route: RouteKey; gameId: string | null } {
+  const sp = new URLSearchParams(window.location.search);
+  const r = sp.get("route") as RouteKey | null;
+  const g = sp.get("game");
+  return {
+    route: r && VALID_ROUTES.includes(r) ? r : "dashboard",
+    gameId: g && g.trim().length > 0 ? g.trim() : null,
+  };
+}
+
 export const App: React.FC = () => {
+  const initial = readInitialUrlState();
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [route, setRoute] = useState<RouteKey>("dashboard");
-  const [activeGameId, setActiveGameId] = useState<string | null>(null);
+  const [route, setRoute] = useState<RouteKey>(initial.route);
+  const [activeGameId, setActiveGameId] = useState<string | null>(initial.gameId);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [overview, setOverview] = useState<PortfolioOverview | null>(null);
@@ -37,6 +70,16 @@ export const App: React.FC = () => {
     setToast(msg);
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3600);
   }, []);
+
+  // Keep URL query params (?route=...&game=...) synced cleanly across navigation and refreshes
+  useEffect(() => {
+    const sp = new URLSearchParams();
+    if (route !== "dashboard") sp.set("route", route);
+    if (activeGameId) sp.set("game", activeGameId);
+    const qs = sp.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, "", nextUrl);
+  }, [route, activeGameId]);
 
   const loadData = useCallback(async () => {
     const [ov, g1, g2, g3] = await Promise.all([
@@ -92,6 +135,12 @@ export const App: React.FC = () => {
   const activeGame = activeGameId ? allGames.find((g) => g.gameId === activeGameId) ?? null : null;
   const effectiveGameId = activeGameId ?? "carrom_clash_021";
 
+  // Capability-driven sidebar gating when scoped to a single game (shows all modules in Global All-100 mode)
+  const hasCap = (cap: string) => {
+    if (!activeGame) return true;
+    return activeGame.capabilities.includes(cap);
+  };
+
   function openGame(gid: string, targetRoute: RouteKey = "bible") {
     setActiveGameId(gid);
     setRoute(targetRoute);
@@ -122,6 +171,18 @@ export const App: React.FC = () => {
             </span>
             <span className="switcher-kbd">Ctrl K</span>
           </button>
+          {activeGame && (
+            <div style={{ marginTop: 6, display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 10, color: "#94A3B8" }}>
+              <span>{activeGame.capabilities.length} active capabilities</span>
+              <button
+                type="button"
+                style={{ background: "none", border: "none", color: "#60A5FA", cursor: "pointer", fontSize: 10, fontWeight: 700, padding: 0 }}
+                onClick={() => setActiveGameId(null)}
+              >
+                All 100
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="nav-zone">
@@ -129,9 +190,17 @@ export const App: React.FC = () => {
           <button type="button" className={`nav-item ${route === "dashboard" ? "active" : ""}`} onClick={() => { setRoute("dashboard"); setSidebarOpen(false); }}>
             <span>Dashboard</span>
           </button>
+          <button type="button" className={`nav-item ${route === "analytics" ? "active" : ""}`} onClick={() => { setRoute("analytics"); setSidebarOpen(false); }}>
+            <span>Traffic &amp; Downloads</span>
+          </button>
           <button type="button" className={`nav-item ${route === "portfolio" ? "active" : ""}`} onClick={() => { setRoute("portfolio"); setSidebarOpen(false); }}>
             <span>Games Portfolio ({allGames.length})</span>
           </button>
+          {hasCap("LIVE_TABLES_REALTIME") && (
+            <button type="button" className={`nav-item ${route === "live-tables" ? "active" : ""}`} onClick={() => { setRoute("live-tables"); setSidebarOpen(false); }}>
+              <span>Live Tables &amp; Pods</span>
+            </button>
+          )}
         </div>
 
         <div className="nav-zone">
@@ -142,27 +211,41 @@ export const App: React.FC = () => {
           <button type="button" className={`nav-item ${route === "ledger" ? "active" : ""}`} onClick={() => { setRoute("ledger"); setSidebarOpen(false); }}>
             <span>Wallet &amp; Ledger</span>
           </button>
+          <button type="button" className={`nav-item ${route === "anti-cheat" ? "active" : ""}`} onClick={() => { setRoute("anti-cheat"); setSidebarOpen(false); }}>
+            <span>Anti-Cheat &amp; Bans</span>
+            {(overview?.kpis.activeGlobalBans ?? 0) > 0 && <span className="nav-badge red">{overview!.kpis.activeGlobalBans}</span>}
+          </button>
         </div>
 
         <div className="nav-zone">
           <div className="nav-zone-title">Live-Ops</div>
-          <button type="button" className={`nav-item ${route === "bible" ? "active" : ""}`} onClick={() => { setRoute("bible"); setSidebarOpen(false); }}>
-            <span>Live Game Bible</span>
-          </button>
-          <button type="button" className={`nav-item ${route === "admob" ? "active" : ""}`} onClick={() => { setRoute("admob"); setSidebarOpen(false); }}>
-            <span>Policy-Safe AdMob</span>
-          </button>
-          <button type="button" className={`nav-item ${route === "hooks" ? "active" : ""}`} onClick={() => { setRoute("hooks"); setSidebarOpen(false); }}>
-            <span>Spinner · Bucket · Chests</span>
-          </button>
-          <button type="button" className={`nav-item ${route === "audio-vault" ? "active" : ""}`} onClick={() => { setRoute("audio-vault"); setSidebarOpen(false); }}>
-            <span>Audio &amp; Meme Vault</span>
-            {(overview?.kpis.pendingAudioCount ?? 0) > 0 && <span className="nav-badge">{overview!.kpis.pendingAudioCount}</span>}
-          </button>
-          <button type="button" className={`nav-item ${route === "chat" ? "active" : ""}`} onClick={() => { setRoute("chat"); setSidebarOpen(false); }}>
-            <span>Chat Moderation</span>
-            {(overview?.kpis.openChatReports ?? 0) > 0 && <span className="nav-badge red">{overview!.kpis.openChatReports}</span>}
-          </button>
+          {hasCap("LIVE_GAME_BIBLE") && (
+            <button type="button" className={`nav-item ${route === "bible" ? "active" : ""}`} onClick={() => { setRoute("bible"); setSidebarOpen(false); }}>
+              <span>Live Game Bible</span>
+            </button>
+          )}
+          {hasCap("ADMOB_POLICY") && (
+            <button type="button" className={`nav-item ${route === "admob" ? "active" : ""}`} onClick={() => { setRoute("admob"); setSidebarOpen(false); }}>
+              <span>Policy-Safe AdMob</span>
+            </button>
+          )}
+          {hasCap("RETENTION_HOOKS") && (
+            <button type="button" className={`nav-item ${route === "hooks" ? "active" : ""}`} onClick={() => { setRoute("hooks"); setSidebarOpen(false); }}>
+              <span>Spinner · Bucket · Chests</span>
+            </button>
+          )}
+          {hasCap("AUDIO_MEME_VAULT") && (
+            <button type="button" className={`nav-item ${route === "audio-vault" ? "active" : ""}`} onClick={() => { setRoute("audio-vault"); setSidebarOpen(false); }}>
+              <span>Audio &amp; Meme Vault</span>
+              {(overview?.kpis.pendingAudioCount ?? 0) > 0 && <span className="nav-badge">{overview!.kpis.pendingAudioCount}</span>}
+            </button>
+          )}
+          {hasCap("SOCIAL_CHAT_HUD") && (
+            <button type="button" className={`nav-item ${route === "chat" ? "active" : ""}`} onClick={() => { setRoute("chat"); setSidebarOpen(false); }}>
+              <span>Chat Moderation</span>
+              {(overview?.kpis.openChatReports ?? 0) > 0 && <span className="nav-badge red">{overview!.kpis.openChatReports}</span>}
+            </button>
+          )}
         </div>
 
         <div className="sidebar-system">
@@ -223,10 +306,10 @@ export const App: React.FC = () => {
                   <div className="kpi-val">{overview.kpis.totalPortfolioApps}</div>
                   <div className="kpi-hint">Open 100-Game Matrix →</div>
                 </button>
-                <button type="button" className="kpi-card" onClick={() => setRoute("portfolio")}>
+                <button type="button" className="kpi-card" onClick={() => setRoute("live-tables")}>
                   <div className="kpi-label">Live CCU Online</div>
                   <div className="kpi-val" style={{ color: "var(--cobalt)" }}>{overview.kpis.totalCcu}</div>
-                  <div className="kpi-hint">{overview.kpis.activeTables} active rooms →</div>
+                  <div className="kpi-hint">{overview.kpis.activeTables} active tables →</div>
                 </button>
                 <button type="button" className="kpi-card" onClick={() => setRoute("ledger")}>
                   <div className="kpi-label">24h Ledger Volume</div>
@@ -252,6 +335,9 @@ export const App: React.FC = () => {
                       <div className="card-title">Flagship Isolated Real-Time Unity 6.3 Game Pods</div>
                       <div className="card-sub">Each live game runs in an isolated AWS ECS pod — zero cross-game blast radius</div>
                     </div>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setRoute("live-tables")}>
+                      Live Tables →
+                    </button>
                   </div>
                   <div className="table-wrap">
                     <table>
@@ -269,7 +355,8 @@ export const App: React.FC = () => {
                             </td>
                             <td className="font-mono">{g.livePodTelemetry.ccu} CCU · {g.livePodTelemetry.activeTables} tables</td>
                             <td style={{ display: "flex", gap: 6 }}>
-                              <button type="button" className="btn btn-primary btn-sm" onClick={() => openGame(g.gameId, "bible")}>Game Bible</button>
+                              <button type="button" className="btn btn-primary btn-sm" onClick={() => openGame(g.gameId, "analytics")}>Analytics</button>
+                              <button type="button" className="btn btn-outline btn-sm" onClick={() => openGame(g.gameId, "bible")}>Bible</button>
                               <button type="button" className="btn btn-outline btn-sm" onClick={() => openGame(g.gameId, "admob")}>AdMob</button>
                             </td>
                           </tr>
@@ -325,6 +412,10 @@ export const App: React.FC = () => {
             </>
           )}
 
+          {route === "analytics" && (
+            <AnalyticsAndTrafficView activeGameId={activeGameId} onNotify={notify} />
+          )}
+
           {route === "portfolio" && (
             <div className="card">
               <div className="card-head">
@@ -356,12 +447,22 @@ export const App: React.FC = () => {
             </div>
           )}
 
+          {(route === "live-tables" || route === "anti-cheat") && (
+            <LiveTablesAndAntiCheatView
+              mode={route}
+              activeGameId={activeGameId}
+              onOpenGame={(gid, target) => openGame(gid, target)}
+              onNotify={notify}
+              onMutated={() => void loadData()}
+            />
+          )}
+
           {(route === "bible" || route === "admob" || route === "hooks") && (
             <LiveGameBibleView gameId={effectiveGameId} section={route} onNotify={notify} />
           )}
 
           {route === "audio-vault" && (
-            <AudioVaultView activeGameId={activeGameId} onNotify={notify} onMutated={() => void loadData()} />
+            <AudioVaultView activeGameId={activeGameId} games={allGames} onNotify={notify} onMutated={() => void loadData()} />
           )}
 
           {(route === "players" || route === "ledger") && (

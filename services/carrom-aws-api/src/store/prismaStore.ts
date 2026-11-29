@@ -126,6 +126,8 @@ export class PrismaCarromStore implements ICarromStore {
       emailMasked: oauthIdentity?.emailMasked ?? undefined,
       displayName: user.profile.displayName,
       countryCode: user.profile.countryCode,
+      avatarUrl: user.profile.avatarUrl ?? undefined,
+      avatarProvider: user.profile.avatarProvider ?? "default",
       playerLevel: user.profile.playerLevel,
       playerXp: user.profile.playerXp,
       eloRating: user.profile.eloRating,
@@ -296,16 +298,27 @@ export class PrismaCarromStore implements ICarromStore {
 
   async linkOAuthIdentity(
     userId: string,
-    provider: "google" | "apple",
+    provider: "google" | "apple" | "facebook" | "snapchat",
     providerSubject: string,
     emailMasked?: string,
-    displayName?: string
+    displayName?: string,
+    avatarUrl?: string,
+    avatarProvider?: string
   ): Promise<PlayerSnapshot> {
     const existing = await this.prisma.oAuthIdentity.findUnique({
       where: { provider_providerSubject: { provider, providerSubject } },
       select: { userId: true },
     });
     if (existing && existing.userId !== userId) {
+      if (avatarUrl || avatarProvider) {
+        await this.prisma.carromProfile.update({
+          where: { userId: existing.userId },
+          data: {
+            ...(avatarUrl ? { avatarUrl } : {}),
+            ...(avatarProvider ? { avatarProvider } : {}),
+          },
+        }).catch(() => undefined);
+      }
       const target = await this.getPlayer(existing.userId);
       if (target) return target;
     }
@@ -316,10 +329,14 @@ export class PrismaCarromStore implements ICarromStore {
         update: { emailMasked },
         create: { userId, provider, providerSubject, emailMasked },
       });
-      if (displayName) {
+      if (displayName || avatarUrl || avatarProvider) {
         await tx.carromProfile.update({
           where: { userId },
-          data: { displayName: displayName.slice(0, 32) },
+          data: {
+            ...(displayName ? { displayName: displayName.slice(0, 32) } : {}),
+            ...(avatarUrl ? { avatarUrl } : {}),
+            ...(avatarProvider ? { avatarProvider } : {}),
+          },
         });
       }
       await tx.auditLog.create({
@@ -328,7 +345,7 @@ export class PrismaCarromStore implements ICarromStore {
           action: "OAUTH_LINKED",
           entityType: "user",
           entityId: userId,
-          metaJson: { provider },
+          metaJson: { provider, hasAvatar: Boolean(avatarUrl) },
         },
       });
     });

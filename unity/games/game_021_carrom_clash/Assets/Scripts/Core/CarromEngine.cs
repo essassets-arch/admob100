@@ -37,7 +37,8 @@ namespace Emperor.CarromClash.Core
         ZeroAimVector = 3,
         PowerOutOfRange = 4,
         SlideOutOfRange = 5,
-        StrikerOverlapsPiece = 6
+        StrikerOverlapsPiece = 6,
+        BoostAlreadyUsed = 7
     }
 
     public struct Vec2Micro
@@ -124,6 +125,10 @@ namespace Emperor.CarromClash.Core
         public int TrickParShots;
         public int TrickMaxShots;
         public int TrickStarsEarned;
+        public int PowderTurnsRemaining;
+        public int PowderUsedMask;
+        public int PowerShotUsedMask;
+        public int ProSightUsedMask;
         public List<PieceState> Pieces = new List<PieceState>();
 
         public CarromMatchState Clone()
@@ -145,6 +150,10 @@ namespace Emperor.CarromClash.Core
                 TrickParShots = TrickParShots,
                 TrickMaxShots = TrickMaxShots,
                 TrickStarsEarned = TrickStarsEarned,
+                PowderTurnsRemaining = PowderTurnsRemaining,
+                PowderUsedMask = PowderUsedMask,
+                PowerShotUsedMask = PowerShotUsedMask,
+                ProSightUsedMask = ProSightUsedMask,
                 Pieces = new List<PieceState>(Pieces.Count)
             };
             for (int i = 0; i < Pieces.Count; i++)
@@ -162,6 +171,9 @@ namespace Emperor.CarromClash.Core
         public long AimDirXMicro;
         public long AimDirYMicro;
         public long PowerMicro;
+        public bool UseBoricPowder;
+        public bool UsePowerShot;
+        public bool UseProSight;
     }
 
     public struct PocketEvent
@@ -231,19 +243,21 @@ namespace Emperor.CarromClash.Core
         public const long BASELINE_COORD = 345_000L;
         public const long BASELINE_HALF_SPAN = 285_000L;
 
-        public const long MIN_LAUNCH_SPEED = 260_000L;
-        public const long MAX_LAUNCH_SPEED = 2_400_000L;
+        public const long MIN_LAUNCH_SPEED = 290_000L;
+        public const long MAX_LAUNCH_SPEED = 2_820_000L;
+        public const long POWER_SHOT_SPEED_NUM = 1_350_000L; // 1.35x one-time Thunder Break impulse
 
         public const long SUBSTEPS_PER_SEC = 240L;
         public const int MAX_SIM_SUBSTEPS = 3360;
         public const long FRICTION_DECEL_PER_SUBSTEP = 1_750L;
+        public const long FRICTION_DECEL_POWDER_PER_SUBSTEP = 1_190L; // -32% friction with Boric Powder!
         public const long DRAG_NUM = 9994L;
         public const long DRAG_DEN = 10000L;
         public const long SLEEP_SPEED = 3_500L;
         public const long SLEEP_SPEED_SQ = SLEEP_SPEED * SLEEP_SPEED;
 
-        public const long RESTITUTION_PIECE = 890_000L;
-        public const long RESTITUTION_WALL = 820_000L;
+        public const long RESTITUTION_PIECE = 905_000L;
+        public const long RESTITUTION_WALL = 840_000L;
         public const long POS_CORRECTION_NUM = 800_000L;
         public const long POS_SLOP = 100L;
         public const int SOLVER_ITERS = 3;
@@ -562,11 +576,34 @@ namespace Emperor.CarromClash.Core
             if (cmd.AimDirXMicro == 0L && cmd.AimDirYMicro == 0L)
                 return ShotRejectReason.ZeroAimVector;
 
+            int seatBit = 1 << (cmd.Seat & 3);
+            if (cmd.UseBoricPowder && (state.PowderUsedMask & seatBit) != 0)
+                return ShotRejectReason.BoostAlreadyUsed;
+            if (cmd.UsePowerShot && (state.PowerShotUsedMask & seatBit) != 0)
+                return ShotRejectReason.BoostAlreadyUsed;
+            if (cmd.UseProSight && (state.ProSightUsedMask & seatBit) != 0)
+                return ShotRejectReason.BoostAlreadyUsed;
+
             Vec2Micro strikerPos = GetStrikerBaselinePosition(cmd.Seat, state.PlayerCount, cmd.StrikerSlideMicro);
             if (!IsStrikerPositionClear(state, strikerPos.X, strikerPos.Y))
                 return ShotRejectReason.StrikerOverlapsPiece;
 
             return ShotRejectReason.None;
+        }
+
+        public static bool CanSeatUsePowder(CarromMatchState state, int seat)
+        {
+            return state != null && !state.IsFinished && (state.PowderUsedMask & (1 << (seat & 3))) == 0;
+        }
+
+        public static bool CanSeatUsePowerShot(CarromMatchState state, int seat)
+        {
+            return state != null && !state.IsFinished && (state.PowerShotUsedMask & (1 << (seat & 3))) == 0;
+        }
+
+        public static bool CanSeatUseProSight(CarromMatchState state, int seat)
+        {
+            return state != null && !state.IsFinished && (state.ProSightUsedMask & (1 << (seat & 3))) == 0;
         }
 
         public static string ComputeStateHash(CarromMatchState state)
@@ -649,23 +686,70 @@ namespace Emperor.CarromClash.Core
             return new TrajectoryFrame { Substep = substep, Positions = arr };
         }
 
-        public static ShotOutcome ExecuteShot(
-            CarromMatchState state,
-            ShotCommand cmd,
-            bool recordTrajectory = false)
+        public struct LiveSubstepEvents
+        {
+            public bool HadPieceImpact;
+            public long MaxImpactSpeed;
+            public long ImpactX;
+            public long ImpactY;
+            public bool HadWallBounce;
+            public long WallImpactSpeed;
+            public long WallX;
+            public long WallY;
+            public int PocketStartIdx;
+            public int PocketEndIdx;
+        }
+
+        public class CarromLiveShotSim
+        {
+            public ShotCommand Cmd;
+            public bool Active;
+            public int Substep;
+            public int PieceCollisions;
+            public int WallBounces;
+            public long MaxImpactSpeed;
+            public readonly List<PocketEvent> PocketEvents = new List<PocketEvent>(16);
+
+            public void Reset(ShotCommand cmd)
+            {
+                Cmd = cmd;
+                Active = true;
+                Substep = 0;
+                PieceCollisions = 0;
+                WallBounces = 0;
+                MaxImpactSpeed = 0L;
+                PocketEvents.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Zero-allocation incremental shot starter. Shares 100% bit-exact fixed-point math
+        /// with `ExecuteShot` and the TypeScript authoritative server while eliminating the
+        /// synchronous 3,360-substep release freeze on mobile WebGL.
+        /// </summary>
+        public static ShotRejectReason BeginLiveShot(CarromMatchState state, ShotCommand cmd, CarromLiveShotSim sim)
         {
             ShotRejectReason reject = ValidateShot(state, cmd);
             if (reject != ShotRejectReason.None)
             {
-                return new ShotOutcome
-                {
-                    Accepted = false,
-                    RejectReason = reject,
-                    NextSeat = state.ActiveSeat,
-                    MatchFinished = state.IsFinished,
-                    WinnerTeam = state.WinnerTeam,
-                    StateHash = ComputeStateHash(state)
-                };
+                if (sim != null) sim.Active = false;
+                return reject;
+            }
+
+            sim.Reset(cmd);
+            int seatBit = 1 << (cmd.Seat & 3);
+            if (cmd.UseBoricPowder)
+            {
+                state.PowderUsedMask |= seatBit;
+                state.PowderTurnsRemaining = 2;
+            }
+            if (cmd.UsePowerShot)
+            {
+                state.PowerShotUsedMask |= seatBit;
+            }
+            if (cmd.UseProSight)
+            {
+                state.ProSightUsedMask |= seatBit;
             }
 
             PieceState striker = state.Pieces[state.Pieces.Count - 1];
@@ -680,249 +764,296 @@ namespace Emperor.CarromClash.Core
             long dirY = (cmd.AimDirYMicro * SCALE) / aimMag;
 
             long launchSpeed = MIN_LAUNCH_SPEED + CarromFixedMath.MulFix(MAX_LAUNCH_SPEED - MIN_LAUNCH_SPEED, cmd.PowerMicro);
+            if (cmd.UsePowerShot)
+            {
+                launchSpeed = CarromFixedMath.MulFix(launchSpeed, POWER_SHOT_SPEED_NUM);
+            }
             striker.Vx = CarromFixedMath.MulFix(dirX, launchSpeed);
             striker.Vy = CarromFixedMath.MulFix(dirY, launchSpeed);
+            return ShotRejectReason.None;
+        }
 
-            var pocketEvents = new List<PocketEvent>();
-            List<TrajectoryFrame> trajectory = recordTrajectory ? new List<TrajectoryFrame>() : null;
-            if (trajectory != null) trajectory.Add(CaptureFrame(state, 0));
-
-            int substepsSimulated = 0;
-            int pieceCollisions = 0;
-            int wallBounces = 0;
-            long maxImpactSpeed = 0L;
-            int n = state.Pieces.Count;
-
-            for (int step = 1; step <= MAX_SIM_SUBSTEPS; step++)
+        /// <summary>
+        /// Advances ONE deterministic 240Hz fixed-point physics substep with zero heap allocations.
+        /// Returns true if any piece is still moving and substeps remain; false when settled.
+        /// </summary>
+        public static bool StepLiveSubstep(CarromMatchState state, CarromLiveShotSim sim, out LiveSubstepEvents ev)
+        {
+            ev = default;
+            if (sim == null || !sim.Active || sim.Substep >= MAX_SIM_SUBSTEPS)
             {
-                substepsSimulated = step;
+                return false;
+            }
 
-                // 1. Integrate positions
-                for (int i = 0; i < n; i++)
-                {
-                    PieceState p = state.Pieces[i];
-                    if (p.Pocketed) continue;
-                    p.X += p.Vx / SUBSTEPS_PER_SEC;
-                    p.Y += p.Vy / SUBSTEPS_PER_SEC;
-                }
+            sim.Substep++;
+            int step = sim.Substep;
+            int n = state.Pieces.Count;
+            ev.PocketStartIdx = sim.PocketEvents.Count;
 
-                // 2. Pocket capture before wall clamp
-                for (int i = 0; i < n; i++)
-                {
-                    PieceState p = state.Pieces[i];
-                    if (p.Pocketed) continue;
-                    for (int k = 0; k < 4; k++)
-                    {
-                        long dx = p.X - Pockets[k].X;
-                        long dy = p.Y - Pockets[k].Y;
-                        if (dx * dx + dy * dy <= POCKET_RADIUS_SQ)
-                        {
-                            p.Pocketed = true;
-                            p.Vx = 0L;
-                            p.Vy = 0L;
-                            p.X = Pockets[k].X;
-                            p.Y = Pockets[k].Y;
-                            pocketEvents.Add(new PocketEvent { Substep = step, PieceId = p.Id, Kind = p.Kind, PocketIndex = k });
-                            break;
-                        }
-                    }
-                }
+            // 1. Integrate positions
+            for (int i = 0; i < n; i++)
+            {
+                PieceState p = state.Pieces[i];
+                if (p.Pocketed) continue;
+                p.X += p.Vx / SUBSTEPS_PER_SEC;
+                p.Y += p.Vy / SUBSTEPS_PER_SEC;
+            }
 
-                // 3. Cushion wall bounces
-                for (int i = 0; i < n; i++)
+            // 2. Pocket capture before wall clamp
+            for (int i = 0; i < n; i++)
+            {
+                PieceState p = state.Pieces[i];
+                if (p.Pocketed) continue;
+                for (int k = 0; k < 4; k++)
                 {
-                    PieceState p = state.Pieces[i];
-                    if (p.Pocketed) continue;
-                    long limit = BOARD_HALF - p.Radius;
-                    if (p.X < -limit)
+                    long dx = p.X - Pockets[k].X;
+                    long dy = p.Y - Pockets[k].Y;
+                    if (dx * dx + dy * dy <= POCKET_RADIUS_SQ)
                     {
-                        p.X = -limit;
-                        if (p.Vx < 0L)
-                        {
-                            p.Vx = -CarromFixedMath.MulFix(p.Vx, RESTITUTION_WALL);
-                            wallBounces++;
-                        }
-                    }
-                    else if (p.X > limit)
-                    {
-                        p.X = limit;
-                        if (p.Vx > 0L)
-                        {
-                            p.Vx = -CarromFixedMath.MulFix(p.Vx, RESTITUTION_WALL);
-                            wallBounces++;
-                        }
-                    }
-                    if (p.Y < -limit)
-                    {
-                        p.Y = -limit;
-                        if (p.Vy < 0L)
-                        {
-                            p.Vy = -CarromFixedMath.MulFix(p.Vy, RESTITUTION_WALL);
-                            wallBounces++;
-                        }
-                    }
-                    else if (p.Y > limit)
-                    {
-                        p.Y = limit;
-                        if (p.Vy > 0L)
-                        {
-                            p.Vy = -CarromFixedMath.MulFix(p.Vy, RESTITUTION_WALL);
-                            wallBounces++;
-                        }
+                        p.Pocketed = true;
+                        p.Vx = 0L;
+                        p.Vy = 0L;
+                        p.X = Pockets[k].X;
+                        p.Y = Pockets[k].Y;
+                        sim.PocketEvents.Add(new PocketEvent { Substep = step, PieceId = p.Id, Kind = p.Kind, PocketIndex = k });
+                        break;
                     }
                 }
+            }
 
-                // 4. Iterative circle-circle solver
-                for (int iter = 0; iter < SOLVER_ITERS; iter++)
+            // 3. Cushion wall bounces
+            for (int i = 0; i < n; i++)
+            {
+                PieceState p = state.Pieces[i];
+                if (p.Pocketed) continue;
+                long limit = BOARD_HALF - p.Radius;
+                if (p.X < -limit)
                 {
-                    for (int i = 0; i < n - 1; i++)
+                    p.X = -limit;
+                    if (p.Vx < 0L)
                     {
-                        PieceState a = state.Pieces[i];
-                        if (a.Pocketed) continue;
-                        for (int j = i + 1; j < n; j++)
+                        long spd = -p.Vx;
+                        p.Vx = -CarromFixedMath.MulFix(p.Vx, RESTITUTION_WALL);
+                        sim.WallBounces++;
+                        if (spd > ev.WallImpactSpeed) { ev.HadWallBounce = true; ev.WallImpactSpeed = spd; ev.WallX = p.X; ev.WallY = p.Y; }
+                    }
+                }
+                else if (p.X > limit)
+                {
+                    p.X = limit;
+                    if (p.Vx > 0L)
+                    {
+                        long spd = p.Vx;
+                        p.Vx = -CarromFixedMath.MulFix(p.Vx, RESTITUTION_WALL);
+                        sim.WallBounces++;
+                        if (spd > ev.WallImpactSpeed) { ev.HadWallBounce = true; ev.WallImpactSpeed = spd; ev.WallX = p.X; ev.WallY = p.Y; }
+                    }
+                }
+                if (p.Y < -limit)
+                {
+                    p.Y = -limit;
+                    if (p.Vy < 0L)
+                    {
+                        long spd = -p.Vy;
+                        p.Vy = -CarromFixedMath.MulFix(p.Vy, RESTITUTION_WALL);
+                        sim.WallBounces++;
+                        if (spd > ev.WallImpactSpeed) { ev.HadWallBounce = true; ev.WallImpactSpeed = spd; ev.WallX = p.X; ev.WallY = p.Y; }
+                    }
+                }
+                else if (p.Y > limit)
+                {
+                    p.Y = limit;
+                    if (p.Vy > 0L)
+                    {
+                        long spd = p.Vy;
+                        p.Vy = -CarromFixedMath.MulFix(p.Vy, RESTITUTION_WALL);
+                        sim.WallBounces++;
+                        if (spd > ev.WallImpactSpeed) { ev.HadWallBounce = true; ev.WallImpactSpeed = spd; ev.WallX = p.X; ev.WallY = p.Y; }
+                    }
+                }
+            }
+
+            // 4. Iterative circle-circle solver
+            for (int iter = 0; iter < SOLVER_ITERS; iter++)
+            {
+                for (int i = 0; i < n - 1; i++)
+                {
+                    PieceState a = state.Pieces[i];
+                    if (a.Pocketed) continue;
+                    for (int j = i + 1; j < n; j++)
+                    {
+                        PieceState b = state.Pieces[j];
+                        if (b.Pocketed) continue;
+
+                        long dx = b.X - a.X;
+                        long dy = b.Y - a.Y;
+                        long minDist = a.Radius + b.Radius;
+                        long distSq = dx * dx + dy * dy;
+
+                        if (distSq < minDist * minDist)
                         {
-                            PieceState b = state.Pieces[j];
-                            if (b.Pocketed) continue;
-
-                            long dx = b.X - a.X;
-                            long dy = b.Y - a.Y;
-                            long minDist = a.Radius + b.Radius;
-                            long distSq = dx * dx + dy * dy;
-
-                            if (distSq < minDist * minDist)
+                            long dist = CarromFixedMath.ISqrt64(distSq);
+                            long nx, ny;
+                            if (dist == 0L)
                             {
-                                long dist = CarromFixedMath.ISqrt64(distSq);
-                                long nx, ny;
-                                if (dist == 0L)
-                                {
-                                    nx = SCALE;
-                                    ny = 0L;
-                                    dist = 1L;
-                                }
-                                else
-                                {
-                                    nx = (dx * SCALE) / dist;
-                                    ny = (dy * SCALE) / dist;
-                                }
+                                nx = SCALE;
+                                ny = 0L;
+                                dist = 1L;
+                            }
+                            else
+                            {
+                                nx = (dx * SCALE) / dist;
+                                ny = (dy * SCALE) / dist;
+                            }
 
-                                long invSum = a.InvMass + b.InvMass;
-                                long pen = minDist - dist;
-                                if (pen > POS_SLOP)
+                            long invSum = a.InvMass + b.InvMass;
+                            long pen = minDist - dist;
+                            if (pen > POS_SLOP)
+                            {
+                                long corrMag = CarromFixedMath.MulFix(pen - POS_SLOP, POS_CORRECTION_NUM);
+                                long corrUnit = (corrMag * SCALE) / invSum;
+                                long corrA = CarromFixedMath.MulFix(corrUnit, a.InvMass);
+                                long corrB = CarromFixedMath.MulFix(corrUnit, b.InvMass);
+                                a.X -= CarromFixedMath.MulFix(corrA, nx);
+                                a.Y -= CarromFixedMath.MulFix(corrA, ny);
+                                b.X += CarromFixedMath.MulFix(corrB, nx);
+                                b.Y += CarromFixedMath.MulFix(corrB, ny);
+                            }
+
+                            long rvx = b.Vx - a.Vx;
+                            long rvy = b.Vy - a.Vy;
+                            long vn = (rvx * nx + rvy * ny) / SCALE;
+                            if (vn < 0L)
+                            {
+                                long jNum = -CarromFixedMath.MulFix(SCALE + RESTITUTION_PIECE, vn);
+                                long jScalar = (jNum * SCALE) / invSum;
+                                long impX = CarromFixedMath.MulFix(jScalar, nx);
+                                long impY = CarromFixedMath.MulFix(jScalar, ny);
+
+                                a.Vx -= CarromFixedMath.MulFix(impX, a.InvMass);
+                                a.Vy -= CarromFixedMath.MulFix(impY, a.InvMass);
+                                b.Vx += CarromFixedMath.MulFix(impX, b.InvMass);
+                                b.Vy += CarromFixedMath.MulFix(impY, b.InvMass);
+
+                                if (iter == 0)
                                 {
-                                    long corrMag = CarromFixedMath.MulFix(pen - POS_SLOP, POS_CORRECTION_NUM);
-                                    long corrUnit = (corrMag * SCALE) / invSum;
-                                    long corrA = CarromFixedMath.MulFix(corrUnit, a.InvMass);
-                                    long corrB = CarromFixedMath.MulFix(corrUnit, b.InvMass);
-                                    a.X -= CarromFixedMath.MulFix(corrA, nx);
-                                    a.Y -= CarromFixedMath.MulFix(corrA, ny);
-                                    b.X += CarromFixedMath.MulFix(corrB, nx);
-                                    b.Y += CarromFixedMath.MulFix(corrB, ny);
-                                }
-
-                                long rvx = b.Vx - a.Vx;
-                                long rvy = b.Vy - a.Vy;
-                                long vn = (rvx * nx + rvy * ny) / SCALE;
-                                if (vn < 0L)
-                                {
-                                    long jNum = -CarromFixedMath.MulFix(SCALE + RESTITUTION_PIECE, vn);
-                                    long jScalar = (jNum * SCALE) / invSum;
-                                    long impX = CarromFixedMath.MulFix(jScalar, nx);
-                                    long impY = CarromFixedMath.MulFix(jScalar, ny);
-
-                                    a.Vx -= CarromFixedMath.MulFix(impX, a.InvMass);
-                                    a.Vy -= CarromFixedMath.MulFix(impY, a.InvMass);
-                                    b.Vx += CarromFixedMath.MulFix(impX, b.InvMass);
-                                    b.Vy += CarromFixedMath.MulFix(impY, b.InvMass);
-
-                                    if (iter == 0)
+                                    sim.PieceCollisions++;
+                                    long impact = -vn;
+                                    if (impact > sim.MaxImpactSpeed) sim.MaxImpactSpeed = impact;
+                                    if (impact > ev.MaxImpactSpeed)
                                     {
-                                        pieceCollisions++;
-                                        long impact = -vn;
-                                        if (impact > maxImpactSpeed) maxImpactSpeed = impact;
+                                        ev.HadPieceImpact = true;
+                                        ev.MaxImpactSpeed = impact;
+                                        ev.ImpactX = (a.X + b.X) / 2L;
+                                        ev.ImpactY = (a.Y + b.Y) / 2L;
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                // 5. Post-solver pocket capture + wall clamp
-                for (int i = 0; i < n; i++)
+            // 5. Post-solver pocket capture + wall clamp
+            for (int i = 0; i < n; i++)
+            {
+                PieceState p = state.Pieces[i];
+                if (p.Pocketed) continue;
+                bool dropped = false;
+                for (int k = 0; k < 4; k++)
                 {
-                    PieceState p = state.Pieces[i];
-                    if (p.Pocketed) continue;
-                    bool dropped = false;
-                    for (int k = 0; k < 4; k++)
+                    long dx = p.X - Pockets[k].X;
+                    long dy = p.Y - Pockets[k].Y;
+                    if (dx * dx + dy * dy <= POCKET_RADIUS_SQ)
                     {
-                        long dx = p.X - Pockets[k].X;
-                        long dy = p.Y - Pockets[k].Y;
-                        if (dx * dx + dy * dy <= POCKET_RADIUS_SQ)
-                        {
-                            p.Pocketed = true;
-                            p.Vx = 0L;
-                            p.Vy = 0L;
-                            p.X = Pockets[k].X;
-                            p.Y = Pockets[k].Y;
-                            pocketEvents.Add(new PocketEvent { Substep = step, PieceId = p.Id, Kind = p.Kind, PocketIndex = k });
-                            dropped = true;
-                            break;
-                        }
+                        p.Pocketed = true;
+                        p.Vx = 0L;
+                        p.Vy = 0L;
+                        p.X = Pockets[k].X;
+                        p.Y = Pockets[k].Y;
+                        sim.PocketEvents.Add(new PocketEvent { Substep = step, PieceId = p.Id, Kind = p.Kind, PocketIndex = k });
+                        dropped = true;
+                        break;
                     }
-                    if (dropped) continue;
-                    long limit = BOARD_HALF - p.Radius;
-                    if (p.X < -limit) p.X = -limit;
-                    else if (p.X > limit) p.X = limit;
-                    if (p.Y < -limit) p.Y = -limit;
-                    else if (p.Y > limit) p.Y = limit;
                 }
+                if (dropped) continue;
+                long limit = BOARD_HALF - p.Radius;
+                if (p.X < -limit) p.X = -limit;
+                else if (p.X > limit) p.X = limit;
+                if (p.Y < -limit) p.Y = -limit;
+                else if (p.Y > limit) p.Y = limit;
+            }
 
-                // 6. Powder friction + viscous drag + sleep stop
-                bool anyMoving = false;
-                for (int i = 0; i < n; i++)
+            // 6. Powder friction + viscous drag + sleep stop
+            long activeFriction = state.PowderTurnsRemaining > 0
+                ? FRICTION_DECEL_POWDER_PER_SUBSTEP
+                : FRICTION_DECEL_PER_SUBSTEP;
+            bool anyMoving = false;
+            for (int i = 0; i < n; i++)
+            {
+                PieceState p = state.Pieces[i];
+                if (p.Pocketed) continue;
+                long vx = (p.Vx * DRAG_NUM) / DRAG_DEN;
+                long vy = (p.Vy * DRAG_NUM) / DRAG_DEN;
+                long speedSq = vx * vx + vy * vy;
+                if (speedSq <= SLEEP_SPEED_SQ)
                 {
-                    PieceState p = state.Pieces[i];
-                    if (p.Pocketed) continue;
-                    long vx = (p.Vx * DRAG_NUM) / DRAG_DEN;
-                    long vy = (p.Vy * DRAG_NUM) / DRAG_DEN;
-                    long speedSq = vx * vx + vy * vy;
-                    if (speedSq <= SLEEP_SPEED_SQ)
+                    p.Vx = 0L;
+                    p.Vy = 0L;
+                }
+                else
+                {
+                    long speed = CarromFixedMath.ISqrt64(speedSq);
+                    long newSpeed = speed - activeFriction;
+                    if (newSpeed <= SLEEP_SPEED)
                     {
                         p.Vx = 0L;
                         p.Vy = 0L;
                     }
                     else
                     {
-                        long speed = CarromFixedMath.ISqrt64(speedSq);
-                        long newSpeed = speed - FRICTION_DECEL_PER_SUBSTEP;
-                        if (newSpeed <= SLEEP_SPEED)
-                        {
-                            p.Vx = 0L;
-                            p.Vy = 0L;
-                        }
-                        else
-                        {
-                            p.Vx = (vx * newSpeed) / speed;
-                            p.Vy = (vy * newSpeed) / speed;
-                            anyMoving = true;
-                        }
+                        p.Vx = (vx * newSpeed) / speed;
+                        p.Vy = (vy * newSpeed) / speed;
+                        anyMoving = true;
                     }
                 }
-
-                if (trajectory != null && (step % 2 == 0 || !anyMoving))
-                {
-                    trajectory.Add(CaptureFrame(state, step));
-                }
-
-                if (!anyMoving) break;
             }
 
+            ev.PocketEndIdx = sim.PocketEvents.Count;
+            if (!anyMoving || sim.Substep >= MAX_SIM_SUBSTEPS)
+            {
+                sim.Active = false;
+                return false;
+            }
+            return true;
+        }
+
+        public static ShotOutcome FinalizeLiveShot(
+            CarromMatchState state,
+            CarromLiveShotSim sim,
+            List<TrajectoryFrame> trajectory = null)
+        {
+            sim.Active = false;
+            int n = state.Pieces.Count;
             for (int i = 0; i < n; i++)
             {
                 state.Pieces[i].Vx = 0L;
                 state.Pieces[i].Vy = 0L;
             }
 
+            PieceState striker = state.Pieces[n - 1];
+            ShotCommand cmd = sim.Cmd;
+            var pocketEvents = new List<PocketEvent>(sim.PocketEvents);
+            int substepsSimulated = sim.Substep;
+            int pieceCollisions = sim.PieceCollisions;
+            int wallBounces = sim.WallBounces;
+            long maxImpactSpeed = sim.MaxImpactSpeed;
+
             state.ShotCount++;
+            if (state.PowderTurnsRemaining > 0)
+            {
+                state.PowderTurnsRemaining--;
+            }
 
             // ==================== RULES EVALUATION ====================
             int activeTeam = GetTeamForSeat(cmd.Seat, state.PlayerCount);
@@ -1253,6 +1384,42 @@ namespace Emperor.CarromClash.Core
                 StateHash = ComputeStateHash(state),
                 Trajectory = trajectory
             };
+        }
+
+        public static ShotOutcome ExecuteShot(
+            CarromMatchState state,
+            ShotCommand cmd,
+            bool recordTrajectory = false)
+        {
+            var sim = new CarromLiveShotSim();
+            ShotRejectReason reject = BeginLiveShot(state, cmd, sim);
+            if (reject != ShotRejectReason.None)
+            {
+                return new ShotOutcome
+                {
+                    Accepted = false,
+                    RejectReason = reject,
+                    NextSeat = state.ActiveSeat,
+                    MatchFinished = state.IsFinished,
+                    WinnerTeam = state.WinnerTeam,
+                    StateHash = ComputeStateHash(state)
+                };
+            }
+
+            List<TrajectoryFrame> trajectory = recordTrajectory ? new List<TrajectoryFrame>() : null;
+            if (trajectory != null) trajectory.Add(CaptureFrame(state, 0));
+
+            while (true)
+            {
+                bool running = StepLiveSubstep(state, sim, out _);
+                if (trajectory != null && (sim.Substep % 2 == 0 || !running))
+                {
+                    trajectory.Add(CaptureFrame(state, sim.Substep));
+                }
+                if (!running) break;
+            }
+
+            return FinalizeLiveShot(state, sim, trajectory);
         }
     }
 }

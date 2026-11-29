@@ -72,6 +72,9 @@ const PodHeartbeatSchema = z
     gameId: z.string().min(2).max(64),
     ccu: z.number().int().min(0).max(5_000_000),
     activeTables: z.number().int().min(0).max(1_000_000),
+    mode1v1Tables: z.number().int().min(0).max(1_000_000).optional(),
+    mode2v2Tables: z.number().int().min(0).max(1_000_000).optional(),
+    privateRooms: z.number().int().min(0).max(1_000_000).optional(),
   })
   .strict();
 
@@ -433,7 +436,22 @@ export function registerHooksAndSocialRoutes(
     return reply.code(201).send({ reported: true, reportId: rep.id });
   });
 
-  // 6. Signed Internal Pod Sync (Heartbeat + Atomic Match Settlement)
+  // 6. Signed Internal Pod Sync (Heartbeat + Ban Check + Atomic Match Settlement)
+  app.get<{ Querystring: { userId?: string; deviceKey?: string; ipHash?: string } }>(
+    "/v1/internal/bans/check",
+    async (req, reply) => {
+      if (!tokens.verifyInternalPodKey(String(req.headers["x-ess-internal-key"] ?? ""))) {
+        return reply.code(403).send({ statusCode: 403, code: "INTERNAL_KEY_INVALID" });
+      }
+      const ban = store.getActiveBan(req.query.userId ?? "", req.query.deviceKey ?? "", req.query.ipHash ?? "");
+      return reply.code(200).send({
+        banned: ban !== null,
+        banId: ban?.id ?? null,
+        reason: ban?.reason ?? null,
+      });
+    },
+  );
+
   app.post("/v1/internal/pods/heartbeat", async (req, reply) => {
     if (!tokens.verifyInternalPodKey(String(req.headers["x-ess-internal-key"] ?? ""))) {
       return reply.code(403).send({ statusCode: 403, code: "INTERNAL_KEY_INVALID" });
@@ -445,6 +463,11 @@ export function registerHooksAndSocialRoutes(
     g.livePodTelemetry = {
       ccu: parsed.data.ccu,
       activeTables: parsed.data.activeTables,
+      modeBreakdown: {
+        oneVsOne: parsed.data.mode1v1Tables ?? g.livePodTelemetry.modeBreakdown.oneVsOne,
+        twoVsTwo: parsed.data.mode2v2Tables ?? g.livePodTelemetry.modeBreakdown.twoVsTwo,
+        privateRooms: parsed.data.privateRooms ?? g.livePodTelemetry.modeBreakdown.privateRooms,
+      },
       lastHeartbeatAt: new Date().toISOString(),
       healthy: true,
     };

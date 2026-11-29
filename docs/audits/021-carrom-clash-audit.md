@@ -1,13 +1,38 @@
-# #021 Carrom Clash v2.0 — Dark Warm Heritage Club Lounge Architecture, Parity & Launch Audit (12 ESS Gates)
+# #021 Carrom Clash v3.0 — Flagship Psychology, Physics, Hybrid Pass & Play & Voice Memes Audit (12 ESS Gates)
 
-- **Last Audited:** 2026-11-28
-- **Product:** `Carrom Clash v2.0` (`com.emperorsmartsolutions.carromclash`, Unity `6000.3.29f1` LTS + AWS ECS Fargate / Aurora PostgreSQL / ElastiCache Valkey)
-- **Strict Parallel-Work Isolation Verified:** All game files reside strictly inside `assets_store/021_carrom_clash/`, `unity/games/game_021_carrom_clash/`, `services/carrom-aws-api/`, `tools/carrom-qa/`, `infrastructure/carrom-terraform/`, and `docs/audits/021-carrom-clash-audit.md` (plus global visual standards in `AGENTS.md` and `.agents/skills/emperor-global-ui-director/`). Sibling projects (`game_001_nonogram_duel_studio`, `game_011_block_grid_zen_offline`, `app_091_creator_teleprompter_studio`, `services/nonogram-aws-api`, `services/game-server-cf`, `tools/nonogram-duel-qa`, `unity/packages/com.emperorsmartsolutions.core`) and ports `4175`/`4200` remain 100% untouched.
+- **Last Audited:** 2026-11-29
+- **Product:** `Carrom Clash v3.0` (`com.emperorsmartsolutions.carromclash`, Unity `6000.3.29f1` LTS + Consolidated `ess-platform-core-api` `:4250` + Fault-Isolated `carrom-aws-api` `:4201` + ONE AWS Master Super Admin `ess-super-admin` `:3300`)
+- **Locked `/grill-me` Architecture (`1A → 2A → 3A → 4A → 5A → 6A → 7A`):**
+  - **Minimal Luxury Lobby (`1A`):** Breathing angled 3D hero stage, 1 dominant Emerald `PLAY ONLINE` CTA, floating right-rail `SPIN` / `BUCKET` / `CHESTS` badges (crimson dots only when claimable), 2-tile `PASS & PLAY` / `PLAY FRIENDS` row, 4-tab bottom bar.
+  - **Full-Width Horizontal Swipe City Carousel (`2A`):** Deleted `SixClubsStrip` (the cluttered 6-tables-underneath strip); built `CarromSwipeCarousel.cs` with `76%` centered cards, neighbor edge peek, momentum snap, and tappable gold dots.
+  - **Hybrid Local Pass & Play (`3A`):** Striker physically moves South ↔ North (`1v1`) and S→E→N→W (`2v2`); Face-to-Face rotated Top Player 2 rail by default + 1-tap `FACE-TO-FACE / ROTATE 180°` smooth `0.45s` 3D camera orbit.
+  - **Pro Physics & Aim (`4A`):** `120Hz` native target frame rate, Catmull-Rom cubic sub-frame interpolation, per-piece angular spin on oblique hits, `28ms` break hitstop, `0.42×` Queen pocket slow-mo, boric-powder wake, progressive Green→Amber→Crimson break-power ring + haptic power ticks.
+  - **Clean Enlarged Board + Real Spoken Voice Memes (`5A`):** Removed redundant 4-emote bottom bar; generated 6 authentic Gujarati/Hindi `.mp3` voice clips (`meme_rani_to_pappa_ni.mp3` `"રાણી તો પપ્પાની!"` + 5 regional memes) served from both Unity `Resources` (Android APK) and `StreamingAssets` (WebGL `audio/mpeg`); Queen pocket automatically triggers `"Rani to Pappa ni!"` + crimson celebration crest.
+  - **Physical 8-Wedge Lucky Wheel + Royal Coin-Fly (`6A`):** Built `CarromLuckyWheelView.cs` (8 sculpted color-coded wedges synced 1:1 with `EssDailyHooksController`, specular brass pins, spring-loaded top pointer flapper clacking with `sfx_wheel_tick.wav` + haptics) + `CarromCoinFlyVfx.cs` (staggered Bezier 3D coin burst + rolling HUD digits).
+  - **Zero-Wall 4-Provider Social Auth (`7A`):** Silent guest entry + contextual Google / Facebook / Snapchat / Apple connect drawer (`+500` coin bonus, wired end-to-end into `carrom-aws-api` `/v1/auth/oauth/link`).
+- **Fresh v3.0 Observed Verification Counts (`2026-11-29`):**
+  - `carrom-aws-api` Vitest: **`20/20` passed** (including 100% bit-for-bit C# ↔ TS physics parity + 4-provider OAuth schema).
+  - Unity 6.3 Scene Build + EditMode NUnit (`nunit_carrom_v3.xml`): **`25/25` passed, `0` failed** (including Pass & Play opposite baseline/yaw math, all 6 `.mp3` voice meme files, and zero `SixClubsStrip` regression guard).
+  - Native Android IL2CPP ARM64 APK (`Builds/Android/CarromClash.apk`): **`62.64 MB`**, `zipalign -c -P 16 -v 4` **Verification successful**.
+  - Live 12-Step Interactive Chrome CDP Playthrough (`verify_carrom_v3_e2e.mjs`): **`0` console errors**, all 12 frames (`v3_carrom_01..12`) visually inspected via `read_file`.
 
 ---
 
 ## Executive Release Status
-**Status:** `STAGING-READY / NATIVE ANDROID APK & WEBGL VERIFIED (PRE-CLOUD-PROVISIONING)`
+**Status:** `STAGING-READY / NATIVE ANDROID 16KB APK, WEBGL & LIVE MULTI-VIEWPORT VISUAL QA VERIFIED (PRE-CLOUD-PROVISIONING)`
+
+### v2.1 Studio Consolidation & Retention Upgrades (Verified 2026-11-29)
+- **First-Screen Dual Entry & Offline Anti-Cheat Split:** Lobby exposes dominant `PLAY ONLINE` (`1v1`, `2v2 Club Pairs`, `Private Room`) + `PLAY OFFLINE` (`Pass & Play 1v1`, `Pass & Play 2v2`, `vs AI Bot`). Offline modes work 100% without Wi-Fi and award daily-capped Practice XP only (`100/day` Pass & Play, `75/day` Bot; `0` coins/ELO/keys), preserving server-authoritative online progression.
+- **High-Habit Daily Hooks (`Emperor.Core.EssDailyHooksController` + 3D PBR Cutouts):** Server-weighted **Daily Lucky Spinner** (1 free + 2 opt-in rewarded spins), **Timed Coin Bucket** (`3.5h` fill + `2×` opt-in rewarded boost), and **Golden Key Vault / 4-Slot Win Chests**, rendered with halo-free 3D PBR transparent PNGs (`icon_lucky_spinner`, `icon_coin_bucket`, `icon_golden_key`, `icon_pass_play`, `icon_gift_chai`).
+- **Single-Source `WorldGeometry` & Zero Duplicate Selectors:** `packages/ess-game-shared/src/geometry/carromWorldGeometry.ts` mirrored 1:1 in `CarromWorldGeometry.cs` (`11/11` EditMode NUnit tests passed) with live `?debugGeometry=1` wireframe confirming exact Queen center, all 4 baselines, and all 4 corner pockets; removed duplicate `< >` arrows from the 6-City Club Tour so players have ONE clean card carousel.
+- **Universal Corner-Docked `@ess/game-social-hud`:** Live match chat (EN/HI/GU/Hinglish profanity + leetspeak + UPI/phone/URL filter), 6-slot admin-approved cultural audio/meme soundboard (`4s` cooldown + global kill-switch), throwable 3D table gifts, Under-13 quick-chat toggle, 1-tap mute, and 15-message report snapshot.
+- **Fresh 2026-11-29 Build & QA Counts:**
+  - `carrom-aws-api` Vitest: **`19/19` passed** (including `2v2` + `@ess/game-social-hud` WS moderation/rate-limit events).
+  - Unity 6.3 Scene Build + EditMode NUnit (`nunit_carrom.xml`): **`11/11` passed, `0` failed**.
+  - Fresh Unity Native Android IL2CPP ARM64 APK (`Builds/Android/CarromClash.apk`): **`62.40 MB`**, `zipalign -c -P 16 -v 4` **PASSED**.
+  - Fresh Unity WebGL Gzip (`Builds/WebGL`) + Live CDP Multi-Viewport QA (`390×664`, `360×800`, `?debugGeometry=1`): **`0` console/runtime errors**, all 7 captures (`qa_carrom_01..07`) visually verified via `read_file`.
+
+---
 
 Carrom Clash v2.0 has completed its full **Dark Warm Heritage Club Lounge** redesign under the **Emperor Global UI Director — Photorealistic 3D Studio Standard**:
 - **Dark Warm Heritage Club Visual Identity (`36` Processed 3D PBR PNGs):** Deep Espresso Walnut (`#120A06`), Smoked Rosewood (`#301B10`), Club Wool Baize (`#1C6644`/`#0C3321`), Antique Brass (`#D4A54A`/`#F5C75B`), Emerald 3D CTAs (`#1FA862`), Saffron opt-in reward buttons (`#F5A524`), Crimson Queen (`#D62843`), and Boric Ivory text (`#FAF3E6`). All 36 PNGs are processed through `assets_store/021_carrom_clash/scripts/process-3d-assets.ps1` and mirrored into Unity `Assets/Resources/Art/` (zero Unicode emojis, zero flat clipart SVGs, zero Nonogram overlap).

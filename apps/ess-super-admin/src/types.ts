@@ -23,12 +23,18 @@ export interface GameRecord {
   livePodTelemetry: {
     ccu: number;
     activeTables: number;
+    modeBreakdown?: {
+      oneVsOne: number;
+      twoVsTwo: number;
+      privateRooms: number;
+    };
     lastHeartbeatAt: string | null;
     healthy: boolean;
   };
 }
 
 export interface PortfolioOverview {
+  storageMode?: "memory" | "prisma";
   kpis: {
     totalPortfolioApps: number;
     totalCcu: number;
@@ -36,11 +42,53 @@ export interface PortfolioOverview {
     economyVolume24h: number;
     pendingAudioCount: number;
     openChatReports: number;
+    activeGlobalBans?: number;
     unhealthyPods: number;
   };
   pinnedFlagships: GameRecord[];
   urgentQueue: Array<{ severity: string; label: string; route: string }>;
   recentAudit: AuditLogItem[];
+}
+
+export interface LivePodEntry {
+  gameId: string;
+  registrySlot: string;
+  displayName: string;
+  genre: string;
+  status: string;
+  podLocalUrl: string | null;
+  webglLocalUrl: string | null;
+  worldTheme: GameRecord["worldTheme"];
+  ccu: number;
+  activeTables: number;
+  mode1v1Tables: number;
+  mode2v2Tables: number;
+  privateRooms: number;
+  healthy: boolean;
+  lastHeartbeatAt: string | null;
+  heartbeatAgeSec: number | null;
+}
+
+export interface LiveTablesResponse {
+  summary: {
+    totalPods: number;
+    healthyPods: number;
+    totalCcu: number;
+    totalActiveTables: number;
+    total1v1Tables: number;
+    total2v2Tables: number;
+  };
+  pods: LivePodEntry[];
+}
+
+export interface GlobalBanItem {
+  id: string;
+  targetType: "USER" | "DEVICE" | "IP_HASH";
+  targetValue: string;
+  reason: string;
+  bannedBy: string;
+  active: boolean;
+  createdAt: string;
 }
 
 export interface ExecutableBible {

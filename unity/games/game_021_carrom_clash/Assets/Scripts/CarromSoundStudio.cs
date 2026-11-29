@@ -1,22 +1,20 @@
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace Emperor.CarromClash
 {
     /// <summary>
-    /// Studio-Mastered Multi-Velocity Carrom Club Audio & Haptics Engine.
-    /// Loads 16 pre-baked 44.1 kHz PCM .wav cues from Resources/Audio/ (soft/mid/hard wood clacks,
-    /// soft/hard rosewood rail cushions, dual braided-net pocket rattles, boric-powder glide,
-    /// wooden coin UI clicks, santoor Queen & Victory flourishes, and warm Lobby lounge ambience
-    /// that softly fades out during live matches for focused table acoustics).
-    /// Routes WebGL SFX through CarromWebBridge.jslib zero-latency WebAudio for instant tap-1 sound
-    /// on iPhone Safari (even with Silent Switch ON) and Android Chrome, and provides native Android haptics.
+    /// Studio-Mastered Multi-Velocity Carrom Club Audio, Spoken Regional Voice Memes & Haptics Engine.
+    /// Includes all 18 foley WAVs (including physical wheel pin clack & Royal coin-fly clink) PLUS 6 real spoken
+    /// Gujarati/Hindi/Indian voice meme clips ("Rani to Pappa ni!", "Wah Ustad!", "Striker Gayo!", etc.).
     /// </summary>
     public class CarromSoundStudio : MonoBehaviour
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern void CarromUnlockWebAudio();
         [DllImport("__Internal")] private static extern void CarromPlayWebSfx(int cueId, float volume, float pitch);
+        [DllImport("__Internal")] private static extern void CarromPlayWebVoiceMeme(string clipId, float volume);
 #endif
 
         private const int CueTap = 0;
@@ -30,9 +28,12 @@ namespace Emperor.CarromClash
         private const int CueFoul = 8;
         private const int CueKitBox = 9;
         private const int CueVictory = 10;
+        private const int CueWheelTick = 11;
+        private const int CueCoinClink = 12;
 
         private AudioSource _uiSource;
         private AudioSource _foleySource;
+        private AudioSource _voiceSource;
         private AudioSource _ambienceSource;
 
         private AudioClip _uiWoodTap;
@@ -50,7 +51,11 @@ namespace Emperor.CarromClash
         private AudioClip _foulKnock;
         private AudioClip _kitBoxOpen;
         private AudioClip _victoryClub;
+        private AudioClip _wheelTick;
+        private AudioClip _coinClink;
         private AudioClip _loungeAmbience;
+
+        private readonly Dictionary<string, AudioClip> _voiceMemes = new Dictionary<string, AudioClip>();
 
         private float _lastTapTime = -10f;
         private float _lastPowderTime = -10f;
@@ -71,6 +76,9 @@ namespace Emperor.CarromClash
 
             _foleySource = gameObject.AddComponent<AudioSource>();
             ConfigureSource(_foleySource);
+
+            _voiceSource = gameObject.AddComponent<AudioSource>();
+            ConfigureSource(_voiceSource);
 
             _ambienceSource = gameObject.AddComponent<AudioSource>();
             ConfigureSource(_ambienceSource);
@@ -111,7 +119,24 @@ namespace Emperor.CarromClash
             _foulKnock = LoadClip("Audio/sfx_foul_knock");
             _kitBoxOpen = LoadClip("Audio/sfx_kitbox_open");
             _victoryClub = LoadClip("Audio/sfx_victory_club");
+            _wheelTick = LoadClip("Audio/sfx_wheel_tick");
+            _coinClink = LoadClip("Audio/sfx_coin_fly_clink");
             _loungeAmbience = LoadClip("Audio/amb_club_lounge_loop");
+
+            string[] memeIds =
+            {
+                "meme_rani_to_pappa_ni",
+                "meme_wah_ustad",
+                "meme_striker_gayo",
+                "meme_jordaar_shot",
+                "meme_chai_lao",
+                "meme_cover_pakku"
+            };
+            for (int i = 0; i < memeIds.Length; i++)
+            {
+                AudioClip clip = LoadClip("Audio/Memes/" + memeIds[i]);
+                if (clip != null) _voiceMemes[memeIds[i]] = clip;
+            }
         }
 
         private static AudioClip LoadClip(string resourcePath)
@@ -146,6 +171,7 @@ namespace Emperor.CarromClash
             Muted = muted;
             if (_uiSource != null) _uiSource.mute = muted;
             if (_foleySource != null) _foleySource.mute = muted;
+            if (_voiceSource != null) _voiceSource.mute = muted;
             if (_ambienceSource != null) _ambienceSource.mute = muted;
         }
 
@@ -179,6 +205,20 @@ namespace Emperor.CarromClash
         {
             PlayCue(_foleySource, CueStrikerFlick, _strikerFlick, Mathf.Lerp(0.62f, 0.98f, power01), Mathf.Lerp(0.90f, 1.14f, power01));
             if (power01 > 0.55f) TriggerHaptic(1);
+        }
+
+        public void PlayPowderSprinkle()
+        {
+            PlayCue(_foleySource, CuePowderSlide, _powderSlide, 0.92f, 1.18f);
+            PlayCue(_uiSource, CueAimTick, _aimTick, 0.42f, 1.32f);
+            TriggerHaptic(1);
+        }
+
+        public void PlayPowerShotLaunch()
+        {
+            PlayCue(_foleySource, CueStrikerFlick, _strikerFlick, 1.0f, 0.80f);
+            PlayCue(_uiSource, CueClack, _clackHard ?? _clackMid, 0.92f, 0.84f);
+            TriggerHaptic(2);
         }
 
         public void PlayClack(float intensity01)
@@ -228,6 +268,78 @@ namespace Emperor.CarromClash
         {
             PlayCue(_uiSource, CueVictory, _victoryClub, 0.98f, 1.0f);
             TriggerHaptic(2);
+        }
+
+        public void PlayWheelTick(float pitch = 1.0f)
+        {
+            PlayCue(_uiSource, CueWheelTick, _wheelTick ?? _aimTick, 0.88f, Mathf.Clamp(pitch, 0.82f, 1.32f));
+            TriggerHaptic(1);
+        }
+
+        public void PlayCoinClink(float pitch = 1.0f)
+        {
+            PlayCue(_uiSource, CueCoinClink, _coinClink ?? _kitBoxOpen, 0.82f, Mathf.Clamp(pitch, 0.90f, 1.35f));
+        }
+
+        public static string ResolveVoiceMemeId(string rawClipId)
+        {
+            if (string.IsNullOrWhiteSpace(rawClipId)) return "meme_rani_to_pappa_ni";
+            return rawClipId switch
+            {
+                "meme_rani_to_pappa_ni" or "carrom_queen_cover" or "rani_to_pappa_ni" or "clip_guj_rani_pappa_01" => "meme_rani_to_pappa_ni",
+                "meme_wah_ustad" or "carrom_wah_ustad" or "clip_hin_ustad_shot_02" => "meme_wah_ustad",
+                "meme_striker_gayo" or "carrom_arre_foul" => "meme_striker_gayo",
+                "meme_jordaar_shot" or "carrom_jordaar" => "meme_jordaar_shot",
+                "meme_chai_lao" or "carrom_chai_break" => "meme_chai_lao",
+                "meme_cover_pakku" or "carrom_well_played" => "meme_cover_pakku",
+                _ => rawClipId
+            };
+        }
+
+        public void PlayVoiceMeme(string rawClipId)
+        {
+            if (Muted) return;
+            string clipId = ResolveVoiceMemeId(rawClipId);
+            // Instant Studio Soundboard Stingers (expands soundboard to 12 crisp playable audio reactions!)
+            switch (clipId)
+            {
+                case "sfx_sniper_shot":
+                    PlayCue(_foleySource, CueClack, _clackHard ?? _clackMid, 0.96f, 1.24f);
+                    TriggerHaptic(1);
+                    return;
+                case "sfx_oops_foul":
+                    PlayFoul();
+                    return;
+                case "sfx_clutch_queen":
+                    PlayQueenChime();
+                    return;
+                case "sfx_royal_fanfare":
+                    PlayVictory();
+                    return;
+                case "sfx_coin_rain":
+                    PlayCoinClink(1.18f);
+                    PlayChestSparkle();
+                    return;
+                case "sfx_powder_flex":
+                    PlayPowderSprinkle();
+                    return;
+            }
+            TriggerHaptic(1);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            CarromPlayWebVoiceMeme(clipId, 1.0f);
+#else
+            if (_voiceSource == null) return;
+            if (!_voiceMemes.TryGetValue(clipId, out AudioClip clip) || clip == null)
+            {
+                clip = LoadClip("Audio/Memes/" + clipId);
+                if (clip != null) _voiceMemes[clipId] = clip;
+            }
+            if (clip == null) return;
+            if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+            _voiceSource.Stop();
+            _voiceSource.pitch = 1.0f;
+            _voiceSource.PlayOneShot(clip, 1.0f);
+#endif
         }
 
         public void TriggerHaptic(int strength)

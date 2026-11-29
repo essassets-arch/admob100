@@ -12,6 +12,8 @@ const models3dDir = path.resolve(assetsDir, "models_3d");
 const port = Number(process.env.WEBGL_PORT || "4175");
 const apiHost = process.env.API_UPSTREAM_HOST || "127.0.0.1";
 const apiPort = Number(process.env.API_UPSTREAM_PORT || "4200");
+const coreHost = process.env.PLATFORM_CORE_HOST || "127.0.0.1";
+const corePort = Number(process.env.PLATFORM_CORE_PORT || "4250");
 
 function normalizeUrlPath(rawUrl) {
   const pathPart = (rawUrl || "/").split("?")[0];
@@ -26,6 +28,15 @@ function normalizeUrlPath(rawUrl) {
   return { decoded, normalized, hadTraversal };
 }
 
+function isPlatformCorePath(urlPath) {
+  return (
+    urlPath.startsWith("/v1/public/games/") ||
+    urlPath.startsWith("/v1/public/audio/") ||
+    urlPath.startsWith("/v1/games/") ||
+    urlPath.startsWith("/v1/auth/platform/")
+  );
+}
+
 function isApiHttpPath(urlPath) {
   return urlPath === "/health" || urlPath === "/ready" || urlPath === "/v1" || urlPath.startsWith("/v1/");
 }
@@ -38,10 +49,10 @@ function sanitizeHeaderValue(val) {
   return String(val ?? "").replace(/[\r\n]+/g, " ").trim();
 }
 
-function proxyHttpToApi(req, res) {
+function proxyHttpUpstream(req, res, targetHost, targetPort, overridePath) {
   const headers = { ...req.headers };
   const clientIp = req.socket?.remoteAddress || "";
-  headers.host = `${apiHost}:${apiPort}`;
+  headers.host = `${targetHost}:${targetPort}`;
   if (req.headers.host) headers["x-forwarded-host"] = sanitizeHeaderValue(req.headers.host);
   headers["x-forwarded-proto"] = "http";
   if (clientIp) {
@@ -52,9 +63,9 @@ function proxyHttpToApi(req, res) {
 
   const proxyReq = http.request(
     {
-      hostname: apiHost,
-      port: apiPort,
-      path: req.url || "/",
+      hostname: targetHost,
+      port: targetPort,
+      path: overridePath || req.url || "/",
       method: req.method || "GET",
       headers,
     },
@@ -75,7 +86,7 @@ function proxyHttpToApi(req, res) {
         JSON.stringify({
           statusCode: 502,
           code: "UPSTREAM_UNAVAILABLE",
-          message: "Upstream InkClash API server is unavailable.",
+          message: `Upstream server (${targetHost}:${targetPort}) is unavailable.`,
         }),
       );
     } else if (!res.destroyed) {
@@ -95,7 +106,6 @@ function proxyHttpToApi(req, res) {
 
 function proxyWebSocketUpgrade(req, clientSocket, head) {
   const rawUrl = req.url || "/";
-  // Guard against CRLF / request-line smuggling
   if (/[\r\n]/.test(rawUrl)) {
     clientSocket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
     clientSocket.destroy();
@@ -159,7 +169,6 @@ function proxyWebSocketUpgrade(req, clientSocket, head) {
         lines.push(`Host: ${apiHost}:${apiPort}`);
         hasHost = true;
       } else if (lower === "x-forwarded-host" || lower === "x-forwarded-proto") {
-        // Re-emitted authoritatively below
         continue;
       } else if (lower === "x-forwarded-for") {
         existingForwardedFor = existingForwardedFor ? `${existingForwardedFor}, ${val}` : val;
@@ -225,9 +234,9 @@ function getLanIp() {
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {
     if (/vEthernet|Loopback|Virtual/i.test(name)) continue;
-    for (const net of nets[name] || []) {
-      if (net.family === "IPv4" && !net.internal && !net.address.startsWith("169.254.")) {
-        return net.address;
+    for (const netInfo of nets[name] || []) {
+      if (netInfo.family === "IPv4" && !netInfo.internal && !netInfo.address.startsWith("169.254.")) {
+        return netInfo.address;
       }
     }
   }
@@ -256,11 +265,11 @@ function buildIphoneWrapperHtml() {
   <meta name="apple-mobile-web-app-title" content="InkClash" />
   <link rel="apple-touch-icon" href="/studio-icon.png" />
   <link rel="icon" type="image/png" href="/studio-icon.png" />
-  <title>InkClash: Live Logic Duel</title>
+  <title>InkClash: Kyoto Sumi & Washi Nonogram</title>
   <style>
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100dvh;
-      overflow: hidden; background: #F6F7FA;
+      overflow: hidden; background: #F5EFE2;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", sans-serif;
       touch-action: none; -webkit-user-select: none; user-select: none;
       -webkit-tap-highlight-color: transparent;
@@ -270,32 +279,32 @@ function buildIphoneWrapperHtml() {
       padding-top: env(safe-area-inset-top);
       padding-bottom: env(safe-area-inset-bottom);
       display: flex; align-items: center; justify-content: center;
-      background: #0F172A;
+      background: #161B26;
     }
     #unity-canvas {
       width: 100%; height: 100%; max-width: 560px; max-height: 100%;
-      background: #F6F7FA; display: block; touch-action: none;
+      background: #F5EFE2; display: block; touch-action: none;
       -webkit-tap-highlight-color: transparent;
     }
     #loader {
       position: fixed; inset: 0; z-index: 20;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: linear-gradient(180deg, #F6F7FA 0%, #E8EEF8 100%);
-      color: #0F172A; padding: 24px; text-align: center;
+      background: linear-gradient(180deg, #F5EFE2 0%, #EAE0CC 100%);
+      color: #161B26; padding: 24px; text-align: center;
     }
     #loader img { width: 108px; height: 108px; object-fit: contain; margin-bottom: 14px; }
     #loader h1 { font-size: 22px; font-weight: 800; margin: 0 0 6px; letter-spacing: -0.02em; }
-    #loader p { font-size: 13px; color: #475569; margin: 0 0 20px; font-weight: 600; }
-    .bar-wrap { width: 240px; height: 12px; background: #CBD5E1; border-radius: 99px; overflow: hidden; }
-    #bar-fill { width: 4%; height: 100%; background: linear-gradient(90deg, #2563EB, #059669); transition: width 0.15s ease; }
-    #pct { margin-top: 10px; font-size: 12px; font-weight: 700; color: #2563EB; }
+    #loader p { font-size: 13px; color: #5B4E3C; margin: 0 0 20px; font-weight: 600; }
+    .bar-wrap { width: 240px; height: 12px; background: #D9CCB5; border-radius: 99px; overflow: hidden; }
+    #bar-fill { width: 4%; height: 100%; background: linear-gradient(90deg, #1E40AF, #D99B26); transition: width 0.15s ease; }
+    #pct { margin-top: 10px; font-size: 12px; font-weight: 700; color: #1E40AF; }
   </style>
 </head>
 <body>
   <div id="loader">
-    <img src="/studio-icon.png" alt="InkClash: Live Logic Duel" />
+    <img src="/studio-icon.png" alt="InkClash: Kyoto Washi Nonogram" />
     <h1>InkClash</h1>
-    <p>Entering the Global Logic Arena &middot; Preparing 3D Ink Masters...</p>
+    <p>Entering the Kyoto Sumi &amp; Washi Atelier &middot; Loading 3D Ink Masters...</p>
     <div class="bar-wrap"><div id="bar-fill"></div></div>
     <div id="pct">0%</div>
   </div>
@@ -316,7 +325,7 @@ function buildIphoneWrapperHtml() {
       streamingAssetsUrl: "StreamingAssets",
       companyName: "Emperor Smart Solutions",
       productName: "InkClash",
-      productVersion: "2.1.${buildStamp}",
+      productVersion: "4.1.${buildStamp}",
       cacheControl: () => "no-store",
       matchWebGLToCanvasSize: true,
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
@@ -327,7 +336,7 @@ function buildIphoneWrapperHtml() {
     }).then(() => {
       loaderEl.style.display = "none";
     }).catch((err) => {
-      pct.style.color = "#E11D48";
+      pct.style.color = "#D63344";
       pct.textContent = "Load Error: " + err;
     });
   </script>
@@ -350,8 +359,16 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (isPlatformCorePath(urlPath)) {
+    const rewritten = (req.url || "/").startsWith("/v1/auth/platform/")
+      ? (req.url || "/").replace("/v1/auth/platform/", "/v1/auth/")
+      : req.url || "/";
+    proxyHttpUpstream(req, res, coreHost, corePort, rewritten);
+    return;
+  }
+
   if (isApiHttpPath(urlPath)) {
-    proxyHttpToApi(req, res);
+    proxyHttpUpstream(req, res, apiHost, apiPort, req.url || "/");
     return;
   }
 
@@ -364,7 +381,6 @@ const server = http.createServer((req, res) => {
     }
   }
 
-  // Smart-Streaming 3D Hero .glb Model Endpoint (`/models/characters/<id>.glb`)
   if (urlPath.startsWith("/models/characters/")) {
     const fileName = urlPath.slice("/models/characters/".length);
     if (!/^[a-z0-9_]+\.glb$/i.test(fileName)) {
@@ -414,7 +430,7 @@ const server = http.createServer((req, res) => {
   }
 
   const stat = fs.statSync(fullPath);
-  let headers = { "Cache-Control": "no-cache", "Content-Length": stat.size };
+  const headers = { "Cache-Control": "no-cache", "Content-Length": stat.size };
   let innerName = fullPath;
   if (fullPath.endsWith(".gz")) {
     headers["Content-Encoding"] = "gzip";
@@ -441,6 +457,6 @@ server.listen(port, "0.0.0.0", () => {
   const lan = getLanIp();
   console.log(`[#001 Unity 6.3 WebGL iPhone Server] PC Preview:     http://127.0.0.1:${port}/`);
   console.log(`[#001 Unity 6.3 WebGL iPhone Server] iPhone Safari:  http://${lan}:${port}/`);
-  console.log(`[#001 Unity 6.3 WebGL iPhone Server] API/WS Proxy:   /health, /v1/*, /v1/ws/* -> http://${apiHost}:${apiPort}`);
-  console.log(`[#001 Unity 6.3 WebGL iPhone Server] Serving Dir:    ${webglDir}`);
+  console.log(`[#001 Unity 6.3 WebGL iPhone Server] Pod API/WS:     http://${apiHost}:${apiPort}`);
+  console.log(`[#001 Unity 6.3 WebGL iPhone Server] Platform Core:  http://${coreHost}:${corePort}`);
 });

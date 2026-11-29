@@ -8,6 +8,22 @@ variable "environment" {
   default = "prod"
 }
 
+variable "deployment_tier" {
+  type        = string
+  default     = "launch" # "launch" (~$45-$75/mo, stretches $200 AWS credit 3-4 months) | "ha" (Multi-AZ scale)
+  description = "launch = cost-optimized single-task launch tier; ha = full Multi-AZ HA tier"
+}
+
+variable "root_domain" {
+  type    = string
+  default = "emperorsmartsolutions.com"
+}
+
+variable "billing_alert_email" {
+  type    = string
+  default = "emperorsmartsolutions@gmail.com"
+}
+
 variable "vpc_cidr" {
   type    = string
   default = "10.20.0.0/16"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EssGameSocialHudController } from "../src/index.js";
+import { CARROM_SOCIAL_PRESETS, EssGameSocialHudController, NONOGRAM_SOCIAL_PRESETS } from "../src/index.js";
 
 describe("@ess/game-social-hud Universal In-Match Controller", () => {
   it("enforces 4 msgs/10s chat rate limit, duplicate drop, Under-13 quick-only, and multi-lang moderation", () => {
@@ -90,5 +90,53 @@ describe("@ess/game-social-hud Universal In-Match Controller", () => {
         timestampMs: 9999,
       }),
     ).toBe(false);
+  });
+
+  it("propagates instant Admin Global Mute kill-switch, Mute-All mode, and game-specific 3D social presets", () => {
+    const hud = new EssGameSocialHudController({
+      gameId: "inkclash_001",
+      localUserId: "me",
+      localDisplayName: "Kaito",
+      isUnder13SafeChat: false,
+    });
+
+    hud.setApprovedSoundboard([
+      {
+        clipId: "clip_kyoto_clear",
+        title: "Speed Clear!",
+        captionText: "Lightning clear!",
+        language: "en-IN",
+        audioUrl: "/v1/public/audio/clip_kyoto_clear",
+        status: "APPROVED",
+      },
+    ]);
+    expect(hud.tryTriggerAudioClip("clip_kyoto_clear", 10_000).ok).toBe(true);
+
+    // Admin hits 1-click Global Mute kill-switch -> clip immediately purged!
+    hud.setApprovedSoundboard([
+      {
+        clipId: "clip_kyoto_clear",
+        title: "Speed Clear!",
+        captionText: "Lightning clear!",
+        language: "en-IN",
+        audioUrl: "/v1/public/audio/clip_kyoto_clear",
+        status: "MUTED",
+      },
+    ]);
+    expect(hud.getSoundboard()).toHaveLength(0);
+    expect(hud.tryTriggerAudioClip("clip_kyoto_clear", 20_000).error).toBe("CLIP_NOT_APPROVED");
+
+    // Mute-All blocks rivals but preserves local user's own echo
+    hud.setMuteAll(true);
+    expect(hud.isMutedAll()).toBe(true);
+    expect(
+      hud.ingestMessage({ id: "r1", senderId: "rival", senderName: "Rival", kind: "text", body: "Hi", timestampMs: 1 }),
+    ).toBe(false);
+    expect(
+      hud.ingestMessage({ id: "s1", senderId: "me", senderName: "Kaito", kind: "quick", body: "GG!", timestampMs: 2 }),
+    ).toBe(true);
+
+    expect(CARROM_SOCIAL_PRESETS.gifts[0].label).toBe("Cutting Chai");
+    expect(NONOGRAM_SOCIAL_PRESETS.gifts[0].label).toBe("Matcha Cup");
   });
 });

@@ -67,7 +67,9 @@ model RefreshToken {
 model CarromProfile {
   userId            String   @id @map("user_id") @db.Uuid
   displayName       String   @map("display_name") @db.VarChar(40)
-  countryCode       String   @default("US") @map("country_code") @db.Char(2)
+  countryCode       String   @default("IN") @map("country_code") @db.Char(2)
+  avatarUrl         String?  @map("avatar_url") @db.VarChar(512)
+  avatarProvider    String   @default("default") @map("avatar_provider") @db.VarChar(24)
   playerLevel       Int      @default(1) @map("player_level")
   playerXp          Int      @default(0) @map("player_xp")
   eloRating         Int      @default(1200) @map("elo_rating")

@@ -19,10 +19,17 @@ namespace Emperor.CarromClash
     {
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
-        public string stagingApiUrl = "https://api-staging.carromclash.app";
-        public string prodApiUrl = "https://api.carromclash.app";
-        public string deepLinkBaseUrl = "https://play.carromclash.app";
+        public string stagingApiUrl = "https://carrom-staging.emperorsmartsolutions.com";
+        public string prodApiUrl = "https://carrom.emperorsmartsolutions.com";
+        public string prodCoreApiUrl = "https://api.emperorsmartsolutions.com";
+        public string deepLinkBaseUrl = "https://carrom.emperorsmartsolutions.com";
         public bool allowSameOriginPort4176InWebGl = true;
+
+        // Verified Google AdMob Android Production IDs (Test-ID guard active in Editor & Debug builds!)
+        public string androidAdMobAppId = "ca-app-pub-9661048212416719~5335114277";
+        public string androidBannerUnitId = "ca-app-pub-9661048212416719/3281338563";
+        public string androidInterstitialUnitId = "ca-app-pub-9661048212416719/1395869265";
+        public string androidRewardedUnitId = "ca-app-pub-9661048212416719/9463603533";
 
         public string ResolveBaseApiUrl(string webAbsoluteUrl = null)
         {

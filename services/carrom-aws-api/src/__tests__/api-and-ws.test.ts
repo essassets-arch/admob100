@@ -375,6 +375,28 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       const emoteRx = await c2.nextOfType("EMOTE");
       expect(emoteRx.emote).toBe("clutch");
 
+      // Universal @ess/game-social-hud WS relay: clean chat, UPI scam block, 4/10s rate limit, audio 4s cooldown & gift 3/15s
+      c1.send({ type: "CHAT_SEND", kind: "text", body: "Rani to pappa ni!" });
+      const [chat1, chat2] = await Promise.all([c1.nextOfType("SOCIAL_CHAT"), c2.nextOfType("SOCIAL_CHAT")]);
+      expect(chat1.body).toBe("Rani to pappa ni!");
+      expect(chat2.body).toBe("Rani to pappa ni!");
+
+      c1.send({ type: "CHAT_SEND", kind: "text", body: "send money to scammer@okaxis" });
+      const scamErr = await c1.nextOfType("ERROR");
+      expect(scamErr.code).toBe("UPI_SCAM_BLOCKED");
+
+      c1.send({ type: "AUDIO_MEME", clipId: "clip_guj_rani_pappa_01", caption: "Rani to pappa ni!" });
+      const audioRx = await c2.nextOfType("SOCIAL_AUDIO_MEME");
+      expect(audioRx.clipId).toBe("clip_guj_rani_pappa_01");
+
+      c1.send({ type: "AUDIO_MEME", clipId: "clip_guj_rani_pappa_01", caption: "Too fast!" });
+      const audioCd = await c1.nextOfType("ERROR");
+      expect(audioCd.code).toBe("AUDIO_COOLDOWN_ACTIVE");
+
+      c1.send({ type: "GIFT_THROW", giftId: "gift_cutting_chai", targetSeat: 1 });
+      const giftRx = await c2.nextOfType("SOCIAL_GIFT_THROW");
+      expect(giftRx.giftId).toBe("gift_cutting_chai");
+
       // Early forfeit (only 1 shot played) triggers anti-farming guard -> 0 ELO delta & 0 coins!
       c2.send({ type: "FORFEIT" });
       const [f1, f2] = await Promise.all([
@@ -460,6 +482,73 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       expect(botSeats.some((s) => s.isBot === true)).toBe(true);
     } finally {
       solo.close();
+    }
+  });
+
+  it("enforces universal @ess/game-social-hud WS relays (CHAT_SEND rate-limit & UPI block, AUDIO_MEME 4s cooldown, GIFT_THROW 3/15s)", async () => {
+    const p1 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-social-p1", displayName: "Aarav_Social", countryCode: "IN" },
+      })
+    ).json();
+    const p2 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-social-p2", displayName: "Meera_Social", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, p1.accessToken);
+    const c2 = await openWs(baseWs, p2.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+      c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 });
+      const created = await c1.nextOfType("ROOM_CREATED");
+      c2.send({ type: "JOIN_ROOM", roomCode: created.roomCode as string });
+      await Promise.all([c1.nextOfType("MATCH_STARTED"), c2.nextOfType("MATCH_STARTED")]);
+
+      // 1. Clean chat broadcasts to both seats; UPI scam gets blocked!
+      c1.send({ type: "CHAT_SEND", kind: "text", body: "Rani to pappa ni!" });
+      const rxChat = await c2.nextOfType("SOCIAL_CHAT");
+      expect(rxChat.body).toBe("Rani to pappa ni!");
+
+      c1.send({ type: "CHAT_SEND", kind: "text", body: "send coins to scam@okaxis" });
+      const scamErr = await c1.nextOfType("ERROR");
+      expect(scamErr.code).toBe("UPI_SCAM_BLOCKED");
+
+      // Send 3 more to reach 4/10s limit -> 5th triggers CHAT_RATE_LIMITED
+      for (const line of ["Nice cut!", "Clean rebound!", "GG!"]) {
+        c1.send({ type: "CHAT_SEND", kind: "quick", body: line });
+        await c2.nextOfType("SOCIAL_CHAT");
+      }
+      c1.send({ type: "CHAT_SEND", kind: "quick", body: "Flood 5" });
+      const rlErr = await c1.nextOfType("ERROR");
+      expect(rlErr.code).toBe("CHAT_RATE_LIMITED");
+
+      // 2. AUDIO_MEME broadcasts once, immediate 2nd triggers 4s AUDIO_COOLDOWN_ACTIVE
+      c1.send({ type: "AUDIO_MEME", clipId: "clip_guj_rani_pappa_01", caption: "Rani to pappa ni!" });
+      const rxAudio = await c2.nextOfType("SOCIAL_AUDIO_MEME");
+      expect(rxAudio.clipId).toBe("clip_guj_rani_pappa_01");
+
+      c1.send({ type: "AUDIO_MEME", clipId: "clip_guj_rani_pappa_01", caption: "Too fast!" });
+      const audioErr = await c1.nextOfType("ERROR");
+      expect(audioErr.code).toBe("AUDIO_COOLDOWN_ACTIVE");
+
+      // 3. GIFT_THROW broadcasts up to 3/15s, 4th triggers GIFT_RATE_LIMITED
+      for (let i = 0; i < 3; i++) {
+        c1.send({ type: "GIFT_THROW", giftId: "gift_cutting_chai", targetSeat: 1 });
+        const rxGift = await c2.nextOfType("SOCIAL_GIFT_THROW");
+        expect(rxGift.giftId).toBe("gift_cutting_chai");
+      }
+      c1.send({ type: "GIFT_THROW", giftId: "gift_cutting_chai", targetSeat: 1 });
+      const giftErr = await c1.nextOfType("ERROR");
+      expect(giftErr.code).toBe("GIFT_RATE_LIMITED");
+    } finally {
+      c1.close();
+      c2.close();
     }
   });
 });

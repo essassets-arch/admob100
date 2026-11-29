@@ -3,6 +3,7 @@
   "rootNamespace": "Emperor.NonogramDuel",
   "references": [
     "Emperor.Core",
+    "Emperor.Core.UI",
     "UnityEngine.UI",
     "Unity.TextMeshPro",
     "Unity.Notifications.Android",

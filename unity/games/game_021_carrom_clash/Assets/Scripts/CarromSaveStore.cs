@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using Emperor.Core;
 using UnityEngine;
 
 namespace Emperor.CarromClash
@@ -32,6 +33,8 @@ namespace Emperor.CarromClash
         public string userId;
         public string provider = "guest";
         public string displayName = "Striker_Pro";
+        public string avatarUrl = "";
+        public string avatarProvider = "default";
         public string countryCode = "IN";
         public int playerLevel = 1;
         public int playerXp = 0;
@@ -59,6 +62,12 @@ namespace Emperor.CarromClash
         public int dailyStreakDay = 0;
         public string lastDailyClaimUtc = "";
         public bool soundMuted = false;
+        public bool isUnder13QuickChatOnly = false;
+        public bool passPlayRotateBoard = false;
+        public bool socialLinkBonusClaimed = false;
+        public bool completedFirstBreak = false;
+        public List<string> linkedProviders = new List<string>();
+        public EssDailyHooksSaveData dailyHooks = new EssDailyHooksSaveData();
         public string accessToken = "";
         public string refreshToken = "";
     }
@@ -212,6 +221,8 @@ namespace Emperor.CarromClash
             if (!d.ownedCosmetics.Contains("trail_cobalt_spark")) d.ownedCosmetics.Add("trail_cobalt_spark");
             if (d.winChests == null) d.winChests = new List<CarromChestSave>();
             if (d.sagaProgress == null) d.sagaProgress = new List<CarromSagaEntry>();
+            if (d.linkedProviders == null) d.linkedProviders = new List<string>();
+            if (d.dailyHooks == null) d.dailyHooks = new EssDailyHooksSaveData();
         }
 
         private static string ComputeSha256Hex(string input)

@@ -28,10 +28,24 @@ namespace Emperor.Core
         private bool _isInterstitialPreloaded = false;
         private bool _isRewardedPreloaded = false;
 
+        private string _prodBannerUnitId = "";
+        private string _prodInterstitialUnitId = "";
+        private string _prodRewardedUnitId = "";
+        private Action<bool> _pendingRewardedCallback;
+
+        public event Action<string, string> OnAdTelemetryEvent;
+
         public bool ConsentReady { get; private set; }
         public bool NonPersonalizedAdsOnly { get; private set; } = true;
         public bool IsGameplayActive { get; private set; }
         public bool IsLobbyBannerVisible => ConsentReady && !IsGameplayActive;
+
+        public void ConfigureProductionUnitIds(string bannerUnitId, string interstitialUnitId, string rewardedUnitId)
+        {
+            _prodBannerUnitId = bannerUnitId ?? string.Empty;
+            _prodInterstitialUnitId = interstitialUnitId ?? string.Empty;
+            _prodRewardedUnitId = rewardedUnitId ?? string.Empty;
+        }
 
         public string ResolveSafeUnitId(string productionUnitId, string testUnitId)
         {
@@ -50,6 +64,20 @@ namespace Emperor.Core
         public void SetGameplayActive(bool active)
         {
             IsGameplayActive = active;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                {
+                    bridge.CallStatic("setBannerVisible", !active && ConsentReady);
+                }
+                if (!active && ConsentReady) OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", "banner");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native banner toggle warning: {ex.Message}");
+            }
+#endif
             Debug.Log(active
                 ? "[Emperor.AdMobManager] Gameplay active — hiding Lobby Adaptive Banner."
                 : "[Emperor.AdMobManager] Lobby active — Lobby Adaptive Banner allowed.");
@@ -62,7 +90,20 @@ namespace Emperor.Core
             if (_sessionInterstitialCount >= maxInterstitialsPerSession) return false;
             float now = Time.realtimeSinceStartup;
             if (now - _lastRewardedCompletedAt < postRewardedSuppressionSec) return false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            bool ready = _isInterstitialPreloaded;
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                {
+                    ready = bridge.CallStatic<bool>("isInterstitialReady");
+                }
+            }
+            catch { }
+            return ready && (now - _lastInterstitialShownAt >= floor);
+#else
             return _isInterstitialPreloaded && (now - _lastInterstitialShownAt >= floor);
+#endif
         }
 
         public void InitializeConsentAndPreload(Action onReady = null)
@@ -70,11 +111,58 @@ namespace Emperor.Core
             ConsentReady = true;
             _isInterstitialPreloaded = false;
             _isRewardedPreloaded = false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                string safeBanner = ResolveSafeUnitId(_prodBannerUnitId, AndroidTestBannerId);
+                string safeInter = ResolveSafeUnitId(_prodInterstitialUnitId, AndroidTestInterstitialId);
+                string safeReward = ResolveSafeUnitId(_prodRewardedUnitId, AndroidTestRewardedId);
+                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                {
+                    bridge.CallStatic("initialize", activity, gameObject.name, safeBanner, safeInter, safeReward);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native Android init warning: {ex.Message}");
+            }
+#endif
             onReady?.Invoke();
+        }
+
+        public void OnNativeAdsReady(string readyFlag)
+        {
+            ConsentReady = true;
+            SetGameplayActive(IsGameplayActive);
+        }
+
+        public void OnNativeRewardedResult(string earnedFlag)
+        {
+            bool earned = earnedFlag == "1";
+            if (earned)
+            {
+                _lastRewardedCompletedAt = Time.realtimeSinceStartup;
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", "rewarded");
+            }
+            var cb = _pendingRewardedCallback;
+            _pendingRewardedCallback = null;
+            cb?.Invoke(earned);
         }
 
         public void OpenPrivacyOptionsForm(Action onClosed = null)
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                {
+                    bridge.CallStatic("openPrivacyOptionsForm");
+                }
+            }
+            catch { }
+#endif
             Debug.Log("[Emperor.AdMobManager] Opening UMP GDPR/CCPA Privacy Options Form.");
             onClosed?.Invoke();
         }
@@ -85,21 +173,55 @@ namespace Emperor.Core
             _lastInterstitialShownAt = Time.realtimeSinceStartup;
             _sessionInterstitialCount++;
             _isInterstitialPreloaded = false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                {
+                    bridge.CallStatic("showInterstitial");
+                }
+            }
+            catch { }
+#endif
+            OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", "interstitial");
             return true;
         }
 
         public void ShowRewardedAd(Action<bool> onComplete)
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                {
+                    if (bridge.CallStatic<bool>("isRewardedReady"))
+                    {
+                        _pendingRewardedCallback = onComplete;
+                        bridge.CallStatic("showRewarded");
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native rewarded show warning: {ex.Message}");
+            }
+#endif
             if (_isRewardedPreloaded)
             {
                 _isRewardedPreloaded = false;
                 _lastRewardedCompletedAt = Time.realtimeSinceStartup;
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", "rewarded");
                 onComplete?.Invoke(true);
                 return;
             }
 
             bool simulated = Application.isEditor || Debug.isDebugBuild;
-            if (simulated) _lastRewardedCompletedAt = Time.realtimeSinceStartup;
+            if (simulated)
+            {
+                _lastRewardedCompletedAt = Time.realtimeSinceStartup;
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", "rewarded_dev");
+            }
             onComplete?.Invoke(simulated);
         }
     }

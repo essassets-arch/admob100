@@ -21,7 +21,7 @@ const RefreshSchema = z
 
 const LinkOAuthSchema = z
   .object({
-    provider: z.enum(["google", "apple"]),
+    provider: z.enum(["google", "apple", "facebook", "snapchat"]),
     idToken: z.string().trim().min(6).max(4096),
   })
   .strict();
@@ -160,7 +160,9 @@ export function registerAuthRoutes(
       verified.provider,
       verified.subject,
       verified.emailMasked,
-      verified.displayName
+      verified.displayName,
+      verified.avatarUrl,
+      verified.avatarProvider
     );
     const accessToken = await tokens.signAccessToken({
       sub: merged.userId,

@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Emperor.Core;
+using Emperor.Core.UI;
+using Emperor.NonogramDuel.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -213,6 +215,33 @@ namespace Emperor.NonogramDuel
         public string roomId;
     }
 
+    [Serializable]
+    internal class WsSocialChatInboundDto
+    {
+        public string senderId;
+        public string senderName;
+        public string text;
+        public bool isQuick;
+    }
+
+    [Serializable]
+    internal class WsSocialAudioInboundDto
+    {
+        public string senderId;
+        public string senderName;
+        public string clipId;
+        public string label;
+    }
+
+    [Serializable]
+    internal class WsSocialGiftInboundDto
+    {
+        public string senderId;
+        public string senderName;
+        public string giftId;
+        public string label;
+    }
+
     /// <summary>
     /// Flagship 10-Screen Runtime Orchestrator for InkClash: Live Logic Duel (Unity 6.3 LTS).
     /// Powers real-time Authoritative AWS WebSocket PvP + `INK-XXXX` Friend Room Races,
@@ -255,6 +284,8 @@ namespace Emperor.NonogramDuel
         public TMP_Text lobbyChestStatusText;
         public TMP_Text lobbyAuthBadgeText;
         public TMP_Text lobbyDailyBadgeText;
+        public TMP_Text lobbySpinBadgeText;
+        public TMP_Text lobbyBucketBadgeText;
         public TMP_Text lobbyToastText;
 
         [Header("02 Both-Way VS Reel Stage")]
@@ -367,6 +398,9 @@ namespace Emperor.NonogramDuel
 
         [Header("All Interactive Buttons (Serialized -> Wired at Runtime)")]
         public Button play5x5Button;
+        public Button playOfflineButton;
+        public Button luckySpinButton;
+        public Button coinBucketButton;
         public Button sagaMapButton;
         public Button friendRoomButton;
         public Button leaderboardButton;
@@ -432,6 +466,30 @@ namespace Emperor.NonogramDuel
         private InkClashPushAndDeepLink _pushDeepLink;
         private UaTelemetryAdapter _ua;
         private INativeAuthProvider _nativeAuth;
+        private EssPlatformCoreClient _coreClient;
+        private EssDailyHooksController _dailyHooks;
+        private EssGameSocialHud _socialHud;
+        private GameObject _onlinePickerModal;
+        private GameObject _offlinePickerModal;
+        private GameObject _spinnerModal;
+        private GameObject _bucketModal;
+        private GameObject _debugGeometryOverlay;
+        private RectTransform _spinnerWheelRect;
+        private TMP_Text _spinnerStatusText;
+        private TMP_Text _bucketStatusText;
+        private Image _bucketFillImg;
+        private bool _isSpinnerSpinning;
+        private bool _isOfflinePassAndPlay;
+        private bool _isOfflineBotPractice;
+        private int _passAndPlayTotalTurns;
+        private int _passAndPlayTurnIndex;
+        private int _passAndPlayActiveTurnStamps;
+        private int _passAndPlayTeam0Score;
+        private int _passAndPlayTeam1Score;
+        private int[] _passAndPlayCellOwner;
+        private float _passAndPlayTeam0TimeSec;
+        private float _passAndPlayTeam1TimeSec;
+        private NonogramPuzzleData _passAndPlaySharedPuzzle;
         private InkClashSavedState _save;
         private OfflineCoinDecayConfig _offlineVaultConfig = new OfflineCoinDecayConfig();
 
@@ -506,6 +564,8 @@ namespace Emperor.NonogramDuel
         private string _readyChestType = "";
         private int _readyChestWinNumber;
         private float _lastSagaMapWidth;
+        private float _lastBoardContainerW;
+        private float _lastBoardContainerH;
         private int _pendingHintConsumes;
         private string _pendingWsCommandOnConnect = "";
         private BrainSpeedReport _lastMatchBsi;
@@ -541,6 +601,12 @@ namespace Emperor.NonogramDuel
             _pushDeepLink = FindFirstObjectByType<InkClashPushAndDeepLink>();
             _ua = FindFirstObjectByType<UaTelemetryAdapter>();
             _nativeAuth = NativeAuthProviderFactory.CreateDefault();
+            _coreClient = FindFirstObjectByType<EssPlatformCoreClient>();
+            if (_coreClient == null)
+            {
+                var coreGo = new GameObject("EssPlatformCoreRuntime", typeof(EssPlatformCoreClient));
+                _coreClient = coreGo.GetComponent<EssPlatformCoreClient>();
+            }
 
             if (rosterTurntable3D == null) rosterTurntable3D = FindFirstObjectByType<CharacterTurntable3D>();
             if (rosterTurntable3D != null)
@@ -575,6 +641,16 @@ namespace Emperor.NonogramDuel
             _daily = new DailyRewardManager();
 
             LoadLocalPersistentState();
+            _dailyHooks = new EssDailyHooksController(_save.dailyHooks, DateTime.UtcNow)
+            {
+                BucketCapacityCoins = 600,
+                DailyOfflineXpCap = 240
+            };
+            MountWashiDailyModalsAndSocialHud();
+            _coreClient?.FetchGameBootstrap("inkclash_001", (_, slots) =>
+            {
+                _socialHud?.ApplyRemoteAudioCatalog(slots, globalKillSwitch: false);
+            });
             ApplyAudioSettingsToStudio();
             SyncChestDockState();
             _activeRoomCode = "";
@@ -916,7 +992,10 @@ namespace Emperor.NonogramDuel
         private void WireAllSceneButtons()
         {
             BindButton(lobbyHeroTapButton, OnTapLobbyHero);
-            BindButton(play5x5Button, () => StartLiveDuelMatch(5, isFriendRace: false));
+            BindButton(play5x5Button, OpenWashiOnlinePickerModal);
+            BindButton(playOfflineButton, OpenWashiOfflinePickerModal);
+            BindButton(luckySpinButton, OpenWashiSpinnerModal);
+            BindButton(coinBucketButton, OpenWashiCoinBucketModal);
             BindButton(sagaMapButton, ShowSagaMapScreen);
             BindButton(friendRoomButton, ShowFriendRoomScreen);
             BindButton(leaderboardButton, ShowLeaderboardScreen);
@@ -1014,6 +1093,16 @@ namespace Emperor.NonogramDuel
                 }
             }
 
+            if (gameplayScreen != null && gameplayScreen.activeSelf && boardCellsContainer != null && _activePuzzle != null)
+            {
+                float bw = boardCellsContainer.rect.width;
+                float bh = boardCellsContainer.rect.height;
+                if (bw > 80f && bh > 80f && (Mathf.Abs(bw - _lastBoardContainerW) > 1.5f || Mathf.Abs(bh - _lastBoardContainerH) > 1.5f))
+                {
+                    RecalculateActiveGridLayout(_activePuzzle.Size);
+                }
+            }
+
             if (!_matchRunning) return;
             _matchElapsedSec += Time.deltaTime;
 
@@ -1072,6 +1161,10 @@ namespace Emperor.NonogramDuel
             SetActiveSafe(friendRoomScreen, false);
             SetActiveSafe(profileAuthOverlay, false);
             SetActiveSafe(chatLoungeScreen, false);
+            SetActiveSafe(_onlinePickerModal, false);
+            SetActiveSafe(_offlinePickerModal, false);
+            SetActiveSafe(_spinnerModal, false);
+            SetActiveSafe(_bucketModal, false);
             rosterTurntable3D?.SetStageActive(false);
             sagaWorld3D?.SetWorldActive(false);
         }
@@ -1416,7 +1509,22 @@ namespace Emperor.NonogramDuel
                     if (em == null || em.roomId != _activeWsRoomId) return;
                     NonogramSoundStudio.Instance?.PlayEmotePop();
                     boardSidekickActor?.Speak($"{_activeRivalName}: {em.emoteId}!", null, 1.8f);
+                    _socialHud?.ReceiveRemoteChat(em.fromUserId ?? "rival", _activeRivalName, em.emoteId ?? "GG!", "quick");
                     Debug.Log($"[InkClash] Received Live Rival Emote: {em.emoteId}");
+                    return;
+                }
+
+                case "AUDIO_MEME":
+                {
+                    NonogramSoundStudio.Instance?.PlayBrandChime();
+                    _socialHud?.ReceiveRemoteAudioMeme("rival", _activeRivalName, "Kyoto Meme Clip!");
+                    return;
+                }
+
+                case "GIFT_THROW":
+                {
+                    NonogramSoundStudio.Instance?.PlayEmotePop();
+                    _socialHud?.ReceiveRemoteGift("rival", _activeRivalName, "Table Gift");
                     return;
                 }
 
@@ -1535,6 +1643,35 @@ namespace Emperor.NonogramDuel
                 return;
             }
 
+            LaunchOfflineGhostFallback(boardSize);
+        }
+
+        public void StartLive2v2TeamRelay(int boardSize = 5)
+        {
+            Debug.Log($"[InkClash] Starting Live 2v2 Team Logic Relay ({boardSize}x{boardSize})");
+            SetActiveSafe(_onlinePickerModal, false);
+            NonogramSoundStudio.Instance?.PlayBrandChime();
+            StopAllMatchCoroutines();
+
+            _lastMatchBoardSize = boardSize;
+            _isDuelMode = true;
+            _isOfflinePassAndPlay = false;
+            _isOfflineBotPractice = false;
+            SetGameplayAdState(true);
+            _ua?.SetScreenContext("02_BothWay_VS_Clash_Stage", activeGameplay: true);
+
+            if (_aws != null && _aws.IsOnlineConnected && !string.IsNullOrEmpty(_aws.AccessToken) && _ws != null)
+            {
+                _waitingForMatchFound = true;
+                HideAllScreens();
+                SetActiveSafe(duelClashOverlay, true);
+                if (clashTitleText != null) clashTitleText.text = "MATCHING 2v2 TEAM RELAY...";
+                if (clashSubTitleText != null) clashSubTitleText.text = "4-PLAYER CO-OP LOGIC RACE · INDIGO vs VERMILION";
+                string cmd = $"{{\"type\":\"JOIN_QUEUE\",\"boardSize\":{(boardSize <= 5 ? 5 : 10)},\"mode\":\"team_2v2\"}}";
+                ConnectDuelSocketIfNeeded(cmd);
+                _queueTimeoutCoroutine = StartCoroutine(QueueQuietFallbackRoutine(boardSize <= 5 ? 5 : 10));
+                return;
+            }
             LaunchOfflineGhostFallback(boardSize);
         }
 
@@ -1843,7 +1980,19 @@ namespace Emperor.NonogramDuel
         {
             if (string.IsNullOrEmpty(_readyChestType))
             {
-                ShowLobbyToast("Win a 1v1 Duel to earn your next Win Chest!");
+                if (_dailyHooks != null && _dailyHooks.TryOpenGoldenKeyVault(out int gvCoins, out int gvXp))
+                {
+                    NonogramSoundStudio.Instance?.PlayChestRattle();
+                    _coins += gvCoins;
+                    _playerXp += gvXp;
+                    CheckLevelUp();
+                    SaveLocalPersistentState();
+                    RefreshLobbyHud();
+                    ShowLobbyToast($"GOLDEN KEY VAULT OPENED: +{gvCoins} COINS, +{gvXp} XP!");
+                    return;
+                }
+                int keysNow = _dailyHooks != null ? _dailyHooks.State.goldenKeys : 0;
+                ShowLobbyToast($"Win Online Duels for 4-Slot Chests & Golden Keys ({keysNow}/{EssDailyHooksController.GoldenKeysPerVaultChest})!");
                 NonogramSoundStudio.Instance?.PlayMistakeKnock();
                 return;
             }
@@ -2485,8 +2634,8 @@ namespace Emperor.NonogramDuel
             }
 
             if (_rivalAiCoroutine != null) { StopCoroutine(_rivalAiCoroutine); _rivalAiCoroutine = null; }
-            // Only run local offline ghost simulator when NOT in a server-authoritative WebSocket match!
-            if (isDuel && !_isAuthoritativeWsMatch)
+            // Only run local offline ghost simulator when NOT in a server-authoritative WebSocket match or local Pass & Play!
+            if (isDuel && !_isAuthoritativeWsMatch && !_isOfflinePassAndPlay)
             {
                 _rivalAiCoroutine = StartCoroutine(RunOfflineGhostSimulation());
             }
@@ -2599,26 +2748,34 @@ namespace Emperor.NonogramDuel
             }
         }
 
-        private void BuildGridUi(NonogramPuzzleData puzzle)
+        private void RecalculateActiveGridLayout(int n)
         {
-            ClearChildren(boardCellsContainer);
-            ClearChildren(rowCluesContainer);
-            ClearChildren(colCluesContainer);
-            _cellViews.Clear();
-            _rowClueLabels.Clear();
-            _colClueLabels.Clear();
-
-            int n = puzzle.Size;
+            if (boardCellsContainer == null || n <= 0) return;
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(boardCellsContainer);
-            float boardW = boardCellsContainer.rect.width > 100f ? boardCellsContainer.rect.width : 650f;
-            float boardH = boardCellsContainer.rect.height > 100f ? boardCellsContainer.rect.height : 650f;
-            float side = Mathf.Max(360f, Mathf.Min(boardW, boardH) - 28f);
-            float spacing = n <= 5 ? 10f : n <= 10 ? 5f : 3f;
-            float cellSz = Mathf.Floor((side - spacing * (n - 1)) / n);
+            float boardW = boardCellsContainer.rect.width > 80f ? boardCellsContainer.rect.width : 540f;
+            float boardH = boardCellsContainer.rect.height > 80f ? boardCellsContainer.rect.height : 540f;
+            _lastBoardContainerW = boardW;
+            _lastBoardContainerH = boardH;
+
+            // Single-source NonogramWorldGeometry mathematical layout (0.00px clue-to-cell drift)
+            float gutterRatio = NonogramWorldGeometry.GetClueGutterRatio(n);
+            float containerSide = Mathf.Max(140f, Mathf.Min(boardW, boardH) - 16f);
+            float syntheticBoardPx = containerSide / Mathf.Max(0.5f, 1f - gutterRatio);
+            var geoLayout = NonogramWorldGeometry.ComputeBoardLayout(n, new NonogramViewportSpec
+            {
+                Width = syntheticBoardPx,
+                Height = syntheticBoardPx,
+                HudTopFraction = 0f,
+                HudBottomFraction = 0f,
+                HorizontalMarginFraction = 0f
+            });
+
+            float spacing = Mathf.Max(2f, Mathf.Round(geoLayout.CellGapPx));
+            float cellSz = Mathf.Max(14f, Mathf.Floor(geoLayout.CellSizePx));
             float used = cellSz * n + spacing * (n - 1);
-            int padX = Mathf.Max(10, Mathf.FloorToInt((boardW - used) * 0.5f));
-            int padY = Mathf.Max(10, Mathf.FloorToInt((boardH - used) * 0.5f));
+            int padX = Mathf.Max(8, Mathf.FloorToInt((boardW - used) * 0.5f));
+            int padY = Mathf.Max(8, Mathf.FloorToInt((boardH - used) * 0.5f));
 
             var gridLayout = boardCellsContainer.GetComponent<GridLayoutGroup>();
             if (gridLayout != null)
@@ -2657,6 +2814,23 @@ namespace Emperor.NonogramDuel
                     vlg.childForceExpandHeight = true;
                 }
             }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(boardCellsContainer);
+            if (rowCluesContainer != null) LayoutRebuilder.ForceRebuildLayoutImmediate(rowCluesContainer);
+            if (colCluesContainer != null) LayoutRebuilder.ForceRebuildLayoutImmediate(colCluesContainer);
+        }
+
+        private void BuildGridUi(NonogramPuzzleData puzzle)
+        {
+            ClearChildren(boardCellsContainer);
+            ClearChildren(rowCluesContainer);
+            ClearChildren(colCluesContainer);
+            _cellViews.Clear();
+            _rowClueLabels.Clear();
+            _colClueLabels.Clear();
+
+            int n = puzzle.Size;
+            RecalculateActiveGridLayout(n);
 
             Sprite tileSprite = LoadTileSprite(_activeTileSkin);
             Sprite roundedSprite = Resources.Load<Sprite>("Art/UI/RoundedCard");
@@ -2698,6 +2872,38 @@ namespace Emperor.NonogramDuel
                     var view = cellGo.GetComponent<NonogramGridCellView>();
                     view.Initialize(r, c, bg, tileImg, xTxt, (rr, cc, drag) => HandleCellInteract(rr, cc, drag, forceFill: false), null);
                     _cellViews.Add(view);
+                }
+            }
+
+            // Optional ?debugGeometry=1 alignment crosshair overlay verifying 0.00px clue-to-cell sync!
+            bool showDebugGeo = !string.IsNullOrEmpty(Application.absoluteURL) &&
+                                Application.absoluteURL.IndexOf("debugGeometry=1", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (_debugGeometryOverlay != null) Destroy(_debugGeometryOverlay);
+            if (showDebugGeo && boardCellsContainer != null && boardCellsContainer.parent != null)
+            {
+                _debugGeometryOverlay = new GameObject("NonogramDebugGeometryOverlay", typeof(RectTransform));
+                _debugGeometryOverlay.transform.SetParent(boardCellsContainer.parent, false);
+                var drt = _debugGeometryOverlay.GetComponent<RectTransform>();
+                StretchFull(drt, 0f);
+                // Cyan horizontal/vertical centerlines aligning clues <-> grid cells
+                for (int i = 0; i < n; i++)
+                {
+                    float frac = (i + 0.5f) / n;
+                    var hLine = new GameObject($"DbgRowLine_{i}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    hLine.transform.SetParent(_debugGeometryOverlay.transform, false);
+                    var hrt = hLine.GetComponent<RectTransform>();
+                    float yA = Mathf.Lerp(0.80f, 0.04f, frac);
+                    hrt.anchorMin = new Vector2(0.02f, yA); hrt.anchorMax = new Vector2(0.96f, yA);
+                    hrt.offsetMin = new Vector2(0f, -1.5f); hrt.offsetMax = new Vector2(0f, 1.5f);
+                    var hi = hLine.GetComponent<Image>(); hi.color = new Color(0.02f, 0.78f, 0.88f, 0.55f); hi.raycastTarget = false;
+
+                    var vLine = new GameObject($"DbgColLine_{i}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    vLine.transform.SetParent(_debugGeometryOverlay.transform, false);
+                    var vrt = vLine.GetComponent<RectTransform>();
+                    float xA = Mathf.Lerp(0.20f, 0.96f, frac);
+                    vrt.anchorMin = new Vector2(xA, 0.04f); vrt.anchorMax = new Vector2(xA, 0.97f);
+                    vrt.offsetMin = new Vector2(-1.5f, 0f); vrt.offsetMax = new Vector2(1.5f, 0f);
+                    var vi = vLine.GetComponent<Image>(); vi.color = new Color(0.84f, 0.20f, 0.27f, 0.50f); vi.raycastTarget = false;
                 }
             }
         }
@@ -2839,6 +3045,37 @@ namespace Emperor.NonogramDuel
 
             if (pointsDelta != 0) _playerScore = Mathf.Max(0, _playerScore + pointsDelta);
             _playerProgressPct = progressPct;
+
+            // Turn-Based Shared-Board Ink Duel (Pass & Play 1v1 & 2v2): Indigo Aizome vs Vermilion Hanko
+            if (_isOfflinePassAndPlay && _passAndPlayCellOwner != null && idx < _passAndPlayCellOwner.Length)
+            {
+                bool isTeam0 = (_passAndPlayTurnIndex % 2) == 0;
+                if (isMistake)
+                {
+                    if (!completedBoard) AdvanceSharedBoardPassAndPlayTurn("MISTAKE -> PASS DEVICE!");
+                }
+                else if (appliedMark == CellMark.InkFill && _passAndPlayCellOwner[idx] == 0)
+                {
+                    _passAndPlayCellOwner[idx] = isTeam0 ? 1 : 2;
+                    int pts = 10 + (newlyClearedRows + newlyClearedCols) * 15;
+                    if (isTeam0) _passAndPlayTeam0Score += pts;
+                    else _passAndPlayTeam1Score += pts;
+
+                    var cellBg = cellView.GetComponent<Image>();
+                    if (cellBg != null)
+                        cellBg.color = isTeam0 ? new Color(0.78f, 0.85f, 0.99f) : new Color(0.99f, 0.80f, 0.83f);
+
+                    _passAndPlayActiveTurnStamps++;
+                    if (!completedBoard)
+                    {
+                        if (_passAndPlayActiveTurnStamps >= 3)
+                            AdvanceSharedBoardPassAndPlayTurn("3 STAMPS DONE -> PASS DEVICE!");
+                        else
+                            RefreshPassAndPlayTurnHud();
+                    }
+                }
+            }
+
             UpdateTugOfWarUi();
 
             if (completedBoard)
@@ -2858,7 +3095,11 @@ namespace Emperor.NonogramDuel
             bool leveledUp = CheckLevelUp();
             if (res.newPlayerLevel > _playerLevel) { _playerLevel = res.newPlayerLevel; leveledUp = true; }
             _winStreak = res.won ? _winStreak + 1 : 0;
-            if (res.won) _totalWins++;
+            if (res.won)
+            {
+                _totalWins++;
+                _dailyHooks?.AwardOnlineMatchGoldenKey(out _);
+            }
             _gamesPlayedCount++;
             _adPolicy?.SetGamesCompleted(_gamesPlayedCount);
 
@@ -2962,6 +3203,18 @@ namespace Emperor.NonogramDuel
 
         private void UpdateTugOfWarUi()
         {
+            if (_isOfflinePassAndPlay)
+            {
+                if (hudPlayerPctText != null) hudPlayerPctText.text = $"{_passAndPlayTeam0Score} PT";
+                if (hudRivalPctText != null) hudRivalPctText.text = $"{_passAndPlayTeam1Score} PT";
+                if (tugFillPlayer != null)
+                {
+                    float total = _passAndPlayTeam0Score + _passAndPlayTeam1Score;
+                    float ratio = total <= 0f ? 0.5f : Mathf.Clamp(_passAndPlayTeam0Score / total, 0.14f, 0.86f);
+                    tugFillPlayer.rectTransform.anchorMax = new Vector2(ratio, 1f);
+                }
+                return;
+            }
             if (hudPlayerPctText != null) hudPlayerPctText.text = $"{_playerProgressPct}%";
             if (hudRivalPctText != null) hudRivalPctText.text = _isDuelMode ? $"{_rivalProgressPct}%" : $"LV {_activeSagaLevel}";
             if (tugFillPlayer != null)
@@ -2977,6 +3230,33 @@ namespace Emperor.NonogramDuel
         {
             _matchRunning = false;
             if (_rivalAiCoroutine != null) { StopCoroutine(_rivalAiCoroutine); _rivalAiCoroutine = null; }
+
+            // Local Pass & Play (1v1 / 2v2 Shared-Device Relay): hand off turns, then settle Practice XP ONLY!
+            if (_isOfflinePassAndPlay)
+            {
+                HandleOfflinePassAndPlayTurnComplete();
+                return;
+            }
+
+            // Strict Offline vs. Online Anti-Cheat Split for Offline Bot Practice: Practice XP only (0 coins, 0 ELO, 0 Keys)
+            if (_isOfflineBotPractice)
+            {
+                bool botWon = _playerProgressPct > 0 && (_playerProgressPct > _rivalProgressPct || (_playerProgressPct == 100 && _rivalProgressPct < 100));
+                EssOfflinePracticeResult practice = _dailyHooks != null
+                    ? _dailyHooks.RecordOfflinePracticeMatch(DateTime.UtcNow, botWon ? 45 : 25)
+                    : new EssOfflinePracticeResult { AwardedXp = 30, DailyCapXp = 240 };
+                _playerXp += practice.AwardedXp;
+                bool botLvUp = CheckLevelUp();
+                _gamesPlayedCount++;
+                _adPolicy?.SetGamesCompleted(_gamesPlayedCount);
+                var botBsi = BrainSpeedCalculator.EvaluateMatch(_activePuzzle.Size, _activePuzzle.DifficultyScore, Mathf.Max(4f, _matchElapsedSec), _matchMistakes, _activePuzzle.TotalInkCells, _matchCrossClears);
+                SaveLocalPersistentState();
+                _isOfflineBotPractice = false;
+                ShowVictoryPodium(botWon, botLvUp, 0, 0, botBsi, _matchElapsedSec);
+                if (victoryStats != null)
+                    victoryStats.text = $"OFFLINE BOT PRACTICE  |  +{practice.AwardedXp} XP ({practice.DailyUsedXp}/{practice.DailyCapXp} TODAY)  |  COINS ONLINE";
+                return;
+            }
 
             // Strict win rule: AFK 0% vs 0% timeout NEVER counts as a win!
             bool won = !_isDuelMode
@@ -3221,7 +3501,14 @@ namespace Emperor.NonogramDuel
             if (lobbyCoinsText != null) lobbyCoinsText.text = _coins.ToString("N0");
             if (lobbyStreakText != null) lobbyStreakText.text = _winStreak.ToString();
             if (lobbyChestStatusText != null)
-                lobbyChestStatusText.text = !string.IsNullOrEmpty(_readyChestType) ? "OPEN!" : "CHEST";
+            {
+                int keys = _dailyHooks != null ? _dailyHooks.State.goldenKeys : 0;
+                int req = EssDailyHooksController.GoldenKeysPerVaultChest;
+                lobbyChestStatusText.text = !string.IsNullOrEmpty(_readyChestType)
+                    ? "OPEN!"
+                    : keys >= req ? "KEY VAULT!" : $"{keys}/{req} KEYS";
+            }
+            RefreshWashiDailyHooksUi();
             if (lobbyAuthBadgeText != null)
                 lobbyAuthBadgeText.text = _aws != null && _aws.AuthProvider != "guest" ? _aws.AuthProvider.ToUpper() : "SIGN IN";
             if (lobbyDailyBadgeText != null)
@@ -4482,6 +4769,438 @@ namespace Emperor.NonogramDuel
             t.enableAutoSizing = false;
             t.raycastTarget = false;
             return t;
+        }
+
+        // =========================================================================
+        // V4.0 KYOTO WASHI ATELIER: DUAL ENTRY (OFFLINE PASS & PLAY / BOT),
+        // DAILY LUCKY SPINNER, TIMED COIN BUCKET & UNIVERSAL @ess/game-social-hud
+        // =========================================================================
+        private void MountWashiDailyModalsAndSocialHud()
+        {
+            if (gameplayScreen != null && _socialHud == null)
+            {
+                var socGo = new GameObject("NonogramSocialHudOverlay", typeof(RectTransform), typeof(EssGameSocialHud));
+                socGo.transform.SetParent(gameplayScreen.transform, false);
+                StretchFull(socGo.GetComponent<RectTransform>(), 0f);
+                _socialHud = socGo.GetComponent<EssGameSocialHud>();
+                _socialHud.Initialize(
+                    socGo.transform,
+                    "inkclash_001",
+                    new EssSocialHudTheme
+                    {
+                        PanelBg = new Color(0.961f, 0.937f, 0.886f, 0.99f),      // #F5EFE2 Kinari Washi
+                        HeaderBg = new Color(0.910f, 0.867f, 0.788f, 0.99f),     // #E8DDC9 Pressed Washi (WCAG AAA 14:1 w/ Sumi Ink)
+                        Accent = new Color(0.118f, 0.251f, 0.686f, 1f),          // #1E40AF Indigo Aizome
+                        AccentSecondary = new Color(0.839f, 0.200f, 0.267f, 1f), // #D63344 Vermilion Hanko
+                        TextPrimary = new Color(0.086f, 0.106f, 0.149f, 1f),     // #161B26 Sumi Ink
+                        TextMuted = new Color(0.360f, 0.325f, 0.280f, 1f),       // Warm Cedar Ink
+                        ButtonBg = new Color(0.988f, 0.973f, 0.937f, 1f),        // #FCF8EF Bright Washi Paper Card
+                        Danger = new Color(0.839f, 0.200f, 0.267f, 1f),
+                        GiftIconResourcePath = "Art/Icons/icon_gift_chai",
+                        ToggleIconResourcePath = "Art/Icons/icon_chat_bubble"
+                    },
+                    _fontDisplay,
+                    _fontBody,
+                    _fontMono,
+                    new Vector2(0.755f, 0.285f),
+                    new Vector2(0.960f, 0.326f));
+                _socialHud.OnSendChatRequested += (txt, isQuick) =>
+                {
+                    NonogramSoundStudio.Instance?.PlayEmotePop();
+                    boardSidekickActor?.Speak($"You: {txt}", null, 2.0f);
+                    string esc = txt.Replace("\\", "\\\\").Replace("\"", "\\\"");
+                    if (_isAuthoritativeWsMatch && _ws != null && _ws.IsConnected)
+                        _ws.SendJson($"{{\"type\":\"CHAT_SEND\",\"roomId\":\"{_activeWsRoomId}\",\"text\":\"{esc}\",\"isQuick\":{(isQuick ? "true" : "false")}}}");
+                };
+                _socialHud.OnSendAudioMemeRequested += clipId =>
+                {
+                    NonogramSoundStudio.Instance?.PlayBrandChime();
+                    if (_isAuthoritativeWsMatch && _ws != null && _ws.IsConnected)
+                        _ws.SendJson($"{{\"type\":\"AUDIO_MEME\",\"roomId\":\"{_activeWsRoomId}\",\"clipId\":\"{clipId}\"}}");
+                };
+                _socialHud.OnPlayLocalAudioClip += _ => NonogramSoundStudio.Instance?.PlayBrandChime();
+                _socialHud.OnSendGiftRequested += giftId =>
+                {
+                    NonogramSoundStudio.Instance?.PlayEmotePop();
+                    if (_isAuthoritativeWsMatch && _ws != null && _ws.IsConnected)
+                        _ws.SendJson($"{{\"type\":\"GIFT_THROW\",\"roomId\":\"{_activeWsRoomId}\",\"giftId\":\"{giftId}\"}}");
+                };
+                _socialHud.OnReportSubmitted += payload =>
+                {
+                    _coreClient?.SubmitSocialReport("inkclash_001", _aws != null ? _aws.AccessToken : "", payload);
+                };
+            }
+
+            if (_onlinePickerModal == null) BuildWashiOnlinePickerModal();
+            if (_offlinePickerModal == null) BuildWashiOfflinePickerModal();
+            if (_spinnerModal == null) BuildWashiSpinnerModal();
+            if (_bucketModal == null) BuildWashiCoinBucketModal();
+            RefreshWashiDailyHooksUi();
+        }
+
+        private void RefreshWashiDailyHooksUi()
+        {
+            if (_dailyHooks == null) return;
+            DateTime now = DateTime.UtcNow;
+            bool freeReady = _dailyHooks.CanSpinFreeToday(now);
+            int adLeft = _dailyHooks.RemainingRewardedSpinsToday(now);
+            if (lobbySpinBadgeText != null)
+                lobbySpinBadgeText.text = freeReady ? "1 FREE!" : adLeft > 0 ? $"{adLeft} AD!" : "DONE";
+
+            EssCoinBucketSnapshot bucket = _dailyHooks.GetCoinBucketSnapshot(now);
+            if (lobbyBucketBadgeText != null)
+                lobbyBucketBadgeText.text = bucket.AccumulatedCoins >= 25 ? $"+{bucket.AccumulatedCoins}" : $"{Mathf.RoundToInt(bucket.FillRatio * 100f)}%";
+            if (_bucketStatusText != null)
+            {
+                _bucketStatusText.text = $"{bucket.AccumulatedCoins} / {bucket.MaxCapacityCoins} COINS · {(bucket.IsFull ? "FULL!" : $"{EssDailyHooksController.FormatCountdown(bucket.SecondsUntilFull)} TO FULL")}";
+            }
+            if (_bucketFillImg != null)
+                _bucketFillImg.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(bucket.FillRatio), 1f);
+        }
+
+        private void OpenWashiOnlinePickerModal()
+        {
+            NonogramSoundStudio.Instance?.PlayUiPop(1.08f);
+            SetActiveSafe(_onlinePickerModal, true);
+        }
+
+        private void BuildWashiOnlinePickerModal()
+        {
+            var root = new GameObject("WashiOnlinePickerModal", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            root.transform.SetParent(transform, false);
+            StretchFull(root.GetComponent<RectTransform>(), 0f);
+            root.GetComponent<Image>().color = new Color(0.086f, 0.106f, 0.149f, 0.84f);
+            _onlinePickerModal = root;
+
+            Color washiTop = new Color(0.961f, 0.937f, 0.886f);
+            Color washiBot = new Color(0.918f, 0.878f, 0.800f);
+            Color hinoki = new Color(0.769f, 0.604f, 0.424f);
+            Color sumi = new Color(0.086f, 0.106f, 0.149f);
+            Color indigoTop = new Color(0.180f, 0.390f, 0.860f);
+            Color indigoBot = new Color(0.118f, 0.251f, 0.686f);
+            Color vermTop = new Color(0.839f, 0.200f, 0.267f);
+            Color vermBot = new Color(0.620f, 0.110f, 0.170f);
+
+            var card = CreateRuntimeWashiCard(root.transform, "OnlineCard", new Vector2(0.06f, 0.21f), new Vector2(0.94f, 0.79f), washiTop, washiBot, hinoki, 0.08f);
+            CreateRuntimeIcon(card.transform, "Icon3D", "Art/Icons/icon_duel_crest", new Vector2(0.36f, 0.78f), new Vector2(0.64f, 0.96f));
+            CreateRuntimeText(card.transform, "Title", "PLAY ONLINE", 42, _fontDisplay, sumi, TextAlignmentOptions.Center, new Vector2(0.05f, 0.69f), new Vector2(0.95f, 0.78f));
+            CreateRuntimeIcon(card.transform, "KeyIcon3D", "Art/Icons/icon_golden_key_kyoto", new Vector2(0.05f, 0.625f), new Vector2(0.14f, 0.685f));
+            CreateRuntimeText(card.transform, "Sub", "EARN COINS, TROPHIES & GOLDEN KEYS", 16, _fontMono, new Color(0.118f, 0.251f, 0.686f), TextAlignmentOptions.MidlineLeft, new Vector2(0.15f, 0.62f), new Vector2(0.96f, 0.69f));
+
+            CreateRuntimeBtn(card.transform, "Online1v1Btn", "LIVE 1v1 SPEED DUEL", indigoTop, indigoBot, hinoki, Color.white, 26, new Vector2(0.06f, 0.47f), new Vector2(0.94f, 0.595f), () => { SetActiveSafe(_onlinePickerModal, false); StartLiveDuelMatch(5, isFriendRace: false); });
+            CreateRuntimeBtn(card.transform, "Online2v2Btn", "LIVE 2v2 TEAM LOGIC RELAY", vermTop, vermBot, hinoki, Color.white, 25, new Vector2(0.06f, 0.32f), new Vector2(0.94f, 0.445f), () => StartLive2v2TeamRelay(5));
+            CreateRuntimeBtn(card.transform, "OnlinePrivateBtn", "PRIVATE FRIEND ROOM (INK-XXXX)", new Color(0.55f, 0.36f, 0.96f), new Color(0.38f, 0.18f, 0.80f), hinoki, Color.white, 22, new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.295f), () => { SetActiveSafe(_onlinePickerModal, false); ShowFriendRoomScreen(); });
+            CreateRuntimeBtn(card.transform, "OnlineCloseBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.32f, 0.06f), new Vector2(0.68f, 0.155f), () => SetActiveSafe(_onlinePickerModal, false));
+            root.SetActive(false);
+        }
+
+        private void OpenWashiOfflinePickerModal()
+        {
+            NonogramSoundStudio.Instance?.PlayUiPop(1.06f);
+            SetActiveSafe(_offlinePickerModal, true);
+        }
+
+        private void OpenWashiSpinnerModal()
+        {
+            NonogramSoundStudio.Instance?.PlayUiPop(1.08f);
+            RefreshWashiDailyHooksUi();
+            SetActiveSafe(_spinnerModal, true);
+        }
+
+        private void OpenWashiCoinBucketModal()
+        {
+            NonogramSoundStudio.Instance?.PlayUiPop(1.08f);
+            RefreshWashiDailyHooksUi();
+            SetActiveSafe(_bucketModal, true);
+        }
+
+        private void StartOfflinePassAndPlay(int totalSeats)
+        {
+            NonogramSoundStudio.Instance?.PlayBrandChime();
+            SetActiveSafe(_offlinePickerModal, false);
+            StopAllMatchCoroutines();
+            _isOfflinePassAndPlay = true;
+            _isOfflineBotPractice = false;
+            _isDuelMode = true;
+            _isAuthoritativeWsMatch = false;
+            _activeWsRoomId = "";
+            _activeOpponentType = totalSeats == 4 ? "pass_play_2v2" : "pass_play_1v1";
+            _passAndPlayTotalTurns = totalSeats == 4 ? 4 : 2;
+            _passAndPlayTurnIndex = 0;
+            _passAndPlayActiveTurnStamps = 0;
+            _passAndPlayTeam0Score = 0;
+            _passAndPlayTeam1Score = 0;
+            _passAndPlayTeam0TimeSec = 0f;
+            _passAndPlayTeam1TimeSec = 0f;
+            _passAndPlaySharedPuzzle = NonogramSolver.GenerateDeterministicDuelPuzzle($"pp-{DateTime.UtcNow.Ticks}", 5);
+            _passAndPlayCellOwner = new int[_passAndPlaySharedPuzzle.Size * _passAndPlaySharedPuzzle.Size];
+            HideAllScreens();
+            BeginBoardPlay(_passAndPlaySharedPuzzle, isDuel: true);
+            RefreshPassAndPlayTurnHud();
+            UpdateTugOfWarUi();
+            boardSidekickActor?.Speak("Shared-Board Ink Duel! Up to 3 stamps per turn!", null, 2.6f);
+        }
+
+        private string GetPassAndPlayActorLabel(int seatIdx)
+        {
+            if (_passAndPlayTotalTurns == 4)
+            {
+                return seatIdx switch
+                {
+                    0 => "TEAM A · P1 (INDIGO)",
+                    1 => "TEAM B · P2 (VERMILION)",
+                    2 => "TEAM A · P3 (INDIGO)",
+                    _ => "TEAM B · P4 (VERMILION)"
+                };
+            }
+            return (seatIdx % 2) == 0 ? "PLAYER 1 (INDIGO)" : "PLAYER 2 (VERMILION)";
+        }
+
+        private void RefreshPassAndPlayTurnHud()
+        {
+            if (hudDifficultyBadgeText == null) return;
+            int left = Math.Max(1, 3 - _passAndPlayActiveTurnStamps);
+            string actor = GetPassAndPlayActorLabel(_passAndPlayTurnIndex);
+            hudDifficultyBadgeText.text = $"{actor} · {left} STAMP{(left == 1 ? "" : "S")} LEFT · SHARED BOARD";
+        }
+
+        private void AdvanceSharedBoardPassAndPlayTurn(string reasonPrefix)
+        {
+            _passAndPlayTurnIndex = (_passAndPlayTurnIndex + 1) % Math.Max(2, _passAndPlayTotalTurns);
+            _passAndPlayActiveTurnStamps = 0;
+            string nextActor = GetPassAndPlayActorLabel(_passAndPlayTurnIndex);
+            NonogramSoundStudio.Instance?.PlayUiPop(1.12f);
+            if (hudDifficultyBadgeText != null)
+                hudDifficultyBadgeText.text = $"{reasonPrefix} {nextActor} (3 STAMPS)";
+            boardSidekickActor?.Speak($"Pass device -> {nextActor}!", null, 2.4f);
+        }
+
+        private void HandleOfflinePassAndPlayTurnComplete()
+        {
+            _isOfflinePassAndPlay = false;
+            bool team0Won = _passAndPlayTeam0Score >= _passAndPlayTeam1Score;
+            EssOfflinePracticeResult practice = _dailyHooks != null
+                ? _dailyHooks.RecordOfflinePracticeMatch(DateTime.UtcNow, 45)
+                : new EssOfflinePracticeResult { AwardedXp = 45, DailyCapXp = 240 };
+            _playerXp += practice.AwardedXp;
+            bool lvUp = CheckLevelUp();
+            _gamesPlayedCount++;
+            _adPolicy?.SetGamesCompleted(_gamesPlayedCount);
+            SaveLocalPersistentState();
+            var bsi = BrainSpeedCalculator.EvaluateMatch(_activePuzzle.Size, _activePuzzle.DifficultyScore, Mathf.Max(5f, _matchElapsedSec), _matchMistakes, _activePuzzle.TotalInkCells, _matchCrossClears);
+            ShowVictoryPodium(team0Won, lvUp, 0, 0, bsi, _matchElapsedSec);
+            if (victoryHeadline != null)
+                victoryHeadline.text = _passAndPlayTotalTurns == 4
+                    ? (team0Won ? "TEAM A (INDIGO) WINS 2v2!" : "TEAM B (VERMILION) WINS 2v2!")
+                    : (team0Won ? "PLAYER 1 (INDIGO) WINS!" : "PLAYER 2 (VERMILION) WINS!");
+            if (victoryStats != null)
+                victoryStats.text = $"INDIGO {_passAndPlayTeam0Score} PT vs VERMILION {_passAndPlayTeam1Score} PT  |  +{practice.AwardedXp} XP (COINS ONLINE)";
+        }
+
+        private void StartOfflineVsBotPractice()
+        {
+            NonogramSoundStudio.Instance?.PlayBrandChime();
+            SetActiveSafe(_offlinePickerModal, false);
+            _isOfflinePassAndPlay = false;
+            _isOfflineBotPractice = true;
+            LaunchOfflineGhostFallback(5);
+        }
+
+        private void BuildWashiOfflinePickerModal()
+        {
+            var root = new GameObject("WashiOfflinePickerModal", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            root.transform.SetParent(transform, false);
+            StretchFull(root.GetComponent<RectTransform>(), 0f);
+            root.GetComponent<Image>().color = new Color(0.086f, 0.106f, 0.149f, 0.84f);
+            _offlinePickerModal = root;
+
+            Color washiTop = new Color(0.961f, 0.937f, 0.886f);
+            Color washiBot = new Color(0.918f, 0.878f, 0.800f);
+            Color hinoki = new Color(0.769f, 0.604f, 0.424f);
+            Color sumi = new Color(0.086f, 0.106f, 0.149f);
+            Color indigoTop = new Color(0.180f, 0.390f, 0.860f);
+            Color indigoBot = new Color(0.118f, 0.251f, 0.686f);
+            Color vermTop = new Color(0.839f, 0.200f, 0.267f);
+            Color vermBot = new Color(0.620f, 0.110f, 0.170f);
+
+            var card = CreateRuntimeWashiCard(root.transform, "OfflineCard", new Vector2(0.06f, 0.19f), new Vector2(0.94f, 0.81f), washiTop, washiBot, hinoki, 0.08f);
+            CreateRuntimeIcon(card.transform, "Icon3D", "Art/Icons/icon_offline_dojo", new Vector2(0.35f, 0.78f), new Vector2(0.65f, 0.96f));
+            CreateRuntimeText(card.transform, "Title", "PLAY OFFLINE", 40, _fontDisplay, sumi, TextAlignmentOptions.Center, new Vector2(0.05f, 0.69f), new Vector2(0.95f, 0.78f));
+            CreateRuntimeText(card.transform, "Sub", "PRACTICE XP ONLY (UP TO 240/DAY) · COINS & KEYS ONLINE", 16, _fontMono, new Color(0.45f, 0.30f, 0.14f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.63f), new Vector2(0.96f, 0.69f));
+
+            CreateRuntimeBtn(card.transform, "PP1v1", "PASS & PLAY  1v1  (SHARED BOARD)", indigoTop, indigoBot, hinoki, Color.white, 23, new Vector2(0.06f, 0.49f), new Vector2(0.94f, 0.605f), () => StartOfflinePassAndPlay(2));
+            CreateRuntimeBtn(card.transform, "PP2v2", "PASS & PLAY  2v2  (4-SEAT INK DUEL)", vermTop, vermBot, hinoki, Color.white, 23, new Vector2(0.06f, 0.355f), new Vector2(0.94f, 0.470f), () => StartOfflinePassAndPlay(4));
+            CreateRuntimeBtn(card.transform, "VsBot", "PRACTICE vs AI SOLVER BOT", new Color(0.16f, 0.20f, 0.28f), sumi, hinoki, Color.white, 24, new Vector2(0.06f, 0.220f), new Vector2(0.94f, 0.335f), StartOfflineVsBotPractice);
+            CreateRuntimeBtn(card.transform, "SagaBtn", "1,050 KYOTO SAGA MAP", new Color(0.10f, 0.64f, 0.44f), new Color(0.04f, 0.46f, 0.32f), hinoki, Color.white, 20, new Vector2(0.06f, 0.095f), new Vector2(0.64f, 0.195f), () => { SetActiveSafe(_offlinePickerModal, false); ShowSagaMapScreen(); });
+            CreateRuntimeBtn(card.transform, "CloseBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.67f, 0.095f), new Vector2(0.94f, 0.195f), () => SetActiveSafe(_offlinePickerModal, false));
+            root.SetActive(false);
+        }
+
+        private void BuildWashiSpinnerModal()
+        {
+            var root = new GameObject("WashiSpinnerModal", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            root.transform.SetParent(transform, false);
+            StretchFull(root.GetComponent<RectTransform>(), 0f);
+            root.GetComponent<Image>().color = new Color(0.086f, 0.106f, 0.149f, 0.85f);
+            _spinnerModal = root;
+
+            Color washiTop = new Color(0.961f, 0.937f, 0.886f);
+            Color washiBot = new Color(0.918f, 0.878f, 0.800f);
+            Color hinoki = new Color(0.769f, 0.604f, 0.424f);
+            Color sumi = new Color(0.086f, 0.106f, 0.149f);
+
+            var card = CreateRuntimeWashiCard(root.transform, "SpinnerCard", new Vector2(0.06f, 0.17f), new Vector2(0.94f, 0.83f), washiTop, washiBot, hinoki, 0.08f);
+            CreateRuntimeText(card.transform, "Title", "KYOTO LUCKY SPINNER", 38, _fontDisplay, sumi, TextAlignmentOptions.Center, new Vector2(0.05f, 0.87f), new Vector2(0.95f, 0.95f));
+            _spinnerStatusText = CreateRuntimeText(card.transform, "Status", "1 FREE DAILY SPIN + 2 OPT-IN AD SPINS", 17, _fontMono, new Color(0.118f, 0.251f, 0.686f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.87f));
+
+            var wheelImg = CreateRuntimeIcon(card.transform, "SpinWheel3D", "Art/Icons/icon_lucky_spinner_kyoto", new Vector2(0.18f, 0.34f), new Vector2(0.82f, 0.78f));
+            _spinnerWheelRect = wheelImg.rectTransform;
+
+            CreateRuntimeBtn(card.transform, "FreeSpinBtn", "FREE DAILY SPIN!", new Color(0.180f, 0.390f, 0.860f), new Color(0.118f, 0.251f, 0.686f), hinoki, Color.white, 26, new Vector2(0.06f, 0.21f), new Vector2(0.94f, 0.315f), () => TriggerWashiSpin(false));
+            CreateRuntimeBtn(card.transform, "AdSpinBtn", "BONUS SPIN (OPT-IN AD)", new Color(0.839f, 0.200f, 0.267f), new Color(0.620f, 0.110f, 0.170f), hinoki, Color.white, 20, new Vector2(0.06f, 0.095f), new Vector2(0.65f, 0.192f), () => TriggerWashiSpin(true));
+            CreateRuntimeBtn(card.transform, "CloseSpinBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.68f, 0.095f), new Vector2(0.94f, 0.192f), () => SetActiveSafe(_spinnerModal, false));
+            root.SetActive(false);
+        }
+
+        private void TriggerWashiSpin(bool viaAd)
+        {
+            if (_isSpinnerSpinning || _dailyHooks == null) return;
+            var outcome = _dailyHooks.SpinLuckyWheel(DateTime.UtcNow, viaAd);
+            if (!outcome.Spun)
+            {
+                NonogramSoundStudio.Instance?.PlayMistakeKnock();
+                if (_spinnerStatusText != null) _spinnerStatusText.text = outcome.RejectReason == "FREE_SPIN_ALREADY_USED_TODAY"
+                    ? "FREE SPIN CLAIMED · TRY OPT-IN BONUS SPIN!"
+                    : "ALL DAILY SPINS CLAIMED · RETURN TOMORROW!";
+                return;
+            }
+            StartCoroutine(AnimateWashiSpinRoutine(outcome));
+        }
+
+        private IEnumerator AnimateWashiSpinRoutine(EssSpinnerOutcome outcome)
+        {
+            _isSpinnerSpinning = true;
+            NonogramSoundStudio.Instance?.PlayCue("sfx_reel_whoosh", 1.0f, 0.9f);
+            if (_spinnerStatusText != null) _spinnerStatusText.text = "SPINNING KYOTO WHEEL...";
+            float elapsed = 0f;
+            const float dur = 1.4f;
+            float startZ = _spinnerWheelRect != null ? _spinnerWheelRect.localEulerAngles.z : 0f;
+            float targetZ = startZ - (720f + outcome.SegmentIndex * 45f);
+            while (elapsed < dur)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(elapsed / dur);
+                float easeOut = 1f - Mathf.Pow(1f - u, 3f);
+                if (_spinnerWheelRect != null)
+                    _spinnerWheelRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(startZ, targetZ, easeOut));
+                yield return null;
+            }
+            _isSpinnerSpinning = false;
+            NonogramSoundStudio.Instance?.PlayVictoryFanfare();
+            _coins += outcome.CoinsAwarded;
+            SaveLocalPersistentState();
+            RefreshLobbyHud();
+            int freeLeft = _dailyHooks.CanSpinFreeToday(DateTime.UtcNow) ? 1 : 0;
+            int adLeft = _dailyHooks.RemainingRewardedSpinsToday(DateTime.UtcNow);
+            if (_spinnerStatusText != null) _spinnerStatusText.text = $"WON {outcome.SegmentLabel}! ({freeLeft} FREE · {adLeft} AD LEFT)";
+            ShowLobbyToast($"LUCKY SPINNER: {outcome.SegmentLabel}!");
+        }
+
+        private void BuildWashiCoinBucketModal()
+        {
+            var root = new GameObject("WashiCoinBucketModal", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            root.transform.SetParent(transform, false);
+            StretchFull(root.GetComponent<RectTransform>(), 0f);
+            root.GetComponent<Image>().color = new Color(0.086f, 0.106f, 0.149f, 0.85f);
+            _bucketModal = root;
+
+            Color washiTop = new Color(0.961f, 0.937f, 0.886f);
+            Color washiBot = new Color(0.918f, 0.878f, 0.800f);
+            Color hinoki = new Color(0.769f, 0.604f, 0.424f);
+            Color sumi = new Color(0.086f, 0.106f, 0.149f);
+
+            var card = CreateRuntimeWashiCard(root.transform, "BucketCard", new Vector2(0.06f, 0.19f), new Vector2(0.94f, 0.81f), washiTop, washiBot, hinoki, 0.08f);
+            CreateRuntimeText(card.transform, "Title", "LACQUER COIN BUCKET", 36, _fontDisplay, sumi, TextAlignmentOptions.Center, new Vector2(0.05f, 0.87f), new Vector2(0.95f, 0.95f));
+            CreateRuntimeIcon(card.transform, "Bucket3D", "Art/Icons/icon_coin_bucket_lacquer", new Vector2(0.24f, 0.46f), new Vector2(0.76f, 0.84f));
+
+            var track = CreateRuntimeWashiCard(card.transform, "Track", new Vector2(0.08f, 0.37f), new Vector2(0.92f, 0.425f), new Color(0.84f, 0.78f, 0.68f), new Color(0.78f, 0.72f, 0.60f), hinoki, 0.45f);
+            track.AddComponent<RectMask2D>();
+            var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            fillGo.transform.SetParent(track.transform, false);
+            var frt = fillGo.GetComponent<RectTransform>();
+            frt.anchorMin = Vector2.zero; frt.anchorMax = new Vector2(0.65f, 1f); frt.offsetMin = Vector2.zero; frt.offsetMax = Vector2.zero;
+            _bucketFillImg = fillGo.GetComponent<Image>();
+            _bucketFillImg.color = new Color(0.180f, 0.390f, 0.860f);
+
+            _bucketStatusText = CreateRuntimeText(card.transform, "Status", "273 / 420 COINS · 3.5H CYCLE", 18, _fontMono, new Color(0.45f, 0.30f, 0.14f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.305f), new Vector2(0.96f, 0.365f));
+
+            CreateRuntimeBtn(card.transform, "CollectBtn", "COLLECT COINS", new Color(0.180f, 0.390f, 0.860f), new Color(0.118f, 0.251f, 0.686f), hinoki, Color.white, 26, new Vector2(0.06f, 0.185f), new Vector2(0.94f, 0.290f), () => ClaimWashiBucket(false));
+            CreateRuntimeBtn(card.transform, "DoubleBtn", "2X BOOST (OPT-IN AD)", new Color(0.839f, 0.200f, 0.267f), new Color(0.620f, 0.110f, 0.170f), hinoki, Color.white, 20, new Vector2(0.06f, 0.075f), new Vector2(0.65f, 0.168f), () => ClaimWashiBucket(true));
+            CreateRuntimeBtn(card.transform, "CloseBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.68f, 0.075f), new Vector2(0.94f, 0.168f), () => SetActiveSafe(_bucketModal, false));
+            root.SetActive(false);
+        }
+
+        private void ClaimWashiBucket(bool doubled)
+        {
+            if (_dailyHooks == null) return;
+            var res = _dailyHooks.ClaimCoinBucket(DateTime.UtcNow, doubled);
+            if (!res.Claimed)
+            {
+                NonogramSoundStudio.Instance?.PlayMistakeKnock();
+                if (_bucketStatusText != null) _bucketStatusText.text = "BUCKET FILLING · CHECK BACK SHORTLY!";
+                return;
+            }
+            NonogramSoundStudio.Instance?.PlayChestRattle();
+            _coins += res.CoinsAwarded;
+            SaveLocalPersistentState();
+            RefreshLobbyHud();
+            if (_bucketStatusText != null) _bucketStatusText.text = $"COLLECTED +{res.CoinsAwarded} COINS{(doubled ? " (2X BOOST)" : "")}!";
+            ShowLobbyToast($"COIN BUCKET COLLECTED: +{res.CoinsAwarded} COINS!");
+        }
+
+        private GameObject CreateRuntimeWashiCard(Transform parent, string name, Vector2 aMin, Vector2 aMax, Color top, Color bot, Color border, float radius)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = aMin; rt.anchorMax = aMax; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var surf = go.AddComponent<StudioCardSurface>();
+            surf.topColor = top; surf.bottomColor = bot; surf.borderColor = border;
+            surf.cornerRadius = radius; surf.borderWidth = 0.012f; surf.specular = 0f;
+            surf.ApplyMaterial();
+            return go;
+        }
+
+        private Image CreateRuntimeIcon(Transform parent, string name, string resPath, Vector2 aMin, Vector2 aMax)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = aMin; rt.anchorMax = aMax; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var img = go.GetComponent<Image>();
+            img.sprite = Resources.Load<Sprite>(resPath);
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private TMP_Text CreateRuntimeText(Transform parent, string name, string text, float size, TMP_FontAsset font, Color color, TextAlignmentOptions align, Vector2 aMin, Vector2 aMax)
+        {
+            var t = CreateTmpText(parent.GetComponent<RectTransform>(), name, text, size, font, color, align);
+            t.rectTransform.anchorMin = aMin; t.rectTransform.anchorMax = aMax;
+            t.rectTransform.offsetMin = Vector2.zero; t.rectTransform.offsetMax = Vector2.zero;
+            return t;
+        }
+
+        private Button CreateRuntimeBtn(Transform parent, string name, string label, Color top, Color bot, Color border, Color fg, float fontSize, Vector2 aMin, Vector2 aMax, Action onClick)
+        {
+            var go = CreateRuntimeWashiCard(parent, name, aMin, aMax, top, bot, border, 0.22f);
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = go.GetComponent<Image>();
+            go.AddComponent<TactileBevelButton>();
+            CreateRuntimeText(go.transform, "Lbl", label, fontSize, _fontDisplay, fg, TextAlignmentOptions.Center, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.94f));
+            btn.onClick.AddListener(() => onClick());
+            return btn;
         }
 
         private static Color ParseHex(string hex, Color fallback) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : fallback;

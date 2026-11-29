@@ -8,11 +8,38 @@ export interface AccessTokenClaims {
   provider: string;
 }
 
+export type SocialOAuthProvider = "google" | "apple" | "facebook" | "snapchat";
+
 export interface VerifiedOAuthIdentity {
-  provider: "google" | "apple";
+  provider: SocialOAuthProvider;
   subject: string;
   emailMasked?: string;
   displayName?: string;
+  avatarUrl?: string;
+  avatarProvider?: "default" | "google" | "snapchat_bitmoji" | "facebook" | "apple";
+}
+
+function sanitizeSafeAvatarUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || raw.length < 10 || raw.length > 512) return undefined;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return undefined;
+    const host = u.hostname.toLowerCase();
+    const allowedSuffixes = [
+      "googleusercontent.com",
+      "fbcdn.net",
+      "fbsbx.com",
+      "bitmoji.com",
+      "sc-cdn.net",
+      "snapchat.com",
+    ];
+    if (!allowedSuffixes.some((s) => host === s || host.endsWith("." + s))) {
+      return undefined;
+    }
+    return u.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 const GOOGLE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -79,7 +106,7 @@ export class TokenService {
   }
 
   async verifyOAuthToken(
-    provider: "google" | "apple",
+    provider: SocialOAuthProvider,
     idToken: string
   ): Promise<VerifiedOAuthIdentity> {
     // Dev/test synthetic token strictly blocked in production
@@ -91,6 +118,7 @@ export class TokenService {
       const subject = parts[1]?.trim();
       const email = parts[2]?.trim();
       const displayName = parts[3]?.trim();
+      const devAvatar = parts.length > 4 ? sanitizeSafeAvatarUrl(parts.slice(4).join(":").trim()) : undefined;
       if (!subject || subject.length < 3) {
         throw Object.assign(new Error("Invalid dev OAuth token."), { statusCode: 400 });
       }
@@ -99,6 +127,82 @@ export class TokenService {
         subject: `${provider}_${subject}`,
         emailMasked: maskEmail(email),
         displayName,
+        avatarUrl: devAvatar,
+        avatarProvider:
+          provider === "snapchat"
+            ? "snapchat_bitmoji"
+            : provider === "google" || provider === "facebook" || provider === "apple"
+              ? provider
+              : "default",
+      };
+    }
+
+    if (provider === "snapchat") {
+      if (!this.env.SNAPCHAT_CLIENT_ID) {
+        throw Object.assign(
+          new Error("OAuth snapchat production client ID is not configured on this server."),
+          { statusCode: 503 }
+        );
+      }
+      const res = await fetch("https://kit.snapchat.com/v1/me", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          query: "{ me { externalId displayName bitmoji { avatar } } }",
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        throw Object.assign(new Error("Snapchat Login Kit token verification failed."), { statusCode: 401 });
+      }
+      const body = (await res.json()) as {
+        data?: { me?: { externalId?: string; displayName?: string; bitmoji?: { avatar?: string } } };
+      };
+      const me = body?.data?.me;
+      if (!me?.externalId) {
+        throw Object.assign(new Error("Snapchat token missing externalId."), { statusCode: 401 });
+      }
+      return {
+        provider: "snapchat",
+        subject: me.externalId,
+        displayName: typeof me.displayName === "string" ? me.displayName.slice(0, 32) : undefined,
+        avatarUrl: sanitizeSafeAvatarUrl(me.bitmoji?.avatar),
+        avatarProvider: "snapchat_bitmoji",
+      };
+    }
+
+    if (provider === "facebook") {
+      if (!this.env.FACEBOOK_APP_ID || !this.env.FACEBOOK_APP_SECRET) {
+        throw Object.assign(
+          new Error("OAuth facebook production app credentials are not configured on this server."),
+          { statusCode: 503 }
+        );
+      }
+      const appToken = `${this.env.FACEBOOK_APP_ID}|${this.env.FACEBOOK_APP_SECRET}`;
+      const dbgUrl = `https://graph.facebook.com/debug_token?input_token=${encodeURIComponent(idToken)}&access_token=${encodeURIComponent(appToken)}`;
+      const dbgRes = await fetch(dbgUrl, { signal: AbortSignal.timeout(5000) });
+      if (!dbgRes.ok) {
+        throw Object.assign(new Error("Facebook token inspection failed."), { statusCode: 401 });
+      }
+      const dbg = (await dbgRes.json()) as { data?: { is_valid?: boolean; app_id?: string; user_id?: string } };
+      if (!dbg?.data?.is_valid || dbg.data.app_id !== this.env.FACEBOOK_APP_ID || !dbg.data.user_id) {
+        throw Object.assign(new Error("Invalid Facebook access token."), { statusCode: 401 });
+      }
+      const meUrl = `https://graph.facebook.com/v20.0/me?fields=id,name,email,picture.width(256).height(256)&access_token=${encodeURIComponent(idToken)}`;
+      const meRes = await fetch(meUrl, { signal: AbortSignal.timeout(5000) });
+      const me = meRes.ok
+        ? ((await meRes.json()) as { id?: string; name?: string; email?: string; picture?: { data?: { url?: string } } })
+        : {};
+      return {
+        provider: "facebook",
+        subject: dbg.data.user_id,
+        emailMasked: maskEmail(me.email),
+        displayName: typeof me.name === "string" ? me.name.slice(0, 32) : undefined,
+        avatarUrl: sanitizeSafeAvatarUrl(me.picture?.data?.url),
+        avatarProvider: "facebook",
       };
     }
 
@@ -128,6 +232,8 @@ export class TokenService {
       subject: payload.sub,
       emailMasked: maskEmail(typeof payload.email === "string" ? payload.email : undefined),
       displayName: typeof payload.name === "string" ? payload.name.slice(0, 32) : undefined,
+      avatarUrl: provider === "google" ? sanitizeSafeAvatarUrl(payload.picture) : undefined,
+      avatarProvider: provider === "google" ? "google" : "apple",
     };
   }
 }
