@@ -426,6 +426,14 @@ resource "aws_instance" "ess_host" {
           ESS_INTERNAL_SERVICE_KEY: $${ESS_INTERNAL_SERVICE_KEY}
           PLATFORM_CORE_URL: $${PLATFORM_CORE_URL}
           CORS_ALLOWED_ORIGINS: $${CORS_ALLOWED_ORIGINS}
+          PUBLIC_API_BASE_URL: https://carrom.${var.root_domain}
+          GOOGLE_CLIENT_IDS: $${GOOGLE_CLIENT_IDS:-}
+          GOOGLE_OAUTH_CLIENT_ID: $${GOOGLE_OAUTH_CLIENT_ID:-}
+          GOOGLE_OAUTH_CLIENT_SECRET: $${GOOGLE_OAUTH_CLIENT_SECRET:-}
+          SNAPCHAT_CLIENT_ID: $${SNAPCHAT_CLIENT_ID:-}
+          SNAPCHAT_CLIENT_SECRET: $${SNAPCHAT_CLIENT_SECRET:-}
+          FACEBOOK_APP_ID: $${FACEBOOK_APP_ID:-}
+          FACEBOOK_APP_SECRET: $${FACEBOOK_APP_SECRET:-}
 
       super_admin:
         image: $${ECR_BASE}/ess-super-admin:$${IMAGE_TAG}

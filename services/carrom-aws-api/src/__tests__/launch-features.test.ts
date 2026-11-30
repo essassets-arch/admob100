@@ -153,4 +153,73 @@ describe("Carrom Clash Play Store Launch Features (100-Girl Bots, Powder/Power S
       await server.app.close();
     }
   });
+
+  it("initiates PKCE OAuth start redirect for Snapchat/Google and enforces strict userId ownership on complete-session (IDOR guard)", async () => {
+    const server = await buildCarromApp(
+      {
+        NODE_ENV: "test",
+        GOOGLE_CLIENT_IDS: "12345-web.apps.googleusercontent.com",
+        GOOGLE_OAUTH_CLIENT_ID: "12345-web.apps.googleusercontent.com",
+        GOOGLE_OAUTH_CLIENT_SECRET: "g-secret-test",
+        SNAPCHAT_CLIENT_ID: "snap-client-id-test",
+        PUBLIC_API_BASE_URL: "https://carrom.emperorsmartsolutions.com",
+      },
+      new InMemoryCarromStore()
+    );
+    try {
+      const cfg = await server.app.inject({ method: "GET", url: "/v1/auth/oauth/config" });
+      expect(cfg.statusCode).toBe(200);
+      expect(cfg.json()).toEqual({
+        googleWebClientId: "12345-web.apps.googleusercontent.com",
+        googleConfigured: true,
+        snapchatConfigured: true,
+        facebookConfigured: false,
+      });
+
+      const guestA = await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-oauth-pkce-player-a", displayName: "PlayerA" },
+      });
+      const guestB = await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-oauth-pkce-player-b", displayName: "PlayerB" },
+      });
+      const tokenA = guestA.json().accessToken as string;
+      const tokenB = guestB.json().accessToken as string;
+
+      const sessionId = "sess_pkce_snapchat_0001_valid";
+      const startRes = await server.app.inject({
+        method: "GET",
+        url: `/v1/auth/oauth/start/snapchat?sessionId=${sessionId}&token=${encodeURIComponent(tokenA)}`,
+      });
+      expect(startRes.statusCode).toBe(302);
+      const loc = startRes.headers.location as string;
+      expect(loc).toContain("https://accounts.snapchat.com/accounts/oauth2/authorize");
+      expect(loc).toContain("user.bitmoji.avatar");
+      expect(loc).toContain("code_challenge_method=S256");
+
+      // Owner sees PENDING status while OAuth browser tab is open
+      const pollOwner = await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/oauth/complete-session",
+        headers: { authorization: `Bearer ${tokenA}` },
+        payload: { sessionId },
+      });
+      expect(pollOwner.statusCode).toBe(200);
+      expect(pollOwner.json().status).toBe("PENDING");
+
+      // Negative IDOR check: Player B MUST NOT read or hijack Player A's OAuth sessionId!
+      const pollAttacker = await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/oauth/complete-session",
+        headers: { authorization: `Bearer ${tokenB}` },
+        payload: { sessionId },
+      });
+      expect(pollAttacker.statusCode).toBe(404);
+    } finally {
+      await server.app.close();
+    }
+  });
 });

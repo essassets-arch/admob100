@@ -55,6 +55,26 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
+    public class CarromOAuthConfigDto
+    {
+        public string googleWebClientId;
+        public bool googleConfigured;
+        public bool snapchatConfigured;
+        public bool facebookConfigured;
+    }
+
+    [Serializable]
+    public class CarromCompleteOAuthDto
+    {
+        public string status;
+        public string provider;
+        public string message;
+        public string accessToken;
+        public int expiresInSec;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
     public class CarromChestClaimResponseDto
     {
         public int coinsAwarded;
@@ -161,6 +181,40 @@ namespace Emperor.CarromClash
                 {
                     onError?.Invoke("Malformed OAuth link response");
                 }
+            }, onError));
+        }
+
+        public void FetchOAuthConfig(
+            Action<CarromOAuthConfigDto> onSuccess,
+            Action<string> onError = null)
+        {
+            StartCoroutine(SendJsonRequest("GET", "/v1/auth/oauth/config", null, false, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromOAuthConfigDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public string BuildOAuthStartUrl(string provider, string sessionId)
+        {
+            string cleanProv = string.IsNullOrEmpty(provider) ? "google" : provider.Trim().ToLowerInvariant();
+            return $"{BaseApiUrl}/v1/auth/oauth/start/{Uri.EscapeDataString(cleanProv)}?sessionId={Uri.EscapeDataString(sessionId ?? string.Empty)}&token={Uri.EscapeDataString(AccessToken ?? string.Empty)}";
+        }
+
+        public void CompleteOAuthSession(
+            string sessionId,
+            Action<CarromCompleteOAuthDto> onSuccess,
+            Action<string> onError = null)
+        {
+            string body = $"{{\"sessionId\":\"{Escape(sessionId)}\"}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/complete-session", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromCompleteOAuthDto>(raw);
+                if (dto != null && dto.status == "COMPLETED" && !string.IsNullOrEmpty(dto.accessToken))
+                {
+                    AccessToken = dto.accessToken;
+                }
+                onSuccess?.Invoke(dto);
             }, onError));
         }
 

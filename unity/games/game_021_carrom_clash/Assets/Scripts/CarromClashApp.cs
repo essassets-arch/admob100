@@ -189,6 +189,14 @@ namespace Emperor.CarromClash
         private GameObject _chestsRedDot;
         private TMP_Text _socialConnectStatusText;
         private TMP_Text _lobbySocialTagText;
+        private Image _lobbyAvatarImg;
+        private TMP_Text _lobbyAvatarInit;
+        private CarromOAuthConfigDto _oauthConfig;
+        private string _pendingOAuthSessionId = "";
+        private string _pendingOAuthProvider = "";
+        private bool _googleAutoPromptedThisSession = false;
+        private bool _lastGoogleRequestWasExplicit = false;
+        private bool _isPollingOAuth = false;
         private CarromLuckyWheelView _luckyWheelView;
         private CarromCoinFlyVfx _coinFlyVfx;
         private TMP_Text _spinnerStatusText;
@@ -357,7 +365,25 @@ namespace Emperor.CarromClash
             _coreClient?.TrackTelemetryEvent("carrom_clash_021", "APP_INSTALL", _save.deviceKey, _save.countryCode);
             _coreClient?.TrackTelemetryEvent("carrom_clash_021", "SESSION_START", _save.deviceKey, _save.countryCode);
 
+            Application.deepLinkActivated += HandleDeepLinkActivated;
             AuthenticateSilently();
+            if (!string.IsNullOrEmpty(Application.absoluteURL) && Application.absoluteURL.StartsWith("carromclash://oauth", StringComparison.OrdinalIgnoreCase))
+            {
+                HandleDeepLinkActivated(Application.absoluteURL);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            Application.deepLinkActivated -= HandleDeepLinkActivated;
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus && !string.IsNullOrEmpty(_pendingOAuthSessionId) && !_isPollingOAuth)
+            {
+                StartCoroutine(PollPendingOAuthSessionCoroutine());
+            }
         }
 
         private Sprite LoadArt(string relPath)
@@ -458,6 +484,19 @@ namespace Emperor.CarromClash
                     ApplyServerPlayerDto(auth.player);
                     if (_ws != null && !_ws.IsConnected) _ws.Connect(_aws.GetWebSocketUrl());
                     ShowLobbyToast("6 CITY CLUBS OPEN · EQUAL STRIKER PHYSICS");
+
+                    // Fetch live server OAuth config & trigger automatic Android Google One-Tap login for unlinked guests!
+                    _aws.FetchOAuthConfig(cfg =>
+                    {
+                        _oauthConfig = cfg;
+                        bool alreadyLinked = (_save.linkedProviders != null && _save.linkedProviders.Count > 0)
+                            || (!string.IsNullOrEmpty(_save.provider) && _save.provider != "guest");
+                        if (!alreadyLinked && !_googleAutoPromptedThisSession && cfg != null && cfg.googleConfigured && !string.IsNullOrEmpty(cfg.googleWebClientId))
+                        {
+                            _googleAutoPromptedThisSession = true;
+                            TryStartNativeAndroidGoogleSignIn(autoLaunch: true);
+                        }
+                    });
                 },
                 err =>
                 {
@@ -1208,6 +1247,31 @@ namespace Emperor.CarromClash
         {
             if (_lobbyPlayerName != null) _lobbyPlayerName.text = _save.displayName;
             if (_lobbyEloText != null) _lobbyEloText.text = $"LV {_save.playerLevel} · {_save.eloRating:N0} ELO · STREAK {_save.winStreak}";
+            bool isLinked = (_save.linkedProviders != null && _save.linkedProviders.Count > 0)
+                || (!string.IsNullOrEmpty(_save.provider) && _save.provider != "guest");
+            if (_lobbySocialTagText != null)
+            {
+                _lobbySocialTagText.text = isLinked ? "CLOUD SAFE" : "LINK +500";
+                _lobbySocialTagText.color = isLinked ? ColEmeraldBright : ColGold;
+            }
+            if (_lobbyAvatarInit != null)
+            {
+                string nm = string.IsNullOrWhiteSpace(_save.displayName) ? "S" : _save.displayName.Trim();
+                _lobbyAvatarInit.text = char.ToUpperInvariant(nm[0]).ToString();
+            }
+            if (_lobbyAvatarImg != null && CarromAvatarLoader.IsTrustedAvatarUrl(_save.avatarUrl))
+            {
+                StartCoroutine(CarromAvatarLoader.LoadCircularAvatarRoutine(_save.avatarUrl, _lobbyAvatarImg, 0, ok =>
+                {
+                    if (_lobbyAvatarImg != null) _lobbyAvatarImg.gameObject.SetActive(ok);
+                    if (_lobbyAvatarInit != null) _lobbyAvatarInit.gameObject.SetActive(!ok);
+                }));
+            }
+            else
+            {
+                if (_lobbyAvatarImg != null) _lobbyAvatarImg.gameObject.SetActive(false);
+                if (_lobbyAvatarInit != null) _lobbyAvatarInit.gameObject.SetActive(true);
+            }
             if (_lobbyCoinsText != null) _lobbyCoinsText.text = _save.coins.ToString("N0");
             if (_tourCoinsText != null) _tourCoinsText.text = _save.coins.ToString("N0");
             if (_kitBagCoinsHeader != null) _kitBagCoinsHeader.text = _save.coins.ToString("N0");
@@ -1381,7 +1445,18 @@ namespace Emperor.CarromClash
             profBtn.onClick.AddListener(OpenSocialConnectModal);
 
             var avBadge = CreateStudioCard("AvatarCrest", leftCluster.transform, new Vector2(0.03f, 0.12f), new Vector2(0.21f, 0.88f), ColSaffronTop, ColSaffronBot, ColGold, 0.50f);
-            CreateText("AvInit", avBadge.transform, "A", _fontDisplay, 30, ColDarkText, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            _lobbyAvatarInit = CreateText("AvInit", avBadge.transform, "A", _fontDisplay, 30, ColDarkText, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            var avPhotoGo = new GameObject("AvatarPhoto", typeof(RectTransform), typeof(Image));
+            avPhotoGo.transform.SetParent(avBadge.transform, false);
+            var avPhotoRt = avPhotoGo.GetComponent<RectTransform>();
+            avPhotoRt.anchorMin = Vector2.zero;
+            avPhotoRt.anchorMax = Vector2.one;
+            avPhotoRt.offsetMin = Vector2.zero;
+            avPhotoRt.offsetMax = Vector2.zero;
+            _lobbyAvatarImg = avPhotoGo.GetComponent<Image>();
+            _lobbyAvatarImg.preserveAspect = true;
+            _lobbyAvatarImg.raycastTarget = false;
+            avPhotoGo.SetActive(false);
             _lobbyPlayerName = CreateText("PlayerName", leftCluster.transform, _save.displayName, _fontDisplay, 27, ColInk, TextAlignmentOptions.Left, new Vector2(0.25f, 0.48f), new Vector2(0.95f, 0.92f));
             _lobbyEloText = CreateText("PlayerElo", leftCluster.transform, "1,200 ELO", _fontBody, 17, ColInkSub, TextAlignmentOptions.Left, new Vector2(0.25f, 0.08f), new Vector2(0.66f, 0.46f));
             _lobbySocialTagText = CreateText("SocialLinkTag", leftCluster.transform, "LINK +500", _fontDisplay, 16, ColGold, TextAlignmentOptions.Right, new Vector2(0.62f, 0.08f), new Vector2(0.94f, 0.46f));
@@ -1776,56 +1851,235 @@ namespace Emperor.CarromClash
             }
         }
 
+        private void FinalizeVerifiedSocialLink(string cleanProv, CarromPlayerDto serverPlayer = null)
+        {
+            if (_save.linkedProviders == null) _save.linkedProviders = new List<string>();
+            if (serverPlayer != null) ApplyServerPlayerDto(serverPlayer);
+            if (!_save.linkedProviders.Contains(cleanProv)) _save.linkedProviders.Add(cleanProv);
+            _save.provider = cleanProv;
+
+            int bonus = 0;
+            int prevCoins = _save.coins;
+            if (!_save.socialLinkBonusClaimed)
+            {
+                _save.socialLinkBonusClaimed = true;
+                bonus = 500;
+                _save.coins += bonus;
+            }
+            CarromSaveStore.Save(_save);
+            RefreshAllHudLabels();
+            RefreshSocialConnectUi();
+            if (_socialConnectModal != null) _socialConnectModal.SetActive(false);
+            if (_vicSocialCtaGo != null) _vicSocialCtaGo.SetActive(false);
+            _sound?.PlayChestSparkle();
+
+            _coreClient?.TrackTelemetryEvent("carrom_clash_021", "SOCIAL_AUTH_SUCCESS", _save.deviceKey, _save.countryCode, $"{{\"provider\":\"{cleanProv}\"}}");
+
+            string bitmojiNote = cleanProv == "snapchat" && !string.IsNullOrEmpty(_save.avatarUrl) ? " · BITMOJI SYNCED" : "";
+            if (bonus > 0)
+            {
+                _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 14);
+                ShowLobbyToast($"CONNECTED {cleanProv.ToUpperInvariant()}{bitmojiNote} · +500 COINS!");
+            }
+            else
+            {
+                ShowLobbyToast($"WELCOME {_save.displayName.ToUpperInvariant()}{bitmojiNote}!");
+            }
+        }
+
+        private void TryStartNativeAndroidGoogleSignIn(bool autoLaunch)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            string webClientId = (_oauthConfig != null && !string.IsNullOrWhiteSpace(_oauthConfig.googleWebClientId))
+                ? _oauthConfig.googleWebClientId
+                : "186676048596-cjr8b1a61ggrdtn7fhi0511a2lteaelj.apps.googleusercontent.com";
+            if (string.IsNullOrWhiteSpace(webClientId))
+            {
+                if (!autoLaunch) StartBrowserOAuthFlow("google");
+                return;
+            }
+            _lastGoogleRequestWasExplicit = !autoLaunch;
+            try
+            {
+                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromGoogleAuthBridge"))
+                {
+                    bridge.CallStatic(autoLaunch ? "signInAuto" : "signInExplicit", activity, webClientId, gameObject.name);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[CarromClash] Native Google CredentialManager fallback: {ex.Message}");
+                if (!autoLaunch) StartBrowserOAuthFlow("google");
+            }
+#else
+            if (!autoLaunch) StartBrowserOAuthFlow("google");
+#endif
+        }
+
+        // Invoked from CarromGoogleAuthBridge.java via UnitySendMessage
+        public void OnNativeGoogleIdToken(string idToken)
+        {
+            if (string.IsNullOrWhiteSpace(idToken) || _aws == null || !_aws.IsOnlineAuthenticated) return;
+            _aws.LinkSocialProvider("google", idToken, res =>
+            {
+                if (res != null && !string.IsNullOrEmpty(res.accessToken)) _save.accessToken = res.accessToken;
+                FinalizeVerifiedSocialLink("google", res?.player);
+            }, err =>
+            {
+                if (_lastGoogleRequestWasExplicit)
+                {
+                    ShowLobbyToast("GOOGLE VERIFICATION FAILED · TRY AGAIN");
+                }
+            });
+        }
+
+        // Invoked from CarromGoogleAuthBridge.java via UnitySendMessage
+        public void OnNativeGoogleAuthError(string reason)
+        {
+            if (!_lastGoogleRequestWasExplicit) return;
+            _lastGoogleRequestWasExplicit = false;
+            if (string.Equals(reason, "CANCELED", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowLobbyToast("GOOGLE SIGN-IN CANCELLED");
+                return;
+            }
+            // Fallback seamlessly to server-brokered OAuth 2.0 PKCE in Chrome Custom Tab / Browser!
+            StartBrowserOAuthFlow("google");
+        }
+
+        private void StartBrowserOAuthFlow(string cleanProv)
+        {
+            if (_aws == null || !_aws.IsOnlineAuthenticated)
+            {
+                ShowLobbyToast("CONNECTING TO SERVER · TAP AGAIN IN A MOMENT");
+                AuthenticateSilently();
+                return;
+            }
+
+            string sessionId = $"co_{Guid.NewGuid():N}";
+            _pendingOAuthSessionId = sessionId;
+            _pendingOAuthProvider = cleanProv;
+            if (_socialConnectStatusText != null)
+            {
+                _socialConnectStatusText.text = $"COMPLETING {cleanProv.ToUpperInvariant()} SIGN-IN IN BROWSER...";
+                _socialConnectStatusText.color = ColGold;
+            }
+            ShowLobbyToast($"OPENING {cleanProv.ToUpperInvariant()} LOGIN...");
+            Application.OpenURL(_aws.BuildOAuthStartUrl(cleanProv, sessionId));
+        }
+
+        private void HandleDeepLinkActivated(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return;
+            if (!url.StartsWith("carromclash://oauth", StringComparison.OrdinalIgnoreCase)) return;
+
+            try
+            {
+                var uri = new Uri(url);
+                string q = uri.Query.TrimStart('?');
+                foreach (string pair in q.Split('&'))
+                {
+                    string[] kv = pair.Split('=');
+                    if (kv.Length == 2 && string.Equals(kv[0], "sessionId", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _pendingOAuthSessionId = Uri.UnescapeDataString(kv[1]);
+                    }
+                    else if (kv.Length == 2 && string.Equals(kv[0], "provider", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _pendingOAuthProvider = Uri.UnescapeDataString(kv[1]).ToLowerInvariant();
+                    }
+                }
+            }
+            catch { }
+
+            if (!string.IsNullOrEmpty(_pendingOAuthSessionId) && !_isPollingOAuth)
+            {
+                StartCoroutine(PollPendingOAuthSessionCoroutine());
+            }
+        }
+
+        private System.Collections.IEnumerator PollPendingOAuthSessionCoroutine()
+        {
+            if (_isPollingOAuth || string.IsNullOrEmpty(_pendingOAuthSessionId) || _aws == null) yield break;
+            _isPollingOAuth = true;
+            string sid = _pendingOAuthSessionId;
+
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                bool finished = false;
+                bool keepTrying = false;
+
+                _aws.CompleteOAuthSession(sid, res =>
+                {
+                    if (res == null || res.status == "PENDING")
+                    {
+                        keepTrying = true;
+                    }
+                    else if (res.status == "COMPLETED")
+                    {
+                        _pendingOAuthSessionId = "";
+                        if (!string.IsNullOrEmpty(res.accessToken)) _save.accessToken = res.accessToken;
+                        FinalizeVerifiedSocialLink(string.IsNullOrEmpty(res.provider) ? _pendingOAuthProvider : res.provider.ToLowerInvariant(), res.player);
+                    }
+                    else
+                    {
+                        _pendingOAuthSessionId = "";
+                        RefreshSocialConnectUi();
+                        ShowLobbyToast(string.IsNullOrEmpty(res.message) ? "SIGN-IN NOT COMPLETED" : res.message.ToUpperInvariant());
+                    }
+                    finished = true;
+                }, _ =>
+                {
+                    _pendingOAuthSessionId = "";
+                    finished = true;
+                });
+
+                while (!finished) yield return null;
+                if (string.IsNullOrEmpty(_pendingOAuthSessionId) || !keepTrying) break;
+                yield return new WaitForSeconds(1.0f);
+            }
+
+            _isPollingOAuth = false;
+        }
+
         private void LinkSocialProviderAction(string provider)
         {
             _sound?.PlayTap();
             string cleanProv = provider.ToLowerInvariant();
             if (_save.linkedProviders == null) _save.linkedProviders = new List<string>();
 
-            Action finalizeLocalLink = () =>
+            if (_aws != null && _aws.IsOnlineAuthenticated)
             {
-                if (!_save.linkedProviders.Contains(cleanProv)) _save.linkedProviders.Add(cleanProv);
-                _save.provider = cleanProv;
-                int bonus = 0;
-                int prevCoins = _save.coins;
-                if (!_save.socialLinkBonusClaimed)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                bool realConfigured = _oauthConfig != null && (
+                    (cleanProv == "google" && _oauthConfig.googleConfigured) ||
+                    (cleanProv == "snapchat" && _oauthConfig.snapchatConfigured) ||
+                    (cleanProv == "facebook" && _oauthConfig.facebookConfigured));
+                if (!realConfigured)
                 {
-                    _save.socialLinkBonusClaimed = true;
-                    bonus = 500;
-                    _save.coins += bonus;
+                    string devToken = $"dev:{_save.deviceKey}:{cleanProv}@club.local:{_save.displayName}";
+                    _aws.LinkSocialProvider(cleanProv, devToken, res =>
+                    {
+                        FinalizeVerifiedSocialLink(cleanProv, res?.player);
+                    }, _ => FinalizeVerifiedSocialLink(cleanProv));
+                    return;
                 }
-                CarromSaveStore.Save(_save);
-                RefreshAllHudLabels();
-                RefreshSocialConnectUi();
-                if (_vicSocialCtaGo != null) _vicSocialCtaGo.SetActive(false);
-                _sound?.PlayChestSparkle();
-                if (bonus > 0)
+#endif
+                if (cleanProv == "google")
                 {
-                    _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 14);
-                    ShowLobbyToast($"CONNECTED {cleanProv.ToUpperInvariant()} · +500 BONUS COINS!");
+                    TryStartNativeAndroidGoogleSignIn(autoLaunch: false);
                 }
                 else
                 {
-                    ShowLobbyToast($"ACCOUNT LINKED WITH {cleanProv.ToUpperInvariant()}!");
+                    StartBrowserOAuthFlow(cleanProv);
                 }
-            };
-
-            if (_aws != null && _aws.IsOnlineAuthenticated)
-            {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_WEBGL
-                string devToken = $"dev:{_save.deviceKey}:{cleanProv}@club.local:{_save.displayName}";
-                _aws.LinkSocialProvider(cleanProv, devToken, res =>
-                {
-                    if (res?.player != null) ApplyServerPlayerDto(res.player);
-                    finalizeLocalLink();
-                }, _ => finalizeLocalLink());
-#else
-                finalizeLocalLink();
-#endif
             }
             else
             {
-                finalizeLocalLink();
+                ShowLobbyToast("CONNECTING TO SERVER · PLEASE TRY AGAIN");
+                AuthenticateSilently();
             }
         }
 

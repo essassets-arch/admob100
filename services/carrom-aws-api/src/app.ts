@@ -41,6 +41,8 @@ export async function buildCarromApp(
               paths: [
                 "req.headers.authorization",
                 "req.headers.cookie",
+                "req.query.token",
+                "req.query.code",
                 "req.body.idToken",
                 "req.body.refreshToken",
                 "res.body.accessToken",
@@ -127,7 +129,7 @@ export async function buildCarromApp(
   });
 
   registerLiveOpsRoutes(app, env, store, hub);
-  registerAuthRoutes(app, store, tokens);
+  registerAuthRoutes(app, store, tokens, env);
   registerProgressionRoutes(app, store, tokens);
   registerLeaderboardRoutes(app, store);
   registerCarromWsRoutes(app, env, store, tokens, hub);

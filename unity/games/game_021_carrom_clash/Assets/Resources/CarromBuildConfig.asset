@@ -12,9 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3052a2e315f94334db14e61f37998805, type: 3}
   m_Name: CarromBuildConfig
   m_EditorClassIdentifier: Emperor.CarromClash::Emperor.CarromClash.CarromBuildConfig
-  activeEnvironment: 0
+  activeEnvironment: 2
   devApiUrl: http://127.0.0.1:4201
-  stagingApiUrl: https://api-staging.carromclash.app
-  prodApiUrl: https://api.carromclash.app
-  deepLinkBaseUrl: https://play.carromclash.app
+  stagingApiUrl: https://carrom-staging.emperorsmartsolutions.com
+  prodApiUrl: https://carrom.emperorsmartsolutions.com
+  prodCoreApiUrl: https://api.emperorsmartsolutions.com
+  deepLinkBaseUrl: https://carrom.emperorsmartsolutions.com
   allowSameOriginPort4176InWebGl: 1
+  androidAdMobAppId: ca-app-pub-9661048212416719~5335114277
+  androidBannerUnitId: ca-app-pub-9661048212416719/3281338563
+  androidInterstitialUnitId: ca-app-pub-9661048212416719/1395869265
+  androidRewardedUnitId: ca-app-pub-9661048212416719/9463603533

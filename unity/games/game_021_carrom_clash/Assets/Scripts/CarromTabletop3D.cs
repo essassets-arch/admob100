@@ -169,17 +169,39 @@ namespace Emperor.CarromClash
 
         private void PrepareShadersAndMeshes()
         {
-            Shader unlitTex = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture") ?? Shader.Find("Sprites/Default");
-            Shader unlitAlpha = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent") ?? unlitTex;
-            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? unlitTex;
-            Shader ultraWood = Resources.Load<Shader>("Shaders/EmperorCarromUltraWood") ?? Shader.Find("Emperor/CarromUltraWood") ?? unlitTex;
-            Shader turnedPiece = Resources.Load<Shader>("Shaders/EmperorCarromTurnedPiece") ?? Shader.Find("Emperor/CarromTurnedPiece") ?? unlitAlpha;
+            Material resUnlitTex = Resources.Load<Material>("Materials/CarromTableUnlitTex");
+            Material resUnlitAlpha = Resources.Load<Material>("Materials/CarromTableUnlitAlpha");
+            Material resLit = Resources.Load<Material>("Materials/CarromTableLit");
+            Material resUltraWood = Resources.Load<Material>("Materials/CarromUltraWood");
+            Material resTurnedPiece = Resources.Load<Material>("Materials/CarromTurnedPiece");
 
-            _unlitTexMatBase = new Material(unlitTex);
-            _unlitAlphaMatBase = new Material(unlitAlpha);
-            _litMatBase = new Material(lit);
-            _ultraWoodMatBase = new Material(ultraWood);
-            _turnedPieceMatBase = new Material(turnedPiece);
+            Shader shUnlitTex = Resources.Load<Shader>("Shaders/EmperorCarromUnlitTex")
+                ?? Shader.Find("Emperor/CarromUnlitTex")
+                ?? Shader.Find("Unlit/Texture")
+                ?? Shader.Find("Sprites/Default");
+            Shader shUnlitAlpha = Shader.Find("Sprites/Default")
+                ?? Shader.Find("Unlit/Transparent")
+                ?? shUnlitTex;
+            Shader shLit = Resources.Load<Shader>("Shaders/EmperorCarromBevelSideLit")
+                ?? Shader.Find("Emperor/CarromBevelSideLit")
+                ?? shUnlitTex;
+            Shader shUltraWood = Resources.Load<Shader>("Shaders/EmperorCarromUltraWood")
+                ?? Shader.Find("Emperor/CarromUltraWood")
+                ?? shUnlitTex;
+            Shader shTurnedPiece = Resources.Load<Shader>("Shaders/EmperorCarromTurnedPiece")
+                ?? Shader.Find("Emperor/CarromTurnedPiece")
+                ?? shUnlitAlpha;
+
+            _unlitTexMatBase = resUnlitTex != null && resUnlitTex.shader != null && resUnlitTex.shader.isSupported
+                ? new Material(resUnlitTex) : new Material(shUnlitTex);
+            _unlitAlphaMatBase = resUnlitAlpha != null && resUnlitAlpha.shader != null && resUnlitAlpha.shader.isSupported
+                ? new Material(resUnlitAlpha) : new Material(shUnlitAlpha);
+            _litMatBase = resLit != null && resLit.shader != null && resLit.shader.isSupported
+                ? new Material(resLit) : new Material(shLit);
+            _ultraWoodMatBase = resUltraWood != null && resUltraWood.shader != null && resUltraWood.shader.isSupported
+                ? new Material(resUltraWood) : new Material(shUltraWood);
+            _turnedPieceMatBase = resTurnedPiece != null && resTurnedPiece.shader != null && resTurnedPiece.shader.isSupported
+                ? new Material(resTurnedPiece) : new Material(shTurnedPiece);
 
             _quadMesh = BuildQuadMesh();
             _boxMesh = BuildBoxMesh();

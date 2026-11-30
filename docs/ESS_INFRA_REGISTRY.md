@@ -45,6 +45,7 @@ All local backend/admin ports bind strictly to `127.0.0.1` except mobile LAN QA 
   - `https://api.emperorsmartsolutions.com` → `ess-platform-core-api:4250` (`200 OK`, `storageMode: "prisma"`, `103` games, analytics timeseries verified)
   - `https://carrom.emperorsmartsolutions.com` (+ `wss://.../v1/ws/carrom`, `/health`, `/app-ads.txt`, `/privacy`, `/account-deletion`) → `carrom-aws-api:4201` (all `200 OK`)
 - **Local Android Play Upload Keystore (Outside Git!):** `C:\Users\SYSTEM3\.ess-vault\carrom_clash_upload.jks` (Alias: `carrom_upload`, Env Vars: `CARROM_KEYSTORE_PATH`, `CARROM_KEYSTORE_PASS`, `CARROM_KEY_ALIAS`, `CARROM_KEY_PASS`)
+- **Google Cloud OAuth 2.0 Project (`karanmack5356@gmail.com` — Published In Production):** `carrom-clash-516310` (Vault path outside Git: `C:\Users\SYSTEM3\.ess-vault\carrom_oauth_secrets.txt`; Web Client + 3 Android SHA-1 Clients covering Play App Signing, Legacy Lineage & Upload Key)
 - **AWS Secrets Manager Variable Names:**
   - `DATABASE_URL` (`ess/prod/platform-core/database-url`)
   - `REDIS_URL` (`ess/prod/platform-core/valkey-url`)

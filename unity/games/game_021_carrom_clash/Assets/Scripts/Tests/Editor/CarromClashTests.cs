@@ -165,5 +165,25 @@ namespace Emperor.CarromClash.Tests
             Assert.AreEqual(0x4E, png[2]);
             Assert.AreEqual(0x47, png[3]);
         }
+
+        [Test]
+        public void AndroidManifest_Unity6GameActivity_HasRequiredThemeLibNameAndAdMobId()
+        {
+            string manifestPath = Path.Combine(Application.dataPath, "Plugins", "Android", "AndroidManifest.xml");
+            Assert.IsTrue(File.Exists(manifestPath), "AndroidManifest.xml missing");
+            string xml = File.ReadAllText(manifestPath);
+
+            Assert.IsTrue(xml.Contains("com.unity3d.player.UnityPlayerGameActivity"), "Missing UnityPlayerGameActivity");
+            Assert.IsTrue(xml.Contains("android:theme=\"@style/BaseUnityGameActivityTheme\""),
+                "Missing AppCompat BaseUnityGameActivityTheme — causes immediate IllegalStateException crash on Android launch!");
+            Assert.IsTrue(xml.Contains("android:name=\"android.app.lib_name\"") && xml.Contains("android:value=\"game\""),
+                "Missing android.app.lib_name=game metadata required by Unity 6 GameActivity!");
+            Assert.IsTrue(xml.Contains("android:name=\"unityplayer.UnityActivity\""),
+                "Missing unityplayer.UnityActivity metadata!");
+            Assert.IsTrue(xml.Contains("android:hardwareAccelerated=\"true\""),
+                "Missing android:hardwareAccelerated=true required for AdMob WebView rendering!");
+            Assert.IsTrue(xml.Contains("ca-app-pub-9661048212416719~5335114277"),
+                "Missing official Carrom Clash AdMob APPLICATION_ID!");
+        }
     }
 }

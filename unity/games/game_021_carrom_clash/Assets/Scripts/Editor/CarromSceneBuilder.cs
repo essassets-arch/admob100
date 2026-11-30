@@ -117,16 +117,84 @@ namespace Emperor.CarromClash.Editor
             AssetDatabase.SaveAssets();
         }
 
-        private static void EnsureTabletop3DMaterials()
+        public static void EnsureTabletop3DMaterials()
         {
+            string[] shaderPaths =
+            {
+                "Assets/Shaders/UI/EmperorUI_StudioCard.shader",
+                "Assets/Resources/Shaders/EmperorCarromUltraWood.shader",
+                "Assets/Resources/Shaders/EmperorCarromTurnedPiece.shader",
+                "Assets/Resources/Shaders/EmperorCarromBevelSideLit.shader",
+                "Assets/Resources/Shaders/EmperorCarromUnlitTex.shader"
+            };
+            foreach (string sp in shaderPaths)
+            {
+                if (File.Exists(sp))
+                {
+                    AssetDatabase.ImportAsset(sp, ImportAssetOptions.ForceSynchronousImport);
+                }
+            }
+
+            Shader shLit = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Shaders/EmperorCarromBevelSideLit.shader")
+                ?? Shader.Find("Emperor/CarromBevelSideLit")
+                ?? Shader.Find("Sprites/Default");
+            Shader shUnlitTex = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Shaders/EmperorCarromUnlitTex.shader")
+                ?? Shader.Find("Emperor/CarromUnlitTex")
+                ?? Shader.Find("Sprites/Default");
+            Shader shUnlitAlpha = Shader.Find("Sprites/Default");
+            Shader shUltraWood = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Shaders/EmperorCarromUltraWood.shader")
+                ?? Shader.Find("Emperor/CarromUltraWood")
+                ?? shUnlitTex;
+            Shader shTurnedPiece = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Shaders/EmperorCarromTurnedPiece.shader")
+                ?? Shader.Find("Emperor/CarromTurnedPiece")
+                ?? shUnlitAlpha;
+            Shader shUiCard = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/UI/EmperorUI_StudioCard.shader")
+                ?? Shader.Find("Emperor/UI/StudioGradientCard");
+
             Directory.CreateDirectory("Assets/Resources/Materials");
-            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableLit.mat",
-                Shader.Find("Standard") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default"));
-            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableUnlitTex.mat",
-                Shader.Find("Unlit/Texture") ?? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
-            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableUnlitAlpha.mat",
-                Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent"));
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableLit.mat", shLit);
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableUnlitTex.mat", shUnlitTex);
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTableUnlitAlpha.mat", shUnlitAlpha);
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromUltraWood.mat", shUltraWood);
+            CreateOrUpdateMaterial("Assets/Resources/Materials/CarromTurnedPiece.mat", shTurnedPiece);
+
+            EnsureAlwaysIncludedShaders(new[] { shUiCard, shLit, shUnlitTex, shUnlitAlpha, shUltraWood, shTurnedPiece });
             AssetDatabase.SaveAssets();
+        }
+
+        private static void EnsureAlwaysIncludedShaders(Shader[] shaders)
+        {
+            UnityEngine.Object gfxAsset = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0];
+            var so = new SerializedObject(gfxAsset);
+            SerializedProperty arr = so.FindProperty("m_AlwaysIncludedShaders");
+            if (arr == null) return;
+
+            bool changed = false;
+            foreach (Shader sh in shaders)
+            {
+                if (sh == null) continue;
+                bool exists = false;
+                for (int i = 0; i < arr.arraySize; i++)
+                {
+                    if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh)
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists)
+                {
+                    int idx = arr.arraySize;
+                    arr.InsertArrayElementAtIndex(idx);
+                    arr.GetArrayElementAtIndex(idx).objectReferenceValue = sh;
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssets();
+            }
         }
 
         private static void CreateOrUpdateMaterial(string matPath, Shader shader)

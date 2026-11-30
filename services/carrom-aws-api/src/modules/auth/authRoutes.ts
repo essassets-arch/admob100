@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { AppEnv } from "../../config/env.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
+import { registerOAuthBrokerRoutes } from "./oauthBrokerRoutes.js";
 import { sha256Hex, type TokenService } from "./tokenService.js";
 
 const GuestAuthSchema = z
@@ -49,8 +51,12 @@ export async function requireActivePlayer(
 export function registerAuthRoutes(
   app: FastifyInstance,
   store: ICarromStore,
-  tokens: TokenService
+  tokens: TokenService,
+  env?: AppEnv
 ) {
+  if (env) {
+    registerOAuthBrokerRoutes(app, store, tokens, env);
+  }
   app.post("/v1/auth/guest", async (req, reply) => {
     const parsed = GuestAuthSchema.safeParse(req.body);
     if (!parsed.success) {

@@ -15,8 +15,57 @@ namespace Emperor.CarromClash.Editor
     /// </summary>
     public static class CarromAndroidBuilder
     {
+        public static void ValidateAndroidManifestOrThrow()
+        {
+            string manifestPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "Android", "AndroidManifest.xml"));
+            if (!File.Exists(manifestPath))
+            {
+                throw new Exception($"Missing AndroidManifest.xml at {manifestPath}");
+            }
+            string xml = File.ReadAllText(manifestPath);
+            string[] requiredTokens =
+            {
+                "com.unity3d.player.UnityPlayerGameActivity",
+                "android:theme=\"@style/BaseUnityGameActivityTheme\"",
+                "android:name=\"android.app.lib_name\"",
+                "android:value=\"game\"",
+                "android:name=\"unityplayer.UnityActivity\"",
+                "android:hardwareAccelerated=\"true\"",
+                "com.google.android.gms.ads.APPLICATION_ID",
+                "ca-app-pub-9661048212416719~5335114277"
+            };
+            foreach (string token in requiredTokens)
+            {
+                if (!xml.Contains(token, StringComparison.Ordinal))
+                {
+                    throw new Exception($"AndroidManifest.xml regression guard failed — missing required token: {token}");
+                }
+            }
+        }
+
+        public static void ValidateShadersNotUrpLockedOrThrow()
+        {
+            string shaderDir = Path.GetFullPath(Path.Combine(Application.dataPath, "Resources", "Shaders"));
+            if (!Directory.Exists(shaderDir))
+            {
+                throw new Exception($"Missing Resources/Shaders directory at {shaderDir}");
+            }
+            foreach (string file in Directory.GetFiles(shaderDir, "*.shader"))
+            {
+                string src = File.ReadAllText(file);
+                if (src.Contains("\"RenderPipeline\"=\"UniversalPipeline\"", StringComparison.Ordinal))
+                {
+                    throw new Exception($"Shader regression guard failed — {Path.GetFileName(file)} locks RenderPipeline=UniversalPipeline on a Built-in pipeline project (causes #FF00FF magenta on Android)!");
+                }
+            }
+        }
+
         private static void ConfigureCommonAndroidSettings(bool releaseAab)
         {
+            ValidateAndroidManifestOrThrow();
+            ValidateShadersNotUrpLockedOrThrow();
+            CarromSceneBuilder.EnsureTabletop3DMaterials();
+
             if (!File.Exists(CarromSceneBuilder.ScenePath))
             {
                 CarromSceneBuilder.BuildFullScene();
@@ -24,8 +73,8 @@ namespace Emperor.CarromClash.Editor
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
-            PlayerSettings.bundleVersion = "1.0.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.bundleVersion = "1.0.2";
+            PlayerSettings.Android.bundleVersionCode = 3;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.emperorsmartsolutions.carromclash");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;

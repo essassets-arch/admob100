@@ -9,10 +9,14 @@ const EnvSchema = z.object({
     .min(32)
     .default("dev-only-carrom-clash-jwt-secret-must-be-32-chars-minimum-021"),
   GOOGLE_CLIENT_IDS: z.string().default(""),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().default(""),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().default(""),
   APPLE_CLIENT_IDS: z.string().default(""),
   FACEBOOK_APP_ID: z.string().default(""),
   FACEBOOK_APP_SECRET: z.string().default(""),
   SNAPCHAT_CLIENT_ID: z.string().default(""),
+  SNAPCHAT_CLIENT_SECRET: z.string().default(""),
+  PUBLIC_API_BASE_URL: z.string().default("https://carrom.emperorsmartsolutions.com"),
   CORS_ALLOWED_ORIGINS: z
     .string()
     .default(
