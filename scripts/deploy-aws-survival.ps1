@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Emperor Smart Solutions (ESS) — Ultra-Lean Survival Stack Deployer (~$15.90/mo on AWS)
   1. Exports short-lived STS credentials from `aws login --profile ess-prod` strictly in memory.

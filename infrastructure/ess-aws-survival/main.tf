@@ -313,7 +313,15 @@ resource "aws_instance" "ess_host" {
 
     admin.${var.root_domain} {
       encode zstd gzip
-      reverse_proxy super_admin:3300
+      handle /v1/* {
+        reverse_proxy platform_core:4250
+      }
+      handle /health {
+        reverse_proxy platform_core:4250
+      }
+      handle {
+        reverse_proxy super_admin:3300
+      }
     }
 
     api.${var.root_domain} {
@@ -327,6 +335,9 @@ resource "aws_instance" "ess_host" {
     }
 
     :80 {
+      handle /v1/* {
+        reverse_proxy platform_core:4250
+      }
       handle /health {
         reverse_proxy carrom_api:4201
       }
