@@ -107,6 +107,87 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
+        public void OnlineAllSeats_BottomRailCameraAndScreenRightSlide_AreConsistent()
+        {
+            // Verify 1v1 (Seats 0, 1) and 2v2 (Seats 0..3) always rotate active seat baseline to screen-bottom
+            // and +slide moves strictly toward camera screen-right (+X in camera space)!
+            int[] modes = { 2, 4 };
+            foreach (int playerCount in modes)
+            {
+                for (int seat = 0; seat < playerCount; seat++)
+                {
+                    float yawDeg = CarromTabletop3D.ComputeCameraYawForSeat(seat, playerCount);
+                    Quaternion invCam = Quaternion.Inverse(Quaternion.Euler(0f, yawDeg, 0f));
+
+                    Vec2Micro centerPos = CarromEngine.GetStrikerBaselinePosition(seat, playerCount, 0L);
+                    Vec2Micro rightPos = CarromEngine.GetStrikerBaselinePosition(seat, playerCount, CarromFixedMath.SCALE / 2);
+
+                    Vector3 worldCenter = new Vector3((float)centerPos.X / CarromFixedMath.SCALE, 0f, (float)centerPos.Y / CarromFixedMath.SCALE);
+                    Vector3 worldRight = new Vector3((float)rightPos.X / CarromFixedMath.SCALE, 0f, (float)rightPos.Y / CarromFixedMath.SCALE);
+
+                    Vector3 camCenter = invCam * worldCenter;
+                    Vector3 camRight = invCam * worldRight;
+
+                    Assert.Less(camCenter.z, -0.30f, $"PlayerCount={playerCount} Seat={seat} must sit at BOTTOM rail in camera space!");
+                    Assert.Greater(camRight.x - camCenter.x, 0.05f, $"PlayerCount={playerCount} Seat={seat} +slide must move RIGHT on screen!");
+                }
+            }
+        }
+
+        [Test]
+        public void StrikerPosition_And_SlideConversion_RoundTripExactForAllSeats()
+        {
+            long[] testSlides = { -850_000L, -420_000L, 0L, 420_000L, 850_000L };
+            int[] modes = { 2, 4 };
+            foreach (int pc in modes)
+            {
+                for (int seat = 0; seat < pc; seat++)
+                {
+                    foreach (long slide in testSlides)
+                    {
+                        Vec2Micro pos = CarromEngine.GetStrikerBaselinePosition(seat, pc, slide);
+                        long recovered = CarromTabletop3D.ComputeSlideMicroFromPosition(pos, seat, pc);
+                        Assert.AreEqual(slide, recovered, 5L, $"PC={pc} Seat={seat} slide={slide} round-trip mismatch");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AllBoardStyles_MaintainWhiteAndBlackCoinLuminanceContrast()
+        {
+            foreach (var style in ProceduralCarromBoardBuilder.AllStyles)
+            {
+                float lum = 0.2126f * style.BedCenter.r + 0.7152f * style.BedCenter.g + 0.0722f * style.BedCenter.b;
+                Assert.LessOrEqual(lum, 0.85f, $"Board {style.Id} bed is too pale ({lum:F2}) — white coins will wash out!");
+                Assert.GreaterOrEqual(lum, 0.35f, $"Board {style.Id} bed is too dark ({lum:F2}) — black coins will wash out!");
+            }
+        }
+
+        [Test]
+        public void OfflineCarromBotBrain_GrandmasterCleanlyPocketsOpenShot()
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            st.ActiveSeat = 1;
+            st.ShotCount = 4;
+            st.TurnNumber = 4;
+            for (int i = 0; i < st.Pieces.Count; i++)
+            {
+                if (st.Pieces[i].Kind != PieceKind.Striker) st.Pieces[i].Pocketed = true;
+            }
+            PieceState blackCoin = st.Pieces.Find(p => p.Kind == PieceKind.Black);
+            blackCoin.Pocketed = false;
+            blackCoin.X = 260_000L;
+            blackCoin.Y = -260_000L;
+
+            ShotCommand cmd = CarromBotBrain.ComputeShot(st, CarromBotTier.Grandmaster, new System.Random(42));
+            ShotOutcome outcome = CarromEngine.ExecuteShot(st, cmd);
+            Assert.IsTrue(outcome.Accepted);
+            Assert.IsFalse(outcome.StrikerFouled, "Grandmaster bot should not foul on open shot!");
+            Assert.IsTrue(outcome.PocketEvents.Exists(pe => pe.Kind == PieceKind.Black), "Grandmaster bot should cleanly pocket open coin!");
+        }
+
+        [Test]
         public void RuntimeCarromScripts_ContainZeroCreatePrimitiveCallsForWebGlStripSafety()
         {
             string scriptsRoot = System.IO.Path.Combine(Application.dataPath, "Scripts");

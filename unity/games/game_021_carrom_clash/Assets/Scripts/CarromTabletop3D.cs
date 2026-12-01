@@ -98,9 +98,13 @@ namespace Emperor.CarromClash
         private int _localSeat = 0;
         private bool _canShoot = false;
         private long _currentSlideMicro = 0L;
+        private readonly long[] _lastPreferredSlideMicro = new long[4];
         private string _equippedBoardId = "board_hinoki_maple";
         private string _equippedStrikerId = "striker_cobalt_comet";
         private bool _isVisible = false;
+
+        public event Action<float> OnStrikerSlideSynced;
+        public float CurrentSlideNormalized => Mathf.Clamp((float)_currentSlideMicro / CarromFixedMath.SCALE, -1f, 1f);
 
         // Touch / Pointer Drag State
         private bool _isDraggingAim = false;
@@ -619,7 +623,17 @@ namespace Emperor.CarromClash
             }
             _pocketDrops.Clear();
             _pocketedDuringShot.Clear();
+            _isDraggingAim = false;
+            HideAimOverlay();
+            Array.Clear(_lastPreferredSlideMicro, 0, _lastPreferredSlideMicro.Length);
             _currentSlideMicro = CarromEngine.FindNearestValidStrikerSlide(state, state.ActiveSeat, 0L);
+            if (state.Pieces.Count > 0)
+            {
+                Vec2Micro initStrikerPos = CarromEngine.GetStrikerBaselinePosition(state.ActiveSeat, state.PlayerCount, _currentSlideMicro);
+                PieceState initStriker = state.Pieces[state.Pieces.Count - 1];
+                initStriker.X = initStrikerPos.X;
+                initStriker.Y = initStrikerPos.Y;
+            }
 
             foreach (var kv in _pieceVisuals)
             {
@@ -641,15 +655,16 @@ namespace Emperor.CarromClash
                 var root = new GameObject($"Coin3D_{p.Id}_{p.Kind}");
                 root.transform.SetParent(_worldRoot.transform, false);
 
-                // Soft grounded contact shadow (renderQueue 2500 — strictly above playing bed, strictly below coins!)
+                // Grounded 3D contact shadow (higher contrast for White Coins so they pop on light & Dubai wood beds!)
                 var shMat = new Material(_unlitAlphaMatBase);
                 shMat.mainTexture = _softCircleTex;
-                shMat.color = new Color(0.05f, 0.02f, 0.01f, p.Kind == PieceKind.Striker ? 0.44f : 0.36f);
+                float shadowAlpha = p.Kind == PieceKind.White ? 0.56f : (p.Kind == PieceKind.Striker ? 0.52f : 0.48f);
+                shMat.color = new Color(0.03f, 0.01f, 0.005f, shadowAlpha);
                 shMat.renderQueue = 2500;
                 var shadowGo = CreateMeshObject("Shadow", _quadMesh, shMat, root.transform);
                 shadowGo.transform.localPosition = new Vector3(0.05f, 0.005f, -0.06f);
                 shadowGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                shadowGo.transform.localScale = Vector3.one * (worldRadius * 2.24f);
+                shadowGo.transform.localScale = Vector3.one * (worldRadius * 2.30f);
 
                 // 3D Lathe-Turned Beveled Side Wall
                 var sideGo = new GameObject("BevelBody", typeof(MeshFilter), typeof(MeshRenderer));
@@ -659,7 +674,7 @@ namespace Emperor.CarromClash
                 sideGo.GetComponent<MeshFilter>().sharedMesh = _beveledCoinMesh;
                 Color sideCol = p.Kind switch
                 {
-                    PieceKind.White => new Color(0.88f, 0.79f, 0.62f, 1f),
+                    PieceKind.White => new Color(0.54f, 0.40f, 0.24f, 1f),
                     PieceKind.Black => new Color(0.14f, 0.17f, 0.23f, 1f),
                     PieceKind.Queen => new Color(0.76f, 0.10f, 0.22f, 1f),
                     _ => new Color(0.82f, 0.86f, 0.92f, 1f)
@@ -715,6 +730,58 @@ namespace Emperor.CarromClash
                 _isDraggingAim = false;
                 HideAimOverlay();
             }
+            else if (_boundState != null && !_isAnimating && _boundState.ActiveSeat == _localSeat)
+            {
+                RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
+            }
+        }
+
+        public static long ComputeSlideMicroFromPosition(Vec2Micro pos, int seat, int playerCount)
+        {
+            long halfSpan = CarromEngine.BASELINE_HALF_SPAN;
+            if (halfSpan <= 0L) return 0L;
+            long offset;
+            if (playerCount == 4)
+            {
+                offset = (seat % 4) switch
+                {
+                    0 => pos.X,
+                    1 => pos.Y,
+                    2 => -pos.X,
+                    _ => -pos.Y
+                };
+            }
+            else
+            {
+                offset = (seat % 2 == 0) ? pos.X : -pos.X;
+            }
+            long slide = (offset * CarromFixedMath.SCALE) / halfSpan;
+            return CarromFixedMath.Clamp(slide, -CarromFixedMath.SCALE, CarromFixedMath.SCALE);
+        }
+
+        /// <summary>
+        /// Places the active seat's striker at (or nearest clear spot to) that seat's remembered left/right corner
+        /// and emits OnStrikerSlideSynced so the bottom slider knob ALWAYS matches the board striker 1:1.
+        /// </summary>
+        public void RestoreStrikerToPreferredBaseline(bool usePreferredSeatCorner = true)
+        {
+            if (_boundState == null || _boundState.Pieces.Count == 0) return;
+            int seat = _boundState.ActiveSeat;
+            long desired = usePreferredSeatCorner ? _lastPreferredSlideMicro[seat & 3] : 0L;
+            long safeSlide = CarromEngine.FindNearestValidStrikerSlide(_boundState, seat, desired);
+            _currentSlideMicro = safeSlide;
+            if (usePreferredSeatCorner)
+            {
+                _lastPreferredSlideMicro[seat & 3] = safeSlide;
+            }
+            Vec2Micro pos = CarromEngine.GetStrikerBaselinePosition(seat, _boundState.PlayerCount, safeSlide);
+            PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
+            striker.X = pos.X;
+            striker.Y = pos.Y;
+            striker.Pocketed = false;
+            SyncVisualPositionsFromState();
+            OnStrikerClearanceChanged?.Invoke(true);
+            OnStrikerSlideSynced?.Invoke(CurrentSlideNormalized);
         }
 
         public void SetLocalSeatForPassAndPlay(int localSeat, bool rotateCameraToSeat = false)
@@ -723,14 +790,7 @@ namespace Emperor.CarromClash
             _isDraggingAim = false;
             HideAimOverlay();
             if (_boundState == null) return;
-            _currentSlideMicro = CarromEngine.FindNearestValidStrikerSlide(_boundState, _boundState.ActiveSeat, 0L);
-            Vec2Micro pos = CarromEngine.GetStrikerBaselinePosition(_boundState.ActiveSeat, _boundState.PlayerCount, _currentSlideMicro);
-            PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
-            striker.X = pos.X;
-            striker.Y = pos.Y;
-            striker.Pocketed = false;
-            SyncVisualPositionsFromState();
-            OnStrikerClearanceChanged?.Invoke(true);
+            RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
 
             if (rotateCameraToSeat)
             {
@@ -773,11 +833,13 @@ namespace Emperor.CarromClash
                 _sound?.PlaySlidePowder();
             }
             _currentSlideMicro = nextSlide;
+            _lastPreferredSlideMicro[_boundState.ActiveSeat & 3] = nextSlide;
             Vec2Micro pos = CarromEngine.GetStrikerBaselinePosition(_boundState.ActiveSeat, _boundState.PlayerCount, _currentSlideMicro);
             PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
             striker.X = pos.X;
             striker.Y = pos.Y;
             SyncVisualPositionsFromState();
+            OnStrikerSlideSynced?.Invoke(CurrentSlideNormalized);
         }
 
         /// <summary>
@@ -1026,7 +1088,14 @@ namespace Emperor.CarromClash
                 ShotOutcome outcome = CarromEngine.FinalizeLiveShot(_boundState, _liveSim);
                 UpdateStrikerPowerGlow();
                 UpdatePowderVisualTarget();
-                SyncVisualPositionsFromState();
+                if (!_boundState.IsFinished && _boundState.ActiveSeat == _localSeat)
+                {
+                    RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
+                }
+                else
+                {
+                    SyncVisualPositionsFromState();
+                }
                 if (outcome.QueenCoveredThisShot)
                 {
                     _sound?.PlayQueenChime();

@@ -96,21 +96,23 @@ namespace Emperor.CarromClash.Core
         public static Texture2D GetWhiteCoinTexture()
         {
             if (_whiteCoinTex != null) return _whiteCoinTex;
-            _whiteCoinTex = BuildLatheCoinTexture(256, Hex(0xFFFDF7), Hex(0xF0DFB8), Hex(0xB4935E), new Color(0.48f, 0.35f, 0.16f, 0.42f), false);
+            // Pure pearl-ivory face + deep walnut grooves + crisp dark-espresso outer rim bevel (>5:1 contrast on ALL boards incl. Dubai!)
+            _whiteCoinTex = BuildLatheCoinTexture(256, Hex(0xFFFFFF), Hex(0xF5EFE3), Hex(0xA6814E), new Color(0.36f, 0.22f, 0.09f, 0.64f), Hex(0x362010), false);
             return _whiteCoinTex;
         }
 
         public static Texture2D GetBlackCoinTexture()
         {
             if (_blackCoinTex != null) return _blackCoinTex;
-            _blackCoinTex = BuildLatheCoinTexture(256, Hex(0x4B5970), Hex(0x1E293B), Hex(0x090D16), new Color(0.80f, 0.85f, 0.92f, 0.34f), false);
+            // Obsidian slate face + subtle silver-champagne outer rim highlight so black coins pop on smoked wood beds too!
+            _blackCoinTex = BuildLatheCoinTexture(256, Hex(0x4D5D75), Hex(0x1B2538), Hex(0x070B14), new Color(0.84f, 0.89f, 0.96f, 0.40f), Hex(0x8899B0), false);
             return _blackCoinTex;
         }
 
         public static Texture2D GetQueenTexture()
         {
             if (_queenTex != null) return _queenTex;
-            _queenTex = BuildLatheCoinTexture(256, Hex(0xFF7091), Hex(0xE11D48), Hex(0x881337), new Color(0.99f, 0.90f, 0.50f, 0.68f), true);
+            _queenTex = BuildLatheCoinTexture(256, Hex(0xFF6B8E), Hex(0xE11D48), Hex(0x881337), new Color(0.99f, 0.90f, 0.50f, 0.72f), Hex(0x52081C), true);
             return _queenTex;
         }
 
@@ -441,7 +443,7 @@ namespace Emperor.CarromClash.Core
             return tex;
         }
 
-        private static Texture2D BuildLatheCoinTexture(int size, Color hi, Color mid, Color edge, Color groove, bool isQueen)
+        private static Texture2D BuildLatheCoinTexture(int size, Color hi, Color mid, Color edge, Color groove, Color outerRim, bool isQueen)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Clamp;
@@ -461,9 +463,9 @@ namespace Emperor.CarromClash.Core
                     Color c = lt < 0.58f ? Color.Lerp(hi, mid, lt / 0.58f) : Color.Lerp(mid, edge, Mathf.Clamp01((lt - 0.58f) / 0.42f));
 
                     // Turned-wood concentric lathe grooves
-                    float g1 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.72f) / 0.045f);
-                    float g2 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.43f) / 0.040f);
-                    float g3 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.88f) / 0.035f) * 0.5f;
+                    float g1 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.72f) / 0.048f);
+                    float g2 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.43f) / 0.042f);
+                    float g3 = Mathf.Clamp01(1f - Mathf.Abs(r - 0.85f) / 0.036f) * 0.55f;
                     float g = Mathf.Max(g1, Mathf.Max(g2, g3));
                     c = Color.Lerp(c, new Color(groove.r, groove.g, groove.b, 1f), g * groove.a);
 
@@ -477,6 +479,13 @@ namespace Emperor.CarromClash.Core
                     // Soft top-left glass specular glint
                     float sp = Mathf.Sqrt((dx + 0.28f) * (dx + 0.28f) + (dy - 0.32f) * (dy - 0.32f));
                     if (sp < 0.35f) c = Color.Lerp(c, Color.white, Mathf.Pow(1f - sp / 0.35f, 2f) * 0.28f);
+
+                    // Crisp machined high-contrast outer bevel rim (prevents white coins blending into pale wood beds!)
+                    if (r > 0.865f)
+                    {
+                        float rimT = Mathf.SmoothStep(0.865f, 0.945f, r);
+                        c = Color.Lerp(c, outerRim, rimT * 0.92f);
+                    }
 
                     c.a = Mathf.Clamp01((0.985f - r) * 32f);
                     cols[y * size + x] = c;

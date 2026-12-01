@@ -312,77 +312,77 @@ namespace Emperor.Core.UI
                 _toastGiftIcon.sprite = Resources.Load<Sprite>(_theme.GiftIconResourcePath);
             }
             giftIconGo.SetActive(false);
-            _toastText = MakeText(_toastPill.transform, "ToastText", "", _fontMono, 18, _theme.TextPrimary, TextAlignmentOptions.Center, new Vector2(0.12f, 0.04f), new Vector2(0.96f, 0.96f));
+            _toastText = MakeText(_toastPill.transform, "ToastText", "", _fontDisplay, 22, _theme.TextPrimary, TextAlignmentOptions.Center, new Vector2(0.12f, 0.04f), new Vector2(0.96f, 0.96f));
             _toastPill.SetActive(false);
 
-            // 3. Calm Low-Contrast Glass Social Popover (Soundboard-First, blends cleanly with board!)
-            Color softBorder = new Color(_theme.Accent.r, _theme.Accent.g, _theme.Accent.b, 0.30f);
-            Color softTabBg = new Color(_theme.ButtonBg.r, _theme.ButtonBg.g, _theme.ButtonBg.b, 0.72f);
-            _drawerRoot = MakePanel(rootGo.transform, "SocialHudDrawer", new Vector2(0.035f, 0.024f), new Vector2(0.965f, 0.435f), _theme.PanelBg, softBorder, raycast: true);
+            // 3. Sleek Bottom-Sheet Chat & Admin Voice Studio Drawer (bold, readable, zero user uploads)
+            Color softBorder = new Color(_theme.Accent.r, _theme.Accent.g, _theme.Accent.b, 0.42f);
+            Color softTabBg = new Color(_theme.ButtonBg.r, _theme.ButtonBg.g, _theme.ButtonBg.b, 0.86f);
+            _drawerRoot = MakePanel(rootGo.transform, "SocialHudDrawer", new Vector2(0.020f, 0.015f), new Vector2(0.980f, 0.485f), _theme.PanelBg, softBorder, raycast: true);
 
-            // Header Row: Title + Mute + Safe + Report + Close (low-contrast muted chrome)
-            var head = MakePanel(_drawerRoot.transform, "DrawerHead", new Vector2(0.015f, 0.840f), new Vector2(0.985f, 0.980f), _theme.HeaderBg, Color.clear, raycast: false);
-            MakeText(head.transform, "HeadTitle", "SOUND & CHAT", _fontDisplay, 19, _theme.TextPrimary, TextAlignmentOptions.MidlineLeft, new Vector2(0.025f, 0f), new Vector2(0.40f, 1f));
+            // Header Row: Title + Mute + Safe + Report + Close
+            var head = MakePanel(_drawerRoot.transform, "DrawerHead", new Vector2(0.015f, 0.845f), new Vector2(0.985f, 0.982f), _theme.HeaderBg, Color.clear, raycast: false);
+            MakeText(head.transform, "HeadTitle", "CHAT & VOICE", _fontDisplay, 23, _theme.Accent, TextAlignmentOptions.MidlineLeft, new Vector2(0.025f, 0f), new Vector2(0.40f, 1f));
 
-            MakeButton(head.transform, "MuteBtn", "MUTE", softTabBg, softBorder, _theme.TextPrimary, 14, new Vector2(0.42f, 0.16f), new Vector2(0.57f, 0.84f), () =>
+            MakeButton(head.transform, "MuteBtn", "MUTE", softTabBg, softBorder, _theme.TextPrimary, 17, new Vector2(0.41f, 0.14f), new Vector2(0.565f, 0.86f), () =>
             {
                 bool muted = _engine.ToggleMuteSender(_opponentId);
                 RefreshControlLabels();
                 ShowFloatingToast(muted ? "OPPONENT MUTED" : "OPPONENT UNMUTED", false);
             }, out _muteBtnLabel);
 
-            MakeButton(head.transform, "SafeBtn", "SAFE: OFF", softTabBg, softBorder, _theme.TextPrimary, 13, new Vector2(0.58f, 0.16f), new Vector2(0.74f, 0.84f), () =>
+            MakeButton(head.transform, "SafeBtn", "SAFE: OFF", softTabBg, softBorder, _theme.TextPrimary, 16, new Vector2(0.575f, 0.14f), new Vector2(0.745f, 0.86f), () =>
             {
                 _engine.IsUnder13SafeChat = !_engine.IsUnder13SafeChat;
                 RefreshControlLabels();
             }, out _safeBtnLabel);
 
-            MakeButton(head.transform, "ReportBtn", "REPORT", new Color(_theme.Danger.r, _theme.Danger.g, _theme.Danger.b, 0.68f), Color.clear, _theme.TextPrimary, 13, new Vector2(0.75f, 0.16f), new Vector2(0.89f, 0.84f), () =>
+            MakeButton(head.transform, "ReportBtn", "REPORT", new Color(_theme.Danger.r, _theme.Danger.g, _theme.Danger.b, 0.78f), Color.clear, _theme.TextPrimary, 16, new Vector2(0.755f, 0.14f), new Vector2(0.895f, 0.86f), () =>
             {
                 var snap = _engine.BuildReportSnapshot(_activeRoomId, _opponentId, "in_match_report");
                 OnReportSubmitted?.Invoke(snap);
                 ShowFloatingToast($"REPORT FILED ({snap.last15Messages.Count} MSGS SNAPSHOTTED)", false);
             }, out _);
 
-            MakeButton(head.transform, "CloseBtn", "X", softTabBg, softBorder, _theme.TextPrimary, 16, new Vector2(0.90f, 0.16f), new Vector2(0.985f, 0.84f), () => SetDrawerOpen(false), out _);
+            MakeButton(head.transform, "CloseBtn", "X", softTabBg, softBorder, _theme.TextPrimary, 20, new Vector2(0.905f, 0.14f), new Vector2(0.985f, 0.86f), () => SetDrawerOpen(false), out _);
 
-            // Live Compact Feed Strip (subtle translucent strip)
-            var feedBox = MakePanel(_drawerRoot.transform, "FeedBox", new Vector2(0.02f, 0.665f), new Vector2(0.98f, 0.825f), new Color(_theme.HeaderBg.r, _theme.HeaderBg.g, _theme.HeaderBg.b, 0.55f), Color.clear, raycast: false);
-            _feedText = MakeText(feedBox.transform, "FeedTxt", "", _fontBody, 15, _theme.TextMuted, TextAlignmentOptions.MidlineLeft, new Vector2(0.025f, 0.06f), new Vector2(0.975f, 0.94f));
+            // Live Compact Feed Strip
+            var feedBox = MakePanel(_drawerRoot.transform, "FeedBox", new Vector2(0.02f, 0.675f), new Vector2(0.98f, 0.830f), new Color(_theme.HeaderBg.r, _theme.HeaderBg.g, _theme.HeaderBg.b, 0.65f), Color.clear, raycast: false);
+            _feedText = MakeText(feedBox.transform, "FeedTxt", "", _fontDisplay, 18, _theme.TextPrimary, TextAlignmentOptions.MidlineLeft, new Vector2(0.025f, 0.06f), new Vector2(0.975f, 0.94f));
             _feedText.textWrappingMode = TextWrappingModes.Normal;
 
-            // 3 Calm Tabs (SOUNDBOARD FIRST -> QUICK CHAT -> GIFTS)
-            MakeButton(_drawerRoot.transform, "TabAudio", "SOUNDS (12)", softTabBg, softBorder, _theme.Accent, 15, new Vector2(0.02f, 0.555f), new Vector2(0.355f, 0.650f), () => SwitchDrawerTab(1), out _);
-            MakeButton(_drawerRoot.transform, "TabQuick", "QUICK CHAT", softTabBg, softBorder, _theme.TextPrimary, 15, new Vector2(0.370f, 0.555f), new Vector2(0.680f, 0.650f), () => SwitchDrawerTab(0), out _);
-            MakeButton(_drawerRoot.transform, "TabGifts", "GIFTS", softTabBg, softBorder, _theme.TextPrimary, 15, new Vector2(0.695f, 0.555f), new Vector2(0.980f, 0.650f), () => SwitchDrawerTab(2), out _);
+            // 3 Bold Tabs (ADMIN VOICE STUDIO -> QUICK CHAT -> 3D GIFTS)
+            MakeButton(_drawerRoot.transform, "TabAudio", "VOICE PACKS", softTabBg, softBorder, _theme.Accent, 19, new Vector2(0.02f, 0.560f), new Vector2(0.355f, 0.660f), () => SwitchDrawerTab(1), out _);
+            MakeButton(_drawerRoot.transform, "TabQuick", "QUICK CHAT", softTabBg, softBorder, _theme.TextPrimary, 19, new Vector2(0.370f, 0.560f), new Vector2(0.680f, 0.660f), () => SwitchDrawerTab(0), out _);
+            MakeButton(_drawerRoot.transform, "TabGifts", "3D GIFTS", softTabBg, softBorder, _theme.TextPrimary, 19, new Vector2(0.695f, 0.560f), new Vector2(0.980f, 0.660f), () => SwitchDrawerTab(2), out _);
 
-            // Tab 0: 6 Quick-Chat Preset Chips + Compact Free-Text Bar
-            _quickTabRoot = MakeContainer(_drawerRoot.transform, "QuickTab", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.540f));
+            // Tab 0: 6 Quick-Chat Preset Chips (Clean 2-Column Grid) + Free-Text Bar
+            _quickTabRoot = MakeContainer(_drawerRoot.transform, "QuickTab", new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.545f));
             for (int i = 0; i < Math.Min(6, _engine.QuickChatPresets.Length); i++)
             {
                 string preset = _engine.QuickChatPresets[i];
-                int col = i % 3;
-                int row = i / 3;
-                float x0 = col * 0.338f;
-                float y0 = row == 0 ? 0.68f : 0.36f;
-                MakeButton(_quickTabRoot.transform, $"Quick_{i}", preset, softTabBg, softBorder, _theme.TextPrimary, 15,
-                    new Vector2(x0, y0), new Vector2(x0 + 0.322f, y0 + 0.28f), () => HandleLocalQuickOrChat(preset, isQuick: true), out _);
+                int col = i % 2;
+                int row = i / 2;
+                float x0 = col == 0 ? 0f : 0.51f;
+                float y0 = 0.74f - (row * 0.22f);
+                MakeButton(_quickTabRoot.transform, $"Quick_{i}", preset, softTabBg, softBorder, _theme.TextPrimary, 19,
+                    new Vector2(x0, y0), new Vector2(x0 + 0.49f, y0 + 0.19f), () => HandleLocalQuickOrChat(preset, isQuick: true), out _);
             }
 
             // Free-text input row
-            var inpBg = MakePanel(_quickTabRoot.transform, "ChatInputBg", new Vector2(0f, 0.02f), new Vector2(0.76f, 0.30f), _theme.HeaderBg, softBorder, raycast: true);
+            var inpBg = MakePanel(_quickTabRoot.transform, "ChatInputBg", new Vector2(0f, 0.02f), new Vector2(0.75f, 0.26f), _theme.HeaderBg, softBorder, raycast: true);
             _chatInput = inpBg.AddComponent<TMP_InputField>();
             var textArea = MakeContainer(inpBg.transform, "TextArea", new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f));
             textArea.AddComponent<RectMask2D>();
-            var ph = MakeText(textArea.transform, "Placeholder", "Say something nice...", _fontBody, 16, _theme.TextMuted, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
-            var txt = MakeText(textArea.transform, "Text", "", _fontBody, 17, _theme.TextPrimary, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
+            var ph = MakeText(textArea.transform, "Placeholder", "Say something nice...", _fontDisplay, 19, _theme.TextMuted, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
+            var txt = MakeText(textArea.transform, "Text", "", _fontDisplay, 20, _theme.TextPrimary, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
             _chatInput.textViewport = textArea.GetComponent<RectTransform>();
             _chatInput.textComponent = txt;
             _chatInput.placeholder = ph;
             _chatInput.characterLimit = 120;
             _chatInput.targetGraphic = inpBg.GetComponent<Image>();
 
-            MakeButton(_quickTabRoot.transform, "SendBtn", "SEND", new Color(_theme.AccentSecondary.r, _theme.AccentSecondary.g, _theme.AccentSecondary.b, 0.85f), Color.clear, Color.white, 16, new Vector2(0.78f, 0.02f), new Vector2(1f, 0.30f), () =>
+            MakeButton(_quickTabRoot.transform, "SendBtn", "SEND", new Color(_theme.AccentSecondary.r, _theme.AccentSecondary.g, _theme.AccentSecondary.b, 0.92f), Color.clear, Color.white, 20, new Vector2(0.77f, 0.02f), new Vector2(1f, 0.26f), () =>
             {
                 if (_chatInput == null) return;
                 string v = _chatInput.text;

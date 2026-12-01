@@ -26,6 +26,7 @@ import {
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
 import type { TokenService } from "../auth/tokenService.js";
 import { pickFemaleBotsForMatch, type FemaleBotPersona } from "./botRoster100.js";
+import { computeSmartBotShot, resolveBotTierFromElo } from "./carromBotBrain.js";
 
 export type ModeWire = "disc_pool" | "classic_queen" | "freestyle";
 
@@ -141,6 +142,8 @@ const SocialGiftThrowMsg = z
 
 const ForfeitMsg = z.object({ type: z.literal("FORFEIT") }).strict();
 const RematchMsg = z.object({ type: z.literal("REMATCH") }).strict();
+const RematchDeclineMsg = z.object({ type: z.literal("REMATCH_DECLINE") }).strict();
+const LeaveRoomMsg = z.object({ type: z.literal("LEAVE_ROOM") }).strict();
 const PingMsg = z.object({ type: z.literal("PING") }).strict();
 const SyncRoomStateMsg = z.object({ type: z.literal("SYNC_ROOM_STATE") }).strict();
 
@@ -159,6 +162,8 @@ const ClientMessageSchema = z.discriminatedUnion("type", [
   SocialGiftThrowMsg,
   ForfeitMsg,
   RematchMsg,
+  RematchDeclineMsg,
+  LeaveRoomMsg,
   PingMsg,
   SyncRoomStateMsg,
 ]);
@@ -205,6 +210,9 @@ interface CarromRoom {
   rematchVotes: Set<string>;
   createdAtMs: number;
   botTimer?: NodeJS.Timeout;
+  rematchTimer?: NodeJS.Timeout;
+  turnTimer?: NodeJS.Timeout;
+  consecutiveTimeouts?: Map<string, number>;
 }
 
 interface QueueTicket {
@@ -502,6 +510,14 @@ export class AuthoritativeCarromHub {
 
       case "REMATCH":
         this.handleRematch(client);
+        return;
+
+      case "REMATCH_DECLINE":
+        this.handleRematchDecline(client);
+        return;
+
+      case "LEAVE_ROOM":
+        this.handleLeaveRoom(client);
         return;
 
       case "SYNC_ROOM_STATE":
@@ -979,16 +995,32 @@ export class AuthoritativeCarromHub {
         ? 0
         : Math.min(6200, Math.ceil((lastShotSubsteps / 240) * 1000) + 420);
     const delay = thinkDelay + rollDurationMs;
+    const tier = resolveBotTierFromElo(activeSlot.eloRating, 5);
+    const botShot = computeSmartBotShot(room.state, tier);
+
+    // Emit realistic human AIM_PREVIEW slide halfway through bot think time (only outside fast test runs)
+    if (this.botFallbackDelayMs >= 1000 && delay > 900) {
+      setTimeout(() => {
+        if (room.status !== "ACTIVE" || !room.state || room.state.activeSeat !== activeSlot.seat) return;
+        this.broadcastRoom(room, {
+          type: "AIM_PREVIEW",
+          seat: activeSlot.seat,
+          strikerSlideMicro: Number(botShot.strikerSlideMicro),
+          aimDirXMicro: Number(botShot.aimDirXMicro),
+          aimDirYMicro: Number(botShot.aimDirYMicro),
+          powerMicro: Number(botShot.powerMicro),
+        });
+      }, Math.max(300, Math.round(delay * 0.55)));
+    }
+
     room.botTimer = setTimeout(() => {
       if (room.status !== "ACTIVE" || !room.state) return;
-      const botShot = pickBotShot(room.state);
-      const seatBit = 1 << (activeSlot.seat & 3);
-      const wantsPowder =
-        room.state.turnNumber >= 4 &&
-        room.state.powderTurnsRemaining === 0 &&
-        (room.state.powderUsedMask & seatBit) === 0 &&
-        Math.random() < 0.28;
-      void this.executeRoomShot(room, activeSlot, { ...botShot, useBoricPowder: wantsPowder });
+      void this.executeRoomShot(room, activeSlot, {
+        strikerSlideMicro: botShot.strikerSlideMicro,
+        aimDirXMicro: botShot.aimDirXMicro,
+        aimDirYMicro: botShot.aimDirYMicro,
+        powerMicro: botShot.powerMicro,
+      });
     }, delay);
   }
 
@@ -1195,10 +1227,24 @@ export class AuthoritativeCarromHub {
     const room = this.rooms.get(client.roomId);
     if (!room || room.status !== "FINISHED") return;
 
+    const connectedHumans = room.seats.filter(
+      (s): s is SeatSlot => s !== null && !s.isBot && s.connected
+    );
+    const hasBots = room.seats.some((s) => s !== null && s.isBot);
+
+    // If opponent already left a 2-human table, tell requester immediately (never leave stuck!)
+    if (!hasBots && connectedHumans.length < 2) {
+      this.send(client.socket, {
+        type: "OPPONENT_LEFT",
+        roomId: room.id,
+        reason: "OPPONENT_UNAVAILABLE",
+      });
+      return;
+    }
+
+    const wasEmpty = room.rematchVotes.size === 0;
     room.rematchVotes.add(client.userId);
-    const humanIds = room.seats
-      .filter((s): s is SeatSlot => s !== null && !s.isBot && s.connected)
-      .map((s) => s.userId);
+    const humanIds = connectedHumans.map((s) => s.userId);
 
     this.broadcastRoom(room, {
       type: "REMATCH_STATUS",
@@ -1206,7 +1252,37 @@ export class AuthoritativeCarromHub {
       requiredCount: humanIds.length,
     });
 
+    // Notify other connected human seats with a 15-second [ACCEPT / DECLINE] Rematch Invitation!
+    if (wasEmpty && humanIds.length > 1) {
+      this.broadcastRoom(
+        room,
+        {
+          type: "REMATCH_INVITE",
+          roomId: room.id,
+          fromUserId: client.userId,
+          fromName: client.profile.displayName,
+          expiresInSec: 15,
+        },
+        client.userId
+      );
+      if (room.rematchTimer) clearTimeout(room.rematchTimer);
+      room.rematchTimer = setTimeout(() => {
+        if (room.status === "FINISHED" && room.rematchVotes.size > 0 && room.rematchVotes.size < humanIds.length) {
+          room.rematchVotes.clear();
+          this.broadcastRoom(room, {
+            type: "REMATCH_DECLINED",
+            roomId: room.id,
+            reason: "TIMEOUT",
+          });
+        }
+      }, 15_000);
+    }
+
     if (humanIds.length > 0 && humanIds.every((id) => room.rematchVotes.has(id))) {
+      if (room.rematchTimer) {
+        clearTimeout(room.rematchTimer);
+        room.rematchTimer = undefined;
+      }
       room.rematchVotes.clear();
       room.status = "ACTIVE";
       room.matchSeed = crypto.randomBytes(8).toString("hex");
@@ -1222,6 +1298,63 @@ export class AuthoritativeCarromHub {
     }
   }
 
+  private handleRematchDecline(client: ConnectedClient) {
+    if (!client.roomId) return;
+    const room = this.rooms.get(client.roomId);
+    if (!room) return;
+    if (room.rematchTimer) {
+      clearTimeout(room.rematchTimer);
+      room.rematchTimer = undefined;
+    }
+    room.rematchVotes.clear();
+    this.broadcastRoom(
+      room,
+      {
+        type: "REMATCH_DECLINED",
+        roomId: room.id,
+        byUserId: client.userId,
+        byName: client.profile.displayName,
+        reason: "DECLINED",
+      },
+      client.userId
+    );
+  }
+
+  private handleLeaveRoom(client: ConnectedClient) {
+    if (!client.roomId) return;
+    const room = this.rooms.get(client.roomId);
+    client.roomId = null;
+    if (!room) return;
+
+    const slot = room.seats.find((s) => s?.userId === client.userId);
+    if (slot) slot.connected = false;
+    room.rematchVotes.delete(client.userId);
+    if (room.rematchTimer) {
+      clearTimeout(room.rematchTimer);
+      room.rematchTimer = undefined;
+    }
+
+    this.broadcastRoom(
+      room,
+      {
+        type: "OPPONENT_LEFT",
+        roomId: room.id,
+        userId: client.userId,
+        displayName: client.profile.displayName,
+        reason: "LEFT_TABLE",
+      },
+      client.userId
+    );
+
+    const anyHumanConnected = room.seats.some((s) => s && !s.isBot && s.connected);
+    if (!anyHumanConnected) {
+      if (room.botTimer) clearTimeout(room.botTimer);
+      if (room.turnTimer) clearTimeout(room.turnTimer);
+      if (room.roomCode) this.codeToRoomId.delete(room.roomCode);
+      this.rooms.delete(room.id);
+    }
+  }
+
   private handleDisconnect(client: ConnectedClient) {
     this.removeFromQueues(client.userId);
     if (this.clients.get(client.userId) === client) {
@@ -1232,10 +1365,28 @@ export class AuthoritativeCarromHub {
     if (!room) return;
     const slot = room.seats.find((s) => s?.userId === client.userId);
     if (slot) slot.connected = false;
+    room.rematchVotes.delete(client.userId);
+    if (room.rematchTimer) {
+      clearTimeout(room.rematchTimer);
+      room.rematchTimer = undefined;
+    }
+
+    this.broadcastRoom(
+      room,
+      {
+        type: "OPPONENT_LEFT",
+        roomId: room.id,
+        userId: client.userId,
+        displayName: client.profile.displayName,
+        reason: "DISCONNECTED",
+      },
+      client.userId
+    );
 
     const anyHumanConnected = room.seats.some((s) => s && !s.isBot && s.connected);
     if (!anyHumanConnected) {
       if (room.botTimer) clearTimeout(room.botTimer);
+      if (room.turnTimer) clearTimeout(room.turnTimer);
       if (room.roomCode) this.codeToRoomId.delete(room.roomCode);
       this.rooms.delete(room.id);
     }
@@ -1252,6 +1403,8 @@ export class AuthoritativeCarromHub {
 
     for (const room of this.rooms.values()) {
       if (room.botTimer) clearTimeout(room.botTimer);
+      if (room.rematchTimer) clearTimeout(room.rematchTimer);
+      if (room.turnTimer) clearTimeout(room.turnTimer);
     }
 
     for (const client of this.clients.values()) {

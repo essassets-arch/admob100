@@ -128,6 +128,24 @@ export async function buildCarromApp(
     });
   });
 
+  app.get("/v1/config/version", async (_req, reply) => {
+    const minSupportedVersionCode = Math.max(1, Number(process.env.CARROM_MIN_VERSION_CODE ?? "5") || 5);
+    const latestVersionName = process.env.CARROM_LATEST_VERSION_NAME || "1.0.4";
+    const playStoreUrl =
+      process.env.CARROM_PLAY_STORE_URL ||
+      "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
+    const message =
+      process.env.CARROM_FORCE_UPDATE_MSG ||
+      "A mandatory Carrom Clash update is live with critical online fixes. Please update on Google Play to continue.";
+    return reply.code(200).send({
+      minSupportedVersionCode,
+      latestVersionName,
+      playStoreUrl,
+      forceUpdate: true,
+      message,
+    });
+  });
+
   registerLiveOpsRoutes(app, env, store, hub);
   registerAuthRoutes(app, store, tokens, env);
   registerProgressionRoutes(app, store, tokens);

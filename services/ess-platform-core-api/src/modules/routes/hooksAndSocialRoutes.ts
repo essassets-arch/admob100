@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { moderateMultiLangChat } from "@emperor/ess-game-shared";
 import { CARROM_SOCIAL_PRESETS, NONOGRAM_SOCIAL_PRESETS } from "@ess/game-social-hud";
@@ -574,5 +577,99 @@ export function registerHooksAndSocialRoutes(
     if (typeof d.eloRating === "number") prof.trophies = d.eloRating;
 
     return reply.code(200).send({ synced: true, userId: d.userId });
+  });
+
+  // =========================================================================
+  // ADMIN-ONLY STUDIO VOICE PACK CDN (Zero User Uploads!)
+  // =========================================================================
+  const audioVaultDir = process.env.ESS_AUDIO_DIR || path.join(os.tmpdir(), "ess_audio_vault");
+  const AdminAudioUploadSchema = z
+    .object({
+      clipId: z.string().regex(/^[a-z0-9_-]{3,48}$/),
+      gameId: z.string().min(2).max(64).default("carrom_clash_021"),
+      title: z.string().min(2).max(80),
+      caption: z.string().min(2).max(100),
+      format: z.enum(["mp3", "ogg"]).default("mp3"),
+      base64Audio: z.string().min(16).max(520_000),
+    })
+    .strict();
+
+  const adminAudioCatalog = new Map<
+    string,
+    { clipId: string; gameId: string; title: string; caption: string; format: "mp3" | "ogg"; cdnPath: string; uploadedAt: string }
+  >();
+
+  function hasValidAudioMagicBytes(buf: Buffer, format: "mp3" | "ogg"): boolean {
+    if (buf.length < 4) return false;
+    if (format === "ogg") {
+      return buf[0] === 0x4f && buf[1] === 0x67 && buf[2] === 0x67 && buf[3] === 0x53; // "OggS"
+    }
+    const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33; // "ID3"
+    const isMp3Frame = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+    return isId3 || isMp3Frame;
+  }
+
+  app.post("/v1/admin/audio/upload", async (req, reply) => {
+    const auth = String(req.headers.authorization ?? "");
+    const rawToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    let claims: { role?: string } | null = null;
+    if (rawToken) {
+      try {
+        claims = await tokens.verifyAdminAccessToken(rawToken);
+      } catch {
+        claims = null;
+      }
+    }
+    if (!claims || (claims.role !== "SUPER_ADMIN" && claims.role !== "LIVEOPS_MANAGER")) {
+      return reply.code(403).send({ statusCode: 403, code: "ADMIN_AUDIO_FORBIDDEN" });
+    }
+    const parsed = AdminAudioUploadSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
+    }
+    const d = parsed.data;
+    const rawBuf = Buffer.from(d.base64Audio, "base64");
+    if (rawBuf.length > 350_000 || !hasValidAudioMagicBytes(rawBuf, d.format)) {
+      return reply.code(400).send({ statusCode: 400, code: "INVALID_AUDIO_FILE" });
+    }
+    fs.mkdirSync(audioVaultDir, { recursive: true });
+    const filename = `${d.clipId}.${d.format}`;
+    fs.writeFileSync(path.join(audioVaultDir, filename), rawBuf);
+    const entry = {
+      clipId: d.clipId,
+      gameId: d.gameId,
+      title: d.title,
+      caption: d.caption,
+      format: d.format,
+      cdnPath: `/v1/audio/files/${filename}`,
+      uploadedAt: new Date().toISOString(),
+    };
+    adminAudioCatalog.set(d.clipId, entry);
+    return reply.code(201).send({ uploaded: true, clip: entry });
+  });
+
+  app.get<{ Params: { filename: string } }>("/v1/audio/files/:filename", async (req, reply) => {
+    const fn = req.params.filename;
+    if (!/^[a-z0-9_-]{3,48}\.(mp3|ogg)$/.test(fn)) {
+      return reply.code(400).send({ statusCode: 400, code: "INVALID_FILENAME" });
+    }
+    const fullPath = path.join(audioVaultDir, fn);
+    if (!fs.existsSync(fullPath)) {
+      return reply.code(404).send({ statusCode: 404, code: "AUDIO_NOT_FOUND" });
+    }
+    const mime = fn.endsWith(".ogg") ? "audio/ogg" : "audio/mpeg";
+    return reply
+      .header("Content-Type", mime)
+      .header("Cache-Control", "public, max-age=86400, immutable")
+      .send(fs.readFileSync(fullPath));
+  });
+
+  app.get<{ Params: { gameId: string } }>("/v1/games/:gameId/audio/pack", async (req, reply) => {
+    const clips = [...adminAudioCatalog.values()].filter((c) => c.gameId === req.params.gameId);
+    return reply.code(200).send({
+      gameId: req.params.gameId,
+      managedBy: "ADMIN_STUDIO_ONLY",
+      clips,
+    });
   });
 }

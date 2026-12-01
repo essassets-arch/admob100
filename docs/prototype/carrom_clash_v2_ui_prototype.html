@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Carrom Clash v2 — Interactive End-to-End Mobile UI Prototype (Step 0 Sign-Off)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-stage: #080c14;
+    --bg-panel: #0f1624;
+    --bg-card: #161f33;
+    --bg-card-hi: #1d2942;
+    --walnut-deep: #1b110d;
+    --walnut-mid: #2c1b14;
+    --walnut-warm: #3e261b;
+    --brass-hi: #f7d98c;
+    --brass-mid: #d4a246;
+    --brass-lo: #8d631e;
+    --emerald-hi: #34d399;
+    --emerald-mid: #10b981;
+    --emerald-lo: #065f46;
+    --crimson-hi: #fb7185;
+    --crimson-mid: #e11d48;
+    --royal-hi: #60a5fa;
+    --royal-mid: #2563eb;
+    --gem-hi: #c084fc;
+    --gem-mid: #9333ea;
+    --text-1: #ffffff;
+    --text-2: #e2e8f0;
+    --text-3: #cbd5e1;
+    --border-soft: rgba(255, 255, 255, 0.12);
+    --border-brass: rgba(212, 162, 70, 0.48);
+    --font-display: 'Outfit', sans-serif;
+    --font-ui: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: radial-gradient(circle at 22% 18%, #182338 0%, #090d16 58%, #05070d 100%);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .workbench {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 20px 24px 32px;
+    display: grid;
+    grid-template-columns: 430px 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+
+  @media (max-width: 1080px) {
+    .workbench { grid-template-columns: 1fr; justify-items: center; }
+  }
+
+  /* ================= PHONE CHASSIS ================= */
+  .phone-column {
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .phone-frame {
+    width: 398px;
+    height: 856px;
+    border-radius: 44px;
+    padding: 8px;
+    background: linear-gradient(150deg, #3c465c 0%, #151b29 45%, #2a3347 100%);
+    box-shadow:
+      0 32px 80px rgba(0, 0, 0, 0.72),
+      0 0 0 1px rgba(255, 255, 255, 0.14) inset,
+      0 2px 14px rgba(212, 162, 70, 0.18);
+    position: relative;
+  }
+
+  .phone-screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 36px;
+    overflow: hidden;
+    position: relative;
+    background: linear-gradient(180deg, #24150f 0%, #150c09 50%, #0d0807 100%);
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  .status-bar {
+    height: 30px;
+    padding: 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 40;
+    flex-shrink: 0;
+  }
+  .status-notch {
+    width: 96px;
+    height: 18px;
+    background: #05070c;
+    border-radius: 0 0 12px 12px;
+    margin-top: -12px;
+  }
+
+  .screen-host {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    animation: fadeSlide 0.2s ease-out;
+  }
+  .screen::-webkit-scrollbar { display: none; }
+  .screen.active { display: flex; }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ================= TACTILE STUDIO CARDS & BUTTONS ================= */
+  .studio-card {
+    background: linear-gradient(180deg, rgba(56, 36, 26, 0.94) 0%, rgba(30, 18, 13, 0.98) 100%);
+    border: 1px solid var(--border-brass);
+    border-radius: 18px;
+    box-shadow:
+      0 1px 0 rgba(255, 232, 178, 0.25) inset,
+      0 -4px 0 rgba(0, 0, 0, 0.45) inset,
+      0 10px 24px rgba(0, 0, 0, 0.42);
+  }
+
+  .studio-card-navy {
+    background: linear-gradient(180deg, rgba(28, 40, 66, 0.96) 0%, rgba(14, 21, 36, 0.98) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 18px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.14) inset,
+      0 -4px 0 rgba(0, 0, 0, 0.45) inset,
+      0 10px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .btn-tactile {
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.1s ease, filter 0.15s ease;
+    position: relative;
+  }
+  .btn-tactile:active { transform: translateY(2px) scale(0.985); }
+
+  .btn-hero-gold {
+    background: linear-gradient(180deg, #ffe294 0%, #e0a532 52%, #b67614 100%);
+    color: #211205;
+    box-shadow:
+      0 2px 0 rgba(255, 255, 255, 0.65) inset,
+      0 -5px 0 #7b4c08 inset,
+      0 12px 28px rgba(224, 165, 50, 0.38);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  .btn-emerald {
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 58%, #15803d 100%);
+    color: #052010;
+    box-shadow:
+      0 2px 0 rgba(255, 255, 255, 0.45) inset,
+      0 -4px 0 #0a4d24 inset,
+      0 8px 20px rgba(22, 163, 74, 0.32);
+  }
+
+  .btn-royal {
+    background: linear-gradient(180deg, #60a5fa 0%, #2563eb 58%, #1d4ed8 100%);
+    color: #ffffff;
+    box-shadow:
+      0 2px 0 rgba(255, 255, 255, 0.35) inset,
+      0 -4px 0 #1e3a8a inset,
+      0 8px 18px rgba(37, 99, 235, 0.32);
+  }
+
+  .btn-crimson {
+    background: linear-gradient(180deg, #fb7185 0%, #e11d48 60%, #be123c 100%);
+    color: #ffffff;
+    box-shadow:
+      0 2px 0 rgba(255, 255, 255, 0.3) inset,
+      0 -4px 0 #881337 inset;
+  }
+
+  .btn-dark {
+    background: linear-gradient(180deg, #2d3852 0%, #1a2234 100%);
+    color: #f1f5f9;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 -3px 0 rgba(0, 0, 0, 0.5) inset;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(212, 162, 70, 0.38);
+    color: var(--brass-hi);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .icon-btn:active { transform: scale(0.94); }
+
+  .svg-ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+
+  .art-3d { object-fit: contain; display: block; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45)); }
+
+  /* ================= TOP HEADER ================= */
+  .lobby-header {
+    padding: 10px 12px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: linear-gradient(180deg, rgba(16, 10, 7, 0.92), rgba(16, 10, 7, 0.45));
+    border-bottom: 1px solid rgba(212, 162, 70, 0.22);
+    flex-shrink: 0;
+  }
+
+  .profile-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(34, 21, 15, 0.92);
+    border: 1px solid var(--border-brass);
+    border-radius: 999px;
+    padding: 3px 10px 3px 4px;
+    cursor: pointer;
+  }
+  .avatar-ring {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid var(--brass-hi);
+    background: radial-gradient(circle, #3d281a, #170e0a);
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .avatar-ring img { width: 100%; height: 100%; object-fit: cover; }
+
+  .currency-group { display: flex; align-items: center; gap: 6px; }
+  .curr-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(212, 162, 70, 0.4);
+    border-radius: 999px;
+    padding: 5px 10px 5px 6px;
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--brass-hi);
+  }
+  .curr-pill.gems { border-color: rgba(192, 132, 252, 0.45); color: #e9d5ff; }
+  .gem-diamond {
+    width: 14px;
+    height: 14px;
+    background: linear-gradient(135deg, #f0abfc 0%, #9333ea 55%, #4c1d95 100%);
+    clip-path: polygon(50% 0%, 100% 42%, 50% 100%, 0% 42%);
+    box-shadow: 0 0 8px rgba(192, 132, 252, 0.6);
+  }
+
+  /* ================= LOBBY BODY ================= */
+  .lobby-body {
+    flex: 1;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .guest-upgrade-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 11px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.25), rgba(147, 51, 234, 0.22));
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .hero-club-card {
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hero-club-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 82% 20%, rgba(247, 217, 140, 0.16), transparent 55%);
+    pointer-events: none;
+  }
+
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.38);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .mode-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 800;
+    padding: 8px 4px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-tab.active {
+    background: linear-gradient(180deg, #4b3123, #2b1a12);
+    color: var(--brass-hi);
+    border: 1px solid rgba(212, 162, 70, 0.45);
+  }
+
+  .dual-entry-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .mini-mode-card {
+    padding: 10px 10px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .mini-mode-card:active { transform: scale(0.98); }
+
+  .retention-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .hook-tile {
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+  }
+  .badge-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    background: var(--crimson-mid);
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-family: var(--font-display);
+  }
+  .badge-dot.green { background: var(--emerald-mid); color: #052010; }
+
+  .chest-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+  .chest-slot {
+    padding: 8px 4px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(212, 162, 70, 0.3);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .chest-slot.ready {
+    border-color: var(--emerald-hi);
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.22), rgba(6, 78, 59, 0.32));
+  }
+  .chest-slot.empty { border-style: dashed; border-color: rgba(148, 163, 184, 0.25); opacity: 0.65; }
+
+  /* ================= BOTTOM NAV & ADMOB DOCK ================= */
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: linear-gradient(180deg, #1b110d, #0d0806);
+    border-top: 1px solid rgba(212, 162, 70, 0.35);
+    padding: 6px 6px 6px;
+    flex-shrink: 0;
+  }
+  .nav-item {
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 2px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .nav-item.active {
+    color: var(--brass-hi);
+    background: rgba(212, 162, 70, 0.14);
+  }
+
+  .admob-dock {
+    height: 46px;
+    background: #07090f;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: #64748b;
+    flex-shrink: 0;
+  }
+  .ad-tag {
+    background: #1e293b;
+    color: #94a3b8;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  /* ================= SUB-SCREEN HEADER ================= */
+  .sub-header {
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(15, 10, 8, 0.94);
+    border-bottom: 1px solid rgba(212, 162, 70, 0.25);
+    flex-shrink: 0;
+  }
+  .sub-title {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--brass-hi);
+    letter-spacing: 0.02em;
+  }
+
+  /* ================= GAMEPLAY 3D BOARD & CLEAN HUD ================= */
+  .gameplay-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: radial-gradient(circle at 50% 44%, #2f1b13 0%, #160c08 62%, #090605 100%);
+    padding: 8px 10px 10px;
+    position: relative;
+  }
+
+  .gp-top-hud {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  .player-hud-card {
+    background: rgba(18, 12, 10, 0.88);
+    border: 1.5px solid rgba(212, 162, 70, 0.35);
+    border-radius: 14px;
+    padding: 5px 7px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    position: relative;
+  }
+  .player-hud-card.active-turn {
+    border-color: var(--emerald-hi);
+    box-shadow: 0 0 16px rgba(52, 211, 153, 0.28);
+  }
+  .player-hud-card.right { flex-direction: row-reverse; text-align: right; }
+
+  .puck-pip-row { display: flex; align-items: center; gap: 3px; margin-top: 2px; }
+  .player-hud-card.right .puck-pip-row { justify-content: flex-end; }
+  .puck-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.45);
+  }
+  .puck-dot.white { background: radial-gradient(circle at 35% 30%, #ffffff, #cbd5e1); }
+  .puck-dot.black { background: radial-gradient(circle at 35% 30%, #475569, #0f172a); border-color: rgba(255,255,255,0.28); }
+  .puck-dot.queen { background: radial-gradient(circle at 35% 30%, #fda4af, #be123c); }
+
+  .pot-center {
+    text-align: center;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(212, 162, 70, 0.32);
+  }
+
+  /* Avatar-Anchored Floating Speech Bubbles */
+  .speech-bubble {
+    position: absolute;
+    top: 64px;
+    max-width: 175px;
+    padding: 7px 11px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid var(--brass-hi);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    z-index: 25;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    animation: popBubble 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .speech-bubble.show { display: flex; }
+  .speech-bubble.left { left: 12px; border-top-left-radius: 4px; }
+  .speech-bubble.right { right: 12px; border-top-right-radius: 4px; }
+  @keyframes popBubble {
+    from { opacity: 0; transform: scale(0.84) translateY(-6px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .seat-banner {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+    align-self: center;
+  }
+
+  /* 3D Carrom Board */
+  .board-stage {
+    width: 356px;
+    height: 356px;
+    margin: 0 auto;
+    border-radius: 26px;
+    padding: 17px;
+    background: linear-gradient(145deg, #4b2517 0%, #2b130b 52%, #1d0c06 100%);
+    box-shadow:
+      0 18px 40px rgba(0, 0, 0, 0.72),
+      0 2px 0 rgba(255, 214, 153, 0.22) inset,
+      0 -6px 12px rgba(0, 0, 0, 0.65) inset,
+      0 0 0 2px #6b3b24;
+    position: relative;
+  }
+
+  .board-wood {
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    background:
+      radial-gradient(circle at 50% 48%, #f4dfb9 0%, #e7c894 64%, #d3aa6c 100%);
+    box-shadow: 0 0 18px rgba(45, 20, 8, 0.45) inset;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .board-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .coin {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.48), 0 1px 1px rgba(255, 255, 255, 0.45) inset;
+  }
+  .coin.white { background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #f1e6cf 58%, #cbb893 100%); border: 1.5px solid #a8936d; }
+  .coin.black { background: radial-gradient(circle at 35% 30%, #475569 0%, #1e293b 52%, #090d16 100%); border: 1.5px solid #020617; }
+  .coin.queen { background: radial-gradient(circle at 35% 30%, #fda4af 0%, #e11d48 55%, #881337 100%); border: 1.5px solid #4c0519; }
+
+  .striker {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 35% 30%, #fef3c7 0%, #f59e0b 45%, #78350f 100%);
+    border: 2.5px solid #fffbeb;
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.55), 0 0 14px rgba(251, 191, 36, 0.55);
+    cursor: grab;
+    z-index: 8;
+  }
+  .striker.ghost {
+    opacity: 0.72;
+    background: radial-gradient(circle at 35% 30%, #e0f2fe 0%, #38bdf8 55%, #0369a1 100%);
+    border-style: dashed;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+  }
+
+  /* Bottom Striker Slider */
+  .slider-dock {
+    padding: 8px 14px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .slider-track-wrap {
+    background: linear-gradient(180deg, #271710, #160c08);
+    border: 1.5px solid var(--border-brass);
+    border-radius: 999px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  }
+  .striker-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #4b2d1f, #8d631e, #4b2d1f);
+    outline: none;
+  }
+  .striker-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fef3c7, #e0a532 60%, #8d631e);
+    border: 2px solid #fff;
+    box-shadow: 0 2px 10px rgba(224, 165, 50, 0.65);
+    cursor: pointer;
+  }
+
+  .gp-bottom-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* ================= REDESIGNED BOTTOM-SHEET CHAT DRAWER ================= */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 8, 15, 0.52);
+    z-index: 30;
+    display: none;
+    align-items: flex-end;
+  }
+  .sheet-backdrop.open { display: flex; }
+
+  .chat-sheet {
+    width: 100%;
+    height: 54%;
+    background: linear-gradient(180deg, #151f33 0%, #0b111e 100%);
+    border-top: 1.5px solid var(--border-brass);
+    border-radius: 24px 24px 0 0;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.72);
+    animation: slideUp 0.22s ease-out;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .sheet-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    margin: 0 auto 2px;
+  }
+
+  .chat-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 4px;
+    border-radius: 12px;
+  }
+  .chat-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 800;
+    padding: 8px 6px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .chat-tab.active {
+    background: #22304c;
+    color: var(--brass-hi);
+  }
+
+  .chat-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .quick-pill {
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+  .quick-pill:active { background: #334155; }
+
+  .voice-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid rgba(212, 162, 70, 0.25);
+    cursor: pointer;
+  }
+
+  /* ================= MODALS INSIDE PHONE ================= */
+  .modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 7, 13, 0.76);
+    backdrop-filter: blur(4px);
+    z-index: 35;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    width: 100%;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+
+  /* ================= STAT BARS (STRIKERS) ================= */
+  .stat-line { display: flex; align-items: center; gap: 8px; font-size: 10.5px; }
+  .stat-bar { flex: 1; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .stat-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #fde68a); }
+  .stat-fill.aim { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+  .stat-fill.time { background: linear-gradient(90deg, #34d399, #10b981); }
+
+  /* ================= RIGHT SIDE: INTERACTIVE FLOW MAP & INSPECTOR ================= */
+  .inspector-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .header-banner {
+    background: linear-gradient(135deg, rgba(22, 31, 51, 0.96), rgba(15, 22, 36, 0.96));
+    border: 1px solid rgba(212, 162, 70, 0.35);
+    border-radius: 20px;
+    padding: 18px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .panel-card {
+    background: rgba(15, 22, 36, 0.92);
+    border: 1px solid var(--border-soft);
+    border-radius: 18px;
+    padding: 16px 18px;
+  }
+
+  .panel-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--brass-hi);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .sim-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+  }
+
+  .sim-group {
+    background: rgba(22, 31, 51, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sim-label { font-size: 11px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctrl-btn {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #131c2e;
+    color: var(--text-2);
+    font-family: var(--font-ui);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+  .ctrl-btn:hover { border-color: var(--brass-mid); color: #fff; }
+  .ctrl-btn.active {
+    background: linear-gradient(180deg, #d4a246, #9d6f1e);
+    color: #1a1004;
+    border-color: #fde68a;
+  }
+  .ctrl-btn.emerald.active {
+    background: linear-gradient(180deg, #34d399, #059669);
+    color: #032013;
+    border-color: #a7f3d0;
+  }
+
+  .flow-map-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+  }
+  .flow-node {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #141d30;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    cursor: pointer;
+    transition: all 0.14s;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    text-align: left;
+  }
+  .flow-node:hover { border-color: rgba(212, 162, 70, 0.55); transform: translateY(-1px); }
+  .flow-node.current {
+    background: linear-gradient(135deg, rgba(212, 162, 70, 0.22), rgba(37, 99, 235, 0.18));
+    border-color: var(--brass-hi);
+    box-shadow: 0 0 0 1px rgba(247, 217, 140, 0.35);
+  }
+  .flow-node-title { font-family:var(--font-display); font-size: 14.5px; font-weight: 800; color: #fff; }
+  .flow-node-sub { font-size: 12px; color: var(--text-2); line-height: 1.35; }
+
+  .route-detail-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 720px) { .route-detail-box { grid-template-columns: 1fr; } }
+  .route-col {
+    background: #131c2e;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .route-col h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); margin-bottom: 6px; }
+  .route-chip {
+    display: inline-block;
+    margin: 2px 4px 2px 0;
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(212, 162, 70, 0.15);
+    color: var(--brass-hi);
+    border: 1px solid rgba(212, 162, 70, 0.32);
+    cursor: pointer;
+  }
+
+  .toast-phone {
+    position: absolute;
+    bottom: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid var(--brass-hi);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 999px;
+    z-index: 50;
+    white-space: nowrap;
+    display: none;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+  }
+  .toast-phone.show { display: block; }
+</style>
+</head>
+<body>
+<div class="workbench">
+
+  <!-- ==================== LEFT: LIVE 390x844 MOBILE PHONE SIMULATOR ==================== -->
+  <div class="phone-column">
+    <div class="phone-frame">
+      <div class="phone-screen" id="phoneScreen">
+        <div class="status-bar">
+          <span>12:52</span>
+          <div class="status-notch"></div>
+          <span>5G • 18ms</span>
+        </div>
+
+        <div class="screen-host">
+
+          <!-- ==================== 1. LOBBY ==================== -->
+          <section class="screen active" id="screen-lobby">
+            <div class="lobby-header">
+              <div class="profile-pill" onclick="go('profile')">
+                <div class="avatar-ring">
+                  <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_01_arjun_striker.png" alt="Player" />
+                </div>
+                <div>
+                  <div style="font-size:14px;font-weight:800;line-height:1.1;" id="lobbyPlayerName">Arjun_Pro</div>
+                  <div style="font-size:11.5px;color:var(--brass-hi);font-weight:700;" id="lobbyAuthBadge">LV 14 • CLOUD</div>
+                </div>
+              </div>
+              <div class="currency-group">
+                <div class="curr-pill">
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_coin_gold.png" width="16" height="16" alt="" />
+                  <span id="coinBalance">14,850</span>
+                </div>
+                <div class="curr-pill gems">
+                  <span class="gem-diamond"></span>
+                  <span id="gemBalance">120</span>
+                </div>
+                <button class="icon-btn" onclick="go('settings')" title="Settings">
+                  <svg class="svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="lobby-body">
+              <div class="guest-upgrade-strip" id="guestBanner" style="display:none;" onclick="go('profile')">
+                <div>
+                  <div style="font-weight:800;color:#93c5fd;">Playing as Online Guest</div>
+                  <div style="font-size:10px;color:#cbd5e1;">Link Google or Snapchat for +500 Coins & Cloud Sync</div>
+                </div>
+                <span style="font-family:var(--font-display);font-weight:800;color:var(--brass-hi);">LINK &rarr;</span>
+              </div>
+
+              <!-- HERO PLAY CARD (ONE DOMINANT CTA + CLEAN MODE TABS) -->
+              <div class="studio-card hero-club-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_club_crest.png" width="38" height="38" alt="" />
+                    <div>
+                      <div style="font-family:var(--font-display);font-size:21px;font-weight:900;color:var(--brass-hi);line-height:1;">CARROM CLASH</div>
+                      <div style="font-size:12.5px;color:var(--text-2);font-weight:600;margin-top:3px;">Heritage Lounge • 1,420 Online</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:4px;background:rgba(0,0,0,0.4);padding:4px 8px;border-radius:999px;border:1px solid rgba(251,146,60,0.4);">
+                    <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_flame_streak.png" width="16" height="16" alt="" />
+                    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:#fdba74;">4 WIN</span>
+                  </div>
+                </div>
+
+                <div class="mode-tabs" id="lobbyModeTabs">
+                  <button class="mode-tab active" onclick="setRuleMode('Disc Pool', this)">Disc Pool</button>
+                  <button class="mode-tab" onclick="setRuleMode('Classic', this)">Classic</button>
+                  <button class="mode-tab" onclick="setRuleMode('Freestyle', this)">Freestyle</button>
+                </div>
+
+                <button class="btn-tactile btn-hero-gold" style="width:100%;height:52px;font-size:17px;" onclick="go('tour')">
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_trophy_arena.png" width="24" height="24" alt="" />
+                  PLAY ONLINE
+                </button>
+              </div>
+
+              <!-- DUAL ENTRY: OFFLINE + PRIVATE FRIEND ROOM -->
+              <div class="dual-entry-grid">
+                <button class="studio-card mini-mode-card" onclick="startOfflineMatch()">
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_offline_passplay.png" width="38" height="38" alt="" />
+                  <div>
+                    <div style="font-family:var(--font-display);font-size:14.5px;font-weight:800;color:#fff;">PLAY OFFLINE</div>
+                    <div style="font-size:12px;color:var(--text-2);font-weight:600;">Pass &amp; Play / Bot</div>
+                  </div>
+                </button>
+                <button class="studio-card mini-mode-card" onclick="go('private-room')">
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_pairs_2v2.png" width="38" height="38" alt="" />
+                  <div>
+                    <div style="font-family:var(--font-display);font-size:14.5px;font-weight:800;color:#fff;">FRIEND ROOM</div>
+                    <div style="font-size:12px;color:#6ee7b7;font-weight:700;">Code + Voice Mic</div>
+                  </div>
+                </button>
+              </div>
+
+              <!-- DAILY RETENTION HOOKS -->
+              <div class="retention-strip">
+                <div class="studio-card-navy hook-tile" onclick="showToast('Lucky Spinner: Won +350 Coins!')">
+                  <span class="badge-dot green">FREE</span>
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_lucky_spinner_brass.png" width="36" height="36" alt="" />
+                  <div style="font-size:12.5px;font-weight:800;">Lucky Spin</div>
+                </div>
+                <div class="studio-card-navy hook-tile" onclick="showToast('Coin Bucket Claimed: +400 (2X Ad Ready)')">
+                  <span class="badge-dot">2X</span>
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_coin_bucket_walnut.png" width="36" height="36" alt="" />
+                  <div style="font-size:12.5px;font-weight:800;">Coin Bucket</div>
+                </div>
+                <div class="studio-card-navy hook-tile" onclick="go('golden-shot')">
+                  <span class="badge-dot green">1 FREE</span>
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_star_gold_3d.png" width="36" height="36" alt="" />
+                  <div style="font-size:12.5px;font-weight:800;">Golden Shot</div>
+                </div>
+              </div>
+
+              <!-- 4-SLOT WIN CHESTS -->
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                  <span style="font-size:12.5px;font-weight:800;color:var(--brass-hi);letter-spacing:0.03em;">WIN CHESTS</span>
+                  <span style="font-size:11.5px;color:var(--text-2);font-weight:600;">Tap to open</span>
+                </div>
+                <div class="chest-row">
+                  <div class="chest-slot ready" onclick="showToast('Bronze Chest Opened: +250 Coins + 3 Striker Cards!')">
+                    <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_chest_bronze.png" width="34" height="34" alt="" />
+                    <span style="color:#6ee7b7;font-weight:800;">OPEN!</span>
+                  </div>
+                  <div class="chest-slot" onclick="showToast('Silver Chest: Watch Ad for -30m Speedup!')">
+                    <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_chest_silver.png" width="34" height="34" alt="" />
+                    <span style="font-family:var(--font-mono);color:var(--brass-hi);">2h 14m</span>
+                  </div>
+                  <div class="chest-slot" onclick="showToast('Gold Chest Queued (8h) — Unlock with 18 Gems')">
+                    <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_chest_gold.png" width="34" height="34" alt="" />
+                    <span style="font-family:var(--font-mono);color:var(--text-3);">8h 00m</span>
+                  </div>
+                  <div class="chest-slot empty" onclick="go('tour')">
+                    <div style="height:34px;display:flex;align-items:center;color:var(--text-3);font-size:16px;font-weight:700;">+</div>
+                    <span style="color:var(--text-3);">Win Slot</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bottom-nav">
+              <button class="nav-item active" onclick="go('lobby')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+                Lobby
+              </button>
+              <button class="nav-item" onclick="go('kitbag')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+                Kit Bag
+              </button>
+              <button class="nav-item" onclick="go('tricks')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+                Tricks
+              </button>
+              <button class="nav-item" onclick="go('ranks')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4z"/></svg>
+                Ranks
+              </button>
+              <button class="nav-item" onclick="go('profile')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+                Profile
+              </button>
+            </div>
+            <div class="admob-dock">
+              <span class="ad-tag">AdMob</span>
+              <span>Zero-Clip Lobby Banner Dock (14dp Guard)</span>
+            </div>
+          </section>
+
+          <!-- ==================== 2. DEDICATED PLAYER PROFILE ==================== -->
+          <section class="screen" id="screen-profile">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="goBack()">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">PLAYER PROFILE</div>
+              <button class="icon-btn" onclick="go('settings')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83"/></svg>
+              </button>
+            </div>
+            <div style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+              <div class="studio-card" style="padding:14px;display:flex;align-items:center;gap:12px;">
+                <div class="avatar-ring" style="width:60px;height:60px;border-width:3px;">
+                  <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_01_arjun_striker.png" alt="" />
+                </div>
+                <div style="flex:1;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span style="font-family:var(--font-display);font-size:17px;font-weight:800;" id="profileName">Arjun_Pro</span>
+                    <button class="ctrl-btn" style="padding:2px 7px;font-size:10px;" onclick="showToast('Rename dialog opened')">Edit</button>
+                  </div>
+                  <div style="font-family:var(--font-mono);font-size:11px;color:var(--brass-hi);margin-top:2px;">ID: #ESS-8421 <span style="text-decoration:underline;cursor:pointer;margin-left:6px;" onclick="showToast('Copied #ESS-8421!')">Copy</span></div>
+                  <div style="font-size:11px;color:#6ee7b7;margin-top:2px;">Diamond League • Level 14</div>
+                </div>
+              </div>
+
+              <div class="studio-card-navy" style="padding:12px;">
+                <div style="font-size:11px;font-weight:800;color:var(--brass-hi);margin-bottom:8px;">CAREER STATISTICS</div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
+                  <div style="background:rgba(0,0,0,0.3);padding:8px;border-radius:10px;">
+                    <div style="font-family:var(--font-mono);font-size:15px;font-weight:800;">148</div>
+                    <div style="font-size:10px;color:var(--text-3);">Matches</div>
+                  </div>
+                  <div style="background:rgba(0,0,0,0.3);padding:8px;border-radius:10px;">
+                    <div style="font-family:var(--font-mono);font-size:15px;font-weight:800;color:#6ee7b7;">64.2%</div>
+                    <div style="font-size:10px;color:var(--text-3);">Win Rate</div>
+                  </div>
+                  <div style="background:rgba(0,0,0,0.3);padding:8px;border-radius:10px;">
+                    <div style="font-family:var(--font-mono);font-size:15px;font-weight:800;color:var(--brass-hi);">9</div>
+                    <div style="font-size:10px;color:var(--text-3);">Best Streak</div>
+                  </div>
+                  <div style="background:rgba(0,0,0,0.3);padding:8px;border-radius:10px;">
+                    <div style="font-family:var(--font-mono);font-size:14px;font-weight:800;color:#fda4af;">52</div>
+                    <div style="font-size:10px;color:var(--text-3);">Queens</div>
+                  </div>
+                  <div style="background:rgba(0,0,0,0.3);padding:8px;border-radius:10px;">
+                    <div style="font-family:var(--font-mono);font-size:14px;font-weight:800;">482K</div>
+                    <div style="font-size:10px;color:var(--text-3);">Coins Won</div>
+                  </div>
+                  <div style="background:rgba(0,0,0,0.3);padding:8px;border-radius:10px;">
+                    <div style="font-family:var(--font-mono);font-size:14px;font-weight:800;">1,640</div>
+                    <div style="font-size:10px;color:var(--text-3);">ELO Rating</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="studio-card-navy" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+                <div style="font-size:11px;font-weight:800;color:var(--brass-hi);">CLOUD IDENTITY &amp; LOGIN LINKS (+500 COINS)</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(0,0,0,0.3);border-radius:10px;">
+                  <span style="font-size:12px;font-weight:700;">Google Play / One-Tap</span>
+                  <span style="font-size:11px;font-weight:800;color:#6ee7b7;" id="googleLinkStatus">CONNECTED</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(0,0,0,0.3);border-radius:10px;">
+                  <span style="font-size:12px;font-weight:700;">Snapchat Login + Bitmoji</span>
+                  <button class="btn-tactile btn-hero-gold" style="padding:5px 10px;font-size:11px;border-radius:9px;" onclick="showToast('Snapchat Kit PKCE OAuth Connected!')">CONNECT</button>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(0,0,0,0.3);border-radius:10px;">
+                  <span style="font-size:12px;font-weight:700;">Facebook Friends Sync</span>
+                  <button class="btn-tactile btn-royal" style="padding:5px 10px;font-size:11px;border-radius:9px;" onclick="showToast('Facebook Sync Ready')">LINK</button>
+                </div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;padding:4px 6px;font-size:11px;color:var(--text-3);">
+                <span style="text-decoration:underline;cursor:pointer;" onclick="showToast('DPDP Data Export requested')">Export My Data</span>
+                <span style="color:#fb7185;text-decoration:underline;cursor:pointer;" onclick="showToast('Account Deletion confirmation sent')">Delete Account</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 3. SETTINGS ==================== -->
+          <section class="screen" id="screen-settings">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="goBack()">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">SETTINGS</div>
+              <div style="width:36px;"></div>
+            </div>
+            <div style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+              <div class="studio-card-navy" style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+                <div style="font-size:11px;font-weight:800;color:var(--brass-hi);">AUDIO &amp; GAMEPLAY</div>
+                <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;">
+                  Studio Sound FX &amp; Clacks <input type="checkbox" checked />
+                </label>
+                <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;">
+                  Admin Studio Voice Clips <input type="checkbox" checked />
+                </label>
+                <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;">
+                  High-Contrast Aim Line <input type="checkbox" checked />
+                </label>
+                <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;">
+                  Offline Pass &amp; Play Auto-Rotate 180° <input type="checkbox" checked />
+                </label>
+                <div style="font-size:10.5px;color:#6ee7b7;background:rgba(16,185,129,0.12);padding:8px;border-radius:10px;border:1px solid rgba(52,211,153,0.3);">
+                  Online 1v1 &amp; 2v2 ALWAYS locks your striker to the bottom rail of your phone automatically.
+                </div>
+              </div>
+              <div class="studio-card-navy" style="padding:12px;font-size:11.5px;color:var(--text-2);display:flex;flex-direction:column;gap:6px;">
+                <div style="font-size:11px;font-weight:800;color:var(--brass-hi);">LEGAL &amp; BUILD</div>
+                <div>Privacy Policy • Terms of Service • Fair Play</div>
+                <div style="font-family:var(--font-mono);color:var(--text-3);">Carrom Clash v2 Prototype • Region: Mumbai (18ms)</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 4. CITY CLUB TOUR (ONLINE ARENAS) ==================== -->
+          <section class="screen" id="screen-tour">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="go('lobby')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">CITY CLUB TOUR</div>
+              <span style="font-family:var(--font-mono);font-size:11px;color:#6ee7b7;" id="tourModeChip">Disc Pool</span>
+            </div>
+            <div style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+              <div class="mode-tabs" style="grid-template-columns:1fr 1fr;">
+                <button class="mode-tab active" onclick="setTeamMode('1v1', this)">1v1 Duel</button>
+                <button class="mode-tab" onclick="setTeamMode('2v2', this)">2v2 Pairs</button>
+              </div>
+
+              <div class="studio-card" style="padding:13px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="enterArena('Mumbai Lounge', 500, 1000)">
+                <div>
+                  <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--brass-hi);">MUMBAI LOUNGE</div>
+                  <div style="font-size:11px;color:var(--text-2);">Prize Pot: <strong>1,000 Coins</strong> • 612 playing</div>
+                </div>
+                <button class="btn-tactile btn-emerald" style="padding:9px 14px;font-size:12px;">500</button>
+              </div>
+
+              <div class="studio-card" style="padding:13px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="enterArena('Jaipur Palace', 2500, 5000)">
+                <div>
+                  <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--brass-hi);">JAIPUR PALACE</div>
+                  <div style="font-size:11px;color:var(--text-2);">Prize Pot: <strong>5,000 Coins</strong> • 388 playing</div>
+                </div>
+                <button class="btn-tactile btn-hero-gold" style="padding:9px 14px;font-size:12px;">2,500</button>
+              </div>
+
+              <div class="studio-card" style="padding:13px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="enterArena('Dubai Majlis', 10000, 20000)">
+                <div>
+                  <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:#c084fc;">DUBAI MAJLIS</div>
+                  <div style="font-size:11px;color:var(--text-2);">Prize Pot: <strong>20,000 Coins</strong> • Gold Chest Drop</div>
+                </div>
+                <button class="btn-tactile btn-royal" style="padding:9px 14px;font-size:12px;">10K</button>
+              </div>
+
+              <div class="studio-card" style="padding:13px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="enterArena('London Royal Club', 50000, 100000)">
+                <div>
+                  <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:#fde68a;">LONDON ROYAL CLUB</div>
+                  <div style="font-size:11px;color:var(--text-2);">Prize Pot: <strong>100,000 Coins</strong> • Emperor Chest</div>
+                </div>
+                <button class="btn-tactile btn-dark" style="padding:9px 14px;font-size:12px;">50K</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 5. LIVE VS MATCHMAKING PULSE ==================== -->
+          <section class="screen" id="screen-matchmaking">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="go('tour')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title" id="mmArenaTitle">MUMBAI LOUNGE</div>
+              <div style="width:36px;"></div>
+            </div>
+            <div style="flex:1;padding:24px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;">
+              <div style="font-family:var(--font-mono);font-size:11px;color:#6ee7b7;background:rgba(16,185,129,0.16);padding:5px 12px;border-radius:999px;border:1px solid rgba(52,211,153,0.4);">
+                OPPONENT FOUND • AWS MUMBAI 18ms
+              </div>
+
+              <div style="width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;">
+                <div class="studio-card" style="padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;">
+                  <div class="avatar-ring" style="width:62px;height:62px;border-color:#34d399;">
+                    <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_01_arjun_striker.png" alt="" />
+                  </div>
+                  <div style="font-weight:800;font-size:13px;">Arjun_Pro</div>
+                  <div style="font-size:10px;color:#6ee7b7;" id="mmLocalSeatText">Seat 1 • Black (Bottom)</div>
+                </div>
+
+                <div style="font-family:var(--font-display);font-size:26px;font-weight:900;color:var(--brass-hi);">VS</div>
+
+                <div class="studio-card" style="padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;">
+                  <div class="avatar-ring" style="width:62px;height:62px;border-color:#fb7185;">
+                    <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_02_meera_queen.png" alt="" />
+                  </div>
+                  <div style="font-weight:800;font-size:13px;">Meera_Queen</div>
+                  <div style="font-size:10px;color:var(--text-3);" id="mmRivalSeatText">Seat 0 • White (Top)</div>
+                </div>
+              </div>
+
+              <div class="studio-card-navy" style="width:100%;padding:12px;">
+                <div style="font-size:11px;color:var(--text-3);">TOTAL PRIZE POT</div>
+                <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:4px;">
+                  <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_coin_gold.png" width="22" height="22" alt="" />
+                  <span style="font-family:var(--font-mono);font-size:20px;font-weight:800;color:var(--brass-hi);" id="mmPotText">1,000</span>
+                </div>
+              </div>
+
+              <button class="btn-tactile btn-hero-gold" style="width:100%;height:48px;font-size:15px;" onclick="launchGameplay(false)">
+                ENTER 3D TABLE NOW &rarr;
+              </button>
+              <button class="btn-tactile btn-dark" style="width:100%;height:40px;font-size:12px;" onclick="go('tour')">
+                CANCEL MATCH
+              </button>
+            </div>
+          </section>
+
+          <!-- ==================== 6. PRIVATE FRIEND ROOM (WITH LIVE VOICE MIC) ==================== -->
+          <section class="screen" id="screen-private-room">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="go('lobby')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">PRIVATE FRIEND ROOM</div>
+              <div style="width:36px;"></div>
+            </div>
+            <div style="padding:14px 12px;display:flex;flex-direction:column;gap:12px;">
+              <div class="studio-card" style="padding:16px;text-align:center;">
+                <div style="font-size:11px;color:var(--text-3);font-weight:700;">SHARE ROOM CODE WITH FRIEND</div>
+                <div style="font-family:var(--font-mono);font-size:28px;font-weight:800;color:var(--brass-hi);letter-spacing:0.12em;margin:8px 0;">CAR-7492</div>
+                <div style="display:flex;gap:8px;justify-content:center;">
+                  <button class="btn-tactile btn-emerald" style="padding:9px 14px;font-size:12px;" onclick="showToast('WhatsApp Invite Link Copied!')">SHARE WHATSAPP</button>
+                  <button class="btn-tactile btn-dark" style="padding:9px 14px;font-size:12px;" onclick="showToast('Room Code CAR-7492 Copied!')">COPY CODE</button>
+                </div>
+              </div>
+
+              <div class="studio-card-navy" style="padding:13px;display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <div>
+                    <div style="font-size:12.5px;font-weight:800;color:#6ee7b7;">Live Voice Chat (Private Only)</div>
+                    <div style="font-size:10.5px;color:var(--text-3);">WebRTC P2P • Push-to-Talk or Open Mic</div>
+                  </div>
+                  <input type="checkbox" id="privateMicCheck" checked onchange="togglePrivateMic(this.checked)" />
+                </div>
+                <div style="font-size:10.5px;color:var(--text-2);background:rgba(0,0,0,0.3);padding:8px;border-radius:10px;">
+                  Public 1v1/2v2 stays safe with Admin Studio Voice Clips + Emotes; Private Friend Rooms unlock live voice!
+                </div>
+              </div>
+
+              <div class="studio-card-navy" style="padding:12px;display:flex;gap:8px;">
+                <input type="text" placeholder="Enter Friend Code (e.g. CAR-1234)" style="flex:1;background:#0a101d;border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:8px 10px;color:#fff;font-family:var(--font-mono);font-size:12px;" />
+                <button class="btn-tactile btn-royal" style="padding:8px 14px;font-size:12px;" onclick="launchGameplay(true)">JOIN</button>
+              </div>
+
+              <button class="btn-tactile btn-hero-gold" style="width:100%;height:48px;font-size:15px;" onclick="launchGameplay(true)">
+                START PRIVATE MATCH (VOICE ON)
+              </button>
+            </div>
+          </section>
+
+          <!-- ==================== 7. CLEAN NO-BOOSTER 3D GAMEPLAY HUD ==================== -->
+          <section class="screen" id="screen-gameplay">
+            <div class="gameplay-wrap">
+
+              <!-- TOP HUD: ALWAYS LEFT = YOU, RIGHT = RIVAL -->
+              <div class="gp-top-hud">
+                <div class="player-hud-card active-turn" id="hudYouCard">
+                  <div class="avatar-ring" style="width:36px;height:36px;border-color:#34d399;">
+                    <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_01_arjun_striker.png" alt="" />
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:800;white-space:nowrap;">YOU (<span id="hudYouColor">BLK</span>)</div>
+                    <div class="puck-pip-row" id="hudYouPips"></div>
+                  </div>
+                </div>
+
+                <div class="pot-center">
+                  <div style="font-family:var(--font-display);font-size:14px;font-weight:900;color:var(--brass-hi);" id="gpPotLabel">1,000</div>
+                  <div style="font-size:11px;font-weight:800;color:#6ee7b7;" id="gpTimerLabel">YOUR TURN • 21s</div>
+                </div>
+
+                <div class="player-hud-card right" id="hudRivalCard">
+                  <div class="avatar-ring" style="width:36px;height:36px;border-color:#fb7185;cursor:pointer;" onclick="showToast('Opponent Muted / Unmuted')">
+                    <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_02_meera_queen.png" alt="" />
+                  </div>
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:800;white-space:nowrap;">Meera (<span id="hudRivalColor">WHT</span>)</div>
+                    <div class="puck-pip-row" id="hudRivalPips"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- FLOATING AVATAR SPEECH BUBBLES (NEVER BLOCKS BOARD!) -->
+              <div class="speech-bubble left" id="bubbleYou">
+                <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_emote_nice.png" width="22" height="22" alt="" />
+                <span id="bubbleYouText">Nice Shot!</span>
+              </div>
+              <div class="speech-bubble right" id="bubbleRival">
+                <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_gift_chai.png" width="22" height="22" alt="" />
+                <span id="bubbleRivalText">Rani To Pappa Ni!</span>
+              </div>
+
+              <!-- SEAT PERSPECTIVE PROOF BADGE -->
+              <div class="seat-banner" id="seatPerspectiveBadge">
+                ONLINE SEAT 1 (CAMERA 180°) • YOUR STRIKER ALWAYS AT BOTTOM!
+              </div>
+
+              <!-- CLEAN 3D CARROM BOARD (ZERO BOOSTER CLUTTER!) -->
+              <div class="board-stage">
+                <div class="board-wood" id="boardWood">
+                  <svg class="board-svg" viewBox="0 0 322 322">
+                    <!-- 4 Corner Pockets -->
+                    <circle cx="20" cy="20" r="15" fill="#120906" stroke="#8d631e" stroke-width="2" />
+                    <circle cx="302" cy="20" r="15" fill="#120906" stroke="#8d631e" stroke-width="2" />
+                    <circle cx="20" cy="302" r="15" fill="#120906" stroke="#8d631e" stroke-width="2" />
+                    <circle cx="302" cy="302" r="15" fill="#120906" stroke="#8d631e" stroke-width="2" />
+                    <!-- Center Star & Circle -->
+                    <circle cx="161" cy="161" r="42" fill="none" stroke="#8b291e" stroke-width="1.4" opacity="0.65" />
+                    <circle cx="161" cy="161" r="12" fill="#b91c1c" opacity="0.22" stroke="#8b291e" stroke-width="1.4" />
+                    <!-- Top & Bottom Baselines -->
+                    <rect x="58" y="48" width="206" height="16" rx="8" fill="none" stroke="#2c1810" stroke-width="1.3" opacity="0.7" />
+                    <circle cx="66" cy="56" r="7" fill="#b91c1c" opacity="0.75" />
+                    <circle cx="256" cy="56" r="7" fill="#b91c1c" opacity="0.75" />
+
+                    <rect x="58" y="258" width="206" height="16" rx="8" fill="none" stroke="#2c1810" stroke-width="1.3" opacity="0.85" />
+                    <circle cx="66" cy="266" r="7" fill="#b91c1c" opacity="0.85" />
+                    <circle cx="256" cy="266" r="7" fill="#b91c1c" opacity="0.85" />
+
+                    <!-- High-Contrast Aim Ray (Bottom Striker -> Target) -->
+                    <line id="aimRay" x1="161" y1="266" x2="112" y2="112" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6 5" opacity="0.92" />
+                    <circle id="aimTargetRing" cx="112" cy="112" r="12" fill="none" stroke="#10b981" stroke-width="2" opacity="0.85" />
+                  </svg>
+
+                  <!-- Tactile Carrom Coins -->
+                  <div class="coin queen" style="left:50%;top:50%;"></div>
+                  <div class="coin white" style="left:43%;top:46%;"></div>
+                  <div class="coin black" style="left:57%;top:46%;"></div>
+                  <div class="coin white" style="left:50%;top:42%;"></div>
+                  <div class="coin black" style="left:44%;top:55%;"></div>
+                  <div class="coin white" style="left:56%;top:55%;"></div>
+                  <div class="coin black" style="left:35%;top:35%;"></div>
+                  <div class="coin white" style="left:66%;top:38%;"></div>
+                  <div class="coin black" style="left:28%;top:62%;"></div>
+                  <div class="coin white" style="left:72%;top:60%;"></div>
+
+                  <!-- YOUR STRIKER: ALWAYS LOCKED TO BOTTOM RAIL -->
+                  <div class="striker" id="bottomStriker" style="left:50%;top:82.6%;" title="Your Striker (Always Bottom Rail)"></div>
+
+                  <!-- RIVAL LIVE AIM GHOST (NORTH RAIL) -->
+                  <div class="striker ghost" id="rivalGhostStriker" style="left:42%;top:17.4%;display:none;" title="Opponent Live Aim Ghost"></div>
+                </div>
+              </div>
+
+              <!-- BOTTOM STRIKER SLIDER + CLEAN ACTION BAR (ZERO POWDER/POWER/SIGHT CLUTTER!) -->
+              <div class="slider-dock">
+                <div class="slider-track-wrap">
+                  <span style="font-size:10px;font-weight:800;color:var(--brass-hi);font-family:var(--font-mono);">SLIDE</span>
+                  <input type="range" min="22" max="78" value="50" class="striker-range" id="strikerSlider" oninput="moveBottomStriker(this.value)" />
+                  <button class="btn-tactile btn-emerald" style="padding:6px 12px;font-size:11px;border-radius:999px;" onclick="fireDemoShot()">STRIKE</button>
+                </div>
+
+                <div class="gp-bottom-bar">
+                  <button class="icon-btn" onclick="openLeaveModal()" title="Safe Exit">
+                    <svg class="svg-ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  </button>
+
+                  <button class="btn-tactile btn-dark" id="gpPrivateMicBtn" style="padding:7px 12px;font-size:11px;border-radius:999px;display:none;" onclick="showToast('Private Room Mic: Live P2P Active')">
+                    <svg class="svg-ico" style="width:14px;height:14px;color:#6ee7b7;" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                    VOICE ON
+                  </button>
+
+                  <button class="btn-tactile btn-dark" style="padding:7px 11px;font-size:11px;border-radius:999px;" onclick="go('victory')">
+                    END MATCH (DEMO)
+                  </button>
+
+                  <button class="btn-tactile btn-hero-gold" style="padding:7px 13px;font-size:11.5px;border-radius:999px;" onclick="toggleChatSheet(true)">
+                    <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_social_chat_brass.png" width="18" height="18" alt="" />
+                    CHAT / VOICE
+                  </button>
+                </div>
+              </div>
+
+              <!-- REDESIGNED BOTTOM-SHEET CHAT / STUDIO VOICE / USER UPLOAD DRAWER -->
+              <div class="sheet-backdrop" id="chatSheetBackdrop" onclick="if(event.target===this) toggleChatSheet(false)">
+                <div class="chat-sheet">
+                  <div class="sheet-handle"></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-family:var(--font-display);font-size:14px;font-weight:800;color:var(--brass-hi);">LIVE CHAT &amp; VOICE STUDIO</span>
+                    <button class="icon-btn" style="width:28px;height:28px;" onclick="toggleChatSheet(false)">
+                      <svg class="svg-ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+
+                  <div class="chat-tabs">
+                    <button class="chat-tab active" onclick="switchChatTab('quick', this)">Quick Chat</button>
+                    <button class="chat-tab" onclick="switchChatTab('voice', this)">Voice Studio</button>
+                    <button class="chat-tab" onclick="switchChatTab('gifts', this)">3D Gifts</button>
+                  </div>
+
+                  <div class="chat-body" id="chatTabQuick">
+                    <div class="quick-grid">
+                      <button class="quick-pill" onclick="sendChatBubble('Nice Shot!')">Nice Shot!</button>
+                      <button class="quick-pill" onclick="sendChatBubble('Queen is Mine!')">Queen is Mine!</button>
+                      <button class="quick-pill" onclick="sendChatBubble('Good Luck!')">Good Luck!</button>
+                      <button class="quick-pill" onclick="sendChatBubble('Rematch?')">Rematch?</button>
+                      <button class="quick-pill" onclick="sendChatBubble('Close One!')">Close One!</button>
+                      <button class="quick-pill" onclick="sendChatBubble('Well Played!')">Well Played!</button>
+                    </div>
+                    <div style="display:flex;gap:6px;margin-top:auto;padding-top:6px;">
+                      <input id="customChatInput" type="text" placeholder="Type clean message..." style="flex:1;background:#0a101d;border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:8px 10px;color:#fff;font-size:12px;" />
+                      <button class="btn-tactile btn-emerald" style="padding:0 14px;font-size:12px;border-radius:10px;" onclick="sendCustomChat()">SEND</button>
+                    </div>
+                  </div>
+
+                  <div class="chat-body" id="chatTabVoice" style="display:none;">
+                    <div class="voice-row" onclick="sendChatBubble('Rani To Pappa Ni! (Studio Audio)')">
+                      <div>
+                        <div style="font-size:14px;font-weight:800;">Rani To Pappa Ni!</div>
+                        <div style="font-size:11.5px;color:#6ee7b7;font-weight:600;">Admin Studio Pack • CDN MP3</div>
+                      </div>
+                      <span style="font-family:var(--font-display);font-size:12px;font-weight:800;color:var(--brass-hi);">PLAY &bull; 1.8s</span>
+                    </div>
+                    <div class="voice-row" onclick="sendChatBubble('Kya Shot Mara Bhai! (Studio Audio)')">
+                      <div>
+                        <div style="font-size:14px;font-weight:800;">Kya Shot Mara Bhai!</div>
+                        <div style="font-size:11.5px;color:#6ee7b7;font-weight:600;">Admin Studio Pack • CDN MP3</div>
+                      </div>
+                      <span style="font-family:var(--font-display);font-size:12px;font-weight:800;color:var(--brass-hi);">PLAY &bull; 2.1s</span>
+                    </div>
+                    <div class="voice-row" onclick="sendChatBubble('Shabaash! Zabardast Strike! (Studio Audio)')">
+                      <div>
+                        <div style="font-size:14px;font-weight:800;">Shabaash! Zabardast Strike!</div>
+                        <div style="font-size:11.5px;color:#6ee7b7;font-weight:600;">Admin Studio Pack • CDN MP3</div>
+                      </div>
+                      <span style="font-family:var(--font-display);font-size:12px;font-weight:800;color:var(--brass-hi);">PLAY &bull; 1.9s</span>
+                    </div>
+                  </div>
+
+                  <div class="chat-body" id="chatTabGifts" style="display:none;">
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                      <button class="studio-card-navy" style="padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" onclick="sendChatBubble('Sent Masala Chai Gift!')">
+                        <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_gift_chai.png" width="38" height="38" alt="" />
+                        <span style="font-size:10.5px;font-weight:700;color:#fff;">Chai • 50</span>
+                      </button>
+                      <button class="studio-card-navy" style="padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" onclick="sendChatBubble('Sent Queen Crown!')">
+                        <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_emote_queen.png" width="38" height="38" alt="" />
+                        <span style="font-size:10.5px;font-weight:700;color:#fff;">Queen • 100</span>
+                      </button>
+                      <button class="studio-card-navy" style="padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" onclick="sendChatBubble('Sent GG Salute!')">
+                        <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_emote_gg.png" width="38" height="38" alt="" />
+                        <span style="font-size:10.5px;font-weight:700;color:#fff;">GG • Free</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SAFE EXIT MODAL -->
+              <div class="modal-overlay" id="leaveModal">
+                <div class="studio-card modal-box">
+                  <div style="font-family:var(--font-display);font-size:18px;font-weight:900;color:#fda4af;">LEAVE ACTIVE MATCH?</div>
+                  <div style="font-size:12px;color:var(--text-2);line-height:1.45;">
+                    You will forfeit the table stake. Your opponent is notified immediately (<code>OPPONENT_LEFT</code>) so nobody is left waiting.
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <button class="btn-tactile btn-dark" style="height:42px;font-size:12.5px;" onclick="closeLeaveModal()">STAY</button>
+                    <button class="btn-tactile btn-crimson" style="height:42px;font-size:12.5px;" onclick="confirmLeaveToLobby()">LEAVE TABLE</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 8. VICTORY PODIUM + REMATCH INVITE / OPPONENT LEFT ==================== -->
+          <section class="screen" id="screen-victory">
+            <div style="flex:1;padding:20px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;position:relative;">
+              <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_trophy_arena.png" width="84" height="84" alt="" />
+              <div style="font-family:var(--font-display);font-size:26px;font-weight:900;color:var(--brass-hi);">VICTORY!</div>
+              <div style="font-size:12px;color:#6ee7b7;font-weight:700;">+1,000 Coins • +1 Bronze Chest • +24 ELO</div>
+
+              <!-- OPPONENT LEFT REAL-TIME BANNER -->
+              <div id="opponentLeftBanner" style="display:none;width:100%;padding:9px 12px;border-radius:12px;background:rgba(225,29,72,0.18);border:1px solid rgba(251,113,133,0.45);font-size:11.5px;color:#fecdd3;font-weight:700;">
+                Meera_Queen left the table — Rematch unavailable. Tap below to find a new rival immediately!
+              </div>
+
+              <div class="studio-card" style="width:100%;padding:12px;display:flex;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:8px;text-align:left;">
+                  <div class="avatar-ring" style="width:40px;height:40px;">
+                    <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_02_meera_queen.png" alt="" />
+                  </div>
+                  <div>
+                    <div style="font-size:12.5px;font-weight:800;">Meera_Queen</div>
+                    <div style="font-size:10.5px;color:var(--text-3);" id="rivalPresenceLabel">Online on Podium</div>
+                  </div>
+                </div>
+                <button class="btn-tactile btn-royal" style="padding:7px 11px;font-size:11px;border-radius:10px;" onclick="showToast('Friend Request Sent to Meera_Queen!')">+ ADD FRIEND</button>
+              </div>
+
+              <button class="btn-tactile btn-emerald" style="width:100%;height:46px;font-size:14px;" onclick="showToast('Rewarded Video Ad: Doubled to +2,000 Coins!')">
+                2X VICTORY COINS (WATCH AD)
+              </button>
+
+              <button class="btn-tactile btn-hero-gold" id="rematchPrimaryBtn" style="width:100%;height:48px;font-size:15px;" onclick="requestRematch()">
+                REQUEST REMATCH
+              </button>
+
+              <div style="width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn-tactile btn-dark" style="height:42px;font-size:12px;" onclick="go('tour')">NEW TABLE</button>
+                <button class="btn-tactile btn-dark" style="height:42px;font-size:12px;" onclick="go('lobby')">LOBBY</button>
+              </div>
+
+              <!-- 15-SECOND REMATCH INVITATION POPUP (FOR PLAYER 2!) -->
+              <div class="modal-overlay" id="rematchInviteModal">
+                <div class="studio-card modal-box">
+                  <div style="font-family:var(--font-mono);font-size:11px;color:#6ee7b7;">REMATCH INVITATION • 14s</div>
+                  <div style="font-family:var(--font-display);font-size:19px;font-weight:900;color:var(--brass-hi);">Meera Wants a Rematch!</div>
+                  <div style="font-size:12px;color:var(--text-2);">Mumbai Lounge • Stake 500 Coins • Alternate Break</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <button class="btn-tactile btn-crimson" style="height:44px;font-size:13px;" onclick="declineRematchInvite()">DECLINE</button>
+                    <button class="btn-tactile btn-emerald" style="height:44px;font-size:13px;" onclick="acceptRematchInvite()">ACCEPT</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 9. DAILY FREE GOLDEN SHOT ==================== -->
+          <section class="screen" id="screen-golden-shot">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="go('lobby')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">DAILY GOLDEN SHOT</div>
+              <span style="font-family:var(--font-mono);font-size:11px;color:#6ee7b7;">1 FREE</span>
+            </div>
+            <div style="flex:1;padding:16px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;">
+              <div style="width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#fde047 0 18%,#ef4444 18% 42%,#2563eb 42% 72%,#1e293b 72% 100%);border:6px solid var(--brass-mid);display:flex;align-items:center;justify-content:center;box-shadow:0 16px 36px rgba(0,0,0,0.6);">
+                <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_chest_gold.png" width="54" height="54" alt="" />
+              </div>
+              <div style="font-family:var(--font-display);font-size:18px;font-weight:800;color:var(--brass-hi);">Hit Bullseye for Gold Chest + 25 Gems!</div>
+              <div style="font-size:12px;color:var(--text-2);">1 Free Daily Precision Shot — Miniclip's #1 daily return hook.</div>
+              <button class="btn-tactile btn-hero-gold" style="width:100%;height:48px;font-size:15px;" onclick="showToast('Bullseye Hit! Won 25 Gems + 2,000 Coins!')">
+                TAKE FREE GOLDEN SHOT
+              </button>
+              <button class="btn-tactile btn-emerald" style="width:100%;height:42px;font-size:12.5px;" onclick="showToast('Extra Golden Shot unlocked via Rewarded Ad!')">
+                EXTRA SHOT (WATCH AD)
+              </button>
+            </div>
+          </section>
+
+          <!-- ==================== 10. KIT BAG (UPGRADABLE STRIKERS WITH FORCE/AIM/TIME) ==================== -->
+          <section class="screen" id="screen-kitbag">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="go('lobby')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">KIT BAG ARMORY</div>
+              <div style="width:36px;"></div>
+            </div>
+            <div style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+              <div style="font-size:11px;color:#6ee7b7;background:rgba(16,185,129,0.12);padding:8px 10px;border-radius:10px;border:1px solid rgba(52,211,153,0.3);">
+                Replaced Powder/Power/Sight buttons with real Upgradable Strikers (Force / Aim / Time) from Win Chests!
+              </div>
+
+              <div class="studio-card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div>
+                    <div style="font-family:var(--font-display);font-size:15px;font-weight:800;color:var(--brass-hi);">ROYAL BRASS STRIKER</div>
+                    <div style="font-size:10.5px;color:#6ee7b7;">Level 4 / 7 • 10/10 Cards Ready!</div>
+                  </div>
+                  <button class="btn-tactile btn-emerald" style="padding:7px 12px;font-size:11px;border-radius:10px;" onclick="showToast('Upgraded Royal Brass to Lv. 5!')">UPGRADE</button>
+                </div>
+                <div class="stat-line"><span style="width:42px;">FORCE</span><div class="stat-bar"><div class="stat-fill" style="width:76%;"></div></div></div>
+                <div class="stat-line"><span style="width:42px;">AIM</span><div class="stat-bar"><div class="stat-fill aim" style="width:68%;"></div></div></div>
+                <div class="stat-line"><span style="width:42px;">TIME</span><div class="stat-bar"><div class="stat-fill time" style="width:82%;"></div></div></div>
+              </div>
+
+              <div class="studio-card-navy" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div>
+                    <div style="font-family:var(--font-display);font-size:15px;font-weight:800;color:#c084fc;">EMPEROR OBSIDIAN</div>
+                    <div style="font-size:10.5px;color:var(--text-3);">Legendary • 2/5 Cards</div>
+                  </div>
+                  <button class="btn-tactile btn-royal" style="padding:7px 10px;font-size:11px;border-radius:10px;" onclick="showToast('24H Trial Unlocked via Rewarded Ad!')">24H TRIAL (AD)</button>
+                </div>
+                <div class="stat-line"><span style="width:42px;">FORCE</span><div class="stat-bar"><div class="stat-fill" style="width:94%;"></div></div></div>
+                <div class="stat-line"><span style="width:42px;">AIM</span><div class="stat-bar"><div class="stat-fill aim" style="width:90%;"></div></div></div>
+                <div class="stat-line"><span style="width:42px;">TIME</span><div class="stat-bar"><div class="stat-fill time" style="width:88%;"></div></div></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 11. TRICK SHOTS ==================== -->
+          <section class="screen" id="screen-tricks">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="go('lobby')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">TRICK SHOTS</div>
+              <div style="width:36px;"></div>
+            </div>
+            <div style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+              <div class="studio-card" style="padding:12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="startOfflineMatch()">
+                <div>
+                  <div style="font-weight:800;font-size:14px;color:var(--brass-hi);">01 • Diagonal Cut Shot</div>
+                  <div style="font-size:11px;color:var(--text-3);">Pocket 2 coins in 1 strike • +300 Coins</div>
+                </div>
+                <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_star_gold_3d.png" width="28" height="28" alt="" />
+              </div>
+              <div class="studio-card" style="padding:12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="startOfflineMatch()">
+                <div>
+                  <div style="font-weight:800;font-size:14px;color:var(--brass-hi);">02 • Back-Wall Rebound</div>
+                  <div style="font-size:11px;color:var(--text-3);">Bank shot into top-left net • +500 Coins</div>
+                </div>
+                <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_star_gold_3d.png" width="28" height="28" alt="" />
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 12. WEEKLY LEAGUES & FRIENDS ==================== -->
+          <section class="screen" id="screen-ranks">
+            <div class="sub-header">
+              <button class="icon-btn" onclick="go('lobby')">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <div class="sub-title">LEAGUES &amp; FRIENDS</div>
+              <div style="width:36px;"></div>
+            </div>
+            <div style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+              <div class="studio-card" style="padding:12px;display:flex;align-items:center;justify-content:space-between;">
+                <div>
+                  <div style="font-family:var(--font-display);font-size:15px;font-weight:900;color:var(--brass-hi);">DIAMOND LEAGUE</div>
+                  <div style="font-size:11px;color:#6ee7b7;">Rank #4 • Top 10 Promote to Grandmaster</div>
+                </div>
+                <img class="art-3d" src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Icons3D/icon_trophy_arena.png" width="38" height="38" alt="" />
+              </div>
+
+              <div class="studio-card-navy" style="padding:11px;display:flex;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div class="avatar-ring" style="width:36px;height:36px;">
+                    <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_02_meera_queen.png" alt="" />
+                  </div>
+                  <div>
+                    <div style="font-size:12.5px;font-weight:800;">Meera_Queen</div>
+                    <div style="font-size:10px;color:#6ee7b7;">Online • In Lobby</div>
+                  </div>
+                </div>
+                <button class="btn-tactile btn-hero-gold" style="padding:7px 11px;font-size:11px;border-radius:10px;" onclick="go('matchmaking')">CHALLENGE</button>
+              </div>
+
+              <div class="studio-card-navy" style="padding:11px;display:flex;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div class="avatar-ring" style="width:36px;height:36px;">
+                    <img src="../../unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_03_kenji_master.png" alt="" />
+                  </div>
+                  <div>
+                    <div style="font-size:12.5px;font-weight:800;">Kenji_Master</div>
+                    <div style="font-size:10px;color:var(--text-3);">Online • Playing Jaipur</div>
+                  </div>
+                </div>
+                <button class="btn-tactile btn-dark" style="padding:7px 11px;font-size:11px;border-radius:10px;" onclick="showToast('Challenge queued for Kenji_Master')">INVITE</button>
+              </div>
+            </div>
+          </section>
+
+        </div><!-- /screen-host -->
+
+        <div class="toast-phone" id="phoneToast"></div>
+      </div>
+    </div>
+    <div style="font-size:11.5px;color:var(--text-3);text-align:center;">
+      Live Interactive 390&times;844 Phone Frame — Click every button, drag the striker slider, open chat!
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT: INTERACTIVE FLOW MAP & SCENARIO CONTROLS ==================== -->
+  <div class="inspector-col">
+    <div class="header-banner">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:#6ee7b7;letter-spacing:0.06em;">STEP 0 VISUAL SIGN-OFF PROTOTYPE • ZERO UNITY CODE CHANGED YET</div>
+        <h1 style="font-family:var(--font-display);font-size:24px;font-weight:900;margin-top:4px;">Carrom Clash v2 — End-to-End Flow Prototype</h1>
+        <p style="font-size:13px;color:var(--text-2);margin-top:4px;">Click inside the phone on the left OR jump to any screen &amp; simulate P0 fixes below before we touch Unity C# or build <code>v1.0.4</code>.</p>
+      </div>
+    </div>
+
+    <!-- SCENARIO SIMULATOR (PROVES EVERY FIX INTERACTIVELY) -->
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>Interactive P0 Fix Simulator (Test Live Inside Phone)</span>
+        <span style="font-family:var(--font-mono);font-size:11px;color:#6ee7b7;">REAL 3D STUDIO PNGs</span>
+      </div>
+      <div class="sim-grid">
+        <div class="sim-group">
+          <div class="sim-label">1. P0 Online Bottom-Striker Seat</div>
+          <div class="pill-row">
+            <button class="ctrl-btn emerald active" id="simSeat1" onclick="setOnlineSeat(1)">Seat 1 (Black — 180° Bottom)</button>
+            <button class="ctrl-btn emerald" id="simSeat0" onclick="setOnlineSeat(0)">Seat 0 (White — 0° Bottom)</button>
+          </div>
+        </div>
+
+        <div class="sim-group">
+          <div class="sim-label">2. Gameplay Turn &amp; Live Chat</div>
+          <div class="pill-row">
+            <button class="ctrl-btn" onclick="simYourTurn()">Your Turn</button>
+            <button class="ctrl-btn" onclick="simRivalGhost()">Rival Aim Ghost</button>
+            <button class="ctrl-btn" onclick="go('gameplay');toggleChatSheet(true)">Open Chat Sheet</button>
+          </div>
+        </div>
+
+        <div class="sim-group">
+          <div class="sim-label">3. Victory Rematch &amp; Exit States</div>
+          <div class="pill-row">
+            <button class="ctrl-btn" onclick="simRematchInvite()">Show 15s Invite</button>
+            <button class="ctrl-btn" onclick="simOpponentLeft()">Simulate Rival Left</button>
+            <button class="ctrl-btn" onclick="simVictoryNormal()">Normal Podium</button>
+          </div>
+        </div>
+
+        <div class="sim-group">
+          <div class="sim-label">4. Guest vs Cloud Auth</div>
+          <div class="pill-row">
+            <button class="ctrl-btn active" id="simCloudBtn" onclick="setAuthMode('cloud')">Cloud Linked</button>
+            <button class="ctrl-btn" id="simGuestBtn" onclick="setAuthMode('guest')">Online Guest</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE FROM -> WHERE -> BACK ROUTE INSPECTOR -->
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>Active Screen Flow: From &rarr; Current &rarr; Where</span>
+        <span style="font-family:var(--font-mono);font-size:12px;color:#fff;" id="inspectorCurrentId">lobby</span>
+      </div>
+      <div class="route-detail-box">
+        <div class="route-col">
+          <h4>Entered From</h4>
+          <div id="routeFromList"></div>
+        </div>
+        <div class="route-col">
+          <h4>Can Navigate To (Where)</h4>
+          <div id="routeToList"></div>
+        </div>
+        <div class="route-col">
+          <h4>Key UX Guarantees</h4>
+          <div id="routeNotes" style="font-size:11.5px;color:var(--text-2);line-height:1.45;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALL 12 CLICKABLE SCREENS MAP -->
+    <div class="panel-card">
+      <div class="panel-title">
+        <span>Complete Screen Map (Click Any Node to Jump)</span>
+        <span style="font-size:11px;color:var(--text-3);">12 Screens + 3 Live Overlays</span>
+      </div>
+      <div class="flow-map-grid" id="flowMapGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SCREENS = [
+    { id: 'lobby', title: '1. Lobby Lounge', sub: '1 Hero PLAY CTA, Offline, Friend Room, Chests', from: ['App Launch', 'Victory', 'Tour', 'Profile'], to: ['tour', 'private-room', 'gameplay', 'profile', 'settings', 'golden-shot', 'kitbag', 'tricks', 'ranks'], notes: 'Zero duplicate selectors. Dual Online/Offline entry on Frame 1. Guest can play online immediately.' },
+    { id: 'profile', title: '2. Player Profile', sub: 'Editable Name, Stats, Google/Snapchat Link', from: ['lobby'], to: ['lobby', 'settings'], notes: 'Dedicated profile screen with Career Stats, Copy Player ID, Cloud Upgrade (+500 Coins), and DPDP links.' },
+    { id: 'settings', title: '3. Settings', sub: 'Audio, Aim Line, Offline 180° Toggle', from: ['lobby', 'profile'], to: ['lobby', 'profile'], notes: 'Online matches always lock striker to bottom; Offline Pass & Play offers auto-rotate or face-to-face.' },
+    { id: 'tour', title: '4. City Club Tour', sub: '1v1 / 2v2 Arenas (Mumbai to London)', from: ['lobby', 'victory'], to: ['matchmaking', 'lobby'], notes: 'Clean stake cards with live player counts and chest drop tiers. 1 tap enters live matchmaking.' },
+    { id: 'matchmaking', title: '5. Live VS Pulse', sub: 'Seat Assignment + Ping + Cancel', from: ['tour', 'ranks'], to: ['gameplay', 'tour'], notes: 'Shows assigned seat & puck color upfront and confirms bottom-rail camera lock before entering.' },
+    { id: 'private-room', title: '6. Friend Room', sub: 'CAR-XXXX Code + Optional Live Voice Mic', from: ['lobby'], to: ['gameplay', 'lobby'], notes: 'WebRTC P2P Live Voice Chat unlocked ONLY in Private Friend Rooms (zero stranger abuse!).' },
+    { id: 'gameplay', title: '7. Clean 3D Board', sub: 'No Boosters, Bottom Striker, Floating Chat', from: ['matchmaking', 'private-room', 'lobby'], to: ['victory', 'lobby'], notes: 'POWDER/POWER/SIGHT removed! Seat 0 & Seat 1 BOTH shoot from BOTTOM rail. Chat opens as sleek bottom sheet.' },
+    { id: 'victory', title: '8. Victory Podium', sub: '15s Rematch Invite + Opponent Left + 2X Ad', from: ['gameplay'], to: ['gameplay', 'tour', 'lobby'], notes: 'OPPONENT_LEFT disables stuck waiting immediately; Player 2 gets 15s [ACCEPT / DECLINE] modal.' },
+    { id: 'golden-shot', title: '9. Golden Shot', sub: '1 Free Daily Bullseye (Gems & Gold Chest)', from: ['lobby'], to: ['lobby'], notes: 'Miniclip #1 daily return hook — 1 free shot daily + Rewarded Ad extra shot.' },
+    { id: 'kitbag', title: '10. Kit Bag Armory', sub: 'Upgradable Strikers (Force / Aim / Time)', from: ['lobby'], to: ['lobby'], notes: 'Moves progression from cluttered HUD boosters into Striker Card upgrades earned from Win Chests.' },
+    { id: 'tricks', title: '11. Trick Shots', sub: 'Skill Challenges & Offline Mastery', from: ['lobby'], to: ['gameplay', 'lobby'], notes: 'Offline skill challenges awarding Practice XP & coins.' },
+    { id: 'ranks', title: '12. Leagues & Friends', sub: 'Weekly Trophy League + 1-Tap Challenge', from: ['lobby'], to: ['matchmaking', 'lobby'], notes: 'Weekly promotion leagues + Online Friends list with direct 1-tap challenge.' },
+  ];
+
+  let currentScreen = 'lobby';
+  let historyStack = ['lobby'];
+  let localSeat = 1; // Default to Seat 1 to immediately showcase P0 bottom-striker fix!
+  let privateVoiceOn = false;
+  let ruleMode = 'Disc Pool';
+  let toastTimer = null;
+  let bubbleTimer = null;
+
+  function go(id) {
+    if (!document.getElementById('screen-' + id)) return;
+    if (currentScreen !== id) historyStack.push(id);
+    currentScreen = id;
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + id).classList.add('active');
+    toggleChatSheet(false);
+    closeLeaveModal();
+    renderInspector();
+  }
+
+  function goBack() {
+    if (historyStack.length > 1) {
+      historyStack.pop();
+      const prev = historyStack[historyStack.length - 1];
+      currentScreen = prev;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + prev).classList.add('active');
+      renderInspector();
+    } else {
+      go('lobby');
+    }
+  }
+
+  function setRuleMode(mode, el) {
+    ruleMode = mode;
+    document.querySelectorAll('#lobbyModeTabs .mode-tab').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('tourModeChip').textContent = mode;
+    showToast('Rule Mode: ' + mode);
+  }
+
+  function setTeamMode(team, el) {
+    el.parentElement.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    showToast('Format: ' + team);
+  }
+
+  function enterArena(name, stake, pot) {
+    document.getElementById('mmArenaTitle').textContent = name.toUpperCase();
+    document.getElementById('mmPotText').textContent = pot.toLocaleString();
+    document.getElementById('gpPotLabel').textContent = pot.toLocaleString();
+    privateVoiceOn = false;
+    go('matchmaking');
+  }
+
+  function startOfflineMatch() {
+    privateVoiceOn = false;
+    document.getElementById('gpPotLabel').textContent = 'OFFLINE';
+    launchGameplay(false);
+    document.getElementById('seatPerspectiveBadge').textContent = 'OFFLINE PASS & PLAY • AUTO-ROTATE 180° ENABLED';
+  }
+
+  function launchGameplay(isPrivate) {
+    privateVoiceOn = isPrivate && document.getElementById('privateMicCheck').checked;
+    document.getElementById('gpPrivateMicBtn').style.display = privateVoiceOn ? 'inline-flex' : 'none';
+    go('gameplay');
+    applySeatPerspective();
+  }
+
+  function togglePrivateMic(val) {
+    privateVoiceOn = val;
+    showToast(val ? 'Private Voice Mic Enabled (WebRTC P2P)' : 'Private Voice Mic Muted');
+  }
+
+  function setOnlineSeat(seat) {
+    localSeat = seat;
+    document.getElementById('simSeat0').classList.toggle('active', seat === 0);
+    document.getElementById('simSeat1').classList.toggle('active', seat === 1);
+    go('gameplay');
+    applySeatPerspective();
+    showToast(seat === 1 ? 'Online Seat 1: Board Rotated 180° -> Bottom Rail!' : 'Online Seat 0: Board 0° -> Bottom Rail!');
+  }
+
+  function applySeatPerspective() {
+    const youIsBlack = localSeat === 1;
+    document.getElementById('hudYouColor').textContent = youIsBlack ? 'BLK' : 'WHT';
+    document.getElementById('hudRivalColor').textContent = youIsBlack ? 'WHT' : 'BLK';
+    document.getElementById('mmLocalSeatText').textContent = youIsBlack ? 'Seat 1 • Black (Bottom)' : 'Seat 0 • White (Bottom)';
+    document.getElementById('mmRivalSeatText').textContent = youIsBlack ? 'Seat 0 • White (Top)' : 'Seat 1 • Black (Top)';
+    document.getElementById('seatPerspectiveBadge').textContent = youIsBlack
+      ? 'ONLINE SEAT 1 (CAMERA 180°) • YOUR STRIKER ALWAYS AT BOTTOM!'
+      : 'ONLINE SEAT 0 (CAMERA 0°) • YOUR STRIKER ALWAYS AT BOTTOM!';
+
+    const youPips = document.getElementById('hudYouPips');
+    const rivalPips = document.getElementById('hudRivalPips');
+    youPips.innerHTML = '';
+    rivalPips.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      youPips.innerHTML += `<span class="puck-dot ${youIsBlack ? 'black' : 'white'}"></span>`;
+      rivalPips.innerHTML += `<span class="puck-dot ${youIsBlack ? 'white' : 'black'}"></span>`;
+    }
+    youPips.innerHTML += `<span class="puck-dot queen"></span>`;
+  }
+
+  function moveBottomStriker(val) {
+    const pct = Number(val);
+    const striker = document.getElementById('bottomStriker');
+    striker.style.left = pct + '%';
+    const x1 = (pct / 100) * 322;
+    const ray = document.getElementById('aimRay');
+    const ring = document.getElementById('aimTargetRing');
+    ray.setAttribute('x1', x1.toFixed(1));
+    ray.setAttribute('x2', (x1 - 38).toFixed(1));
+    ring.setAttribute('cx', (x1 - 38).toFixed(1));
+  }
+
+  function fireDemoShot() {
+    showToast('Frame-0 Local Shot Fired (0ms Lag) -> Syncing Server!');
+    simRivalGhost();
+    setTimeout(() => simYourTurn(), 2200);
+  }
+
+  function simYourTurn() {
+    go('gameplay');
+    document.getElementById('hudYouCard').classList.add('active-turn');
+    document.getElementById('hudRivalCard').classList.remove('active-turn');
+    document.getElementById('gpTimerLabel').textContent = 'YOUR TURN • 21s';
+    document.getElementById('bottomStriker').style.display = 'block';
+    document.getElementById('rivalGhostStriker').style.display = 'none';
+    document.getElementById('aimRay').style.display = 'block';
+    document.getElementById('aimTargetRing').style.display = 'block';
+  }
+
+  function simRivalGhost() {
+    go('gameplay');
+    document.getElementById('hudYouCard').classList.remove('active-turn');
+    document.getElementById('hudRivalCard').classList.add('active-turn');
+    document.getElementById('gpTimerLabel').textContent = 'MEERA AIMING • 18s';
+    document.getElementById('bottomStriker').style.display = 'none';
+    document.getElementById('rivalGhostStriker').style.display = 'block';
+    document.getElementById('aimRay').style.display = 'none';
+    document.getElementById('aimTargetRing').style.display = 'none';
+    showBubble('right', 'Aiming North Rail...');
+  }
+
+  function toggleChatSheet(open) {
+    document.getElementById('chatSheetBackdrop').classList.toggle('open', open);
+  }
+
+  function switchChatTab(tab, el) {
+    document.querySelectorAll('.chat-tab').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('chatTabQuick').style.display = tab === 'quick' ? 'flex' : 'none';
+    document.getElementById('chatTabVoice').style.display = tab === 'voice' ? 'flex' : 'none';
+    document.getElementById('chatTabGifts').style.display = tab === 'gifts' ? 'flex' : 'none';
+  }
+
+  function sendChatBubble(msg) {
+    toggleChatSheet(false);
+    showBubble('left', msg);
+  }
+
+  function sendCustomChat() {
+    const inp = document.getElementById('customChatInput');
+    if (!inp.value.trim()) return;
+    sendChatBubble(inp.value.trim());
+    inp.value = '';
+  }
+
+  function showBubble(side, text) {
+    const el = document.getElementById(side === 'left' ? 'bubbleYou' : 'bubbleRival');
+    const txt = document.getElementById(side === 'left' ? 'bubbleYouText' : 'bubbleRivalText');
+    txt.textContent = text;
+    el.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  function openLeaveModal() { document.getElementById('leaveModal').classList.add('open'); }
+  function closeLeaveModal() { document.getElementById('leaveModal').classList.remove('open'); }
+  function confirmLeaveToLobby() {
+    closeLeaveModal();
+    go('lobby');
+    showToast('Sent LEAVE_ROOM -> Opponent notified immediately!');
+  }
+
+  function requestRematch() {
+    const btn = document.getElementById('rematchPrimaryBtn');
+    if (btn.dataset.mode === 'new') { go('tour'); return; }
+    showToast('Rematch Invite sent to Meera_Queen (15s timer)...');
+    setTimeout(() => simRematchInvite(), 600);
+  }
+
+  function simRematchInvite() {
+    go('victory');
+    simVictoryNormal();
+    document.getElementById('rematchInviteModal').classList.add('open');
+  }
+
+  function acceptRematchInvite() {
+    document.getElementById('rematchInviteModal').classList.remove('open');
+    launchGameplay(false);
+    showToast('Rematch Accepted! Fresh Board & Alternate Break!');
+  }
+
+  function declineRematchInvite() {
+    document.getElementById('rematchInviteModal').classList.remove('open');
+    showToast('Rematch Declined -> Opponent notified!');
+  }
+
+  function simOpponentLeft() {
+    go('victory');
+    document.getElementById('rematchInviteModal').classList.remove('open');
+    document.getElementById('opponentLeftBanner').style.display = 'block';
+    document.getElementById('rivalPresenceLabel').textContent = 'Left Table (Offline)';
+    const btn = document.getElementById('rematchPrimaryBtn');
+    btn.textContent = 'FIND NEW MATCH NOW';
+    btn.dataset.mode = 'new';
+  }
+
+  function simVictoryNormal() {
+    go('victory');
+    document.getElementById('rematchInviteModal').classList.remove('open');
+    document.getElementById('opponentLeftBanner').style.display = 'none';
+    document.getElementById('rivalPresenceLabel').textContent = 'Online on Podium';
+    const btn = document.getElementById('rematchPrimaryBtn');
+    btn.textContent = 'REQUEST REMATCH';
+    btn.dataset.mode = 'rematch';
+  }
+
+  function setAuthMode(mode) {
+    const isGuest = mode === 'guest';
+    document.getElementById('simCloudBtn').classList.toggle('active', !isGuest);
+    document.getElementById('simGuestBtn').classList.toggle('active', isGuest);
+    document.getElementById('guestBanner').style.display = isGuest ? 'flex' : 'none';
+    document.getElementById('lobbyPlayerName').textContent = isGuest ? 'Guest_4821' : 'Arjun_Pro';
+    document.getElementById('lobbyAuthBadge').textContent = isGuest ? 'LV 1 • ONLINE GUEST' : 'LV 14 • CLOUD';
+    document.getElementById('profileName').textContent = isGuest ? 'Guest_4821' : 'Arjun_Pro';
+    document.getElementById('googleLinkStatus').textContent = isGuest ? 'NOT LINKED' : 'CONNECTED';
+    go('lobby');
+    showToast(isGuest ? 'Guest Mode: Can Play Online Immediately!' : 'Cloud Account Restored');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('phoneToast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function renderInspector() {
+    const meta = SCREENS.find(s => s.id === currentScreen) || SCREENS[0];
+    document.getElementById('inspectorCurrentId').textContent = meta.title;
+    document.getElementById('routeFromList').innerHTML = meta.from.map(f => {
+      const target = SCREENS.find(s => s.id === f);
+      return target
+        ? `<span class="route-chip" onclick="go('${target.id}')">&larr; ${target.title}</span>`
+        : `<span class="route-chip">${f}</span>`;
+    }).join('');
+    document.getElementById('routeToList').innerHTML = meta.to.map(t => {
+      const target = SCREENS.find(s => s.id === t);
+      return target ? `<span class="route-chip" onclick="go('${target.id}')">${target.title} &rarr;</span>` : '';
+    }).join('');
+    document.getElementById('routeNotes').textContent = meta.notes;
+
+    const grid = document.getElementById('flowMapGrid');
+    grid.innerHTML = SCREENS.map(s => `
+      <button class="flow-node ${s.id === currentScreen ? 'current' : ''}" onclick="go('${s.id}')">
+        <div class="flow-node-title">${s.title}</div>
+        <div class="flow-node-sub">${s.sub}</div>
+      </button>
+    `).join('');
+  }
+
+  applySeatPerspective();
+  renderInspector();
+
+  // Optional ?state= deep-link helper for QA & direct sharing
+  (function applyInitialState() {
+    const st = new URLSearchParams(window.location.search).get('state');
+    if (st === 'gameplay_seat1') { setOnlineSeat(1); }
+    else if (st === 'chat_voice') {
+      setOnlineSeat(1);
+      toggleChatSheet(true);
+      const voiceBtn = document.querySelectorAll('.chat-tab')[1];
+      if (voiceBtn) switchChatTab('voice', voiceBtn);
+    }
+    else if (st === 'rematch_invite') { simRematchInvite(); }
+    else if (st === 'profile') { go('profile'); }
+  })();
+</script>
+</body>
+</html>

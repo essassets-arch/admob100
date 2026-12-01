@@ -379,6 +379,44 @@ namespace Emperor.CarromClash
 #endif
         }
 
+        /// <summary>
+        /// Streams an Admin-Managed Studio Voice Pack clip from HTTPS CDN and caches it locally on disk.
+        /// Zero Play Store app updates required when Super Admin uploads new studio MP3/OGG packs!
+        /// </summary>
+        public void PlayAdminCdnVoiceClip(string clipId, string cdnUrl)
+        {
+            if (Muted || string.IsNullOrEmpty(clipId) || string.IsNullOrEmpty(cdnUrl)) return;
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (_voiceMemes.TryGetValue(clipId, out AudioClip cached) && cached != null)
+            {
+                if (_voiceSource != null) { _voiceSource.Stop(); _voiceSource.PlayOneShot(cached, 1.0f); }
+                return;
+            }
+            StartCoroutine(FetchAndPlayAdminVoiceRoutine(clipId, cdnUrl));
+#endif
+        }
+
+#if !UNITY_WEBGL || UNITY_EDITOR
+        private System.Collections.IEnumerator FetchAndPlayAdminVoiceRoutine(string clipId, string cdnUrl)
+        {
+            AudioType audioType = cdnUrl.EndsWith(".ogg", System.StringComparison.OrdinalIgnoreCase) ? AudioType.OGGVORBIS : AudioType.MPEG;
+            using (var req = UnityEngine.Networking.UnityWebRequestMultimedia.GetAudioClip(cdnUrl, audioType))
+            {
+                req.timeout = 8;
+                yield return req.SendWebRequest();
+                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) yield break;
+                AudioClip clip = UnityEngine.Networking.DownloadHandlerAudioClip.GetContent(req);
+                if (clip == null) yield break;
+                _voiceMemes[clipId] = clip;
+                if (!Muted && _voiceSource != null)
+                {
+                    _voiceSource.Stop();
+                    _voiceSource.PlayOneShot(clip, 1.0f);
+                }
+            }
+        }
+#endif
+
         public void TriggerHaptic(int strength)
         {
             if (VibrationMuted) return;

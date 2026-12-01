@@ -551,4 +551,58 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       c2.close();
     }
   });
+
+  it("delivers 15s REMATCH_INVITE, REMATCH_DECLINED, and instant OPPONENT_LEFT when a player exits", async () => {
+    const p1Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-rematch-p1-001", displayName: "RematchHost", countryCode: "IN" },
+      })
+    ).json();
+    const p2Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-rematch-p2-002", displayName: "RematchGuest", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, p1Auth.accessToken);
+    const c2 = await openWs(baseWs, p2Auth.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+      c1.send({ type: "CREATE_ROOM", mode: "disc_pool", playerCount: 2 });
+      const created = await c1.nextOfType("ROOM_CREATED");
+      c2.send({ type: "JOIN_ROOM", roomCode: created.roomCode as string });
+      await Promise.all([c1.nextOfType("MATCH_STARTED"), c2.nextOfType("MATCH_STARTED")]);
+
+      // Finish match via forfeit so both sit on Victory Podium
+      c2.send({ type: "FORFEIT" });
+      await Promise.all([c1.nextOfType("MATCH_FINISHED"), c2.nextOfType("MATCH_FINISHED")]);
+
+      // 1. P1 requests rematch -> P2 receives REMATCH_INVITE (15s) -> P2 declines -> P1 receives REMATCH_DECLINED
+      c1.send({ type: "REMATCH" });
+      const invite = await c2.nextOfType("REMATCH_INVITE");
+      expect(invite.expiresInSec).toBe(15);
+      expect(invite.fromName).toBe("RematchHost");
+
+      c2.send({ type: "REMATCH_DECLINE" });
+      const declined = await c1.nextOfType("REMATCH_DECLINED");
+      expect(declined.reason).toBe("DECLINED");
+
+      // 2. P2 leaves Victory screen -> P1 immediately receives OPPONENT_LEFT (LEFT_TABLE)
+      c2.send({ type: "LEAVE_ROOM" });
+      const leftMsg = await c1.nextOfType("OPPONENT_LEFT");
+      expect(leftMsg.reason).toBe("LEFT_TABLE");
+
+      // 3. If P1 tries REMATCH after P2 left -> instant OPPONENT_LEFT (OPPONENT_UNAVAILABLE), zero stuck waiting!
+      c1.send({ type: "REMATCH" });
+      const unavailableMsg = await c1.nextOfType("OPPONENT_LEFT");
+      expect(unavailableMsg.reason).toBe("OPPONENT_UNAVAILABLE");
+    } finally {
+      c1.close();
+      c2.close();
+    }
+  });
 });
