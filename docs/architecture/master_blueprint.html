@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Emperor Smart Solutions — 100-Game Empire Master Architecture Blueprint</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    color: #0f172a;
+    background: #ffffff;
+    margin: 0;
+    line-height: 1.52;
+    font-size: 10.5pt;
+  }
+  .cover {
+    background: linear-gradient(135deg, #061230 0%, #102a63 60%, #1d459b 100%);
+    color: #ffffff;
+    padding: 46px 38px;
+    border-radius: 14px;
+    margin-bottom: 24px;
+    position: relative;
+    border: 2px solid #f5c542;
+  }
+  .cover-kicker {
+    font-size: 9pt;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: #fcd34d;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .cover h1 {
+    font-size: 25pt;
+    line-height: 1.15;
+    margin: 0 0 12px 0;
+    font-weight: 800;
+  }
+  .cover p {
+    color: #dbeafe;
+    font-size: 11.5pt;
+    margin: 0 0 22px 0;
+    max-width: 92%;
+  }
+  .cover-meta {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    border-top: 1px solid rgba(252, 211, 77, 0.35);
+    padding-top: 14px;
+    font-size: 9pt;
+    color: #bfdbfe;
+  }
+  .cover-meta span strong { color: #ffffff; }
+  h2 {
+    font-size: 14.5pt;
+    color: #0b2254;
+    border-bottom: 2.5px solid #1d459b;
+    padding-bottom: 5px;
+    margin: 22px 0 12px 0;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 11.5pt;
+    color: #1e3a8a;
+    margin: 14px 0 6px 0;
+    page-break-after: avoid;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 10px 0 14px 0;
+  }
+  .card {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #1d459b;
+    border-radius: 8px;
+    padding: 11px 13px;
+    page-break-inside: avoid;
+  }
+  .card.warn { border-left-color: #d97706; background: #fffbeb; }
+  .card.crit { border-left-color: #dc2626; background: #fef2f2; }
+  .card.ok   { border-left-color: #059669; background: #ecfdf5; }
+  .card-title { font-weight: 700; font-size: 10.5pt; color: #0f172a; margin-bottom: 4px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 16px 0;
+    font-size: 9.2pt;
+    page-break-inside: auto;
+  }
+  th {
+    background: #0b2254;
+    color: #ffffff;
+    text-align: left;
+    padding: 7px 9px;
+    font-weight: 700;
+  }
+  td {
+    border: 1px solid #cbd5e1;
+    padding: 6.5px 9px;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr { page-break-inside: avoid; }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .b-live { background: #dcfce7; color: #166534; }
+  .b-p0   { background: #fee2e2; color: #991b1b; }
+  .b-p1   { background: #fef3c7; color: #92400e; }
+  .b-p2   { background: #dbeafe; color: #1e40af; }
+  .page-break { page-break-before: always; }
+  .diagram-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px;
+    margin: 12px 0;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .code {
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 8.8pt;
+    background: #eef2ff;
+    color: #1e3a8a;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  ul { margin: 5px 0 10px 18px; padding: 0; }
+  li { margin-bottom: 4px; }
+  .footer-note {
+    margin-top: 20px;
+    padding-top: 10px;
+    border-top: 1px solid #cbd5e1;
+    font-size: 8.5pt;
+    color: #475569;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-kicker">Emperor Smart Solutions &bull; Engineering &amp; Executive Architecture</div>
+  <h1>100-Game Studio Empire<br/>Master System Architecture &amp; Operations Blueprint</h1>
+  <p>End-to-end technical architecture, live infrastructure registry, 100-game scaling model, monetization &amp; retention stack, security fortress roadmap, and the mandatory 15-Point Hard Pre-AAB Release Gate.</p>
+  <div class="cover-meta">
+    <span><strong>Version:</strong> 2.0 (Command OS v2)</span>
+    <span><strong>Flagship Live Pod:</strong> #021 Carrom Clash</span>
+    <span><strong>Control Plane:</strong> admin.emperorsmartsolutions.com</span>
+    <span><strong>Date:</strong> December 1, 2026</span>
+  </div>
+</div>
+
+<h2>1. Complete Live Infrastructure Map (What Runs Where)</h2>
+<p>Every mobile game in the Emperor Smart Solutions portfolio connects to a <strong>single multi-tenant Control Plane</strong> while isolating real-time gameplay inside dedicated per-game runtime pods. No credentials or secrets are ever stored in Git or mobile builds.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:20%">System Layer</th>
+      <th style="width:24%">Host / Provider</th>
+      <th style="width:28%">Exact Endpoints &amp; Identifiers</th>
+      <th style="width:28%">Responsibility &amp; Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Root DNS &amp; app-ads.txt</strong></td>
+      <td>Hostinger Business Fleet</td>
+      <td><span class="code">emperorsmartsolutions.com</span><br/><span class="code">/app-ads.txt</span> (200 OK)</td>
+      <td><span class="badge b-live">Live</span> Routes <span class="code">admin.</span>, <span class="code">api.</span>, <span class="code">carrom.</span> &rarr; <span class="code">13.54.107.62</span>; verified by Google AdMob.</td>
+    </tr>
+    <tr>
+      <td><strong>TLS Edge Proxy</strong></td>
+      <td>AWS EC2 <span class="code">13.54.107.62</span><br/>(Docker Caddy)</td>
+      <td>Ports <span class="code">80 / 443</span><br/>Let's Encrypt Auto-TLS</td>
+      <td><span class="badge b-live">Live</span> Terminates HTTPS, proxies <span class="code">/v1/*</span> on <span class="code">admin.</span> to <span class="code">platform_core:4250</span>.</td>
+    </tr>
+    <tr>
+      <td><strong>Master Control Plane</strong></td>
+      <td>AWS Docker Container<br/><span class="code">ess-platform-core-api</span></td>
+      <td><span class="code">https://api.emperorsmartsolutions.com</span><br/>Port <span class="code">4250</span></td>
+      <td><span class="badge b-live">Live</span> Auth/RBAC, 100-game registry, Retention Analytics, MRR/Subs, FCM Push, Remote Config, Audit Logs.</td>
+    </tr>
+    <tr>
+      <td><strong>Super Admin UI</strong></td>
+      <td>AWS Docker Container<br/><span class="code">ess-super-admin</span></td>
+      <td><span class="code">https://admin.emperorsmartsolutions.com</span></td>
+      <td><span class="badge b-live">Live</span> 10-Module Command OS v2 SPA for all 100 games (Global &harr; Single-Game Switcher).</td>
+    </tr>
+    <tr>
+      <td><strong>Game Pod #021</strong></td>
+      <td>AWS Docker Container<br/><span class="code">carrom-aws-api</span></td>
+      <td><span class="code">https://carrom.emperorsmartsolutions.com</span><br/><span class="code">wss://.../v1/ws/carrom</span> (:4201)</td>
+      <td><span class="badge b-live">Live</span> 240Hz authoritative Carrom physics, 1v1/2v2/Private matchmaking, 100-bot fallback, OAuth PKCE broker.</td>
+    </tr>
+    <tr>
+      <td><strong>Databases &amp; Cache</strong></td>
+      <td>AWS Docker Services<br/>PostgreSQL 16 + Redis 7</td>
+      <td>DBs: <span class="code">platform_core</span>, <span class="code">carrom_021</span><br/>Redis: <span class="code">6379</span> (internal)</td>
+      <td><span class="badge b-live">Live</span> Players, OAuth identities, matches, double-entry coin ledger, rate limits, leaderboards.</td>
+    </tr>
+    <tr>
+      <td><strong>Monetization &amp; Store</strong></td>
+      <td>Google AdMob &amp; Play Console</td>
+      <td>Publisher: <span class="code">pub-9661048212416719</span><br/>Carrom App: <span class="code">~5335114277</span></td>
+      <td><span class="badge b-live">Verified</span> Linked to <span class="code">com.emperorsmartsolutions.carromclash</span>; Banner, Interstitial, and 4 Rewarded triggers wired.</td>
+    </tr>
+    <tr>
+      <td><strong>Identity &amp; Push</strong></td>
+      <td>Google Cloud + Firebase FCM</td>
+      <td>GCP Project: <span class="code">carrom-clash-516310</span><br/>FCM v1 HTTP API</td>
+      <td><span class="badge b-live">Live</span> Google One-Tap Credential Manager + OAuth PKCE + unlimited free Android/iOS Push Notifications.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. End-to-End Architecture Diagram (100-Game Scale)</h2>
+<div class="diagram-box">
+  <svg width="100%" height="235" viewBox="0 0 760 235" xmlns="http://www.w3.org/2000/svg" style="font-family:Segoe UI,Arial,sans-serif">
+    <!-- Clients -->
+    <rect x="8" y="16" width="165" height="200" rx="10" fill="#eff6ff" stroke="#1d459b" stroke-width="1.8"/>
+    <text x="90" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#0b2254">100 UNITY 6 GAMES</text>
+    <rect x="20" y="48" width="141" height="34" rx="6" fill="#1d459b"/><text x="90" y="69" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">#021 Carrom Clash</text>
+    <rect x="20" y="90" width="141" height="34" rx="6" fill="#2563eb"/><text x="90" y="111" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">#001 Nonogram Studio</text>
+    <rect x="20" y="132" width="141" height="34" rx="6" fill="#3b82f6"/><text x="90" y="153" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">#002 .. #100 Portfolio</text>
+    <text x="90" y="190" text-anchor="middle" font-size="8.5" fill="#1e3a8a">Shared Core SDK:</text>
+    <text x="90" y="203" text-anchor="middle" font-size="8" fill="#475569">AdMob &bull; OAuth &bull; Push &bull; RemoteCfg</text>
+
+    <!-- Edge -->
+    <rect x="210" y="16" width="128" height="200" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+    <text x="274" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">EDGE &amp; GOOGLE</text>
+    <rect x="222" y="50" width="104" height="38" rx="6" fill="#0f172a"/><text x="274" y="67" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fcd34d">Caddy Auto-TLS</text><text x="274" y="80" text-anchor="middle" font-size="8" fill="#cbd5e1">HTTPS + WSS Proxy</text>
+    <rect x="222" y="98" width="104" height="36" rx="6" fill="#059669"/><text x="274" y="114" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">AdMob + Billing</text><text x="274" y="126" text-anchor="middle" font-size="8" fill="#d1fae5">Ads &amp; VIP Subs</text>
+    <rect x="222" y="144" width="104" height="36" rx="6" fill="#d97706"/><text x="274" y="160" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Firebase FCM v1</text><text x="274" y="172" text-anchor="middle" font-size="8" fill="#fef3c7">Segmented Push</text>
+    <text x="274" y="202" text-anchor="middle" font-size="8" fill="#92400e">Hostinger DNS / app-ads.txt</text>
+
+    <!-- Control Plane -->
+    <rect x="375" y="16" width="185" height="200" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+    <text x="467" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">ESS COMMAND OS v2</text>
+    <rect x="387" y="48" width="161" height="32" rx="6" fill="#065f46"/><text x="467" y="68" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Super Admin SPA (10 Modules)</text>
+    <rect x="387" y="88" width="161" height="36" rx="6" fill="#047857"/><text x="467" y="104" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Platform Core API (:4250)</text><text x="467" y="117" text-anchor="middle" font-size="8" fill="#d1fae5">Analytics &bull; MRR &bull; Push &bull; Config</text>
+    <rect x="387" y="132" width="76" height="34" rx="6" fill="#1e293b"/><text x="425" y="153" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Postgres 16</text>
+    <rect x="472" y="132" width="76" height="34" rx="6" fill="#991b1b"/><text x="510" y="153" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Redis 7</text>
+    <text x="467" y="190" text-anchor="middle" font-size="8.5" fill="#065f46">Zero-Upload Remote Config</text>
+    <text x="467" y="203" text-anchor="middle" font-size="8" fill="#475569">Immutable Audit &amp; Double-Entry Ledger</text>
+
+    <!-- Game Pods -->
+    <rect x="592" y="16" width="160" height="200" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+    <text x="672" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">ISOLATED GAME PODS</text>
+    <rect x="604" y="50" width="136" height="44" rx="6" fill="#b91c1c"/><text x="672" y="69" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Carrom Pod (:4201)</text><text x="672" y="83" text-anchor="middle" font-size="8" fill="#fee2e2">240Hz Physics + WS + Bots</text>
+    <rect x="604" y="104" width="136" height="40" rx="6" fill="#dc2626"/><text x="672" y="122" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Ludo / Pool / Card Pods</text><text x="672" y="135" text-anchor="middle" font-size="8" fill="#fee2e2">Auto-scaled ECS / Mumbai</text>
+    <text x="672" y="170" text-anchor="middle" font-size="8.5" fill="#991b1b">Fault Isolation:</text>
+    <text x="672" y="184" text-anchor="middle" font-size="8" fill="#475569">1 game crash NEVER affects</text>
+    <text x="672" y="197" text-anchor="middle" font-size="8" fill="#475569">the other 99 games!</text>
+
+    <!-- Arrows -->
+    <line x1="173" y1="68" x2="210" y2="68" stroke="#1d459b" stroke-width="2"/>
+    <line x1="338" y1="106" x2="375" y2="106" stroke="#059669" stroke-width="2"/>
+    <line x1="560" y1="106" x2="592" y2="106" stroke="#dc2626" stroke-width="2"/>
+  </svg>
+</div>
+
+<h2>3. How 100 Games Are Managed Without Chaos</h2>
+<div class="grid-2">
+  <div class="card ok">
+    <div class="card-title">1. Plug-In Manifest Registration</div>
+    Every new game drops a single <span class="code">game-manifest.json</span> declaring its <span class="code">gameId</span>, genre, and <span class="code">capabilities[]</span>. Command OS v2 auto-adapts its sidebar &amp; dashboards — <strong>zero custom admin panels per game</strong>.
+  </div>
+  <div class="card ok">
+    <div class="card-title">2. Shared Unity Core SDK</div>
+    All 100 Unity 6 games import <span class="code">com.emperorsmartsolutions.core</span>: pre-hardened AdMob UMP bridge, Zero-Clip Banner Dock, Google One-Tap OAuth, FCM Push registration, Daily Hooks, Social Chat HUD, and Remote Config loader.
+  </div>
+  <div class="card">
+    <div class="card-title">3. Zero-Upload Live-Ops &amp; Remote Config</div>
+    Never upload a Play Store build just to tune boot stakes, bot timers, maintenance mode, force-update versions, or banner toggles. Change them live in Command OS v2 &rarr; instant propagation via <span class="code">/v1/games/:id/bootstrap</span>.
+  </div>
+  <div class="card">
+    <div class="card-title">4. Isolated Game Pods &amp; Shared Economy</div>
+    Real-time physics &amp; WebSocket rooms run in isolated per-game containers, while players, bans, double-entry coin ledgers, recurring VIP subscriptions, and push tokens unify cleanly in <span class="code">platform_core</span>.
+  </div>
+</div>
+
+<div class="page-break"></div>
+
+<h2>4. Principal-Engineer Gap Analysis &amp; Scaling Roadmap</h2>
+<p>Honest assessment of what separates a 1-game prototype from a 100-game, million-MAU studio platform:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:16%">Domain</th>
+      <th style="width:12%">Priority</th>
+      <th style="width:36%">Previous Gap / Risk</th>
+      <th style="width:36%">Production Solution (Command OS v2 &amp; Infra)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Analytics &amp; Retention</strong></td>
+      <td><span class="badge b-p0">P0 Fixed</span></td>
+      <td>Analytics lived in volatile RAM (wiped on restart); no D1/D7/D30 cohort retention; <span class="code">SOCIAL_AUTH_SUCCESS</span> mismatch dropped Google counts.</td>
+      <td>Durable persisted event store + DAU/WAU/MAU &amp; D1/D7/D30 Cohort Retention API + normalized <span class="code">SOCIAL_LOGIN</span> ingestion.</td>
+    </tr>
+    <tr>
+      <td><strong>Recurring Revenue &amp; Ads</strong></td>
+      <td><span class="badge b-p0">P0 Fixed</span></td>
+      <td>Zero MRR/Subscription tracking, zero server receipt validation, zero AdMob eCPM/ARPDAU dashboard; 4 Rewarded Ad buttons were unwired.</td>
+      <td>Unified <strong>Revenue &amp; MRR</strong> module (VIP Monthly, Ad-Free Pass, Season Pass, Google/Apple receipt validation + AdMob revenue mix) + all 4 Rewarded Ads wired.</td>
+    </tr>
+    <tr>
+      <td><strong>Push Retention (FCM)</strong></td>
+      <td><span class="badge b-p0">P0 Fixed</span></td>
+      <td>Zero ability to re-engage lapsed players after install.</td>
+      <td><strong>FCM v1 Push Studio</strong> with device-token registry, Game/Country/Inactivity/VIP segmentation, scheduling, and delivery/open analytics.</td>
+    </tr>
+    <tr>
+      <td><strong>Live Matches &amp; Chat</strong></td>
+      <td><span class="badge b-p0">P0 Fixed</span></td>
+      <td>Only showed aggregate table counts; no visibility into live rooms, shot latency, or live chat moderation.</td>
+      <td><strong>Live Matches &amp; Chat Stream</strong> inspector with active rooms, Human vs. Bot %, RTT latency, and 1-click Mute / Shadow-Mute / Global Ban.</td>
+    </tr>
+    <tr>
+      <td><strong>India Latency (Mumbai)</strong></td>
+      <td><span class="badge b-p1">P1 Next</span></td>
+      <td>Current EC2 is in Sydney (<span class="code">ap-southeast-2</span> = 140–180ms ping from India).</td>
+      <td>Deploy Game Pods to AWS Mumbai (<span class="code">ap-south-1</span>) cutting live Carrom/Ludo ping to <strong>15–30ms</strong> with Redis Pub/Sub multi-node WS.</td>
+    </tr>
+    <tr>
+      <td><strong>Security &amp; Anti-Fraud</strong></td>
+      <td><span class="badge b-p1">P1 Next</span></td>
+      <td>No Play Integrity APK attestation (modded APK / ad-fraud risk); no Admin TOTP 2FA; no automated off-box S3 DB backups.</td>
+      <td>Add Google Play Integrity token verification on login/payouts, Redis-backed rate limits on all routes, TOTP 2FA on Super Admin, and daily encrypted S3 Postgres backups + Telegram alerts.</td>
+    </tr>
+    <tr>
+      <td><strong>100-Game Asset Size</strong></td>
+      <td><span class="badge b-p2">P2 Scale</span></td>
+      <td>Bundling all boards/themes inside the APK inflates download size (~64 MB).</td>
+      <td>Serve festival boards, voice packs, and extra skins via CloudFront / Cloudflare R2 Addressables (&lt;35 MB core APK).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>5. Mandatory 15-Point Hard Pre-AAB Release Gate (Zero Broken Uploads)</h2>
+<p>To permanently eliminate uploading multiple broken Play Store builds in a single day, every game in <span class="code">admob100</span> MUST pass <span class="code">scripts/release/PreAabReleaseGate.ps1</span> before any <span class="code">.aab</span> is copied to <span class="code">Builds/PlayStoreReady/</span>:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:7%">#</th>
+      <th style="width:28%">Hard Automated Gate</th>
+      <th style="width:65%">Exact Pass Criterion (Failure Hard-Blocks AAB Export)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>01</strong></td><td>Backend Unit &amp; Red-Team Tests</td><td><span class="code">pnpm test</span> passes 100% on both game API and <span class="code">ess-platform-core-api</span>.</td></tr>
+    <tr><td><strong>02</strong></td><td>Live AWS WebSocket Match E2E</td><td>Live guest auth &rarr; <span class="code">JOIN_QUEUE</span> &rarr; <span class="code">MATCH_STARTED</span> &rarr; 2+ shots &rarr; <span class="code">MATCH_FINISHED</span>.</td></tr>
+    <tr><td><strong>03</strong></td><td>Shader / Pipeline Guard</td><td>Zero <span class="code">"RenderPipeline"="UniversalPipeline"</span> locks on Built-in projects (prevents #FF00FF magenta).</td></tr>
+    <tr><td><strong>04</strong></td><td>GameActivity Manifest Guard</td><td>Preserves <span class="code">BaseUnityGameActivityTheme</span>, <span class="code">lib_name=game</span>, <span class="code">UnityActivity=true</span>, <span class="code">hardwareAccelerated=true</span>, AdMob App ID.</td></tr>
+    <tr><td><strong>05</strong></td><td>Custom Launcher Icon Guard</td><td>All <span class="code">Adaptive</span> (fg/bg), <span class="code">Round</span>, and <span class="code">Legacy</span> Android icon slots non-null (no Unity cube).</td></tr>
+    <tr><td><strong>06</strong></td><td>Rewarded Ad Wiring Guard</td><td>Static audit confirms all 2X/Trial/Bonus ad buttons invoke <span class="code">ShowRewardedAd(...)</span>.</td></tr>
+    <tr><td><strong>07</strong></td><td>Telemetry Schema Guard</td><td>All emitted event types match <span class="code">ANALYTICS_EVENT_TYPES</span> (zero silent 400 drops).</td></tr>
+    <tr><td><strong>08</strong></td><td>Zero Raw Emoji Guard</td><td>Zero raw Unicode emojis in consumer UI C# scripts (<span class="code">AGENTS.md</span> visual standard).</td></tr>
+    <tr><td><strong>09</strong></td><td>Version Increment Check</td><td><span class="code">bundleVersion</span> and <span class="code">bundleVersionCode</span> strictly incremented above previous receipt.</td></tr>
+    <tr><td><strong>10</strong></td><td>Signed Unity Release Build</td><td><span class="code">BuildAndroidAab</span> exits with code <span class="code">0</span> using vaulted upload keystore.</td></tr>
+    <tr><td><strong>11</strong></td><td>Merged Manifest Verification</td><td>Post-build <span class="code">bundle_manifest/AndroidManifest.xml</span> passes all 10 runtime assertions.</td></tr>
+    <tr><td><strong>12</strong></td><td>Keystore Signature Verify</td><td><span class="code">jarsigner -verify</span> returns <span class="code">jar verified.</span>.</td></tr>
+    <tr><td><strong>13</strong></td><td>AAB Mipmap Pack Verify</td><td><span class="code">.aab</span> archive contains all 26 custom <span class="code">mipmap-*</span> launcher icon entries.</td></tr>
+    <tr><td><strong>14</strong></td><td>12-Screen GPU Visual QA</td><td>Automated <span class="code">540&times;960</span> mobile capture renders all 12 screens cleanly with 0px banner clipping.</td></tr>
+    <tr><td><strong>15</strong></td><td>Release Receipt &amp; Staging Track</td><td>Signed JSON receipt logged to Command OS; test on Play <strong>Internal Testing</strong> before promoting to Production.</td></tr>
+  </tbody>
+</table>
+
+<div class="footer-note">
+  Emperor Smart Solutions &bull; Confidential Engineering Architecture Blueprint &bull; Single Source of Truth for the 100-Game Portfolio
+</div>
+</body>
+</html>

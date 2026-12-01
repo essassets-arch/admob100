@@ -21,6 +21,7 @@ namespace Emperor.Core
         [SerializeField] private float interstitialCooldownSec = 150f;
         [SerializeField] private float postRewardedSuppressionSec = 90f;
         [SerializeField] private int maxInterstitialsPerSession = 8;
+        [SerializeField] private bool allowBottomBannerInGameplay = false;
 
         private float _lastInterstitialShownAt = -9999f;
         private float _lastRewardedCompletedAt = -9999f;
@@ -34,11 +35,19 @@ namespace Emperor.Core
         private Action<bool> _pendingRewardedCallback;
 
         public event Action<string, string> OnAdTelemetryEvent;
+        public event Action<int> OnBannerHeightPxChanged;
 
         public bool ConsentReady { get; private set; }
         public bool NonPersonalizedAdsOnly { get; private set; } = true;
         public bool IsGameplayActive { get; private set; }
-        public bool IsLobbyBannerVisible => ConsentReady && !IsGameplayActive;
+        public int CurrentBannerHeightPx { get; private set; }
+        public bool IsLobbyBannerVisible => ConsentReady && (!IsGameplayActive || allowBottomBannerInGameplay);
+
+        public void SetAllowBottomBannerInGameplay(bool allow)
+        {
+            allowBottomBannerInGameplay = allow;
+            SetGameplayActive(IsGameplayActive);
+        }
 
         public void ConfigureProductionUnitIds(string bannerUnitId, string interstitialUnitId, string rewardedUnitId)
         {
@@ -64,23 +73,24 @@ namespace Emperor.Core
         public void SetGameplayActive(bool active)
         {
             IsGameplayActive = active;
+            bool showBanner = ConsentReady && (!active || allowBottomBannerInGameplay);
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
                 {
-                    bridge.CallStatic("setBannerVisible", !active && ConsentReady);
+                    bridge.CallStatic("setBannerVisible", showBanner);
                 }
-                if (!active && ConsentReady) OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", "banner");
+                if (showBanner) OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", "banner");
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[Emperor.AdMobManager] Native banner toggle warning: {ex.Message}");
             }
 #endif
-            Debug.Log(active
-                ? "[Emperor.AdMobManager] Gameplay active — hiding Lobby Adaptive Banner."
-                : "[Emperor.AdMobManager] Lobby active — Lobby Adaptive Banner allowed.");
+            Debug.Log(showBanner
+                ? "[Emperor.AdMobManager] Adaptive Bottom Banner active (zero-clip dock)."
+                : "[Emperor.AdMobManager] Adaptive Bottom Banner hidden.");
         }
 
         public bool CanShowInterstitialNow()
@@ -136,6 +146,15 @@ namespace Emperor.Core
         {
             ConsentReady = true;
             SetGameplayActive(IsGameplayActive);
+        }
+
+        public void OnNativeBannerHeightPx(string pxStr)
+        {
+            if (!int.TryParse(pxStr, out int px)) px = 0;
+            px = Mathf.Max(0, px);
+            if (px == CurrentBannerHeightPx) return;
+            CurrentBannerHeightPx = px;
+            OnBannerHeightPxChanged?.Invoke(px);
         }
 
         public void OnNativeRewardedResult(string earnedFlag)

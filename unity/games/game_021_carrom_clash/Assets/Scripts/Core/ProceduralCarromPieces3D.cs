@@ -272,29 +272,41 @@ namespace Emperor.CarromClash.Core
                     float ang = Mathf.Atan2(dy, dx);
                     if (ang < 0f) ang += Mathf.PI * 2f;
 
-                    Color col = new Color(1f, 0.98f, 0.90f, 0f);
-                    // Soft radial translucent lens glow
-                    if (r > 0.34f && r < 0.84f)
+                    Color darkRim = new Color(0.04f, 0.06f, 0.11f, 0.94f);
+                    Color col = Color.clear;
+                    // Subtle dark-tinted calibration disc so bright power-ramp ring pops >10:1 on honey birch
+                    if (r > 0.34f && r < 0.85f)
                     {
-                        float lens = Mathf.Pow((r - 0.34f) / 0.50f, 1.8f);
-                        col = new Color(1f, 0.92f, 0.62f, lens * 0.24f);
+                        float lens = Mathf.Pow((r - 0.34f) / 0.51f, 1.6f);
+                        col = new Color(0.04f, 0.06f, 0.11f, lens * 0.22f);
                     }
 
-                    // Crisp dashed outer calibration circle at r = 0.84
+                    // Dual-layer outer dark obsidian halo + crisp white power-tintable dashed ring at r = 0.84
                     float ringD = Mathf.Abs(r - 0.84f);
                     float dash = Mathf.Sin(ang * 24f);
-                    if (ringD < 0.028f && dash > -0.15f)
+                    if (ringD < 0.065f)
                     {
-                        float a = Mathf.Clamp01(1f - ringD / 0.028f);
-                        col = AlphaOver(col, new Color(1f, 1f, 1f, a * 0.92f));
+                        float haloA = Mathf.Clamp01(1f - ringD / 0.065f) * 0.92f;
+                        col = AlphaOver(col, new Color(darkRim.r, darkRim.g, darkRim.b, haloA));
+                    }
+                    if (ringD < 0.032f && dash > -0.22f)
+                    {
+                        float a = Mathf.Clamp01(1f - ringD / 0.032f);
+                        col = AlphaOver(col, new Color(1f, 1f, 1f, a * 0.98f));
                     }
 
-                    // 4 Precision Cardinal Compass Ticks (N, S, E, W)
-                    bool onTick = (Mathf.Abs(dx) < 0.024f && Mathf.Abs(dy) > 0.74f && Mathf.Abs(dy) < 0.95f) ||
-                                  (Mathf.Abs(dy) < 0.024f && Mathf.Abs(dx) > 0.74f && Mathf.Abs(dx) < 0.95f);
+                    // 4 Precision Cardinal Compass Ticks (dark outline + crisp white core)
+                    bool onTickOutline = (Mathf.Abs(dx) < 0.046f && Mathf.Abs(dy) > 0.70f && Mathf.Abs(dy) < 0.97f) ||
+                                         (Mathf.Abs(dy) < 0.046f && Mathf.Abs(dx) > 0.70f && Mathf.Abs(dx) < 0.97f);
+                    if (onTickOutline)
+                    {
+                        col = AlphaOver(col, darkRim);
+                    }
+                    bool onTick = (Mathf.Abs(dx) < 0.024f && Mathf.Abs(dy) > 0.73f && Mathf.Abs(dy) < 0.94f) ||
+                                  (Mathf.Abs(dy) < 0.024f && Mathf.Abs(dx) > 0.73f && Mathf.Abs(dx) < 0.94f);
                     if (onTick)
                     {
-                        col = AlphaOver(col, new Color(1f, 1f, 1f, 0.96f));
+                        col = AlphaOver(col, new Color(1f, 1f, 1f, 0.99f));
                     }
 
                     cols[y * size + x] = col;
@@ -303,6 +315,38 @@ namespace Emperor.CarromClash.Core
             tex.SetPixels32(cols);
             tex.Apply(false, false);
             _frostedAimRingTex = tex;
+            return tex;
+        }
+
+        private static Texture2D _highContrastDotTex;
+
+        public static Texture2D GetHighContrastSightDotTexture()
+        {
+            if (_highContrastDotTex != null) return _highContrastDotTex;
+            const int size = 64;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var cols = new Color32[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r > 0.96f) { cols[y * size + x] = new Color32(0, 0, 0, 0); continue; }
+                    float outerA = Mathf.Clamp01((0.96f - r) * 14f);
+                    // Bold dark obsidian border (0.56..0.96) + crisp luminous core (0..0.56)
+                    Color c = r > 0.56f
+                        ? new Color(0.04f, 0.06f, 0.11f, outerA * 0.96f)
+                        : new Color(1f, 1f, 1f, 0.99f);
+                    cols[y * size + x] = c;
+                }
+            }
+            tex.SetPixels32(cols);
+            tex.Apply(false, false);
+            _highContrastDotTex = tex;
             return tex;
         }
 
@@ -322,9 +366,19 @@ namespace Emperor.CarromClash.Core
                     float dy = (y - half) / half;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
                     float ang = Mathf.Atan2(dy, dx);
-                    float ringD = Mathf.Abs(r - 0.88f);
-                    float a = (ringD < 0.08f && Mathf.Sin(ang * 12f) > -0.1f) ? Mathf.Clamp01(1f - ringD / 0.08f) * 0.92f : 0f;
-                    cols[y * size + x] = new Color(1f, 1f, 1f, a);
+                    float ringD = Mathf.Abs(r - 0.84f);
+                    Color c = Color.clear;
+                    if (ringD < 0.13f)
+                    {
+                        float bgA = Mathf.Clamp01(1f - ringD / 0.13f) * 0.90f;
+                        c = new Color(0.04f, 0.06f, 0.11f, bgA);
+                    }
+                    if (ringD < 0.068f && Mathf.Sin(ang * 12f) > -0.15f)
+                    {
+                        float fgA = Mathf.Clamp01(1f - ringD / 0.068f) * 0.98f;
+                        c = AlphaOver(c, new Color(1f, 1f, 1f, fgA));
+                    }
+                    cols[y * size + x] = c;
                 }
             }
             tex.SetPixels32(cols);
@@ -334,7 +388,7 @@ namespace Emperor.CarromClash.Core
         }
 
         /// <summary>
-        /// Tapered Translucent Amber-Orange Power Pull Arrow with Frosted Glass Grip Tip!
+        /// High-Contrast Dual-Layer Dark-Outlined Power Pull Arrow with Vivid Grip Ring!
         /// </summary>
         public static Texture2D GetTaperedPullArrowTexture()
         {
@@ -350,25 +404,32 @@ namespace Emperor.CarromClash.Core
                 {
                     float u = ((float)x / (w - 1)) * 2f - 1f;
                     Color c = Color.clear;
-                    // Tapered wedge shaft from v = 0.05 to v = 0.86
-                    if (v >= 0.04f && v <= 0.88f)
+                    // Bold dark obsidian border + crisp white-core tintable shaft from v = 0.04 to v = 0.88
+                    if (v >= 0.03f && v <= 0.90f)
                     {
-                        float halfW = Mathf.Lerp(0.14f, 0.44f, v);
-                        if (Mathf.Abs(u) <= halfW)
+                        float outerW = Mathf.Lerp(0.24f, 0.58f, v);
+                        float innerW = Mathf.Lerp(0.11f, 0.39f, v);
+                        float au = Mathf.Abs(u);
+                        if (au <= outerW)
                         {
-                            float edge = Mathf.Clamp01((halfW - Mathf.Abs(u)) * 10f);
-                            c = Color.Lerp(new Color(1f, 0.96f, 0.85f, 0.20f), new Color(0.98f, 0.46f, 0.09f, 0.96f), v);
-                            c.a *= edge;
+                            float edge = Mathf.Clamp01((outerW - au) * 12f);
+                            c = new Color(0.04f, 0.06f, 0.11f, 0.92f * edge);
+                            if (au <= innerW)
+                            {
+                                float inEdge = Mathf.Clamp01((innerW - au) * 14f);
+                                Color core = Color.Lerp(new Color(0.95f, 0.98f, 1f, 0.86f), new Color(1f, 1f, 1f, 0.99f), v);
+                                c = AlphaOver(c, new Color(core.r, core.g, core.b, core.a * inEdge));
+                            }
                         }
                     }
-                    // Frosted white thumb-grip glass ring near tip (v = 0.88)
+                    // High-contrast obsidian + white thumb-grip ring near tip (v = 0.88)
                     float gdx = u;
                     float gdy = (v - 0.88f) * 4f;
                     float gd = Mathf.Sqrt(gdx * gdx + gdy * gdy);
-                    if (gd < 0.44f)
+                    if (gd < 0.50f)
                     {
-                        Color tip = gd > 0.30f ? Hex(0xEA580C) : new Color(1f, 1f, 1f, 0.96f);
-                        float ta = Mathf.Clamp01((0.44f - gd) * 14f);
+                        Color tip = gd > 0.36f ? new Color(0.04f, 0.06f, 0.11f, 0.96f) : new Color(1f, 1f, 1f, 0.99f);
+                        float ta = Mathf.Clamp01((0.50f - gd) * 14f);
                         c = AlphaOver(c, new Color(tip.r, tip.g, tip.b, ta));
                     }
                     cols[y * w + x] = c;

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppEnv } from "../../config/env.js";
+import { syncPlayerToCore } from "../../lib/platformCoreSync.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
 import { requireActivePlayer } from "./authRoutes.js";
 import type { SocialOAuthProvider, TokenService } from "./tokenService.js";
@@ -396,6 +397,16 @@ export function registerOAuthBrokerRoutes(
         sub: merged.userId,
         role: merged.role,
         provider: merged.provider,
+      });
+
+      void syncPlayerToCore(env, {
+        gameId: "carrom_clash_021",
+        userId: merged.userId,
+        provider: merged.provider,
+        displayName: merged.displayName,
+        countryCode: merged.countryCode,
+        eloRating: merged.eloRating,
+        coins: merged.coins,
       });
 
       sess.status = "COMPLETED";

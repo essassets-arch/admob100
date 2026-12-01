@@ -20,6 +20,7 @@ export const ANALYTICS_EVENT_TYPES = [
   "AD_IMPRESSION",
   "AD_REWARDED_COMPLETE",
   "SOCIAL_LOGIN",
+  "SOCIAL_AUTH_SUCCESS",
   "CHAT_INTERACTION",
   "AUDIO_MEME_PLAY",
   "POWDER_USED",
@@ -156,11 +157,13 @@ export function registerAnalyticsRoutes(
     const now = Date.now();
     let accepted = 0;
     for (const item of parsed.data.events) {
+      const normalizedType: AnalyticsEventType =
+        item.eventType === "SOCIAL_AUTH_SUCCESS" ? "SOCIAL_LOGIN" : item.eventType;
       const deviceHash = item.deviceKey ? sha256Hex(item.deviceKey).slice(0, 24) : undefined;
       pushEvent({
         id: crypto.randomUUID(),
         gameId: item.gameId,
-        eventType: item.eventType,
+        eventType: normalizedType,
         userId: item.userId,
         deviceHash,
         platform: item.platform,

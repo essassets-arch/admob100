@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppEnv } from "../../config/env.js";
+import { syncPlayerToCore } from "../../lib/platformCoreSync.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
 import { registerOAuthBrokerRoutes } from "./oauthBrokerRoutes.js";
 import { sha256Hex, type TokenService } from "./tokenService.js";
@@ -86,6 +87,19 @@ export function registerAuthRoutes(
       deviceInfo: parsed.data.deviceInfo,
       expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
+
+    if (env) {
+      void syncPlayerToCore(env, {
+        gameId: "carrom_clash_021",
+        userId: player.userId,
+        deviceKey: parsed.data.deviceKey,
+        provider: player.provider,
+        displayName: player.displayName,
+        countryCode: player.countryCode,
+        eloRating: player.eloRating,
+        coins: player.coins,
+      });
+    }
 
     reply.header("Cache-Control", "private, no-store");
     return reply.send({
@@ -175,6 +189,18 @@ export function registerAuthRoutes(
       role: merged.role,
       provider: merged.provider,
     });
+
+    if (env) {
+      void syncPlayerToCore(env, {
+        gameId: "carrom_clash_021",
+        userId: merged.userId,
+        provider: merged.provider,
+        displayName: merged.displayName,
+        countryCode: merged.countryCode,
+        eloRating: merged.eloRating,
+        coins: merged.coins,
+      });
+    }
 
     reply.header("Cache-Control", "private, no-store");
     return reply.send({ accessToken, expiresInSec: 900, player: merged });

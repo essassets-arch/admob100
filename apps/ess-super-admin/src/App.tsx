@@ -8,6 +8,9 @@ import { LiveTablesAndAntiCheatView } from "./components/LiveTablesAndAntiCheatV
 import { LoginView } from "./components/LoginView";
 import { ModerationAndSystemView } from "./components/ModerationAndSystemView";
 import { PlayersAndLedgerView } from "./components/PlayersAndLedgerView";
+import { PushStudioView } from "./components/PushStudioView";
+import { RemoteConfigAndGatesView } from "./components/RemoteConfigAndGatesView";
+import { RevenueAndSubscriptionsView } from "./components/RevenueAndSubscriptionsView";
 import type { GameRecord, PortfolioOverview } from "./types";
 
 type RouteKey =
@@ -15,6 +18,10 @@ type RouteKey =
   | "analytics"
   | "portfolio"
   | "live-tables"
+  | "revenue"
+  | "push-studio"
+  | "remote-config"
+  | "release-gates"
   | "bible"
   | "admob"
   | "hooks"
@@ -31,6 +38,10 @@ const VALID_ROUTES: readonly RouteKey[] = [
   "analytics",
   "portfolio",
   "live-tables",
+  "revenue",
+  "push-studio",
+  "remote-config",
+  "release-gates",
   "bible",
   "admob",
   "hooks",
@@ -204,6 +215,16 @@ export const App: React.FC = () => {
         </div>
 
         <div className="nav-zone">
+          <div className="nav-zone-title">Monetization &amp; Growth</div>
+          <button type="button" className={`nav-item ${route === "revenue" ? "active" : ""}`} onClick={() => { setRoute("revenue"); setSidebarOpen(false); }}>
+            <span>Revenue &amp; Recurring MRR</span>
+          </button>
+          <button type="button" className={`nav-item ${route === "push-studio" ? "active" : ""}`} onClick={() => { setRoute("push-studio"); setSidebarOpen(false); }}>
+            <span>Push Studio (FCM)</span>
+          </button>
+        </div>
+
+        <div className="nav-zone">
           <div className="nav-zone-title">Players &amp; Economy</div>
           <button type="button" className={`nav-item ${route === "players" ? "active" : ""}`} onClick={() => { setRoute("players"); setSidebarOpen(false); }}>
             <span>Players 360°</span>
@@ -219,6 +240,9 @@ export const App: React.FC = () => {
 
         <div className="nav-zone">
           <div className="nav-zone-title">Live-Ops</div>
+          <button type="button" className={`nav-item ${route === "remote-config" ? "active" : ""}`} onClick={() => { setRoute("remote-config"); setSidebarOpen(false); }}>
+            <span>Zero-Upload Remote Config</span>
+          </button>
           {hasCap("LIVE_GAME_BIBLE") && (
             <button type="button" className={`nav-item ${route === "bible" ? "active" : ""}`} onClick={() => { setRoute("bible"); setSidebarOpen(false); }}>
               <span>Live Game Bible</span>
@@ -250,6 +274,9 @@ export const App: React.FC = () => {
 
         <div className="sidebar-system">
           <div className="nav-zone-title">System</div>
+          <button type="button" className={`nav-item ${route === "release-gates" ? "active" : ""}`} onClick={() => { setRoute("release-gates"); setSidebarOpen(false); }}>
+            <span>Pre-AAB Release Gates</span>
+          </button>
           {admin.role === "SUPER_ADMIN" && (
             <button type="button" className={`nav-item ${route === "team" ? "active" : ""}`} onClick={() => { setRoute("team"); setSidebarOpen(false); }}>
               <span>Team &amp; Scoped RBAC</span>
@@ -471,6 +498,18 @@ export const App: React.FC = () => {
 
           {(route === "chat" || route === "team" || route === "audit") && (
             <ModerationAndSystemView mode={route} onNotify={notify} onMutated={() => void loadData()} />
+          )}
+
+          {route === "revenue" && (
+            <RevenueAndSubscriptionsView activeGameId={activeGameId} onNotify={notify} />
+          )}
+
+          {route === "push-studio" && (
+            <PushStudioView activeGameId={activeGameId} onNotify={notify} />
+          )}
+
+          {(route === "remote-config" || route === "release-gates") && (
+            <RemoteConfigAndGatesView gameId={effectiveGameId} mode={route} onNotify={notify} />
           )}
         </main>
       </div>

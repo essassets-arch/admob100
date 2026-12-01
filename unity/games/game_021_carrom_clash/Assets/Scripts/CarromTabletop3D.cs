@@ -73,14 +73,18 @@ namespace Emperor.CarromClash
         private Transform _frostedAimRingQuad;
         private MeshRenderer _frostedAimRingMr;
         private Transform _pullArrowQuad;
+        private MeshRenderer _pullArrowMr;
         private Transform _ghostBallQuad;
+        private MeshRenderer _ghostBallMr;
         private Transform _strikerHaloQuad;
         private MeshRenderer _strikerHaloMr;
         private Transform _activeBaselineQuad;
         private MeshRenderer _activeBaselineMr;
         private Transform _cutBeamQuad;
+        private MeshRenderer _cutBeamMr;
         private readonly List<Transform> _sightDots = new List<Transform>(30);
         private MaterialPropertyBlock _mpb;
+        private float _bottomBannerNormInset = 0f;
 
         // Tactical Match Boosters (Boric Powder / Thunder Power Shot / Pro Sight)
         private bool _armedBoricPowder = false;
@@ -425,15 +429,16 @@ namespace Emperor.CarromClash
             _frostedAimRingQuad = aimGo.transform;
             _frostedAimRingMr = aimGo.GetComponent<MeshRenderer>();
 
-            // 2. Tapered Translucent Amber-Orange Power Pull Arrow with Frosted Grip Tip
+            // 2. High-Contrast Dual-Layer Power Pull Arrow with Obsidian Outline
             var pullMat = new Material(_unlitAlphaMatBase);
             pullMat.mainTexture = ProceduralCarromPieces3D.GetTaperedPullArrowTexture();
             pullMat.color = Color.white;
             pullMat.renderQueue = 3110;
             var pullGo = CreateMeshObject("TaperedPullArrow", _quadMesh, pullMat, _aimRoot.transform);
             _pullArrowQuad = pullGo.transform;
+            _pullArrowMr = pullGo.GetComponent<MeshRenderer>();
 
-            // 3. Dashed Crisp White Ghost-Ball Contact Ring
+            // 3. Dual-Layer Dark-Outlined Ghost-Ball Contact Ring
             var ghostMat = new Material(_unlitAlphaMatBase);
             ghostMat.mainTexture = ProceduralCarromPieces3D.GetDashedGhostRingTexture();
             ghostMat.color = Color.white;
@@ -441,11 +446,12 @@ namespace Emperor.CarromClash
             var ghostGo = CreateMeshObject("GhostBallRing", _quadMesh, ghostMat, _aimRoot.transform);
             ghostGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             _ghostBallQuad = ghostGo.transform;
+            _ghostBallMr = ghostGo.GetComponent<MeshRenderer>();
 
             // 4. Subtle Pulsing Turn Halo around Active Striker (GPU quad, 0 LineRenderer thrash!)
             var haloMat = new Material(_unlitAlphaMatBase);
             haloMat.mainTexture = ProceduralCarromPieces3D.GetDashedGhostRingTexture();
-            haloMat.color = new Color(0.99f, 0.85f, 0.35f, 0.78f);
+            haloMat.color = new Color(0.99f, 0.85f, 0.35f, 0.86f);
             haloMat.renderQueue = 3090;
             var haloGo = CreateMeshObject("ActiveStrikerHalo", _quadMesh, haloMat, _aimRoot.transform);
             haloGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
@@ -461,23 +467,24 @@ namespace Emperor.CarromClash
             _activeBaselineQuad = baseGo.transform;
             _activeBaselineMr = baseGo.GetComponent<MeshRenderer>();
 
-            // 6. Crisp White-Gold Cut Deflection Beam
+            // 6. High-Contrast Cut Deflection Beam (deep cobalt-obsidian / power tinted)
             var cutMat = new Material(_unlitAlphaMatBase);
-            cutMat.color = new Color(1f, 0.92f, 0.56f, 0.92f);
+            cutMat.color = new Color(0.06f, 0.14f, 0.28f, 0.94f);
             cutMat.renderQueue = 3105;
             var cutGo = CreateMeshObject("CutBeamQuad", _quadMesh, cutMat, _aimRoot.transform);
             _cutBeamQuad = cutGo.transform;
+            _cutBeamMr = cutGo.GetComponent<MeshRenderer>();
 
-            // 7. 30 Crisp Frosted-White Sightline Dots (18 standard + 12 extended for Pro Sight!)
+            // 7. 30 Dual-Layer High-Contrast Sightline Beads (dark obsidian rim + crisp core)
             var dotMat = new Material(_unlitAlphaMatBase);
-            dotMat.mainTexture = _softCircleTex;
-            dotMat.color = new Color(1f, 1f, 1f, 0.94f);
+            dotMat.mainTexture = ProceduralCarromPieces3D.GetHighContrastSightDotTexture();
+            dotMat.color = Color.white;
             dotMat.renderQueue = 3105;
             for (int i = 0; i < 30; i++)
             {
                 var dGo = CreateMeshObject($"SightDot_{i}", _quadMesh, dotMat, _aimRoot.transform);
                 dGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                dGo.transform.localScale = Vector3.one * 0.135f;
+                dGo.transform.localScale = Vector3.one * 0.165f;
                 dGo.SetActive(false);
                 _sightDots.Add(dGo.transform);
             }
@@ -502,6 +509,22 @@ namespace Emperor.CarromClash
             _cameraOrbitElapsed = 0f;
         }
 
+        public void SetBottomBannerNormInset(float normInset)
+        {
+            float clamped = Mathf.Clamp(normInset, 0f, 0.22f);
+            if (Mathf.Approximately(clamped, _bottomBannerNormInset)) return;
+            _bottomBannerNormInset = clamped;
+            ConfigureClubCamera(force: true);
+        }
+
+        public void PreviewHighContrastAimForQa(float power01, Vector2 dir)
+        {
+            if (_boundState == null || _boundState.Pieces == null || _boundState.Pieces.Count == 0) return;
+            PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
+            Vector3 sPos = MicroToWorld(striker.X, striker.Y);
+            RenderProCompassAim3D(sPos, dir.normalized, Mathf.Clamp01(power01));
+        }
+
         private void ConfigureClubCamera(bool force)
         {
             if (_cam == null) return;
@@ -522,9 +545,10 @@ namespace Emperor.CarromClash
             float halfVFov = _cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
             float halfHFov = Mathf.Atan(Mathf.Tan(halfVFov) * aspect);
 
-            // Board fills 95% of mobile width cleanly framed between 1-row top HUD & brushed metallic rail!
+            // Board fills 95% of mobile width cleanly framed above the lifted Striker Slider & Bottom Banner Dock!
+            float usableHeightFrac = Mathf.Max(0.46f, 0.58f - _bottomBannerNormInset * 0.65f);
             float distWidth = (5.20f / 0.96f) / Mathf.Tan(halfHFov);
-            float distHeight = (5.20f / 0.58f) / Mathf.Tan(halfVFov);
+            float distHeight = (5.20f / usableHeightFrac) / Mathf.Tan(halfVFov);
             float dist = Mathf.Max(distWidth, distHeight);
 
             float tiltRad = 5.5f * Mathf.Deg2Rad;
@@ -533,7 +557,9 @@ namespace Emperor.CarromClash
                 -Mathf.Sin(yawRad) * dist * Mathf.Sin(tiltRad),
                 dist * Mathf.Cos(tiltRad),
                 -Mathf.Cos(yawRad) * dist * Mathf.Sin(tiltRad));
-            Vector3 lookTarget = new Vector3(0f, 0f, -0.04f);
+            // Shift board framing upward cleanly when bottom banner dock lifts the slider
+            float zShift = -0.04f - _bottomBannerNormInset * 3.8f;
+            Vector3 lookTarget = new Vector3(0f, 0f, zShift);
             Vector3 upDir = new Vector3(Mathf.Sin(yawRad), 0f, Mathf.Cos(yawRad));
             _camBasePos = lookTarget + orbitOffset;
             _camBaseRot = Quaternion.LookRotation(lookTarget - _camBasePos, upDir);
@@ -559,7 +585,7 @@ namespace Emperor.CarromClash
             CarromBoardStyleDef style = ProceduralCarromBoardBuilder.GetStyle(_equippedBoardId);
             if (_boardBedRenderer != null)
             {
-                Texture2D bTex = ProceduralCarromBoardBuilder.GetOrCreateTabletopTexture(_equippedBoardId, 768);
+                Texture2D bTex = ProceduralCarromBoardBuilder.GetOrCreateTabletopTexture(_equippedBoardId, 512);
                 _boardBedRenderer.material.mainTexture = bTex;
                 if (_boardBedRenderer.material.HasProperty("_BaseMap"))
                     _boardBedRenderer.material.SetTexture("_BaseMap", bTex);
@@ -1299,25 +1325,46 @@ namespace Emperor.CarromClash
             const float yOverlay = 0.20f;
             Vector3 center = new Vector3(strikerWorld.x, yOverlay, strikerWorld.z);
 
-            // 1. Frosted White-Gold Compass Aiming Dial (glows blazing amber-gold when Power Shot is armed!)
-            float dialDiam = Mathf.Lerp(1.18f, _armedPowerShot ? 3.35f : 3.05f, power01);
+            // 1. Dual-Layer High-Contrast Compass Aiming Dial (Emerald -> Amber Gold -> Blazing Crimson)
+            Color colEmerald = new Color(0.00f, 0.90f, 0.46f, 1f);  // #00E676
+            Color colAmber   = new Color(1.00f, 0.70f, 0.00f, 1f);  // #FFB300
+            Color colCrimson = new Color(1.00f, 0.09f, 0.27f, 1f);  // #FF1744
+            Color powerTint = _armedPowerShot
+                ? Color.Lerp(colAmber, colCrimson, power01)
+                : (power01 < 0.5f
+                    ? Color.Lerp(colEmerald, colAmber, power01 * 2f)
+                    : Color.Lerp(colAmber, colCrimson, (power01 - 0.5f) * 2f));
+
+            float dialDiam = Mathf.Lerp(1.22f, _armedPowerShot ? 3.45f : 3.12f, power01);
             _frostedAimRingQuad.gameObject.SetActive(true);
             _frostedAimRingQuad.position = center;
             _frostedAimRingQuad.localScale = new Vector3(dialDiam, dialDiam, 1f);
-            Color tint = _armedPowerShot
-                ? Color.Lerp(new Color(1.0f, 0.78f, 0.20f, 1f), new Color(1.0f, 0.42f, 0.14f, 1f), power01)
-                : Color.Lerp(Color.white, new Color(1.0f, 0.86f, 0.42f, 1f), power01);
-            _mpb.SetColor("_Color", tint);
+            _mpb.SetColor("_Color", powerTint);
             _frostedAimRingMr.SetPropertyBlock(_mpb);
 
-            // 2. Tapered Translucent Amber-Orange Pull Handle behind striker
-            float pullLen = Mathf.Lerp(0.45f, 1.48f, power01);
+            // 2. Dual-Layer Dark-Outlined Power Pull Arrow behind striker
+            float pullLen = Mathf.Lerp(0.48f, 1.54f, power01);
             Vector2 backDir = -dir;
             float yawDeg = Mathf.Atan2(backDir.x, backDir.y) * Mathf.Rad2Deg;
             _pullArrowQuad.gameObject.SetActive(true);
             _pullArrowQuad.position = center + new Vector3(backDir.x * pullLen * 0.5f, 0.005f, backDir.y * pullLen * 0.5f);
             _pullArrowQuad.rotation = Quaternion.Euler(90f, yawDeg, 0f);
-            _pullArrowQuad.localScale = new Vector3(0.42f, pullLen, 1f);
+            _pullArrowQuad.localScale = new Vector3(0.46f, pullLen, 1f);
+            if (_pullArrowMr != null)
+            {
+                _mpb.SetColor("_Color", powerTint);
+                _pullArrowMr.SetPropertyBlock(_mpb);
+            }
+            if (_ghostBallMr != null)
+            {
+                _mpb.SetColor("_Color", powerTint);
+                _ghostBallMr.SetPropertyBlock(_mpb);
+            }
+            if (_cutBeamMr != null)
+            {
+                _mpb.SetColor("_Color", new Color(powerTint.r * 0.85f, powerTint.g * 0.85f, powerTint.b * 0.85f, 0.96f));
+                _cutBeamMr.SetPropertyBlock(_mpb);
+            }
 
             // 3. Analytical Circle-Cast Ghost-Ball Contact Sightline (Extended reach when Pro Sight is armed!)
             float halfBoard = HalfWallNorm * PlayfieldSpan;

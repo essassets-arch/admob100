@@ -28,6 +28,16 @@ namespace Emperor.CarromClash
         private Rect _lastSafeArea = Rect.zero;
         private float _lastWebTop = -1f;
         private float _lastWebBottom = -1f;
+        private int _extraBottomPx = 0;
+        private int _lastExtraBottomPx = -1;
+
+        public void SetExtraBottomPx(int px)
+        {
+            int clamped = Mathf.Max(0, px);
+            if (clamped == _extraBottomPx) return;
+            _extraBottomPx = clamped;
+            ApplySafeArea(force: true);
+        }
 
         private void Awake()
         {
@@ -70,7 +80,8 @@ namespace Emperor.CarromClash
                 h == _lastHeight &&
                 sa == _lastSafeArea &&
                 Mathf.Approximately(webTop, _lastWebTop) &&
-                Mathf.Approximately(webBottom, _lastWebBottom))
+                Mathf.Approximately(webBottom, _lastWebBottom) &&
+                _extraBottomPx == _lastExtraBottomPx)
             {
                 return;
             }
@@ -80,15 +91,16 @@ namespace Emperor.CarromClash
             _lastSafeArea = sa;
             _lastWebTop = webTop;
             _lastWebBottom = webBottom;
+            _lastExtraBottomPx = _extraBottomPx;
 
             float insetLeft = Mathf.Max(sa.xMin, webLeft);
-            float insetBottom = Mathf.Max(sa.yMin, webBottom);
+            float insetBottom = Mathf.Max(sa.yMin, webBottom) + _extraBottomPx;
             float insetRight = Mathf.Max(w - sa.xMax, webRight);
             float insetTop = Mathf.Max(h - sa.yMax, webTop);
 
             float minX = Mathf.Clamp(insetLeft / w, 0f, 0.12f);
             float maxX = Mathf.Clamp(1f - (insetRight / w), 0.88f, 1f);
-            float minY = Mathf.Clamp(Mathf.Max(insetBottom / h, minBottomNormalized), 0f, 0.14f);
+            float minY = Mathf.Clamp(Mathf.Max(insetBottom / h, minBottomNormalized), 0f, 0.24f);
             float maxY = Mathf.Clamp(1f - Mathf.Max(insetTop / h, minTopNormalized), 0.86f, 1f);
 
             _rt.anchorMin = new Vector2(minX, minY);

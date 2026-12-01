@@ -537,4 +537,42 @@ export function registerHooksAndSocialRoutes(
 
     return reply.code(200).send({ settled: true, matchId: parsed.data.matchId });
   });
+
+  const PodPlayerSyncSchema = z
+    .object({
+      gameId: z.string().min(2).max(64),
+      userId: z.string().uuid(),
+      deviceKey: z.string().max(128).optional(),
+      provider: z.string().min(2).max(32),
+      displayName: z.string().min(1).max(64),
+      countryCode: z.string().length(2).default("IN"),
+      eloRating: z.number().int().min(0).max(10000).optional(),
+      coins: z.number().int().min(0).max(1_000_000_000).optional(),
+    })
+    .strict();
+
+  app.post("/v1/internal/pods/player-sync", async (req, reply) => {
+    if (!tokens.verifyInternalPodKey(String(req.headers["x-ess-internal-key"] ?? ""))) {
+      return reply.code(403).send({ statusCode: 403, code: "INTERNAL_KEY_INVALID" });
+    }
+    const parsed = PodPlayerSyncSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
+
+    const d = parsed.data;
+    const existing = store.players.get(d.userId);
+    store.players.set(d.userId, {
+      userId: d.userId,
+      status: existing?.status ?? "ACTIVE",
+      deviceKey: d.deviceKey ?? existing?.deviceKey ?? `pod:${d.userId.slice(0, 12)}`,
+      provider: d.provider,
+      displayName: d.displayName,
+      countryCode: d.countryCode,
+      isUnder13SafeChat: existing?.isUnder13SafeChat ?? false,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    });
+    const prof = store.ensureGameProfile(d.gameId, d.userId);
+    if (typeof d.eloRating === "number") prof.trophies = d.eloRating;
+
+    return reply.code(200).send({ synced: true, userId: d.userId });
+  });
 }

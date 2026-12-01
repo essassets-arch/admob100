@@ -168,15 +168,19 @@ namespace Emperor.CarromClash.Core
             var dst = new Texture2D(size, size, TextureFormat.RGBA32, false);
             dst.wrapMode = TextureWrapMode.Clamp;
             var pixels = new Color32[size * size];
+            Color32[] srcPixels = source.GetPixels32();
+            int sw = source.width;
+            int sh = source.height;
             float half = size * 0.5f;
-            Color ringGold = new Color(0.96f, 0.80f, 0.38f, 1f);
+            Color32 ringGold = new Color32(245, 204, 97, 255);
 
             for (int y = 0; y < size; y++)
             {
+                int sy = Mathf.Clamp((y * sh) / size, 0, sh - 1) * sw;
+                float dy = (y + 0.5f - half) / half;
                 for (int x = 0; x < size; x++)
                 {
                     float dx = (x + 0.5f - half) / half;
-                    float dy = (y + 0.5f - half) / half;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
                     if (r > 1.0f)
                     {
@@ -184,13 +188,13 @@ namespace Emperor.CarromClash.Core
                         continue;
                     }
                     float aa = Mathf.Clamp01((1.0f - r) * 28f);
-                    Color c = r > 0.91f ? ringGold : source.GetPixelBilinear((x + 0.5f) / size, (y + 0.5f) / size);
-                    c.a *= aa;
+                    Color32 c = r > 0.91f ? ringGold : srcPixels[sy + Mathf.Clamp((x * sw) / size, 0, sw - 1)];
+                    c.a = (byte)Mathf.RoundToInt(c.a * aa);
                     pixels[y * size + x] = c;
                 }
             }
             dst.SetPixels32(pixels);
-            dst.Apply(false, false);
+            dst.Apply(false, true);
             return Sprite.Create(dst, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
     }

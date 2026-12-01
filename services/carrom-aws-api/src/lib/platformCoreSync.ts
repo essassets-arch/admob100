@@ -17,6 +17,17 @@ export interface PodSettlePayload {
   is2v2: boolean;
 }
 
+export interface PodPlayerSyncPayload {
+  gameId: string;
+  userId: string;
+  deviceKey?: string;
+  provider: string;
+  displayName: string;
+  countryCode: string;
+  eloRating?: number;
+  coins?: number;
+}
+
 function getCoreBaseUrl(env: AppEnv): string {
   return (env.PLATFORM_CORE_URL ?? "").trim().replace(/\/+$/, "");
 }
@@ -92,5 +103,23 @@ export async function settleMatchWithCore(env: AppEnv, payload: PodSettlePayload
     });
   } catch {
     // Non-fatal
+  }
+}
+
+export async function syncPlayerToCore(env: AppEnv, payload: PodPlayerSyncPayload): Promise<void> {
+  const baseUrl = getCoreBaseUrl(env);
+  if (!baseUrl || env.NODE_ENV === "test") return;
+  try {
+    await fetch(`${baseUrl}/v1/internal/pods/player-sync`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-ess-internal-key": env.ESS_INTERNAL_SERVICE_KEY,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    // Non-fatal: pod stays live during Control Plane restarts
   }
 }

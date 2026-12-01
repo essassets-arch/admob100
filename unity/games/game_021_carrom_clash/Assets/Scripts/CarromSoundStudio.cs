@@ -67,6 +67,8 @@ namespace Emperor.CarromClash
         private float _targetAmbVol = 0.22f;
 
         public bool Muted { get; private set; }
+        public bool MusicMuted { get; private set; }
+        public bool VibrationMuted { get; private set; }
         public bool AmbienceEnabled { get; private set; } = true;
 
         private void Awake()
@@ -152,7 +154,7 @@ namespace Emperor.CarromClash
         private void Update()
         {
             if (_ambienceSource == null) return;
-            float desired = (Muted || !AmbienceEnabled || _inMatch) ? 0f : _targetAmbVol;
+            float desired = (MusicMuted || !AmbienceEnabled || _inMatch) ? 0f : _targetAmbVol;
             if (Mathf.Abs(_ambienceSource.volume - desired) > 0.002f)
             {
                 _ambienceSource.volume = Mathf.MoveTowards(_ambienceSource.volume, desired, Time.unscaledDeltaTime * 0.45f);
@@ -172,7 +174,42 @@ namespace Emperor.CarromClash
             if (_uiSource != null) _uiSource.mute = muted;
             if (_foleySource != null) _foleySource.mute = muted;
             if (_voiceSource != null) _voiceSource.mute = muted;
+        }
+
+        public void SetMusicMuted(bool muted)
+        {
+            MusicMuted = muted;
             if (_ambienceSource != null) _ambienceSource.mute = muted;
+        }
+
+        public void SetVibrationMuted(bool muted)
+        {
+            VibrationMuted = muted;
+        }
+
+        public void SetAudioSettings(bool sfxMuted, bool musicMuted, bool vibrationMuted)
+        {
+            SetMuted(sfxMuted);
+            SetMusicMuted(musicMuted);
+            SetVibrationMuted(vibrationMuted);
+        }
+
+        public void PlayMatchmakingTick()
+        {
+            PlayCue(_uiSource, CueWheelTick, _wheelTick ?? _aimTick, 0.45f, Random.Range(1.06f, 1.24f));
+        }
+
+        public void PlayMatchLocked()
+        {
+            PlayCue(_uiSource, CueQueen, _queenSantoor ?? _kitBoxOpen, 0.88f, 1.08f);
+            TriggerHaptic(2);
+        }
+
+        public void PlayTimerHeartbeat(int secondsLeft)
+        {
+            float pitch = secondsLeft <= 2 ? 1.28f : 1.04f;
+            PlayCue(_uiSource, CueAimTick, _aimTick ?? _uiWoodTap, 0.62f, pitch);
+            if (secondsLeft <= 3) TriggerHaptic(1);
         }
 
         public void SetInMatch(bool inMatch)
@@ -344,6 +381,7 @@ namespace Emperor.CarromClash
 
         public void TriggerHaptic(int strength)
         {
+            if (VibrationMuted) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {

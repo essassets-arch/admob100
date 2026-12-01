@@ -5,6 +5,7 @@ import { loadPlatformEnv, type PlatformEnv } from "./config/env.js";
 import { registerAdminRoutes } from "./modules/routes/adminRoutes.js";
 import { registerAnalyticsRoutes } from "./modules/routes/analyticsRoutes.js";
 import { registerHooksAndSocialRoutes } from "./modules/routes/hooksAndSocialRoutes.js";
+import { registerMonetizationAndPushRoutes } from "./modules/routes/monetizationAndPushRoutes.js";
 import { registerPublicAndAuthRoutes } from "./modules/routes/publicAndAuthRoutes.js";
 import { DistributedRateLimiter, PlatformTokenService } from "./modules/security/securityFortress.js";
 import type { PlatformCoreStore } from "./store/platformStore.js";
@@ -81,6 +82,7 @@ export async function buildPlatformCoreApp(
   registerHooksAndSocialRoutes(app, store, tokens, limiter);
   registerAdminRoutes(app, env, store, tokens, limiter);
   registerAnalyticsRoutes(app, env, tokens, limiter);
+  registerMonetizationAndPushRoutes(app, env, store, tokens, limiter);
 
   app.addHook("onClose", async () => {
     await limiter.close();

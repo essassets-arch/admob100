@@ -44,10 +44,46 @@ namespace Emperor.CarromClash
     public class WsSeatDto { public int seat; public int team; public string userId; public string displayName; public int eloRating; public string equippedStrikerId; public bool isBot; }
 
     [Serializable]
-    public class WsShotCmdDto { public int strikerSlideMicro; public int aimDirXMicro; public int aimDirYMicro; public int powerMicro; }
+    public class WsShotCmdDto
+    {
+        public int strikerSlideMicro;
+        public int aimDirXMicro;
+        public int aimDirYMicro;
+        public int powerMicro;
+        public bool useBoricPowder;
+        public bool usePowerShot;
+        public bool useProSight;
+    }
 
     [Serializable]
-    public class WsShotResultDto { public int seat; public WsShotCmdDto cmd; }
+    public class WsPieceStateDto { public int id; public int kind; public long x; public long y; public bool pocketed; }
+
+    [Serializable]
+    public class WsStateDto
+    {
+        public int activeSeat;
+        public int turnNumber;
+        public int shotCount;
+        public int queenState;
+        public int team0Score;
+        public int team1Score;
+        public int powderTurnsRemaining;
+        public int powderUsedMask;
+        public int powerShotUsedMask;
+        public int proSightUsedMask;
+        public bool isFinished;
+        public int winnerTeam;
+        public WsPieceStateDto[] pieces;
+    }
+
+    [Serializable]
+    public class WsShotResultDto { public int seat; public WsShotCmdDto cmd; public WsStateDto state; }
+
+    [Serializable]
+    public class WsRoomStateSyncDto { public string roomId; public string status; public WsStateDto state; }
+
+    [Serializable]
+    public class WsErrorDto { public string code; public string message; public string rejectReason; }
 
     [Serializable]
     public class WsMatchFinishedDto { public int winnerTeam; public bool antiFarmSuppressed; public int team0Score; public int team1Score; }
@@ -150,13 +186,15 @@ namespace Emperor.CarromClash
         private CarromSaveData _save;
         private CosmeticsCatalogFile _catalog;
 
-        // Background & Safe Area
+        // Background & Safe Area + Zero-Clip Bottom Ad Dock
         private Image _rootBgImg;
         private Image _loungeBackdropImg;
         private Image _loungeVignetteImg;
         private RectTransform _safeAreaRoot;
+        private CarromSafeAreaFitter _safeAreaFitter;
+        private GameObject _bannerGuardStrip;
 
-        // 8 Screens (ZERO banner docks anywhere!)
+        // 8 Screens + Universal Modals
         private GameObject _lobbyScreen;
         private GameObject _tourScreen;
         private GameObject _vsScreen;
@@ -171,7 +209,21 @@ namespace Emperor.CarromClash
         private GameObject _bucketModal;
         private GameObject _chestsModal;
         private GameObject _socialConnectModal;
+        private GameObject _settingsModal;
+        private GameObject _leaveConfirmModal;
+        private GameObject _privateRoomModal;
         private readonly TMP_Text[] _tabLabels = new TMP_Text[4];
+        private readonly Image[] _tabIcons = new Image[4];
+
+        // Settings Modal Refs (3 Independent Toggles: Sound SFX / Club Music / Vibration)
+        private Image _setSfxIcon;
+        private TMP_Text _setSfxState;
+        private Image _setMusicIcon;
+        private TMP_Text _setMusicState;
+        private Image _setVibIcon;
+        private TMP_Text _setVibState;
+        private GameObject _setLeaveMatchBtnGo;
+        private TMP_Text _leaveConfirmBodyText;
 
         // Home Lounge Refs (Option 1A — Minimal Luxury Club Stage)
         private TMP_Text _lobbyPlayerName;
@@ -214,13 +266,39 @@ namespace Emperor.CarromClash
         private CarromSwipeCarousel _citySwipeCarousel;
         private readonly StudioCardSurface[] _tourModeSurfaces = new StudioCardSurface[4];
 
-        // Private Table / VS Refs
+        // Live VS Matchmaking Stage & Private Friend Table Refs
         private TMP_Text _vsHeaderText;
         private TMP_Text _vsRoomCodeText;
         private TMP_Text _vsPlayer1Text;
         private TMP_Text _vsPlayer2Text;
         private TMP_Text _vsStatusText;
+        private TMP_Text _vsPotAmountText;
+        private TMP_Text _vsSearchTimerText;
+        private RectTransform _vsRadarRing1;
+        private RectTransform _vsRadarRing2;
+        private Image _vsP2ReelImg;
         private TMP_InputField _joinCodeInput;
+        private bool _vsIsPublicSearch = false;
+        private bool _vsMatchLocked = false;
+        private float _vsSearchElapsed = 0f;
+        private float _vsReelTickTimer = 0f;
+        private int _vsReelIndex = 0;
+        private Coroutine _vsLockLaunchCo;
+
+        // Radial Avatar Turn Timers & Top Pot Pill
+        private Image _hudP1TimerRing;
+        private Image _hudP2TimerRing;
+        private TMP_Text _hudPotBadgeText;
+        private string _kitCategoryFilter = "all";
+        private readonly StudioCardSurface[] _kitFilterSurfaces = new StudioCardSurface[5];
+        private string _ranksScopeFilter = "global";
+        private readonly StudioCardSurface[] _ranksScopeSurfaces = new StudioCardSurface[3];
+        private TMP_Text _ranksSelfBarText;
+
+        // Real-Time Zero-Hang Prediction & FIFO Remote Shot Queue
+        private readonly Queue<WsShotResultDto> _pendingRemoteShots = new Queue<WsShotResultDto>();
+        private WsStateDto _pendingAuthoritativeState = null;
+        private bool _localShotInFlight = false;
 
         // Live 3D Tabletop HUD Refs (Option 3A Hybrid Pass & Play + Option 5A Bigger Board + Auto Queen Banner)
         private TMP_Text _hudP1Name;
@@ -329,6 +407,8 @@ namespace Emperor.CarromClash
             string interId = buildCfg != null ? buildCfg.androidInterstitialUnitId : "ca-app-pub-9661048212416719/1395869265";
             string rewardId = buildCfg != null ? buildCfg.androidRewardedUnitId : "ca-app-pub-9661048212416719/9463603533";
             _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId);
+            _adMob.SetAllowBottomBannerInGameplay(true);
+            _adMob.OnBannerHeightPxChanged += HandleBannerHeightPxChanged;
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
             {
                 _coreClient?.TrackTelemetryEvent("carrom_clash_021", evType, _save?.deviceKey, _save?.countryCode, $"{{\"format\":\"{fmt}\"}}");
@@ -343,7 +423,7 @@ namespace Emperor.CarromClash
 
             _save = CarromSaveStore.Load();
             _dailyHooks = new EssDailyHooksController(_save.dailyHooks, DateTime.UtcNow);
-            _sound?.SetMuted(_save.soundMuted);
+            _sound?.SetAudioSettings(_save.soundMuted, _save.musicMuted, _save.vibrationMuted);
             LoadCosmeticsCatalog();
             _coreClient.FetchGameBootstrap("carrom_clash_021", (boot, slots) =>
             {
@@ -371,7 +451,123 @@ namespace Emperor.CarromClash
             {
                 HandleDeepLinkActivated(Application.absoluteURL);
             }
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+            string[] cliArgs = Environment.GetCommandLineArgs();
+            for (int i = 0; i < cliArgs.Length; i++)
+            {
+                if (cliArgs[i].StartsWith("-qaCaptureDir=", StringComparison.OrdinalIgnoreCase))
+                {
+                    string qaDir = cliArgs[i].Substring("-qaCaptureDir=".Length).Trim('"');
+                    StartCoroutine(RunVisualQaCaptureSequence(qaDir));
+                    break;
+                }
+            }
+#endif
         }
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+        private IEnumerator RunVisualQaCaptureSequence(string outDir)
+        {
+            System.IO.Directory.CreateDirectory(outDir);
+            yield return new WaitForSecondsRealtime(0.45f);
+
+            // Simulate realistic bottom AdMob banner dock (140px on 960p) so user sees zero-clip layout!
+            HandleBannerHeightPxChanged(88);
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+
+            // 1. Club Lobby
+            ShowScreen("lobby");
+            yield return CaptureFrame(outDir, "01_lobby.png");
+
+            // 2. Settings Gear Modal (SFX / Club Music / Vibration)
+            OpenSettingsModal(inMatch: false);
+            yield return CaptureFrame(outDir, "02_settings_modal.png");
+            _settingsModal.SetActive(false);
+
+            // 3. City Club Tour
+            ShowScreen("tour");
+            yield return CaptureFrame(outDir, "03_city_club_tour.png");
+
+            // 4. High-Pulse Live VS Matchmaking
+            _vsIsPublicSearch = true;
+            _vsMatchLocked = false;
+            _vsSearchElapsed = 1.4f;
+            if (_vsHeaderText != null) _vsHeaderText.text = "MUMBAI GYMKHANA · CLASSIC QUEEN";
+            if (_vsPlayer1Text != null) _vsPlayer1Text.text = $"{_save.displayName} (1,200 ELO)";
+            if (_vsPlayer2Text != null) _vsPlayer2Text.text = "Ananya_Club";
+            if (_vsPotAmountText != null) _vsPotAmountText.text = "200";
+            ShowScreen("vs");
+            yield return new WaitForSecondsRealtime(0.25f);
+            yield return CaptureFrame(outDir, "04_live_vs_pulse.png");
+            _vsIsPublicSearch = false;
+
+            // 5. Dedicated Private Friend Table Modal
+            ShowScreen("lobby");
+            _activeRoomCode = "CAR-7K9P";
+            OpenPrivateRoomModal();
+            yield return CaptureFrame(outDir, "05_private_friend_modal.png");
+            _privateRoomModal.SetActive(false);
+
+            // 6. Live 3D Gameplay HUD (with Radial Timer, Center 3D Pot, 3D Booster Icons, Zero-Clip Dock)
+            _isOnlineMatch = true;
+            _isPassAndPlay = false;
+            _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            _localSeat = 0;
+            StartGameplayView(_save.displayName, "Anjali_Pure", CityClubs[0].BoardId);
+            _turnClockSec = 18f;
+            yield return new WaitForSecondsRealtime(0.25f);
+            yield return CaptureFrame(outDir, "06_gameplay_3d_hud.png");
+
+            // 7. High-Contrast Dual-Layer Aiming Overlay Pulled Back on 3D Board!
+            _tabletop3D.PreviewHighContrastAimForQa(0.76f, new Vector2(0.24f, 0.97f));
+            yield return CaptureFrame(outDir, "07_gameplay_high_contrast_aim.png");
+
+            // 8. Safe Leave / Forfeit Confirmation Modal over Gameplay
+            OpenLeaveConfirmModal();
+            yield return CaptureFrame(outDir, "08_safe_leave_confirm.png");
+            _leaveConfirmModal.SetActive(false);
+
+            // 9. Victory Podium (with Rewarded Video 2X Coins, Share & Club Home icons)
+            _lastMatchCoinsWon = 200;
+            ShowVictoryPodium(true, 24, 11, 24, 200);
+            yield return CaptureFrame(outDir, "09_victory_podium.png");
+
+            // 10. Trick Shots Saga (3D Star triplets + 3D Coin rewards)
+            CarromSaveStore.UpsertSagaProgress(_save, 1, 3, 2);
+            CarromSaveStore.UpsertSagaProgress(_save, 2, 2, 3);
+            ShowScreen("tricks");
+            yield return CaptureFrame(outDir, "10_trick_shots.png");
+
+            // 11. Kit Bag Armory (5 Category Filter Tabs + 24H Trial Video icon)
+            ShowScreen("kitbag");
+            yield return CaptureFrame(outDir, "11_kit_bag_armory.png");
+
+            // 12. Club Ranks (Global/India/Club tabs + 3D Gold/Silver/Bronze Medals + Sticky Self Bar)
+            ShowScreen("ranks");
+            AddRankRow(1, "Arjun_Mumbai", "IN", 2140, 14);
+            AddRankRow(2, "Meera_Queen", "IN", 1985, 12);
+            AddRankRow(3, "Kenji_Master", "JP", 1890, 11);
+            AddRankRow(4, "Panjabi Parvindar", "IN", 1420, 6);
+            yield return CaptureFrame(outDir, "12_club_ranks.png");
+
+            Application.Quit(0);
+        }
+
+        private IEnumerator CaptureFrame(string outDir, string fileName)
+        {
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            int w = Screen.width;
+            int h = Screen.height;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply(false, false);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, fileName), tex.EncodeToPNG());
+            Destroy(tex);
+            yield return new WaitForSecondsRealtime(0.08f);
+        }
+#endif
 
         private void OnDestroy()
         {
@@ -383,6 +579,37 @@ namespace Emperor.CarromClash
             if (hasFocus && !string.IsNullOrEmpty(_pendingOAuthSessionId) && !_isPollingOAuth)
             {
                 StartCoroutine(PollPendingOAuthSessionCoroutine());
+            }
+            if (hasFocus && _isOnlineMatch && _matchState != null && !_matchState.IsFinished)
+            {
+                if (_ws != null && _ws.IsConnected)
+                {
+                    _ws.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
+                }
+                else
+                {
+                    AuthenticateSilently();
+                }
+            }
+        }
+
+        private void HandleBannerHeightPxChanged(int bannerHeightPx)
+        {
+            float density = Screen.dpi > 0f ? (Screen.dpi / 160f) : 2.5f;
+            int safetyGuardPx = bannerHeightPx > 0 ? Mathf.RoundToInt(14f * density) : 0;
+            int totalInsetPx = bannerHeightPx + safetyGuardPx;
+            if (_safeAreaFitter != null) _safeAreaFitter.SetExtraBottomPx(totalInsetPx);
+            if (_bannerGuardStrip != null)
+            {
+                _bannerGuardStrip.SetActive(bannerHeightPx > 0);
+                var grt = _bannerGuardStrip.GetComponent<RectTransform>();
+                float normH = totalInsetPx / (float)Mathf.Max(1, Screen.height);
+                grt.anchorMin = new Vector2(0f, 0f);
+                grt.anchorMax = new Vector2(1f, Mathf.Clamp(normH, 0f, 0.24f));
+            }
+            if (_tabletop3D != null)
+            {
+                _tabletop3D.SetBottomBannerNormInset(totalInsetPx / (float)Mathf.Max(1, Screen.height));
             }
         }
 
@@ -440,6 +667,62 @@ namespace Emperor.CarromClash
                 {
                     _lastDisplayedClockSec = sec;
                     if (_hudClockText != null) _hudClockText.text = $"00:{sec:00}";
+                    if (sec >= 1 && sec <= 5) _sound?.PlayTimerHeartbeat(sec);
+                }
+
+                // Smooth Radial Avatar Ring Countdown (Emerald -> Gold -> Pulsing Crimson)
+                float frac = Mathf.Clamp01(_turnClockSec / 25f);
+                Color ringCol = frac > 0.45f ? ColEmeraldBright : frac > 0.22f ? ColGold : Color.Lerp(ColCrimson, Color.white, 0.28f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f)));
+                bool p1Active = _matchState.ActiveSeat == _localSeat;
+                if (_hudP1TimerRing != null)
+                {
+                    _hudP1TimerRing.fillAmount = p1Active ? frac : 0f;
+                    _hudP1TimerRing.color = ringCol;
+                }
+                if (_hudP2TimerRing != null)
+                {
+                    _hudP2TimerRing.fillAmount = !p1Active ? frac : 0f;
+                    _hudP2TimerRing.color = ringCol;
+                }
+            }
+
+            // High-Pulse Live VS Radar Sonar + Challenger Avatar Slot-Reel Animation!
+            if (_vsScreen != null && _vsScreen.activeSelf && _vsIsPublicSearch && !_vsMatchLocked)
+            {
+                _vsSearchElapsed += Time.unscaledDeltaTime;
+                if (_vsRadarRing1 != null)
+                {
+                    float t1 = Mathf.Repeat(_vsSearchElapsed * 0.72f, 1f);
+                    float s1 = Mathf.Lerp(0.65f, 1.55f, t1);
+                    _vsRadarRing1.localScale = new Vector3(s1, s1, 1f);
+                    var i1 = _vsRadarRing1.GetComponent<Image>();
+                    if (i1 != null) i1.color = new Color(ColGold.r, ColGold.g, ColGold.b, (1f - t1) * 0.45f);
+                }
+                if (_vsRadarRing2 != null)
+                {
+                    float t2 = Mathf.Repeat(_vsSearchElapsed * 0.72f + 0.5f, 1f);
+                    float s2 = Mathf.Lerp(0.65f, 1.55f, t2);
+                    _vsRadarRing2.localScale = new Vector3(s2, s2, 1f);
+                    var i2 = _vsRadarRing2.GetComponent<Image>();
+                    if (i2 != null) i2.color = new Color(ColEmeraldBright.r, ColEmeraldBright.g, ColEmeraldBright.b, (1f - t2) * 0.42f);
+                }
+                if (_vsSearchTimerText != null)
+                {
+                    int eloBand = 80 + Mathf.Min(240, Mathf.FloorToInt(_vsSearchElapsed * 35f));
+                    _vsSearchTimerText.text = $"SEARCHING LIVE PLAYERS  ·  {_vsSearchElapsed:0.0}s  ·  ±{eloBand} ELO";
+                }
+                _vsReelTickTimer += Time.unscaledDeltaTime;
+                if (_vsReelTickTimer >= 0.14f)
+                {
+                    _vsReelTickTimer = 0f;
+                    _vsReelIndex = (_vsReelIndex + 1) % 8;
+                    if (_vsP2ReelImg != null) _vsP2ReelImg.sprite = CarromAvatarLoader.GetDefaultCircularCrest(_vsReelIndex + 1);
+                    if (_vsPlayer2Text != null)
+                    {
+                        string[] reelNames = { "Ananya_Club", "Riya_Striker", "Meera_Queen", "Kavya_Pro", "Diya_Mumbai", "Priya_Royal", "Neha_Jaipur", "Zara_Blitz" };
+                        _vsPlayer2Text.text = reelNames[_vsReelIndex];
+                    }
+                    _sound?.PlayMatchmakingTick();
                 }
             }
 
@@ -559,15 +842,20 @@ namespace Emperor.CarromClash
             {
                 var dto = JsonUtility.FromJson<WsRoomCreatedDto>(rawJson);
                 _activeRoomCode = dto.roomCode;
-                _vsRoomCodeText.text = dto.roomCode;
-                _vsStatusText.text = $"SHARE TABLE CODE {dto.roomCode} · WAITING FOR CHALLENGER";
-                ShowScreen("vs");
+                if (_vsRoomCodeText != null) _vsRoomCodeText.text = dto.roomCode;
+                if (_vsStatusText != null) _vsStatusText.text = $"SHARE TABLE CODE {dto.roomCode} · WAITING FOR FRIEND";
+                if (_privateRoomModal != null) _privateRoomModal.SetActive(true);
             }
             else if (type == "MATCH_STARTED")
             {
                 var dto = JsonUtility.FromJson<WsMatchStartedDto>(rawJson);
                 _isOnlineMatch = true;
                 _activeRoomCode = dto.roomCode ?? "";
+                _pendingRemoteShots.Clear();
+                _pendingAuthoritativeState = null;
+                _localShotInFlight = false;
+                if (_privateRoomModal != null) _privateRoomModal.SetActive(false);
+
                 CarromMode m = dto.mode == "disc_pool" ? CarromMode.DiscPool : dto.mode == "freestyle" ? CarromMode.Freestyle : CarromMode.ClassicQueen;
                 _matchState = CarromEngine.CreateStandardMatch(m, dto.playerCount);
                 _localSeat = 0;
@@ -582,21 +870,65 @@ namespace Emperor.CarromClash
                         if (dto.seats[i].seat == 1 && !string.IsNullOrEmpty(dto.seats[i].displayName)) p2 = dto.seats[i].displayName;
                     }
                 }
-                StartGameplayView(p1, p2, CityClubs[_selectedClubIndex].BoardId);
+                string boardId = CityClubs[_selectedClubIndex].BoardId;
+                if (_vsScreen != null && _vsScreen.activeSelf && _vsIsPublicSearch)
+                {
+                    if (_vsLockLaunchCo != null) StopCoroutine(_vsLockLaunchCo);
+                    _vsLockLaunchCo = StartCoroutine(LaunchLockedVsMatchRoutine(p1, p2, boardId));
+                }
+                else
+                {
+                    StartGameplayView(p1, p2, boardId);
+                }
             }
             else if (type == "SHOT_RESULT")
             {
                 var dto = JsonUtility.FromJson<WsShotResultDto>(rawJson);
                 if (_matchState == null || dto == null || dto.cmd == null) return;
-                var cmd = new ShotCommand
+
+                // Own shot echo while Frame-0 local prediction is already rolling -> store authoritative snapshot only!
+                if (dto.seat == _localSeat && _localShotInFlight)
                 {
-                    Seat = dto.seat,
-                    StrikerSlideMicro = dto.cmd.strikerSlideMicro,
-                    AimDirXMicro = dto.cmd.aimDirXMicro,
-                    AimDirYMicro = dto.cmd.aimDirYMicro,
-                    PowerMicro = dto.cmd.powerMicro
-                };
-                _tabletop3D.StartLiveShot(_matchState, cmd);
+                    _localShotInFlight = false;
+                    _pendingAuthoritativeState = dto.state;
+                    if (!_tabletop3D.IsAnimating && _pendingAuthoritativeState != null)
+                    {
+                        ApplyAuthoritativeServerState(_pendingAuthoritativeState);
+                        _pendingAuthoritativeState = null;
+                    }
+                    return;
+                }
+
+                // Remote or Bot shot arriving while previous shot is still rolling -> queue in FIFO so it NEVER hangs!
+                if (_tabletop3D.IsAnimating)
+                {
+                    _pendingRemoteShots.Enqueue(dto);
+                    return;
+                }
+
+                StartQueuedRemoteShot(dto);
+            }
+            else if (type == "ROOM_STATE_SYNC")
+            {
+                var dto = JsonUtility.FromJson<WsRoomStateSyncDto>(rawJson);
+                if (_matchState != null && dto != null && dto.state != null && !_tabletop3D.IsAnimating)
+                {
+                    ApplyAuthoritativeServerState(dto.state);
+                }
+            }
+            else if (type == "SHOT_REJECTED" || type == "ERROR")
+            {
+                _localShotInFlight = false;
+                var err = JsonUtility.FromJson<WsErrorDto>(rawJson);
+                if (_matchState != null && !_tabletop3D.IsAnimating)
+                {
+                    _tabletop3D.SetCanShoot(_matchState.ActiveSeat == _localSeat);
+                    _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
+                }
+                if (_hudToastText != null && err != null && !string.IsNullOrEmpty(err.rejectReason))
+                {
+                    _hudToastText.text = $"SYNCING TURN ({err.rejectReason})";
+                }
             }
             else if (type == "EMOTE")
             {
@@ -644,6 +976,87 @@ namespace Emperor.CarromClash
             }
         }
 
+        private void StartQueuedRemoteShot(WsShotResultDto dto)
+        {
+            if (_matchState == null || dto == null || dto.cmd == null) return;
+            _pendingAuthoritativeState = dto.state;
+            var cmd = new ShotCommand
+            {
+                Seat = dto.seat,
+                StrikerSlideMicro = dto.cmd.strikerSlideMicro,
+                AimDirXMicro = dto.cmd.aimDirXMicro,
+                AimDirYMicro = dto.cmd.aimDirYMicro,
+                PowerMicro = dto.cmd.powerMicro,
+                UseBoricPowder = dto.cmd.useBoricPowder,
+                UsePowerShot = dto.cmd.usePowerShot,
+                UseProSight = dto.cmd.useProSight
+            };
+            ShotRejectReason rej = _tabletop3D.StartLiveShot(_matchState, cmd);
+            if (rej != ShotRejectReason.None && _pendingAuthoritativeState != null)
+            {
+                // Fallback direct state reconciliation so match can NEVER freeze!
+                ApplyAuthoritativeServerState(_pendingAuthoritativeState);
+                _pendingAuthoritativeState = null;
+            }
+        }
+
+        private void ApplyAuthoritativeServerState(WsStateDto s)
+        {
+            if (_matchState == null || s == null) return;
+            _matchState.ActiveSeat = s.activeSeat;
+            _matchState.TurnNumber = s.turnNumber;
+            _matchState.ShotCount = s.shotCount;
+            _matchState.QueenState = (QueenState)s.queenState;
+            _matchState.Team0Score = s.team0Score;
+            _matchState.Team1Score = s.team1Score;
+            _matchState.PowderTurnsRemaining = s.powderTurnsRemaining;
+            _matchState.PowderUsedMask = s.powderUsedMask;
+            _matchState.PowerShotUsedMask = s.powerShotUsedMask;
+            _matchState.ProSightUsedMask = s.proSightUsedMask;
+            _matchState.IsFinished = s.isFinished;
+            _matchState.WinnerTeam = s.winnerTeam;
+            if (s.pieces != null)
+            {
+                for (int i = 0; i < s.pieces.Length; i++)
+                {
+                    WsPieceStateDto sp = s.pieces[i];
+                    for (int j = 0; j < _matchState.Pieces.Count; j++)
+                    {
+                        if (_matchState.Pieces[j].Id == sp.id)
+                        {
+                            _matchState.Pieces[j].X = sp.x;
+                            _matchState.Pieces[j].Y = sp.y;
+                            _matchState.Pieces[j].Pocketed = sp.pocketed;
+                            _matchState.Pieces[j].Vx = 0L;
+                            _matchState.Pieces[j].Vy = 0L;
+                            break;
+                        }
+                    }
+                }
+            }
+            _tabletop3D.BindMatchState(_matchState, _localSeat, _matchState.ActiveSeat == _localSeat && !_matchState.IsFinished, _save.equippedStrikerId);
+            UpdateGameplayHud();
+        }
+
+        private IEnumerator LaunchLockedVsMatchRoutine(string p1, string p2, string boardId)
+        {
+            _vsMatchLocked = true;
+            _sound?.PlayMatchLocked();
+            if (_vsPlayer2Text != null) _vsPlayer2Text.text = p2;
+            if (_vsSearchTimerText != null) _vsSearchTimerText.text = "CHALLENGER LOCKED  ·  STAKING PRIZE POT!";
+            if (_vsP2ReelImg != null) _vsP2ReelImg.sprite = CarromAvatarLoader.GetDefaultCircularCrest(Mathf.Abs(p2.GetHashCode()) % 8);
+            if (_coinFlyVfx != null && _vsPotAmountText != null)
+            {
+                var potRt = _vsPotAmountText.rectTransform;
+                _coinFlyVfx.PlayCoinBurst(new Vector3(Screen.width * 0.25f, Screen.height * 0.68f, 0f), potRt, null, 0, 0, 8);
+                _coinFlyVfx.PlayCoinBurst(new Vector3(Screen.width * 0.75f, Screen.height * 0.38f, 0f), potRt, null, 0, 0, 8);
+            }
+            yield return new WaitForSecondsRealtime(0.95f);
+            _vsIsPublicSearch = false;
+            _vsMatchLocked = false;
+            StartGameplayView(p1, p2, boardId);
+        }
+
         // ==================== MODE & CITY CLUB LAUNCHERS ====================
 
         private void StartSelectedCityClubMatch()
@@ -656,11 +1069,16 @@ namespace Emperor.CarromClash
 
             if (_ws != null && _ws.IsConnected)
             {
-                _vsHeaderText.text = $"{club.Name} · {(_selectedPlayerCount == 4 ? "2v2 PAIRS" : modeWire.Replace("_", " ").ToUpperInvariant())}";
-                _vsRoomCodeText.text = "RACKING 3D TABLE";
-                _vsPlayer1Text.text = $"{_save.displayName} ({_save.eloRating} ELO)";
-                _vsPlayer2Text.text = "MATCHING CLUB CHALLENGER...";
-                _vsStatusText.text = $"WINNER POT {club.PrizeCoins:N0} COINS · EQUAL STRIKER WEIGHT";
+                _vsIsPublicSearch = true;
+                _vsMatchLocked = false;
+                _vsSearchElapsed = 0f;
+                _vsReelTickTimer = 0f;
+                if (_vsHeaderText != null) _vsHeaderText.text = $"{club.Name} · {(_selectedPlayerCount == 4 ? "2v2 PAIRS" : modeWire.Replace("_", " ").ToUpperInvariant())}";
+                if (_vsPlayer1Text != null) _vsPlayer1Text.text = $"{_save.displayName} ({_save.eloRating} ELO)";
+                if (_vsPlayer2Text != null) _vsPlayer2Text.text = "SCANNING CLUB...";
+                if (_vsPotAmountText != null) _vsPotAmountText.text = $"{club.PrizeCoins:N0}";
+                if (_vsSearchTimerText != null) _vsSearchTimerText.text = "SEARCHING LIVE PLAYERS  ·  0.0s";
+                if (_vsStatusText != null) _vsStatusText.text = $"ENTRY {club.EntryCoins:N0} + {club.EntryCoins:N0}  ->  {club.PrizeCoins:N0} CLUB POT";
                 ShowScreen("vs");
                 _ws.SendJson($"{{\"type\":\"JOIN_QUEUE\",\"mode\":\"{modeWire}\",\"playerCount\":{_selectedPlayerCount},\"allowBotFallback\":true}}");
             }
@@ -707,12 +1125,10 @@ namespace Emperor.CarromClash
         private void OpenPrivateRoomModal()
         {
             _sound?.PlayTap();
-            _vsHeaderText.text = "PRIVATE CLUB TABLE";
-            _vsPlayer1Text.text = $"{_save.displayName} (BREAK)";
-            _vsPlayer2Text.text = "SHARE CODE OR JOIN FRIEND TABLE";
-            _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
-            _vsStatusText.text = "ANDROID · iOS · WEB CROSS-PLAY · EQUAL STRIKERS";
-            ShowScreen("vs");
+            _vsIsPublicSearch = false;
+            if (_vsRoomCodeText != null) _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
+            if (_vsStatusText != null) _vsStatusText.text = "HOST OR ENTER FRIEND CODE · ANDROID / iOS / WEB CROSS-PLAY";
+            if (_privateRoomModal != null) _privateRoomModal.SetActive(true);
         }
 
         private void CreatePrivateRoomAction()
@@ -765,6 +1181,12 @@ namespace Emperor.CarromClash
             _turnClockSec = 25f;
             _lastDisplayedClockSec = 25;
             if (_hudClockText != null) _hudClockText.text = "00:25";
+            if (_hudPotBadgeText != null)
+            {
+                _hudPotBadgeText.text = _isOnlineMatch
+                    ? $"{CityClubs[_selectedClubIndex].PrizeCoins:N0}"
+                    : (_matchState != null && _matchState.Mode == CarromMode.TrickShot ? "TRICK" : "FREE");
+            }
             if (_hudToastText != null) _hudToastText.text = "";
             if (_baselineSlider != null) _baselineSlider.SetValueWithoutNotify(0f);
             if (_topBaselineSlider != null) _topBaselineSlider.SetValueWithoutNotify(0f);
@@ -879,6 +1301,15 @@ namespace Emperor.CarromClash
             {
                 _tabletop3D.SetCanShoot(false);
                 _tabletop3D.ClearArmedTactics();
+                // Instant Frame-0 local prediction (0ms release lag!) + authoritative server reconciliation on settle
+                ShotRejectReason localRej = _tabletop3D.StartLiveShot(_matchState, cmd);
+                if (localRej != ShotRejectReason.None)
+                {
+                    _tabletop3D.SetCanShoot(true);
+                    if (_hudToastText != null) _hudToastText.text = $"ADJUST STRIKER POSITION ({localRej})";
+                    return;
+                }
+                _localShotInFlight = true;
                 string bPow = cmd.UseBoricPowder ? "true" : "false";
                 string bPwr = cmd.UsePowerShot ? "true" : "false";
                 string bSgh = cmd.UseProSight ? "true" : "false";
@@ -899,6 +1330,18 @@ namespace Emperor.CarromClash
         private void HandleShotAnimationCompleted(ShotOutcome outcome)
         {
             if (_matchState == null) return;
+            if (_isOnlineMatch && _pendingAuthoritativeState != null)
+            {
+                WsStateDto syncState = _pendingAuthoritativeState;
+                _pendingAuthoritativeState = null;
+                ApplyAuthoritativeServerState(syncState);
+            }
+            if (_isOnlineMatch && _pendingRemoteShots.Count > 0)
+            {
+                StartQueuedRemoteShot(_pendingRemoteShots.Dequeue());
+                return;
+            }
+
             _turnClockSec = 25f;
             _lastDisplayedClockSec = 25;
             if (_hudClockText != null) _hudClockText.text = "00:25";
@@ -1218,6 +1661,9 @@ namespace Emperor.CarromClash
             if (_bucketModal != null) _bucketModal.SetActive(false);
             if (_chestsModal != null) _chestsModal.SetActive(false);
             if (_socialConnectModal != null) _socialConnectModal.SetActive(false);
+            if (_settingsModal != null) _settingsModal.SetActive(false);
+            if (_leaveConfirmModal != null) _leaveConfirmModal.SetActive(false);
+            if (_privateRoomModal != null) _privateRoomModal.SetActive(false);
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
 
             bool showTabBar = id == "lobby" || id == "tricks" || id == "kitbag" || id == "ranks";
@@ -1236,10 +1682,9 @@ namespace Emperor.CarromClash
             string[] ids = { "lobby", "tricks", "kitbag", "ranks" };
             for (int i = 0; i < 4; i++)
             {
-                if (_tabLabels[i] != null)
-                {
-                    _tabLabels[i].color = ids[i] == activeId ? ColGold : ColInkMuted;
-                }
+                Color c = ids[i] == activeId ? ColGold : ColInkMuted;
+                if (_tabLabels[i] != null) _tabLabels[i].color = c;
+                if (_tabIcons[i] != null) _tabIcons[i].color = c;
             }
         }
 
@@ -1395,11 +1840,25 @@ namespace Emperor.CarromClash
             _safeAreaRoot.anchorMax = Vector2.one;
             _safeAreaRoot.offsetMin = Vector2.zero;
             _safeAreaRoot.offsetMax = Vector2.zero;
-            safeGo.GetComponent<CarromSafeAreaFitter>().ApplySafeArea(force: true);
+            _safeAreaFitter = safeGo.GetComponent<CarromSafeAreaFitter>();
+            _safeAreaFitter.ApplySafeArea(force: true);
+
+            // Non-clickable #050C1E safety guard strip behind/above the bottom AdMob Banner Dock (prevents accidental slider taps!)
+            _bannerGuardStrip = new GameObject("BottomAdSafetyGuard", typeof(RectTransform), typeof(Image));
+            _bannerGuardStrip.transform.SetParent(transform, false);
+            var guardRt = _bannerGuardStrip.GetComponent<RectTransform>();
+            guardRt.anchorMin = Vector2.zero;
+            guardRt.anchorMax = new Vector2(1f, 0.08f);
+            guardRt.offsetMin = Vector2.zero;
+            guardRt.offsetMax = Vector2.zero;
+            var guardImg = _bannerGuardStrip.GetComponent<Image>();
+            guardImg.color = new Color(0.020f, 0.047f, 0.118f, 1f);
+            guardImg.raycastTarget = true;
+            _bannerGuardStrip.SetActive(false);
 
             _lobbyScreen = CreateScreenRoot("01_Dark_Club_Home_Lounge");
             _tourScreen = CreateScreenRoot("02_City_Club_Arena_Tour");
-            _vsScreen = CreateScreenRoot("02b_Private_Table_VS");
+            _vsScreen = CreateScreenRoot("02b_Live_Pulse_VS");
             _playScreen = CreateScreenRoot("03_Live_3D_Tabletop_HUD");
             _victoryScreen = CreateScreenRoot("04_Board_Cleared_Rematch");
             _tricksScreen = CreateScreenRoot("05_Offline_Trick_Shots");
@@ -1420,6 +1879,9 @@ namespace Emperor.CarromClash
             BuildCoinBucketModal();
             BuildChestsVaultModal();
             BuildSocialConnectModal();
+            BuildPrivateRoomModal();
+            BuildSettingsModal();
+            BuildLeaveConfirmModal();
 
             // Top-most Coin-Fly VFX overlay layer (soars cleanly above every modal into HUD wallet!)
             var fxGo = new GameObject("CoinFlyVfxLayer", typeof(RectTransform), typeof(CarromCoinFlyVfx));
@@ -1466,13 +1928,8 @@ namespace Emperor.CarromClash
             CreateArtImage("ClubCoin3D", coinCard.transform, "Icons3D/icon_coin_gold", new Vector2(0.08f, 0.14f), new Vector2(0.36f, 0.86f));
             _lobbyCoinsText = CreateText("CoinsVal", coinCard.transform, "500", _fontDisplay, 27, ColGold, TextAlignmentOptions.Center, new Vector2(0.36f, 0f), new Vector2(0.96f, 1f));
 
-            CreateTactileButton("MuteBtn", header, "SFX", "", new Vector2(0.88f, 0.10f), new Vector2(1f, 0.90f), ColCardTop, ColCardBot, ColBorderWarm, ColInk, 19, 0.05f, 0f, () =>
-            {
-                _save.soundMuted = !_save.soundMuted;
-                _sound?.SetMuted(_save.soundMuted);
-                CarromSaveStore.Save(_save);
-                ShowLobbyToast(_save.soundMuted ? "Audio Muted" : "Audio Enabled");
-            });
+            var gearBtn = CreateTactileButton("SettingsGearBtn", header, "", "", new Vector2(0.88f, 0.10f), new Vector2(1f, 0.90f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 19, 0.05f, 0f, () => OpenSettingsModal(inMatch: false));
+            CreateUtilityIconImage("GearIcon", gearBtn.transform, CarromUtilityIconKind.Gear, ColGold, new Vector2(0.20f, 0.18f), new Vector2(0.80f, 0.82f));
 
             // 2. NON-OVERLAPPING 3-TILE HORIZONTAL QUICK ACTIVITY STRIP ABOVE HERO STAGE (ZERO BOARD COLLISION!)
             BuildQuickStripTile(root, "DailySpinnerIcon", "Icons3D/icon_lucky_spinner_brass", "SPIN", new Vector2(0.04f, 0.836f), new Vector2(0.335f, 0.902f), OpenDailySpinnerModal, out _lobbySpinBadgeText, out _spinRedDot);
@@ -1497,19 +1954,22 @@ namespace Emperor.CarromClash
             heroImg.color = Color.white;
             heroImg.raycastTarget = false;
 
-            // 4. THUMB ACTION ZONE — 1 DOMINANT EMERALD HERO CTA + ROYAL COBALT PASS & PLAY + WARM GOLD FRIENDS
-            CreateTactileButton("PlayOnlineHeroBtn", root, "PLAY ONLINE", "1v1 · 2v2 Pairs · 6 City Arenas",
-                new Vector2(0.045f, 0.264f), new Vector2(0.955f, 0.376f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 42, 0.12f, 0.65f, () =>
+            // 4. THUMB ACTION ZONE — 1 DOMINANT EMERALD HERO CTA + ROYAL COBALT PASS & PLAY + WARM GOLD FRIENDS (WITH CRISP ICONS!)
+            var onlineBtn = CreateTactileButton("PlayOnlineHeroBtn", root, "   PLAY ONLINE", "   1v1 · 2v2 Pairs · 6 City Arenas",
+                new Vector2(0.045f, 0.264f), new Vector2(0.955f, 0.376f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 40, 0.12f, 0.65f, () =>
                 {
                     _sound?.PlayTap();
                     ShowScreen("tour");
                 });
+            CreateUtilityIconImage("OnlineGlobeIco", onlineBtn.transform, CarromUtilityIconKind.OnlineGlobe, Color.white, new Vector2(0.06f, 0.24f), new Vector2(0.18f, 0.78f));
 
-            CreateTactileButton("PlayOfflineBtn", root, "PASS & PLAY", "Offline 1v1 · 2v2 · Bot",
-                new Vector2(0.045f, 0.146f), new Vector2(0.488f, 0.246f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 29, 0.11f, 0f, OpenOfflinePickerModal);
+            var offBtn = CreateTactileButton("PlayOfflineBtn", root, "    PASS & PLAY", "    Offline 1v1 · 2v2 · Bot",
+                new Vector2(0.045f, 0.146f), new Vector2(0.488f, 0.246f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 26, 0.11f, 0f, OpenOfflinePickerModal);
+            CreateArtImage("OffMode3D", offBtn.transform, "Icons3D/icon_offline_passplay", new Vector2(0.05f, 0.20f), new Vector2(0.24f, 0.82f));
 
-            CreateTactileButton("ModePrivate", root, "FRIENDS", "Private Room · Social",
-                new Vector2(0.512f, 0.146f), new Vector2(0.955f, 0.246f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 29, 0.11f, 0f, OpenPrivateRoomModal);
+            var frBtn = CreateTactileButton("ModePrivate", root, "   FRIENDS", "   Private Room · Social",
+                new Vector2(0.512f, 0.146f), new Vector2(0.955f, 0.246f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 27, 0.11f, 0f, OpenPrivateRoomModal);
+            CreateUtilityIconImage("FriendsIco", frBtn.transform, CarromUtilityIconKind.FriendsPeople, ColDarkText, new Vector2(0.06f, 0.24f), new Vector2(0.22f, 0.78f));
 
             _lobbyStatusToast = CreateText("LobbyToast", root, "", _fontDisplay, 19, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.098f), new Vector2(0.95f, 0.136f));
         }
@@ -1705,6 +2165,35 @@ namespace Emperor.CarromClash
         private void TriggerLuckySpin(bool viaRewardedAd)
         {
             if (_isSpinnerSpinning || _dailyHooks == null || _luckyWheelView == null) return;
+            if (viaRewardedAd)
+            {
+                if (_dailyHooks.RemainingRewardedSpinsToday(DateTime.UtcNow) <= 0)
+                {
+                    _sound?.PlayFoul();
+                    if (_spinnerStatusText != null) _spinnerStatusText.text = "ALL DAILY SPINS CLAIMED · RETURN TOMORROW!";
+                    return;
+                }
+                if (_adMob != null)
+                {
+                    if (_spinnerStatusText != null) _spinnerStatusText.text = "LOADING REWARDED VIDEO...";
+                    _adMob.ShowRewardedAd(earned =>
+                    {
+                        if (!earned)
+                        {
+                            if (_spinnerStatusText != null) _spinnerStatusText.text = "VIDEO NOT COMPLETED · TRY AGAIN SOON";
+                            return;
+                        }
+                        ExecuteLuckySpinCore(viaRewardedAd: true);
+                    });
+                    return;
+                }
+            }
+            ExecuteLuckySpinCore(viaRewardedAd);
+        }
+
+        private void ExecuteLuckySpinCore(bool viaRewardedAd)
+        {
+            if (_isSpinnerSpinning || _dailyHooks == null || _luckyWheelView == null) return;
             var outcome = _dailyHooks.SpinLuckyWheel(DateTime.UtcNow, viaRewardedAd);
             if (!outcome.Spun)
             {
@@ -1770,6 +2259,26 @@ namespace Emperor.CarromClash
         }
 
         private void ClaimCoinBucketAction(bool doubled)
+        {
+            if (_dailyHooks == null) return;
+            if (doubled && _adMob != null)
+            {
+                if (_bucketStatusText != null) _bucketStatusText.text = "LOADING 2X BOOST VIDEO...";
+                _adMob.ShowRewardedAd(earned =>
+                {
+                    if (!earned)
+                    {
+                        if (_bucketStatusText != null) _bucketStatusText.text = "VIDEO NOT READY · TAP COLLECT FREE OR RETRY";
+                        return;
+                    }
+                    ExecuteCoinBucketClaim(doubled: true);
+                });
+                return;
+            }
+            ExecuteCoinBucketClaim(doubled);
+        }
+
+        private void ExecuteCoinBucketClaim(bool doubled)
         {
             if (_dailyHooks == null) return;
             var res = _dailyHooks.ClaimCoinBucket(DateTime.UtcNow, doubled);
@@ -1873,7 +2382,7 @@ namespace Emperor.CarromClash
             if (_vicSocialCtaGo != null) _vicSocialCtaGo.SetActive(false);
             _sound?.PlayChestSparkle();
 
-            _coreClient?.TrackTelemetryEvent("carrom_clash_021", "SOCIAL_AUTH_SUCCESS", _save.deviceKey, _save.countryCode, $"{{\"provider\":\"{cleanProv}\"}}");
+            _coreClient?.TrackTelemetryEvent("carrom_clash_021", "SOCIAL_LOGIN", _save.deviceKey, _save.countryCode, $"{{\"provider\":\"{cleanProv}\"}}");
 
             string bitmojiNote = cleanProv == "snapchat" && !string.IsNullOrEmpty(_save.avatarUrl) ? " · BITMOJI SYNCED" : "";
             if (bonus > 0)
@@ -2102,11 +2611,12 @@ namespace Emperor.CarromClash
         {
             var root = _tourScreen.transform;
 
-            CreateTactileButton("TourBackBtn", root, "BACK", "", new Vector2(0.04f, 0.915f), new Vector2(0.22f, 0.972f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 22, 0.06f, 0f, () =>
+            var tourBackBtn = CreateTactileButton("TourBackBtn", root, "", "", new Vector2(0.04f, 0.916f), new Vector2(0.16f, 0.972f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 22, 0.06f, 0f, () =>
             {
                 _sound?.PlayTap();
                 ShowScreen("lobby");
             });
+            CreateUtilityIconImage("TourBackIco", tourBackBtn.transform, CarromUtilityIconKind.BackArrow, ColInk, new Vector2(0.22f, 0.20f), new Vector2(0.78f, 0.80f));
             CreateText("TourKicker", root, "SWIPE TO CHOOSE ARENA", _fontMono, 18, ColGold, TextAlignmentOptions.Center, new Vector2(0.24f, 0.948f), new Vector2(0.74f, 0.978f));
             CreateText("TourTitle", root, "CITY CLUB TOUR", _fontDisplay, 38, ColInk, TextAlignmentOptions.Center, new Vector2(0.22f, 0.908f), new Vector2(0.76f, 0.952f));
 
@@ -2231,37 +2741,93 @@ namespace Emperor.CarromClash
             }
         }
 
-        // ==================== SCREEN 02b: PRIVATE TABLE VS ====================
+        // ==================== SCREEN 02b: HIGH-PULSE LIVE VS MATCHMAKING STAGE ====================
 
         private void BuildVsScreen()
         {
             var root = _vsScreen.transform;
-            CreateTactileButton("VsBackBtn", root, "BACK", "", new Vector2(0.04f, 0.91f), new Vector2(0.24f, 0.965f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 24, 0.06f, 0f, () =>
+            var backBtn = CreateTactileButton("VsBackBtn", root, "", "", new Vector2(0.04f, 0.912f), new Vector2(0.16f, 0.968f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 22, 0.05f, 0f, () =>
             {
                 _sound?.PlayTap();
+                _vsIsPublicSearch = false;
                 _ws?.SendJson("{\"type\":\"LEAVE_QUEUE\"}");
-                ShowScreen("lobby");
+                ShowScreen("tour");
             });
+            CreateUtilityIconImage("VsBackIco", backBtn.transform, CarromUtilityIconKind.BackArrow, ColInk, new Vector2(0.22f, 0.20f), new Vector2(0.78f, 0.80f));
 
-            _vsHeaderText = CreateText("VsHeader", root, "CLASSIC QUEEN · 1v1 CLUB MATCH", _fontDisplay, 34, ColInk, TextAlignmentOptions.Center, new Vector2(0.06f, 0.81f), new Vector2(0.94f, 0.88f));
+            _vsHeaderText = CreateText("VsHeader", root, "CLASSIC QUEEN · 1v1 CLUB MATCH", _fontDisplay, 32, ColInk, TextAlignmentOptions.Center, new Vector2(0.18f, 0.912f), new Vector2(0.95f, 0.968f));
 
-            var p1Card = CreateStudioCard("P1Card", root, new Vector2(0.06f, 0.66f), new Vector2(0.94f, 0.79f), ColCardTop, ColCardBot, ColEmeraldBright, 0.16f);
-            CreateArtImage("P1Figurine", p1Card.transform, "Characters/char_01_arjun_striker", new Vector2(0.04f, 0.06f), new Vector2(0.24f, 0.94f));
-            _vsPlayer1Text = CreateText("P1Label", p1Card.transform, _save.displayName, _fontDisplay, 32, ColEmeraldBright, TextAlignmentOptions.Left, new Vector2(0.28f, 0.1f), new Vector2(0.96f, 0.9f));
+            // Concentric Expanding Sonar Radar Rings behind the VS Arena Stage
+            var r1Go = new GameObject("VsRadarRing1", typeof(RectTransform), typeof(Image));
+            r1Go.transform.SetParent(root, false);
+            _vsRadarRing1 = r1Go.GetComponent<RectTransform>();
+            _vsRadarRing1.anchorMin = new Vector2(0.18f, 0.34f); _vsRadarRing1.anchorMax = new Vector2(0.82f, 0.72f);
+            _vsRadarRing1.offsetMin = Vector2.zero; _vsRadarRing1.offsetMax = Vector2.zero;
+            var r1Img = r1Go.GetComponent<Image>();
+            r1Img.sprite = _circleSprite; r1Img.preserveAspect = true; r1Img.color = new Color(ColGold.r, ColGold.g, ColGold.b, 0.25f); r1Img.raycastTarget = false;
 
-            var vsBadge = CreateStudioCard("VsCrest", root, new Vector2(0.41f, 0.57f), new Vector2(0.59f, 0.65f), ColCardWarmTop, ColCardWarmBot, ColGold, 0.24f);
-            CreateText("VsTxt", vsBadge.transform, "VS", _fontDisplay, 42, ColGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            var r2Go = new GameObject("VsRadarRing2", typeof(RectTransform), typeof(Image));
+            r2Go.transform.SetParent(root, false);
+            _vsRadarRing2 = r2Go.GetComponent<RectTransform>();
+            _vsRadarRing2.anchorMin = new Vector2(0.18f, 0.34f); _vsRadarRing2.anchorMax = new Vector2(0.82f, 0.72f);
+            _vsRadarRing2.offsetMin = Vector2.zero; _vsRadarRing2.offsetMax = Vector2.zero;
+            var r2Img = r2Go.GetComponent<Image>();
+            r2Img.sprite = _circleSprite; r2Img.preserveAspect = true; r2Img.color = new Color(ColEmeraldBright.r, ColEmeraldBright.g, ColEmeraldBright.b, 0.22f); r2Img.raycastTarget = false;
 
-            var p2Card = CreateStudioCard("P2Card", root, new Vector2(0.06f, 0.43f), new Vector2(0.94f, 0.56f), ColCardTop, ColCardBot, ColCrimson, 0.16f);
-            CreateArtImage("P2Figurine", p2Card.transform, "Characters/char_02_meera_queen", new Vector2(0.76f, 0.06f), new Vector2(0.96f, 0.94f));
-            _vsPlayer2Text = CreateText("P2Label", p2Card.transform, "WAITING FOR CHALLENGER", _fontDisplay, 28, ColCrimsonSoftText, TextAlignmentOptions.Right, new Vector2(0.04f, 0.1f), new Vector2(0.72f, 0.9f));
+            // Player 1 Card
+            var p1Card = CreateStudioCard("P1Card", root, new Vector2(0.06f, 0.68f), new Vector2(0.94f, 0.82f), ColCardTop, ColCardBot, ColEmeraldBright, 0.16f);
+            CreateArtImage("P1Figurine", p1Card.transform, "Characters/char_01_arjun_striker", new Vector2(0.04f, 0.08f), new Vector2(0.24f, 0.92f));
+            _vsPlayer1Text = CreateText("P1Label", p1Card.transform, _save.displayName, _fontDisplay, 32, ColEmeraldBright, TextAlignmentOptions.Left, new Vector2(0.27f, 0.10f), new Vector2(0.95f, 0.90f));
 
-            var roomCard = CreateStudioCard("RoomCodeCard", root, new Vector2(0.06f, 0.23f), new Vector2(0.94f, 0.405f), ColCardTop, ColCardBot, ColBorderBrass, 0.14f);
-            CreateText("CodeKicker", roomCard.transform, "PRIVATE TABLE CODE", _fontBody, 22, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.92f));
-            _vsRoomCodeText = CreateText("CodeValue", roomCard.transform, "CAR-XXXX", _fontMono, 46, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.36f), new Vector2(0.95f, 0.72f));
+            // Center 3D Gold Coin Stake Pot Medallion (100 + 100 -> 200 POT)
+            var potCard = CreateStudioCard("VsPotCard", root, new Vector2(0.24f, 0.485f), new Vector2(0.76f, 0.645f), ColCardWarmTop, ColCardWarmBot, ColGold, 0.26f);
+            CreateArtImage("VsPotCoin3D", potCard.transform, "Icons3D/icon_coin_gold", new Vector2(0.08f, 0.16f), new Vector2(0.34f, 0.84f));
+            CreateText("VsPotKicker", potCard.transform, "WINNER PRIZE POT", _fontMono, 18, ColInkSub, TextAlignmentOptions.Left, new Vector2(0.36f, 0.56f), new Vector2(0.95f, 0.88f));
+            _vsPotAmountText = CreateText("VsPotAmt", potCard.transform, "200", _fontDisplay, 48, ColGold, TextAlignmentOptions.Left, new Vector2(0.36f, 0.10f), new Vector2(0.95f, 0.60f));
 
-            CreateTactileButton("CreateRoomBtn", roomCard.transform, "HOST TABLE", "", new Vector2(0.04f, 0.06f), new Vector2(0.48f, 0.34f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.10f, 0f, CreatePrivateRoomAction);
-            CreateTactileButton("CopyCodeBtn", roomCard.transform, "COPY CODE", "", new Vector2(0.52f, 0.06f), new Vector2(0.96f, 0.34f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 24, 0.10f, 0f, () =>
+            // Challenger Slot-Reel Card
+            var p2Card = CreateStudioCard("P2Card", root, new Vector2(0.06f, 0.305f), new Vector2(0.94f, 0.445f), ColCardTop, ColCardBot, ColCrimson, 0.16f);
+            var p2ReelGo = new GameObject("P2AvatarReel", typeof(RectTransform), typeof(Image));
+            p2ReelGo.transform.SetParent(p2Card.transform, false);
+            var p2ReelRt = p2ReelGo.GetComponent<RectTransform>();
+            p2ReelRt.anchorMin = new Vector2(0.75f, 0.10f); p2ReelRt.anchorMax = new Vector2(0.95f, 0.90f);
+            p2ReelRt.offsetMin = Vector2.zero; p2ReelRt.offsetMax = Vector2.zero;
+            _vsP2ReelImg = p2ReelGo.GetComponent<Image>();
+            _vsP2ReelImg.sprite = CarromAvatarLoader.GetDefaultCircularCrest(1);
+            _vsP2ReelImg.preserveAspect = true;
+            _vsP2ReelImg.raycastTarget = false;
+            _vsPlayer2Text = CreateText("P2Label", p2Card.transform, "SCANNING CLUB...", _fontDisplay, 30, ColCrimsonSoftText, TextAlignmentOptions.Right, new Vector2(0.05f, 0.10f), new Vector2(0.72f, 0.90f));
+
+            _vsSearchTimerText = CreateText("VsSearchTimer", root, "SEARCHING LIVE PLAYERS  ·  0.0s", _fontMono, 22, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.215f), new Vector2(0.95f, 0.275f));
+            _vsStatusText = CreateText("VsStatus", root, "EQUAL STRIKER WEIGHT · FAIR CLUB RULES", _fontBody, 20, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.155f), new Vector2(0.95f, 0.205f));
+
+            var cancelBtn = CreateTactileButton("VsCancelBtn", root, "CANCEL SEARCH", "", new Vector2(0.22f, 0.055f), new Vector2(0.78f, 0.130f), ColCardBot, ColBgDeep, ColBorderWarm, ColInkSub, 22, 0.06f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                _vsIsPublicSearch = false;
+                _ws?.SendJson("{\"type\":\"LEAVE_QUEUE\"}");
+                ShowScreen("tour");
+            });
+            CreateUtilityIconImage("VsCancelIco", cancelBtn.transform, CarromUtilityIconKind.CloseX, ColInkSub, new Vector2(0.08f, 0.26f), new Vector2(0.18f, 0.74f));
+        }
+
+        private void BuildPrivateRoomModal()
+        {
+            Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
+            _privateRoomModal = CreateStudioCard("PrivateRoomModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.05f, 0.14f, 0.88f), new Color(0.01f, 0.03f, 0.09f, 0.94f), Color.clear, 0f);
+            var card = CreateStudioCard("PrivateCard", _privateRoomModal.transform, new Vector2(0.06f, 0.20f), new Vector2(0.94f, 0.82f), ColCardTop, ColCardBot, ColBorderBrass, 0.10f);
+
+            CreateText("PrivTitle", card.transform, "PRIVATE FRIEND TABLE", _fontDisplay, 36, ColGold, TextAlignmentOptions.Center, new Vector2(0.08f, 0.86f), new Vector2(0.84f, 0.95f));
+            var closeBtn = CreateTactileButton("PrivCloseBtn", card.transform, "", "", new Vector2(0.84f, 0.875f), new Vector2(0.955f, 0.955f), ColCardBot, ColBgDeep, ColBorderWarm, ColInk, 22, 0.04f, 0f, () => _privateRoomModal.SetActive(false));
+            CreateUtilityIconImage("PrivCloseX", closeBtn.transform, CarromUtilityIconKind.CloseX, ColInk, new Vector2(0.24f, 0.22f), new Vector2(0.76f, 0.78f));
+
+            var codeBox = CreateStudioCard("PrivCodeBox", card.transform, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.82f), ColCardBot, ColBgDeep, ColBorderBrass, 0.16f);
+            CreateText("PrivCodeKicker", codeBox.transform, "SHAREABLE TABLE CODE", _fontBody, 19, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.68f), new Vector2(0.95f, 0.92f));
+            _vsRoomCodeText = CreateText("CodeValue", codeBox.transform, "CAR-XXXX", _fontMono, 48, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.22f), new Vector2(0.95f, 0.70f));
+
+            CreateTactileButton("CreateRoomBtn", card.transform, "HOST TABLE", "", new Vector2(0.06f, 0.42f), new Vector2(0.49f, 0.53f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, CreatePrivateRoomAction);
+
+            var copyBtn = CreateTactileButton("CopyCodeBtn", card.transform, "   COPY", "", new Vector2(0.51f, 0.42f), new Vector2(0.73f, 0.53f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 21, 0.09f, 0f, () =>
             {
                 _sound?.PlayTap();
                 if (!string.IsNullOrEmpty(_activeRoomCode))
@@ -2271,15 +2837,184 @@ namespace Emperor.CarromClash
 #else
                     GUIUtility.systemCopyBuffer = _activeRoomCode;
 #endif
-                    _vsStatusText.text = $"COPIED {_activeRoomCode} TO CLIPBOARD";
+                    ShowLobbyToast($"COPIED {_activeRoomCode}!");
                 }
             });
+            CreateUtilityIconImage("CopyIco", copyBtn.transform, CarromUtilityIconKind.Copy, ColDarkText, new Vector2(0.10f, 0.25f), new Vector2(0.32f, 0.75f));
 
-            var joinCard = CreateStudioCard("JoinInputCard", root, new Vector2(0.06f, 0.13f), new Vector2(0.62f, 0.21f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
+            var shareBtn = CreateTactileButton("ShareCodeBtn", card.transform, "   INVITE", "", new Vector2(0.75f, 0.42f), new Vector2(0.94f, 0.53f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 20, 0.09f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                string code = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
+                string inviteMsg = $"Join my Carrom Clash table! Code: {code} — https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
+                GUIUtility.systemCopyBuffer = inviteMsg;
+                Application.OpenURL($"https://wa.me/?text={Uri.EscapeDataString(inviteMsg)}");
+            });
+            CreateUtilityIconImage("ShareIco", shareBtn.transform, CarromUtilityIconKind.Share, Color.white, new Vector2(0.10f, 0.25f), new Vector2(0.32f, 0.75f));
+
+            CreateText("JoinKicker", card.transform, "OR JOIN A FRIEND'S TABLE", _fontBody, 19, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.06f, 0.30f), new Vector2(0.94f, 0.38f));
+            var joinCard = CreateStudioCard("JoinInputCard", card.transform, new Vector2(0.06f, 0.16f), new Vector2(0.62f, 0.28f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
             _joinCodeInput = CreateInputField("JoinCodeInput", joinCard.transform, "CAR-XXXX");
-            CreateTactileButton("JoinCodeBtn", root, "JOIN TABLE", "", new Vector2(0.65f, 0.13f), new Vector2(0.94f, 0.21f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.10f, 0f, JoinPrivateRoomAction);
+            CreateTactileButton("JoinCodeBtn", card.transform, "JOIN", "", new Vector2(0.65f, 0.16f), new Vector2(0.94f, 0.28f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, JoinPrivateRoomAction);
 
-            _vsStatusText = CreateText("VsStatus", root, "EQUAL STRIKER WEIGHT · FAIR CLUB RULES", _fontMono, 20, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.11f));
+            CreateText("PrivFoot", card.transform, "ANDROID · iOS · WEB CROSS-PLAY · EQUAL STRIKER PHYSICS", _fontMono, 15, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.13f));
+            _privateRoomModal.SetActive(false);
+        }
+
+        private void BuildSettingsModal()
+        {
+            Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
+            _settingsModal = CreateStudioCard("SettingsModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.05f, 0.14f, 0.88f), new Color(0.01f, 0.03f, 0.09f, 0.94f), Color.clear, 0f);
+            var card = CreateStudioCard("SettingsCard", _settingsModal.transform, new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.84f), ColCardTop, ColCardBot, ColBorderBrass, 0.10f);
+
+            CreateUtilityIconImage("SetTitleGear", card.transform, CarromUtilityIconKind.Gear, ColGold, new Vector2(0.06f, 0.875f), new Vector2(0.15f, 0.955f));
+            CreateText("SetTitle", card.transform, "CLUB SETTINGS", _fontDisplay, 38, ColGold, TextAlignmentOptions.Left, new Vector2(0.17f, 0.87f), new Vector2(0.82f, 0.96f));
+            var closeBtn = CreateTactileButton("SetCloseBtn", card.transform, "", "", new Vector2(0.84f, 0.875f), new Vector2(0.955f, 0.955f), ColCardBot, ColBgDeep, ColBorderWarm, ColInk, 22, 0.04f, 0f, () => _settingsModal.SetActive(false));
+            CreateUtilityIconImage("SetCloseX", closeBtn.transform, CarromUtilityIconKind.CloseX, ColInk, new Vector2(0.24f, 0.22f), new Vector2(0.76f, 0.78f));
+
+            // 1. Sound Effects (SFX) Toggle Row
+            BuildSettingsToggleRow(card.transform, "RowSfx", "SOUND EFFECTS", "Striker clacks, pockets & voices", 0.69f, 0.82f, CarromUtilityIconKind.SoundOn, out _setSfxIcon, out _setSfxState, () =>
+            {
+                _save.soundMuted = !_save.soundMuted;
+                _sound?.SetAudioSettings(_save.soundMuted, _save.musicMuted, _save.vibrationMuted);
+                CarromSaveStore.Save(_save);
+                if (!_save.soundMuted) _sound?.PlayTap();
+                RefreshSettingsModalUi();
+            });
+
+            // 2. Club Music (BGM) Toggle Row
+            BuildSettingsToggleRow(card.transform, "RowMusic", "CLUB MUSIC", "Warm lounge background ambience", 0.53f, 0.66f, CarromUtilityIconKind.MusicOn, out _setMusicIcon, out _setMusicState, () =>
+            {
+                _save.musicMuted = !_save.musicMuted;
+                _sound?.SetAudioSettings(_save.soundMuted, _save.musicMuted, _save.vibrationMuted);
+                CarromSaveStore.Save(_save);
+                _sound?.PlayTap();
+                RefreshSettingsModalUi();
+            });
+
+            // 3. Vibration / Haptics Toggle Row
+            BuildSettingsToggleRow(card.transform, "RowVib", "VIBRATION", "Tactile pulse on strikes & fouls", 0.37f, 0.50f, CarromUtilityIconKind.VibrateOn, out _setVibIcon, out _setVibState, () =>
+            {
+                _save.vibrationMuted = !_save.vibrationMuted;
+                _sound?.SetAudioSettings(_save.soundMuted, _save.musicMuted, _save.vibrationMuted);
+                CarromSaveStore.Save(_save);
+                _sound?.PlayTap();
+                if (!_save.vibrationMuted) _sound?.TriggerHaptic(1);
+                RefreshSettingsModalUi();
+            });
+
+            // Account & Legal Links Row
+            CreateTactileButton("SetAccountBtn", card.transform, "GOOGLE & SOCIAL ACCOUNT", "", new Vector2(0.06f, 0.23f), new Vector2(0.94f, 0.33f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 22, 0.08f, 0f, () =>
+            {
+                _settingsModal.SetActive(false);
+                OpenSocialConnectModal();
+            });
+
+            CreateTactileButton("SetPrivacyBtn", card.transform, "PRIVACY POLICY", "", new Vector2(0.06f, 0.135f), new Vector2(0.485f, 0.205f), ColCardBot, ColBgDeep, ColBorderWarm, ColInkSub, 17, 0.04f, 0f, () => Application.OpenURL("https://carrom.emperorsmartsolutions.com/privacy"));
+            CreateTactileButton("SetDeleteBtn", card.transform, "DATA & ACCOUNT", "", new Vector2(0.515f, 0.135f), new Vector2(0.94f, 0.205f), ColCardBot, ColBgDeep, ColBorderWarm, ColInkSub, 17, 0.04f, 0f, () => Application.OpenURL("https://carrom.emperorsmartsolutions.com/account-deletion"));
+
+            // Contextual In-Match Leave Button (shown only when opened during active match!)
+            var leaveBtn = CreateTactileButton("SetLeaveMatchBtn", card.transform, "   LEAVE MATCH", "", new Vector2(0.06f, 0.038f), new Vector2(0.94f, 0.118f), ColCrimson, new Color(0.52f, 0.06f, 0.16f, 1f), ColBorderBrass, Color.white, 23, 0.08f, 0f, () =>
+            {
+                _settingsModal.SetActive(false);
+                OpenLeaveConfirmModal();
+            });
+            CreateUtilityIconImage("SetLeaveIco", leaveBtn.transform, CarromUtilityIconKind.ExitDoor, Color.white, new Vector2(0.24f, 0.24f), new Vector2(0.32f, 0.76f));
+            _setLeaveMatchBtnGo = leaveBtn.gameObject;
+            _setLeaveMatchBtnGo.SetActive(false);
+
+            _settingsModal.SetActive(false);
+        }
+
+        private void BuildSettingsToggleRow(Transform parent, string name, string title, string sub, float yMin, float yMax, CarromUtilityIconKind iconKind, out Image iconOut, out TMP_Text stateOut, Action onClick)
+        {
+            var row = CreateStudioCard(name, parent, new Vector2(0.06f, yMin), new Vector2(0.94f, yMax), ColCardBot, ColBgDeep, ColBorderWarm, 0.18f);
+            var btn = row.AddComponent<Button>();
+            btn.targetGraphic = row.GetComponent<Image>();
+            row.AddComponent<TactileBevelButton>();
+            btn.onClick.AddListener(() => onClick());
+
+            iconOut = CreateUtilityIconImage("Ico", row.transform, iconKind, ColGold, new Vector2(0.04f, 0.20f), new Vector2(0.16f, 0.80f));
+            CreateText("Lbl", row.transform, title, _fontDisplay, 24, ColInk, TextAlignmentOptions.Left, new Vector2(0.19f, 0.46f), new Vector2(0.72f, 0.90f));
+            CreateText("Sub", row.transform, sub, _fontBody, 16, ColInkMuted, TextAlignmentOptions.Left, new Vector2(0.19f, 0.10f), new Vector2(0.72f, 0.48f));
+            var pill = CreateStudioCard("StatePill", row.transform, new Vector2(0.74f, 0.22f), new Vector2(0.95f, 0.78f), ColCardTop, ColCardBot, ColBorderBrass, 0.42f);
+            stateOut = CreateText("StateTxt", pill.transform, "ON", _fontDisplay, 22, ColEmeraldBright, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+        }
+
+        private void OpenSettingsModal(bool inMatch)
+        {
+            _sound?.PlayTap();
+            if (_setLeaveMatchBtnGo != null) _setLeaveMatchBtnGo.SetActive(inMatch);
+            RefreshSettingsModalUi();
+            if (_settingsModal != null) _settingsModal.SetActive(true);
+        }
+
+        private void RefreshSettingsModalUi()
+        {
+            if (_setSfxIcon != null)
+            {
+                _setSfxIcon.sprite = CarromUtilityIcons.Get(_save.soundMuted ? CarromUtilityIconKind.SoundOff : CarromUtilityIconKind.SoundOn);
+                _setSfxIcon.color = _save.soundMuted ? ColCrimsonSoftText : ColEmeraldBright;
+            }
+            if (_setSfxState != null) { _setSfxState.text = _save.soundMuted ? "OFF" : "ON"; _setSfxState.color = _save.soundMuted ? ColCrimsonSoftText : ColEmeraldBright; }
+
+            if (_setMusicIcon != null)
+            {
+                _setMusicIcon.sprite = CarromUtilityIcons.Get(_save.musicMuted ? CarromUtilityIconKind.MusicOff : CarromUtilityIconKind.MusicOn);
+                _setMusicIcon.color = _save.musicMuted ? ColCrimsonSoftText : ColEmeraldBright;
+            }
+            if (_setMusicState != null) { _setMusicState.text = _save.musicMuted ? "OFF" : "ON"; _setMusicState.color = _save.musicMuted ? ColCrimsonSoftText : ColEmeraldBright; }
+
+            if (_setVibIcon != null)
+            {
+                _setVibIcon.sprite = CarromUtilityIcons.Get(_save.vibrationMuted ? CarromUtilityIconKind.VibrateOff : CarromUtilityIconKind.VibrateOn);
+                _setVibIcon.color = _save.vibrationMuted ? ColCrimsonSoftText : ColEmeraldBright;
+            }
+            if (_setVibState != null) { _setVibState.text = _save.vibrationMuted ? "OFF" : "ON"; _setVibState.color = _save.vibrationMuted ? ColCrimsonSoftText : ColEmeraldBright; }
+        }
+
+        private void BuildLeaveConfirmModal()
+        {
+            Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
+            _leaveConfirmModal = CreateStudioCard("LeaveConfirmModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.05f, 0.14f, 0.88f), new Color(0.01f, 0.03f, 0.09f, 0.94f), Color.clear, 0f);
+            var card = CreateStudioCard("LeaveCard", _leaveConfirmModal.transform, new Vector2(0.08f, 0.34f), new Vector2(0.92f, 0.66f), ColCardTop, ColCardBot, ColCrimson, 0.12f);
+
+            CreateUtilityIconImage("LeaveIco", card.transform, CarromUtilityIconKind.ExitDoor, ColCrimsonSoftText, new Vector2(0.42f, 0.72f), new Vector2(0.58f, 0.94f));
+            CreateText("LeaveTitle", card.transform, "LEAVE THIS MATCH?", _fontDisplay, 34, ColInk, TextAlignmentOptions.Center, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.72f));
+            _leaveConfirmBodyText = CreateText("LeaveBody", card.transform, "Forfeiting an online match awards the pot to your opponent.", _fontBody, 20, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.08f, 0.34f), new Vector2(0.92f, 0.56f));
+
+            CreateTactileButton("ResumeMatchBtn", card.transform, "RESUME", "", new Vector2(0.06f, 0.09f), new Vector2(0.48f, 0.28f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                _leaveConfirmModal.SetActive(false);
+            });
+            CreateTactileButton("ConfirmLeaveBtn", card.transform, "FORFEIT", "", new Vector2(0.52f, 0.09f), new Vector2(0.94f, 0.28f), ColCrimson, new Color(0.52f, 0.06f, 0.16f, 1f), ColBorderBrass, Color.white, 24, 0.09f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                _leaveConfirmModal.SetActive(false);
+                if (_isOnlineMatch && _ws != null && _ws.IsConnected) _ws.SendJson("{\"type\":\"FORFEIT\"}");
+                _pendingRemoteShots.Clear();
+                _localShotInFlight = false;
+                ShowScreen("lobby");
+            });
+            _leaveConfirmModal.SetActive(false);
+        }
+
+        private void OpenLeaveConfirmModal()
+        {
+            _sound?.PlayTap();
+            if (!_isOnlineMatch)
+            {
+                // Offline practice / Trick shots exit cleanly without penalty
+                ShowScreen("lobby");
+                return;
+            }
+            if (_leaveConfirmBodyText != null)
+            {
+                int entry = CityClubs[_selectedClubIndex].EntryCoins;
+                _leaveConfirmBodyText.text = $"Leaving now forfeits your {entry:N0}-coin stake & ELO rating.";
+            }
+            if (_leaveConfirmModal != null) _leaveConfirmModal.SetActive(true);
         }
 
         // ==================== SCREEN 03: LIVE 3D TABLETOP HUD (REV 2 — 1-ROW CLEAN HUD + BRUSHED METALLIC RAIL!) ====================
@@ -2288,40 +3023,72 @@ namespace Emperor.CarromClash
         {
             var root = _playScreen.transform;
 
-            // ONE ULTRA-CLEAN TOP HUD ROW (ZERO 2nd cluttered toolbar row, ZERO SaaS pills!)
+            // ONE ULTRA-CLEAN TOP HUD ROW + RADIAL AVATAR RING TIMERS + 3D PRIZE POT + SETTINGS GEAR & SAFE EXIT ICONS!
             var p1Card = CreateStudioCard("HudP1", root, new Vector2(0.030f, 0.908f), new Vector2(0.415f, 0.978f), ColCardTop, ColCardBot, ColGold, 0.28f);
             p1Card.GetComponent<Image>().raycastTarget = false;
+            var p1RingGo = new GameObject("HudP1TimerRing", typeof(RectTransform), typeof(Image));
+            p1RingGo.transform.SetParent(p1Card.transform, false);
+            var p1RingRt = p1RingGo.GetComponent<RectTransform>();
+            p1RingRt.anchorMin = new Vector2(0f, 0.5f); p1RingRt.anchorMax = new Vector2(0f, 0.5f);
+            p1RingRt.sizeDelta = new Vector2(92f, 92f); p1RingRt.anchoredPosition = new Vector2(50f, 0f);
+            _hudP1TimerRing = p1RingGo.GetComponent<Image>();
+            _hudP1TimerRing.sprite = _circleSprite;
+            _hudP1TimerRing.type = Image.Type.Filled;
+            _hudP1TimerRing.fillMethod = Image.FillMethod.Radial360;
+            _hudP1TimerRing.fillOrigin = (int)Image.Origin360.Top;
+            _hudP1TimerRing.fillClockwise = false;
+            _hudP1TimerRing.color = ColEmeraldBright;
+            _hudP1TimerRing.raycastTarget = false;
+
             var p1Av = CreateStudioCard("HudP1Avatar", p1Card.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), ColBaizeTop, ColBaizeBot, ColEmeraldTop, 0.50f);
             var p1AvRt = p1Av.GetComponent<RectTransform>();
-            p1AvRt.sizeDelta = new Vector2(78f, 78f);
+            p1AvRt.sizeDelta = new Vector2(76f, 76f);
             p1AvRt.anchoredPosition = new Vector2(50f, 0f);
             _hudP1AvatarImg = p1Av.GetComponent<Image>();
             _hudP1AvatarInit = CreateText("P1Init", p1Av.transform, "P1", _fontDisplay, 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
             _hudP1Name = CreateText("P1Name", p1Card.transform, "You 0/9", _fontDisplay, 23, ColInk, TextAlignmentOptions.Left, new Vector2(0.28f, 0.48f), new Vector2(0.96f, 0.92f));
             BuildCoinPipRow(p1Card.transform, _hudP1Pips, 0.28f, 0.96f);
 
-            // Compact Center Utility Stack: Top = Exit/Menu, Bottom = Pass & Play 180° Rotate (or Clock)
-            CreateTactileButton("ExitMatchBtn", root, "EXIT", "", new Vector2(0.432f, 0.946f), new Vector2(0.568f, 0.978f), ColCardTop, ColCardBot, ColBorderWarm, ColInk, 17, 0.04f, 0f, () =>
-            {
-                _sound?.PlayTap();
-                if (_isOnlineMatch && _ws != null && _ws.IsConnected) _ws.SendJson("{\"type\":\"FORFEIT\"}");
-                ShowScreen("lobby");
-            });
+            // Compact Center Utility Stack: Top = Settings Gear + Safe Exit Door icons, Bottom = 3D Stake Pot / Clock
+            var hudGearBtn = CreateTactileButton("HudSettingsBtn", root, "", "", new Vector2(0.428f, 0.946f), new Vector2(0.496f, 0.978f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 16, 0.04f, 0f, () => OpenSettingsModal(inMatch: true));
+            CreateUtilityIconImage("HudGearIco", hudGearBtn.transform, CarromUtilityIconKind.Gear, ColGold, new Vector2(0.20f, 0.16f), new Vector2(0.80f, 0.84f));
 
-            _hudClockText = CreateText("ClockTxt", root, "00:25", _fontDisplay, 22, ColGold, TextAlignmentOptions.Center, new Vector2(0.432f, 0.908f), new Vector2(0.568f, 0.944f));
+            var hudExitBtn = CreateTactileButton("ExitMatchBtn", root, "", "", new Vector2(0.504f, 0.946f), new Vector2(0.572f, 0.978f), ColCardTop, ColCardBot, ColBorderWarm, ColInk, 16, 0.04f, 0f, OpenLeaveConfirmModal);
+            CreateUtilityIconImage("HudExitIco", hudExitBtn.transform, CarromUtilityIconKind.ExitDoor, ColCrimsonSoftText, new Vector2(0.20f, 0.16f), new Vector2(0.80f, 0.84f));
+
+            var potPill = CreateStudioCard("HudPotPill", root, new Vector2(0.428f, 0.908f), new Vector2(0.572f, 0.942f), ColCardBot, ColBgDeep, ColBorderBrass, 0.42f);
+            CreateArtImage("HudPotCoin3D", potPill.transform, "Icons3D/icon_coin_gold", new Vector2(0.06f, 0.12f), new Vector2(0.32f, 0.88f));
+            _hudPotBadgeText = CreateText("HudPotTxt", potPill.transform, "200", _fontMono, 18, ColGold, TextAlignmentOptions.Center, new Vector2(0.32f, 0f), new Vector2(0.96f, 1f));
+            _hudClockText = null;
             _hudTurnLabel = null;
             _hudQueenPillText = null;
 
-            var flipBtn = CreateTactileButton("PassPlayFlipBtn", root, "ROTATE", "", new Vector2(0.432f, 0.908f), new Vector2(0.568f, 0.942f), ColCardWarmTop, ColCardWarmBot, ColGold, ColGold, 15, 0.04f, 0f, TogglePassPlayCameraMode);
+            var flipBtn = CreateTactileButton("PassPlayFlipBtn", root, "", "", new Vector2(0.428f, 0.908f), new Vector2(0.572f, 0.942f), ColCardWarmTop, ColCardWarmBot, ColGold, ColGold, 15, 0.04f, 0f, TogglePassPlayCameraMode);
+            CreateUtilityIconImage("RotateIco", flipBtn.transform, CarromUtilityIconKind.Rotate180, ColGold, new Vector2(0.10f, 0.16f), new Vector2(0.34f, 0.84f));
+            _passPlayModeToggleLabel = CreateText("FlipLbl", flipBtn.transform, "FLIP", _fontDisplay, 15, ColGold, TextAlignmentOptions.Center, new Vector2(0.34f, 0f), new Vector2(0.95f, 1f));
             _passPlayModeToggleGo = flipBtn.gameObject;
-            _passPlayModeToggleLabel = flipBtn.GetComponentInChildren<TMP_Text>();
             _passPlayModeToggleGo.SetActive(false);
 
             var p2Card = CreateStudioCard("HudP2", root, new Vector2(0.585f, 0.908f), new Vector2(0.970f, 0.978f), ColCardTop, ColCardBot, ColBorderWarm, 0.28f);
             p2Card.GetComponent<Image>().raycastTarget = false;
+            var p2RingGo = new GameObject("HudP2TimerRing", typeof(RectTransform), typeof(Image));
+            p2RingGo.transform.SetParent(p2Card.transform, false);
+            var p2RingRt = p2RingGo.GetComponent<RectTransform>();
+            p2RingRt.anchorMin = new Vector2(1f, 0.5f); p2RingRt.anchorMax = new Vector2(1f, 0.5f);
+            p2RingRt.sizeDelta = new Vector2(92f, 92f); p2RingRt.anchoredPosition = new Vector2(-50f, 0f);
+            _hudP2TimerRing = p2RingGo.GetComponent<Image>();
+            _hudP2TimerRing.sprite = _circleSprite;
+            _hudP2TimerRing.type = Image.Type.Filled;
+            _hudP2TimerRing.fillMethod = Image.FillMethod.Radial360;
+            _hudP2TimerRing.fillOrigin = (int)Image.Origin360.Top;
+            _hudP2TimerRing.fillClockwise = false;
+            _hudP2TimerRing.color = ColGold;
+            _hudP2TimerRing.fillAmount = 0f;
+            _hudP2TimerRing.raycastTarget = false;
+
             var p2Av = CreateStudioCard("HudP2Avatar", p2Card.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), ColCrimson, new Color(0.53f, 0.07f, 0.21f, 1f), ColBorderWarm, 0.50f);
             var p2AvRt = p2Av.GetComponent<RectTransform>();
-            p2AvRt.sizeDelta = new Vector2(78f, 78f);
+            p2AvRt.sizeDelta = new Vector2(76f, 76f);
             p2AvRt.anchoredPosition = new Vector2(-50f, 0f);
             _hudP2AvatarImg = p2Av.GetComponent<Image>();
             _hudP2AvatarInit = CreateText("P2Init", p2Av.transform, "P2", _fontDisplay, 24, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
@@ -2354,18 +3121,21 @@ namespace Emperor.CarromClash
             _baselineSlider = CreateBaselineSlider(_bottomBaselineRailCard.transform, out _hudRailGlowImg, out _sliderStrikerKnob);
             _baselineSlider.onValueChanged.AddListener(v => _tabletop3D.SetStrikerSlideNormalized(v));
 
-            // 3-Button Tactical Carrom Dock (BORIC POWDER / THUNDER POWER SHOT / PRO SIGHT — 1x Fair Charge Each!)
-            _tacPowderBtn = CreateTactileButton("TacPowderBtn", root, "POWDER · 1", "", new Vector2(0.045f, 0.130f), new Vector2(0.275f, 0.184f),
-                new Color(0.11f, 0.30f, 0.44f, 0.94f), new Color(0.06f, 0.17f, 0.30f, 0.96f), new Color(0.84f, 0.94f, 1.0f, 0.72f), ColInk, 17, 0.04f, 0f, ToggleBoricPowder);
-            _tacPowderLabel = _tacPowderBtn.GetComponentInChildren<TMP_Text>();
+            // 3-Button Tactical Carrom Dock WITH STUDIO 3D ICONS (POWDER SHAKER / POWER BOLT / PRO SIGHT LENS!)
+            _tacPowderBtn = CreateTactileButton("TacPowderBtn", root, "", "", new Vector2(0.045f, 0.130f), new Vector2(0.275f, 0.184f),
+                new Color(0.11f, 0.30f, 0.44f, 0.94f), new Color(0.06f, 0.17f, 0.30f, 0.96f), new Color(0.84f, 0.94f, 1.0f, 0.72f), ColInk, 16, 0.04f, 0f, ToggleBoricPowder);
+            CreateArtImage("Powder3DIco", _tacPowderBtn.transform, "Icons3D/icon_powder_shaker_3d", new Vector2(0.05f, 0.10f), new Vector2(0.32f, 0.90f));
+            _tacPowderLabel = CreateText("PowderLbl", _tacPowderBtn.transform, "POWDER·1", _fontDisplay, 15, ColInk, TextAlignmentOptions.Center, new Vector2(0.30f, 0.08f), new Vector2(0.96f, 0.92f));
 
-            _tacPowerShotBtn = CreateTactileButton("TacPowerBtn", root, "POWER · 1", "", new Vector2(0.290f, 0.130f), new Vector2(0.520f, 0.184f),
-                new Color(0.68f, 0.34f, 0.08f, 0.95f), new Color(0.42f, 0.18f, 0.04f, 0.97f), ColGold, ColGold, 17, 0.04f, 0f, TogglePowerShot);
-            _tacPowerShotLabel = _tacPowerShotBtn.GetComponentInChildren<TMP_Text>();
+            _tacPowerShotBtn = CreateTactileButton("TacPowerBtn", root, "", "", new Vector2(0.290f, 0.130f), new Vector2(0.520f, 0.184f),
+                new Color(0.68f, 0.34f, 0.08f, 0.95f), new Color(0.42f, 0.18f, 0.04f, 0.97f), ColGold, ColGold, 16, 0.04f, 0f, TogglePowerShot);
+            CreateArtImage("Power3DIco", _tacPowerShotBtn.transform, "Icons3D/icon_power_bolt_3d", new Vector2(0.05f, 0.10f), new Vector2(0.32f, 0.90f));
+            _tacPowerShotLabel = CreateText("PowerLbl", _tacPowerShotBtn.transform, "POWER·1", _fontDisplay, 15, ColGold, TextAlignmentOptions.Center, new Vector2(0.30f, 0.08f), new Vector2(0.96f, 0.92f));
 
-            _tacProSightBtn = CreateTactileButton("TacSightBtn", root, "SIGHT · 1", "", new Vector2(0.535f, 0.130f), new Vector2(0.758f, 0.184f),
-                new Color(0.08f, 0.34f, 0.28f, 0.94f), new Color(0.04f, 0.20f, 0.17f, 0.96f), ColEmeraldBright, ColInk, 17, 0.04f, 0f, ToggleProSight);
-            _tacProSightLabel = _tacProSightBtn.GetComponentInChildren<TMP_Text>();
+            _tacProSightBtn = CreateTactileButton("TacSightBtn", root, "", "", new Vector2(0.535f, 0.130f), new Vector2(0.758f, 0.184f),
+                new Color(0.08f, 0.34f, 0.28f, 0.94f), new Color(0.04f, 0.20f, 0.17f, 0.96f), ColEmeraldBright, ColInk, 16, 0.04f, 0f, ToggleProSight);
+            CreateArtImage("Sight3DIco", _tacProSightBtn.transform, "Icons3D/icon_prosight_lens_3d", new Vector2(0.05f, 0.10f), new Vector2(0.32f, 0.90f));
+            _tacProSightLabel = CreateText("SightLbl", _tacProSightBtn.transform, "SIGHT·1", _fontDisplay, 15, ColInk, TextAlignmentOptions.Center, new Vector2(0.30f, 0.08f), new Vector2(0.96f, 0.92f));
 
             _hudToastText = CreateText("HudToast", root, "", _fontDisplay, 19, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.188f), new Vector2(0.95f, 0.222f));
 
@@ -2497,34 +3267,52 @@ namespace Emperor.CarromClash
                 else StartSelectedCityClubMatch();
             });
 
-            CreateTactileButton("DoubleCoinsBtn", root, "2X CLUB COINS", "WATCH SHORT VIDEO FOR DOUBLE REWARD", new Vector2(0.05f, 0.195f), new Vector2(0.95f, 0.278f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 28, 0.10f, 0f, () =>
+            var dblBtn = CreateTactileButton("DoubleCoinsBtn", root, "    2X CLUB COINS", "    WATCH SHORT VIDEO FOR DOUBLE REWARD", new Vector2(0.05f, 0.195f), new Vector2(0.95f, 0.278f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 27, 0.10f, 0f, () =>
             {
                 if (_doubleCoinsClaimed || _lastMatchCoinsWon <= 0) return;
-                _doubleCoinsClaimed = true;
-                _sound?.PlayChestSparkle();
-                int prev = _save.coins;
-                _save.coins += _lastMatchCoinsWon;
-                CarromSaveStore.Save(_save);
-                _vicCoinsText.text = $"+{_lastMatchCoinsWon * 2:N0} (2X)";
-                RefreshAllHudLabels();
-                _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.35f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prev, _save.coins, 14);
+                _sound?.PlayTap();
+                Action grantDouble = () =>
+                {
+                    if (_doubleCoinsClaimed) return;
+                    _doubleCoinsClaimed = true;
+                    _sound?.PlayChestSparkle();
+                    int prev = _save.coins;
+                    _save.coins += _lastMatchCoinsWon;
+                    CarromSaveStore.Save(_save);
+                    _vicCoinsText.text = $"+{_lastMatchCoinsWon * 2:N0} (2X)";
+                    RefreshAllHudLabels();
+                    _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.35f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prev, _save.coins, 14);
+                };
+                if (_adMob != null)
+                {
+                    if (_vicSubtitleText != null) _vicSubtitleText.text = "LOADING 2X REWARDED VIDEO...";
+                    _adMob.ShowRewardedAd(earned =>
+                    {
+                        if (earned) grantDouble();
+                        else if (_vicSubtitleText != null) _vicSubtitleText.text = "VIDEO NOT COMPLETED · TRY AGAIN";
+                    });
+                }
+                else grantDouble();
             });
+            CreateUtilityIconImage("DblVidIco", dblBtn.transform, CarromUtilityIconKind.RewardVideo, ColDarkText, new Vector2(0.05f, 0.22f), new Vector2(0.14f, 0.78f));
 
             var vicSoc = CreateTactileButton("VicSocialLinkBtn", root, "LINK GOOGLE · FB · SNAP (+500)", "SAVE WIN STREAK & CHALLENGE FRIENDS", new Vector2(0.05f, 0.118f), new Vector2(0.95f, 0.184f), ColBaizeTop, ColBaizeBot, ColEmeraldBright, Color.white, 21, 0.06f, 0f, OpenSocialConnectModal);
             _vicSocialCtaGo = vicSoc.gameObject;
 
-            CreateTactileButton("ShareCardBtn", root, "SHARE CARD", "", new Vector2(0.05f, 0.032f), new Vector2(0.48f, 0.108f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 24, 0.07f, 0f, () =>
+            var shareCardBtn = CreateTactileButton("ShareCardBtn", root, "   SHARE CARD", "", new Vector2(0.05f, 0.032f), new Vector2(0.48f, 0.108f), ColCardTop, ColCardBot, ColBorderBrass, ColInk, 23, 0.07f, 0f, () =>
             {
                 _sound?.PlayTap();
                 _share?.ExportAndShare(_save.displayName, _selectedMode.ToString(), _matchState?.Team0Score ?? 0, _matchState?.Team1Score ?? 0, _lastMatchEloDelta, _lastMatchQueenCovered);
                 _vicSubtitleText.text = "MATCH CARD EXPORTED!";
             });
+            CreateUtilityIconImage("VicShareIco", shareCardBtn.transform, CarromUtilityIconKind.Share, ColGold, new Vector2(0.07f, 0.24f), new Vector2(0.19f, 0.76f));
 
-            CreateTactileButton("VicHomeBtn", root, "CLUB LOUNGE", "", new Vector2(0.52f, 0.032f), new Vector2(0.95f, 0.108f), ColCardTop, ColCardBot, ColBorderBrass, ColGold, 24, 0.07f, 0f, () =>
+            var homeBtn = CreateTactileButton("VicHomeBtn", root, "   CLUB LOUNGE", "", new Vector2(0.52f, 0.032f), new Vector2(0.95f, 0.108f), ColCardTop, ColCardBot, ColBorderBrass, ColGold, 23, 0.07f, 0f, () =>
             {
                 _sound?.PlayTap();
                 ShowScreen("lobby");
             });
+            CreateUtilityIconImage("VicHomeIco", homeBtn.transform, CarromUtilityIconKind.ClubHome, ColGold, new Vector2(0.07f, 0.24f), new Vector2(0.19f, 0.76f));
         }
 
         // ==================== SCREEN 05: OFFLINE TRICK SHOTS ====================
@@ -2563,9 +3351,17 @@ namespace Emperor.CarromClash
 
                 string iconPath = earnedStars >= 3 ? "Icons3D/icon_crown_queen" : boss ? "Icons3D/icon_chest_emperor" : "Icons3D/icon_emote_nice";
                 CreateArtImage("StageBadge", row.transform, iconPath, new Vector2(0.03f, 0.18f), new Vector2(0.13f, 0.82f));
-                CreateText("LvNum", row.transform, $"BOARD {def.Id:00}", _fontMono, 21, earnedStars > 0 ? ColEmeraldBright : ColGold, TextAlignmentOptions.Left, new Vector2(0.15f, 0.56f), new Vector2(0.42f, 0.90f));
-                CreateText("LvTitle", row.transform, def.Title, _fontDisplay, 28, ColInk, TextAlignmentOptions.Left, new Vector2(0.15f, 0.28f), new Vector2(0.72f, 0.62f));
-                CreateText("LvMeta", row.transform, $"SET {def.Chapter} · PAR {def.ParShots} · {earnedStars}/3 STARS · +{def.CoinReward}", _fontMono, 18, ColInkSub, TextAlignmentOptions.Left, new Vector2(0.15f, 0.06f), new Vector2(0.72f, 0.32f));
+                CreateText("LvNum", row.transform, $"BOARD {def.Id:00}  ·  PAR {def.ParShots}", _fontMono, 19, earnedStars > 0 ? ColEmeraldBright : ColGold, TextAlignmentOptions.Left, new Vector2(0.15f, 0.62f), new Vector2(0.56f, 0.92f));
+                CreateText("LvTitle", row.transform, def.Title, _fontDisplay, 27, ColInk, TextAlignmentOptions.Left, new Vector2(0.15f, 0.30f), new Vector2(0.72f, 0.64f));
+
+                // 3 Visual 3D Gold Stars + 3D Coin Reward Badge
+                for (int st = 0; st < 3; st++)
+                {
+                    var stImg = CreateArtImage($"Star3D_{st}", row.transform, "Icons3D/icon_star_gold_3d", new Vector2(0.15f + st * 0.055f, 0.06f), new Vector2(0.20f + st * 0.055f, 0.30f));
+                    stImg.color = st < earnedStars ? Color.white : new Color(0.28f, 0.34f, 0.46f, 0.45f);
+                }
+                CreateArtImage("RwCoin3D", row.transform, "Icons3D/icon_coin_gold", new Vector2(0.35f, 0.07f), new Vector2(0.40f, 0.29f));
+                CreateText("LvMeta", row.transform, $"+{def.CoinReward}", _fontMono, 18, ColGold, TextAlignmentOptions.Left, new Vector2(0.41f, 0.06f), new Vector2(0.70f, 0.30f));
 
                 int capturedId = def.Id;
                 CreateTactileButton($"PlayBoard_{def.Id}", row.transform, "STRIKE", "", new Vector2(0.74f, 0.18f), new Vector2(0.96f, 0.82f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 23, 0.10f, 0f, () => StartTrickShotLevel(capturedId));
@@ -2577,13 +3373,49 @@ namespace Emperor.CarromClash
         private void BuildKitBagScreen()
         {
             var root = _kitBagScreen.transform;
-            CreateText("KitBagTitle", root, "KIT BAG", _fontDisplay, 46, ColInk, TextAlignmentOptions.Left, new Vector2(0.05f, 0.910f), new Vector2(0.55f, 0.970f));
-            var cPill = CreateStudioCard("KitCoinPill", root, new Vector2(0.68f, 0.914f), new Vector2(0.96f, 0.968f), ColCardTop, ColCardBot, ColBorderBrass, 0.42f);
+            CreateText("KitBagTitle", root, "KIT BAG", _fontDisplay, 44, ColInk, TextAlignmentOptions.Left, new Vector2(0.05f, 0.912f), new Vector2(0.55f, 0.970f));
+            var cPill = CreateStudioCard("KitCoinPill", root, new Vector2(0.68f, 0.916f), new Vector2(0.96f, 0.968f), ColCardTop, ColCardBot, ColBorderBrass, 0.42f);
             CreateArtImage("KitBagCoin3D", cPill.transform, "Icons3D/icon_coin_gold", new Vector2(0.08f, 0.14f), new Vector2(0.36f, 0.86f));
             _kitBagCoinsHeader = CreateText("KitBagCoins", cPill.transform, "500", _fontMono, 26, ColGold, TextAlignmentOptions.Center, new Vector2(0.36f, 0f), new Vector2(0.96f, 1f));
-            CreateText("KitBagGuarantee", root, "100% COSMETIC · EQUAL STRIKER PHYSICS · 6 CITY BOARDS", _fontBody, 19, ColEmeraldBright, TextAlignmentOptions.Left, new Vector2(0.05f, 0.872f), new Vector2(0.95f, 0.908f));
+            CreateText("KitBagGuarantee", root, "100% COSMETIC · EQUAL STRIKER PHYSICS", _fontBody, 17, ColEmeraldBright, TextAlignmentOptions.Left, new Vector2(0.05f, 0.880f), new Vector2(0.95f, 0.912f));
 
-            _kitBagGridRoot = CreateVerticalScroll("KitBagScroll", root, new Vector2(0.04f, 0.100f), new Vector2(0.96f, 0.860f));
+            // 5 Category Filter Tabs (ALL · STRIKERS · BOARDS · PUCKS · TRAILS)
+            string[] catLabels = { "ALL", "STRIKERS", "BOARDS", "PUCKS", "TRAILS" };
+            string[] catIds = { "all", "striker", "board", "puck", "trail" };
+            var filterStrip = CreateStudioCard("KitFilterStrip", root, new Vector2(0.04f, 0.822f), new Vector2(0.96f, 0.874f), ColCardBot, ColBgDeep, ColBorderWarm, 0.24f);
+            for (int i = 0; i < 5; i++)
+            {
+                string cat = catIds[i];
+                int idx = i;
+                var tabGo = CreateStudioCard($"KitTab_{cat}", filterStrip.transform, new Vector2(0.01f + i * 0.196f, 0.10f), new Vector2(0.20f + i * 0.196f, 0.90f),
+                    i == 0 ? ColCardTop : new Color(0, 0, 0, 0), i == 0 ? ColCardBot : new Color(0, 0, 0, 0), i == 0 ? ColBorderBrass : Color.clear, 0.24f);
+                var btn = tabGo.AddComponent<Button>();
+                btn.targetGraphic = tabGo.GetComponent<Image>();
+                btn.onClick.AddListener(() => SelectKitCategory(cat, idx));
+                CreateText("Lbl", tabGo.transform, catLabels[i], _fontDisplay, 16, i == 0 ? ColGold : ColInkMuted, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+                _kitFilterSurfaces[i] = tabGo.GetComponent<StudioCardSurface>();
+            }
+
+            _kitBagGridRoot = CreateVerticalScroll("KitBagScroll", root, new Vector2(0.04f, 0.100f), new Vector2(0.96f, 0.812f));
+        }
+
+        private void SelectKitCategory(string cat, int idx)
+        {
+            _sound?.PlayTap();
+            _kitCategoryFilter = cat;
+            for (int i = 0; i < 5; i++)
+            {
+                if (_kitFilterSurfaces[i] == null) continue;
+                bool active = i == idx;
+                _kitFilterSurfaces[i].Configure(
+                    active ? ColCardTop : new Color(0, 0, 0, 0),
+                    active ? ColCardBot : new Color(0, 0, 0, 0),
+                    active ? ColBorderBrass : Color.clear,
+                    Color.clear, 0.24f, active ? 0.014f : 0f, 0f, active ? 0.14f : 0f, 0f);
+                var lbl = _kitFilterSurfaces[i].GetComponentInChildren<TMP_Text>();
+                if (lbl != null) lbl.color = active ? ColGold : ColInkMuted;
+            }
+            RebuildKitBagGrid();
         }
 
         private string ResolveCosmeticArtPath(CosmeticItemDto item)
@@ -2602,6 +3434,8 @@ namespace Emperor.CarromClash
             for (int i = 0; i < _catalog.items.Length; i++)
             {
                 CosmeticItemDto item = _catalog.items[i];
+                if (_kitCategoryFilter != "all" && !string.Equals(item.category, _kitCategoryFilter, StringComparison.OrdinalIgnoreCase))
+                    continue;
                 bool owned = _save.ownedCosmetics.Contains(item.id);
                 bool equipped = _save.equippedStrikerId == item.id || _save.equippedBoardId == item.id ||
                                 _save.equippedPuckId == item.id || _save.equippedTrailId == item.id;
@@ -2618,33 +3452,49 @@ namespace Emperor.CarromClash
                 CreateText("Sub", row.transform, $"{item.category.ToUpperInvariant()} · LV {item.requiredLevel} · {item.coinCost:N0} COINS", _fontMono, 18, ColGold, TextAlignmentOptions.Left, new Vector2(0.20f, 0.12f), new Vector2(0.68f, 0.48f));
 
                 string cid = item.id;
-                string btnLbl = equipped ? "IN PLAY" : owned ? "USE" : "24H TRIAL";
+                string cat = item.category;
+                string btnLbl = equipped ? "IN PLAY" : owned ? "USE" : "   24H TRIAL";
                 Color topC = equipped ? ColBaizeTop : owned ? ColEmeraldTop : ColSaffronTop;
                 Color botC = equipped ? ColBaizeBot : owned ? ColEmeraldBot : ColSaffronBot;
                 Color lipC = equipped ? ColEmeraldBright : owned ? ColEmeraldLip : ColSaffronLip;
                 Color txtCol = (!equipped && !owned) ? ColDarkText : Color.white;
-                CreateTactileButton($"Act_{cid}", row.transform, btnLbl, "", new Vector2(0.70f, 0.20f), new Vector2(0.96f, 0.80f), topC, botC, lipC, txtCol, 22, equipped ? 0f : 0.10f, 0f, () =>
+                var actBtn = CreateTactileButton($"Act_{cid}", row.transform, btnLbl, "", new Vector2(0.69f, 0.20f), new Vector2(0.96f, 0.80f), topC, botC, lipC, txtCol, 20, equipped ? 0f : 0.10f, 0f, () =>
                 {
                     _sound?.PlayTap();
                     if (owned)
                     {
-                        if (item.category == "striker") _save.equippedStrikerId = cid;
-                        else if (item.category == "board") _save.equippedBoardId = cid;
-                        else if (item.category == "puck") _save.equippedPuckId = cid;
+                        if (cat == "striker") _save.equippedStrikerId = cid;
+                        else if (cat == "board") _save.equippedBoardId = cid;
+                        else if (cat == "puck") _save.equippedPuckId = cid;
                         else _save.equippedTrailId = cid;
                         CarromSaveStore.Save(_save);
                         _aws?.EquipCosmetic(cid, ApplyServerPlayerDto, _ => { });
+                        RefreshAllHudLabels();
+                        RebuildKitBagGrid();
                     }
                     else
                     {
-                        if (item.category == "striker") _save.equippedStrikerId = cid;
-                        else if (item.category == "board") _save.equippedBoardId = cid;
-                        CarromSaveStore.Save(_save);
-                        _aws?.StartCosmeticTrial(cid, ApplyServerPlayerDto, _ => { });
+                        Action activateTrial = () =>
+                        {
+                            if (cat == "striker") _save.equippedStrikerId = cid;
+                            else if (cat == "board") _save.equippedBoardId = cid;
+                            CarromSaveStore.Save(_save);
+                            _aws?.StartCosmeticTrial(cid, ApplyServerPlayerDto, _ => { });
+                            _sound?.PlayChestSparkle();
+                            RefreshAllHudLabels();
+                            RebuildKitBagGrid();
+                        };
+                        if (_adMob != null)
+                        {
+                            _adMob.ShowRewardedAd(earned => { if (earned) activateTrial(); });
+                        }
+                        else activateTrial();
                     }
-                    RefreshAllHudLabels();
-                    RebuildKitBagGrid();
                 });
+                if (!equipped && !owned)
+                {
+                    CreateUtilityIconImage("TrialVidIco", actBtn.transform, CarromUtilityIconKind.RewardVideo, ColDarkText, new Vector2(0.06f, 0.24f), new Vector2(0.22f, 0.76f));
+                }
             }
         }
 
@@ -2653,16 +3503,62 @@ namespace Emperor.CarromClash
         private void BuildRanksScreen()
         {
             var root = _ranksScreen.transform;
-            CreateArtImage("RanksTrophy", root, "Icons3D/icon_trophy_arena", new Vector2(0.04f, 0.880f), new Vector2(0.16f, 0.972f));
-            CreateText("RanksTitle", root, "CLUB RANKS", _fontDisplay, 44, ColInk, TextAlignmentOptions.Left, new Vector2(0.18f, 0.912f), new Vector2(0.95f, 0.970f));
-            CreateText("RanksSub", root, "DISTRICT · STATE · NATIONAL · WORLD STANDINGS", _fontBody, 19, ColGold, TextAlignmentOptions.Left, new Vector2(0.18f, 0.876f), new Vector2(0.95f, 0.912f));
-            _ranksListRoot = CreateVerticalScroll("RanksScroll", root, new Vector2(0.04f, 0.100f), new Vector2(0.96f, 0.862f));
+            CreateArtImage("RanksTrophy", root, "Icons3D/icon_trophy_arena", new Vector2(0.04f, 0.888f), new Vector2(0.16f, 0.972f));
+            CreateText("RanksTitle", root, "CLUB RANKS", _fontDisplay, 44, ColInk, TextAlignmentOptions.Left, new Vector2(0.18f, 0.918f), new Vector2(0.95f, 0.972f));
+            CreateText("RanksSub", root, "LIVE GLOBAL & NATIONAL STANDINGS", _fontBody, 17, ColGold, TextAlignmentOptions.Left, new Vector2(0.18f, 0.884f), new Vector2(0.95f, 0.916f));
+
+            // 3 Clickable Scope Tabs (GLOBAL · INDIA · REGIONAL)
+            string[] scopes = { "GLOBAL", "INDIA (IN)", "MY CLUB" };
+            string[] scopeIds = { "global", "in", "club" };
+            var scopeStrip = CreateStudioCard("RanksScopeStrip", root, new Vector2(0.04f, 0.824f), new Vector2(0.96f, 0.876f), ColCardBot, ColBgDeep, ColBorderWarm, 0.24f);
+            for (int i = 0; i < 3; i++)
+            {
+                string sc = scopeIds[i];
+                int idx = i;
+                var tabGo = CreateStudioCard($"RankScope_{sc}", scopeStrip.transform, new Vector2(0.015f + i * 0.325f, 0.10f), new Vector2(0.335f + i * 0.325f, 0.90f),
+                    i == 0 ? ColCardTop : new Color(0, 0, 0, 0), i == 0 ? ColCardBot : new Color(0, 0, 0, 0), i == 0 ? ColBorderBrass : Color.clear, 0.24f);
+                var btn = tabGo.AddComponent<Button>();
+                btn.targetGraphic = tabGo.GetComponent<Image>();
+                btn.onClick.AddListener(() => SelectRanksScope(sc, idx));
+                CreateText("Lbl", tabGo.transform, scopes[i], _fontDisplay, 19, i == 0 ? ColGold : ColInkMuted, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+                _ranksScopeSurfaces[i] = tabGo.GetComponent<StudioCardSurface>();
+            }
+
+            _ranksListRoot = CreateVerticalScroll("RanksScroll", root, new Vector2(0.04f, 0.172f), new Vector2(0.96f, 0.814f));
+
+            // Pinned Sticky "Your Rank & ELO" Bar cleanly above Bottom Tab Bar
+            var selfBar = CreateStudioCard("YourRankStickyBar", root, new Vector2(0.04f, 0.098f), new Vector2(0.96f, 0.162f), ColCardWarmTop, ColCardWarmBot, ColGold, 0.20f);
+            CreateArtImage("SelfBarCrest", selfBar.transform, "Icons3D/icon_club_crest", new Vector2(0.03f, 0.12f), new Vector2(0.11f, 0.88f));
+            _ranksSelfBarText = CreateText("SelfBarTxt", selfBar.transform, "YOUR STANDING  ·  1,200 ELO  ·  LV 1", _fontDisplay, 21, ColGold, TextAlignmentOptions.Left, new Vector2(0.13f, 0.08f), new Vector2(0.96f, 0.92f));
+        }
+
+        private void SelectRanksScope(string scope, int idx)
+        {
+            _sound?.PlayTap();
+            _ranksScopeFilter = scope;
+            for (int i = 0; i < 3; i++)
+            {
+                if (_ranksScopeSurfaces[i] == null) continue;
+                bool active = i == idx;
+                _ranksScopeSurfaces[i].Configure(
+                    active ? ColCardTop : new Color(0, 0, 0, 0),
+                    active ? ColCardBot : new Color(0, 0, 0, 0),
+                    active ? ColBorderBrass : Color.clear,
+                    Color.clear, 0.24f, active ? 0.014f : 0f, 0f, active ? 0.14f : 0f, 0f);
+                var lbl = _ranksScopeSurfaces[i].GetComponentInChildren<TMP_Text>();
+                if (lbl != null) lbl.color = active ? ColGold : ColInkMuted;
+            }
+            RefreshRanksList();
         }
 
         private void RefreshRanksList()
         {
             if (_ranksListRoot == null) return;
             for (int i = _ranksListRoot.childCount - 1; i >= 0; i--) Destroy(_ranksListRoot.GetChild(i).gameObject);
+            if (_ranksSelfBarText != null && _save != null)
+            {
+                _ranksSelfBarText.text = $"YOU: {_save.displayName}  ·  {_save.eloRating:N0} ELO  ·  LV {_save.playerLevel}";
+            }
 
             if (_aws != null)
             {
@@ -2670,11 +3566,15 @@ namespace Emperor.CarromClash
                 {
                     if (res?.entries == null) return;
                     for (int i = _ranksListRoot.childCount - 1; i >= 0; i--) Destroy(_ranksListRoot.GetChild(i).gameObject);
+                    int shown = 0;
                     for (int i = 0; i < res.entries.Length; i++)
                     {
                         var r = res.entries[i];
-                        AddRankRow(r.rank, r.displayName, r.countryCode, r.eloRating, r.playerLevel);
+                        if (_ranksScopeFilter == "in" && !string.Equals(r.countryCode, "IN", StringComparison.OrdinalIgnoreCase)) continue;
+                        shown++;
+                        AddRankRow(shown, r.displayName, r.countryCode, r.eloRating, r.playerLevel);
                     }
+                    if (shown == 0) AddRankRow(1, _save.displayName, _save.countryCode, _save.eloRating, _save.playerLevel);
                 }, _ =>
                 {
                     AddRankRow(1, _save.displayName, _save.countryCode, _save.eloRating, _save.playerLevel);
@@ -2691,13 +3591,21 @@ namespace Emperor.CarromClash
             row.GetComponent<LayoutElement>().preferredHeight = 114f;
 
             string[] chars = { "Characters/char_01_arjun_striker", "Characters/char_02_meera_queen", "Characters/char_03_kenji_master", "Characters/char_04_zara_blitz" };
-            CreateText("Rk", row.transform, $"#{rank}", _fontMono, 26, rank <= 3 ? ColGold : ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.02f, 0.1f), new Vector2(0.13f, 0.9f));
+            if (rank <= 3)
+            {
+                string medalPath = rank == 1 ? "Icons3D/icon_trophy_arena" : rank == 2 ? "Icons3D/icon_medal_silver_3d" : "Icons3D/icon_medal_bronze_3d";
+                CreateArtImage("Medal3D", row.transform, medalPath, new Vector2(0.02f, 0.12f), new Vector2(0.12f, 0.88f));
+            }
+            else
+            {
+                CreateText("Rk", row.transform, $"#{rank}", _fontMono, 25, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.02f, 0.1f), new Vector2(0.13f, 0.9f));
+            }
             CreateArtImage("Av", row.transform, chars[(rank - 1) % chars.Length], new Vector2(0.13f, 0.12f), new Vector2(0.23f, 0.88f));
-            CreateText("Nm", row.transform, $"{name} ({cc})", _fontDisplay, 27, ColInk, TextAlignmentOptions.Left, new Vector2(0.25f, 0.1f), new Vector2(0.68f, 0.9f));
-            CreateText("El", row.transform, $"LV {lv} · {elo:N0}", _fontMono, 23, ColEmeraldBright, TextAlignmentOptions.Right, new Vector2(0.68f, 0.1f), new Vector2(0.95f, 0.9f));
+            CreateText("Nm", row.transform, $"{name} ({cc})", _fontDisplay, 26, ColInk, TextAlignmentOptions.Left, new Vector2(0.25f, 0.1f), new Vector2(0.68f, 0.9f));
+            CreateText("El", row.transform, $"LV {lv} · {elo:N0}", _fontMono, 22, ColEmeraldBright, TextAlignmentOptions.Right, new Vector2(0.68f, 0.1f), new Vector2(0.95f, 0.9f));
         }
 
-        // ==================== DARK ROSEWOOD & BRASS BOTTOM NAV ====================
+        // ==================== DARK ROSEWOOD & BRASS BOTTOM NAV (WITH CRISP UTILITY ICONS!) ====================
 
         private void BuildBottomTabBar()
         {
@@ -2705,14 +3613,33 @@ namespace Emperor.CarromClash
             _tabBar = CreateStudioCard("BottomTabBar", uiRoot, new Vector2(0f, 0f), new Vector2(1f, 0.086f), ColCardTop, ColBgDeep, ColBorderBrass, 0.02f);
             string[] tabs = { "CLUB", "TRICKS", "KIT BAG", "RANKS" };
             string[] ids = { "lobby", "tricks", "kitbag", "ranks" };
+            CarromUtilityIconKind[] icons = { CarromUtilityIconKind.ClubHome, CarromUtilityIconKind.TargetCrosshair, CarromUtilityIconKind.KitBriefcase, CarromUtilityIconKind.RankPodium };
             for (int i = 0; i < 4; i++)
             {
                 string target = ids[i];
-                var btn = CreateTactileButton($"Tab_{tabs[i]}", _tabBar.transform, tabs[i], "",
-                    new Vector2(0.02f + i * 0.245f, 0.12f), new Vector2(0.255f + i * 0.245f, 0.88f),
-                    ColCardBot, ColBgDeep, ColBorderWarm, i == 0 ? ColGold : ColInkMuted, 22, 0.05f, 0f, () => { _sound?.PlayTap(); ShowScreen(target); });
-                _tabLabels[i] = btn.GetComponentInChildren<TMP_Text>();
+                var btn = CreateTactileButton($"Tab_{tabs[i]}", _tabBar.transform, "", "",
+                    new Vector2(0.02f + i * 0.245f, 0.10f), new Vector2(0.255f + i * 0.245f, 0.90f),
+                    ColCardBot, ColBgDeep, ColBorderWarm, i == 0 ? ColGold : ColInkMuted, 18, 0.05f, 0f, () => { _sound?.PlayTap(); ShowScreen(target); });
+                _tabIcons[i] = CreateUtilityIconImage($"TabIco_{i}", btn.transform, icons[i], i == 0 ? ColGold : ColInkMuted, new Vector2(0.32f, 0.42f), new Vector2(0.68f, 0.92f));
+                _tabLabels[i] = CreateText($"TabLbl_{i}", btn.transform, tabs[i], _fontDisplay, 16, i == 0 ? ColGold : ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.42f));
             }
+        }
+
+        private Image CreateUtilityIconImage(string name, Transform parent, CarromUtilityIconKind kind, Color color, Vector2 aMin, Vector2 aMax)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = go.GetComponent<Image>();
+            img.sprite = CarromUtilityIcons.Get(kind);
+            img.preserveAspect = true;
+            img.color = color;
+            img.raycastTarget = false;
+            return img;
         }
 
         // ==================== COMPACT TACTILE STUDIO PRIMITIVES ====================

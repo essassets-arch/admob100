@@ -62,6 +62,8 @@ namespace Emperor.CarromClash
         public int dailyStreakDay = 0;
         public string lastDailyClaimUtc = "";
         public bool soundMuted = false;
+        public bool musicMuted = false;
+        public bool vibrationMuted = false;
         public bool isUnder13QuickChatOnly = false;
         public bool passPlayRotateBoard = false;
         public bool socialLinkBonusClaimed = false;

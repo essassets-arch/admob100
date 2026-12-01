@@ -60,10 +60,46 @@ namespace Emperor.CarromClash.Editor
             }
         }
 
+        public static void ConfigureAndroidLauncherIconsOrThrow()
+        {
+            AssetDatabase.Refresh();
+            var legacyTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/AppIcon/carrom_launcher_icon_512.png");
+            var adaptiveBg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/AppIcon/carrom_adaptive_bg_432.png");
+            var adaptiveFg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/AppIcon/carrom_adaptive_fg_432.png");
+            if (legacyTex == null || adaptiveBg == null || adaptiveFg == null)
+            {
+                throw new Exception("Android launcher icon regression guard failed — missing Assets/Art/AppIcon/*.png textures (would ship default Unity cube icon)!");
+            }
+
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { legacyTex }, IconKind.Any);
+
+            PlatformIcon[] adaptiveIcons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive);
+            for (int i = 0; i < adaptiveIcons.Length; i++)
+            {
+                adaptiveIcons[i].SetTextures(new[] { adaptiveBg, adaptiveFg });
+            }
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Adaptive, adaptiveIcons);
+
+            PlatformIcon[] roundIcons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Round);
+            for (int i = 0; i < roundIcons.Length; i++)
+            {
+                roundIcons[i].SetTexture(legacyTex);
+            }
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Round, roundIcons);
+
+            PlatformIcon[] legacyIcons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Legacy);
+            for (int i = 0; i < legacyIcons.Length; i++)
+            {
+                legacyIcons[i].SetTexture(legacyTex);
+            }
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Legacy, legacyIcons);
+        }
+
         private static void ConfigureCommonAndroidSettings(bool releaseAab)
         {
             ValidateAndroidManifestOrThrow();
             ValidateShadersNotUrpLockedOrThrow();
+            ConfigureAndroidLauncherIconsOrThrow();
             CarromSceneBuilder.EnsureTabletop3DMaterials();
 
             if (!File.Exists(CarromSceneBuilder.ScenePath))
@@ -73,8 +109,8 @@ namespace Emperor.CarromClash.Editor
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
-            PlayerSettings.bundleVersion = "1.0.2";
-            PlayerSettings.Android.bundleVersionCode = 3;
+            PlayerSettings.bundleVersion = "1.0.3";
+            PlayerSettings.Android.bundleVersionCode = 4;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.emperorsmartsolutions.carromclash");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
@@ -158,6 +194,29 @@ namespace Emperor.CarromClash.Editor
                 throw new Exception($"Unity Android APK build failed: {report.summary.result} ({report.summary.totalErrors} errors)");
             }
             Debug.Log($"[CarromClash] Android IL2CPP APK built cleanly at: {apkPath}");
+        }
+
+        [MenuItem("Emperor/Carrom Clash/Build Win64 Visual QA Runner")]
+        public static void BuildWin64QaRunner()
+        {
+            CarromSceneBuilder.EnsureTabletop3DMaterials();
+            if (!File.Exists(CarromSceneBuilder.ScenePath)) CarromSceneBuilder.BuildFullScene();
+            string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Win64QA"));
+            Directory.CreateDirectory(outDir);
+            string exePath = Path.Combine(outDir, "CarromQaRunner.exe");
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { CarromSceneBuilder.ScenePath },
+                locationPathName = exePath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                throw new Exception($"Win64 QA Runner build failed: {report.summary.result}");
+            }
+            Debug.Log($"[CarromClash] Win64 QA Runner built cleanly at: {exePath}");
         }
     }
 }

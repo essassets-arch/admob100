@@ -142,6 +142,7 @@ const SocialGiftThrowMsg = z
 const ForfeitMsg = z.object({ type: z.literal("FORFEIT") }).strict();
 const RematchMsg = z.object({ type: z.literal("REMATCH") }).strict();
 const PingMsg = z.object({ type: z.literal("PING") }).strict();
+const SyncRoomStateMsg = z.object({ type: z.literal("SYNC_ROOM_STATE") }).strict();
 
 const ClientMessageSchema = z.discriminatedUnion("type", [
   JoinQueueMsg,
@@ -159,6 +160,7 @@ const ClientMessageSchema = z.discriminatedUnion("type", [
   ForfeitMsg,
   RematchMsg,
   PingMsg,
+  SyncRoomStateMsg,
 ]);
 
 interface ConnectedClient {
@@ -239,6 +241,10 @@ function serializeState(state: CarromMatchState) {
     queenState: state.queenState,
     team0Score: state.team0Score,
     team1Score: state.team1Score,
+    powderTurnsRemaining: state.powderTurnsRemaining,
+    powderUsedMask: state.powderUsedMask,
+    powerShotUsedMask: state.powerShotUsedMask,
+    proSightUsedMask: state.proSightUsedMask,
     isFinished: state.isFinished,
     winnerTeam: state.winnerTeam,
     stateHash: computeStateHash(state),
@@ -497,7 +503,23 @@ export class AuthoritativeCarromHub {
       case "REMATCH":
         this.handleRematch(client);
         return;
+
+      case "SYNC_ROOM_STATE":
+        this.handleSyncRoomState(client);
+        return;
     }
+  }
+
+  private handleSyncRoomState(client: ConnectedClient) {
+    if (!client.roomId) return;
+    const room = this.rooms.get(client.roomId);
+    if (!room || !room.state) return;
+    this.send(client.socket, {
+      type: "ROOM_STATE_SYNC",
+      roomId: room.id,
+      status: room.status,
+      state: serializeState(room.state),
+    });
   }
 
   private removeFromQueues(userId: string) {
@@ -877,7 +899,7 @@ export class AuthoritativeCarromHub {
         usePowerShot: shot.usePowerShot,
         useProSight: shot.useProSight,
       },
-      true
+      false
     );
 
     if (!outcome.accepted) {
@@ -931,11 +953,11 @@ export class AuthoritativeCarromHub {
     if (outcome.matchFinished) {
       await this.finishRoom(room, outcome.winnerTeam, false);
     } else {
-      this.scheduleBotTurnIfNeeded(room);
+      this.scheduleBotTurnIfNeeded(room, outcome.substepsSimulated);
     }
   }
 
-  private scheduleBotTurnIfNeeded(room: CarromRoom) {
+  private scheduleBotTurnIfNeeded(room: CarromRoom, lastShotSubsteps = 0) {
     if (room.botTimer) {
       clearTimeout(room.botTimer);
       room.botTimer = undefined;
@@ -945,12 +967,18 @@ export class AuthoritativeCarromHub {
     if (!activeSlot || !activeSlot.isBot) return;
 
     const persona = activeSlot.botPersona;
-    const delay =
+    const thinkDelay =
       this.botFallbackDelayMs < 1000
         ? 120
         : persona
           ? Math.round(persona.thinkMinMs + Math.random() * Math.max(200, persona.thinkMaxMs - persona.thinkMinMs))
           : 1550;
+    // Wait for the previous shot's physical roll animation on mobile clients before bot fires
+    const rollDurationMs =
+      this.botFallbackDelayMs < 1000 || lastShotSubsteps <= 0
+        ? 0
+        : Math.min(6200, Math.ceil((lastShotSubsteps / 240) * 1000) + 420);
+    const delay = thinkDelay + rollDurationMs;
     room.botTimer = setTimeout(() => {
       if (room.status !== "ACTIVE" || !room.state) return;
       const botShot = pickBotShot(room.state);
