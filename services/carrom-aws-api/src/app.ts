@@ -4,12 +4,13 @@ import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { loadEnv, type AppEnv } from "./config/env.js";
-import { startPlatformHeartbeatLoop } from "./lib/platformCoreSync.js";
+import { fetchRemoteConfigFromCore, startPlatformHeartbeatLoop } from "./lib/platformCoreSync.js";
 import { registerAuthRoutes } from "./modules/auth/authRoutes.js";
 import { TokenService } from "./modules/auth/tokenService.js";
 import { AuthoritativeCarromHub, registerCarromWsRoutes } from "./modules/carrom/carromGateway.js";
 import { registerLeaderboardRoutes } from "./modules/leaderboard/leaderboardRoutes.js";
 import { registerLiveOpsRoutes } from "./modules/liveops/liveopsRoutes.js";
+import type { AdMobSsvVerifier } from "./modules/progression/admobSsvService.js";
 import { registerProgressionRoutes } from "./modules/progression/progressionRoutes.js";
 import type { ICarromStore } from "./store/dataStore.js";
 import { createCarromStore } from "./store/prismaStore.js";
@@ -23,7 +24,8 @@ export interface BuiltCarromServer {
 
 export async function buildCarromApp(
   envOverrides?: Partial<Record<string, string>>,
-  customStore?: ICarromStore
+  customStore?: ICarromStore,
+  customSsvVerifier?: AdMobSsvVerifier
 ): Promise<BuiltCarromServer> {
   const env = loadEnv(envOverrides);
   const store = customStore ?? createCarromStore(env.DATABASE_URL, env.REDIS_URL);
@@ -51,7 +53,7 @@ export async function buildCarromApp(
               censor: "[REDACTED]",
             },
           },
-    trustProxy: true,
+    trustProxy: (_address: string, hop: number) => hop === 1,
     bodyLimit: 256 * 1024,
   });
 
@@ -75,9 +77,11 @@ export async function buildCarromApp(
     credentials: true,
   });
 
+  const redisForRateLimit = store.getRedisClient?.() ?? undefined;
   await app.register(rateLimit, {
     max: env.NODE_ENV === "test" ? 1000 : 120,
     timeWindow: "1 minute",
+    ...(redisForRateLimit ? { redis: redisForRateLimit } : {}),
   });
 
   app.addHook("preClose", async () => {
@@ -119,36 +123,54 @@ export async function buildCarromApp(
           ? err.message
           : "Request failed.";
 
+    const customCode =
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      typeof (err as { code: unknown }).code === "string"
+        ? (err as { code: string }).code
+        : undefined;
+
     req.log?.error({ err, requestId: req.id }, "Unhandled error");
     reply.code(statusCode).send({
       statusCode,
-      code: statusCode >= 500 ? "INTERNAL_ERROR" : "REQUEST_ERROR",
+      code: customCode ?? (statusCode >= 500 ? "INTERNAL_ERROR" : "REQUEST_ERROR"),
       message,
       requestId: req.id,
     });
   });
 
   app.get("/v1/config/version", async (_req, reply) => {
-    const minSupportedVersionCode = Math.max(1, Number(process.env.CARROM_MIN_VERSION_CODE ?? "5") || 5);
-    const latestVersionName = process.env.CARROM_LATEST_VERSION_NAME || "1.0.4";
+    const coreCfg = await fetchRemoteConfigFromCore(env, "carrom_clash_021");
+    const minSupportedVersionCode = Math.max(
+      1,
+      Number(coreCfg?.minSupportedVersionCode ?? process.env.CARROM_MIN_VERSION_CODE ?? "5") || 5
+    );
+    const latestVersionName =
+      coreCfg?.latestVersionName || process.env.CARROM_LATEST_VERSION_NAME || "1.0.5";
     const playStoreUrl =
+      coreCfg?.playStoreUrl ||
       process.env.CARROM_PLAY_STORE_URL ||
       "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
     const message =
+      coreCfg?.message ||
       process.env.CARROM_FORCE_UPDATE_MSG ||
       "A mandatory Carrom Clash update is live with critical online fixes. Please update on Google Play to continue.";
     return reply.code(200).send({
       minSupportedVersionCode,
       latestVersionName,
       playStoreUrl,
-      forceUpdate: true,
+      forceUpdate: coreCfg?.forceUpdate ?? true,
       message,
+      bannerInGameplayEnabled: coreCfg?.bannerInGameplayEnabled ?? false,
+      interstitialCooldownSec: coreCfg?.interstitialCooldownSec ?? 180,
+      globalAudioKillSwitch: coreCfg?.globalAudioKillSwitch ?? false,
     });
   });
 
   registerLiveOpsRoutes(app, env, store, hub);
-  registerAuthRoutes(app, store, tokens, env);
-  registerProgressionRoutes(app, store, tokens);
+  registerAuthRoutes(app, store, tokens, env, hub);
+  registerProgressionRoutes(app, store, tokens, env, hub, customSsvVerifier);
   registerLeaderboardRoutes(app, store);
   registerCarromWsRoutes(app, env, store, tokens, hub);
 

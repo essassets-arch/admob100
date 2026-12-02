@@ -1172,10 +1172,7 @@ namespace Emperor.CarromClash.Core
                     if (state.QueenState == QueenState.OnBoard)
                     {
                         state.IsFinished = true;
-                        if (whiteLeft == 0 && blackLeft == 0)
-                            state.WinnerTeam = 1 - activeTeam;
-                        else
-                            state.WinnerTeam = whiteLeft == 0 ? 1 : 0;
+                        state.WinnerTeam = 1 - activeTeam;
                     }
                     else if (state.QueenState == QueenState.CoveredTeam0 || state.QueenState == QueenState.CoveredTeam1)
                     {
@@ -1194,7 +1191,7 @@ namespace Emperor.CarromClash.Core
                     {
                         if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
                         state.IsFinished = true;
-                        state.WinnerTeam = whiteLeft == 0 ? 1 : 0;
+                        state.WinnerTeam = 1 - activeTeam;
                     }
                 }
             }

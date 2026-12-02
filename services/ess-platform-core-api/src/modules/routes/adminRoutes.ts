@@ -655,17 +655,13 @@ export function registerAdminRoutes(
     if (!admin) return;
     const parsed = GlobalBanSchema.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
-    const ban = {
+    const ban = store.createGlobalBan({
       id: crypto.randomUUID(),
       ...parsed.data,
       bannedBy: admin.email,
       active: true,
       createdAt: new Date().toISOString(),
-    };
-    store.globalBans.set(ban.id, ban);
-    if (ban.targetType === "USER" && store.players.has(ban.targetValue)) {
-      store.players.get(ban.targetValue)!.status = "BANNED";
-    }
+    });
     store.recordAdminAudit({
       actorId: admin.email,
       role: admin.role,

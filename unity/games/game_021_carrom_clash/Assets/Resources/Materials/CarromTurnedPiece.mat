@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _MotionShine: 0
     - _PowerGlow: 0
     - _SpecBoost: 0.42
     m_Colors:

@@ -35,6 +35,9 @@ export function loadPlatformEnv(overrides?: Partial<Record<string, string>>): Pl
     if (devTokens.some((v) => v.includes("dev-only"))) {
       throw new Error("SECURITY FATAL: Production boot refused because dev-only secret detected.");
     }
+    if (parsed.ADMIN_SUPER_PASSWORD === "EssFounder#2026!" || parsed.ADMIN_SUPER_PASSWORD.length < 12) {
+      throw new Error("SECURITY FATAL: Production ADMIN_SUPER_PASSWORD must be rotated (>=12 chars, non-default).");
+    }
     if (!parsed.DATABASE_URL || !parsed.REDIS_URL) {
       throw new Error("SECURITY FATAL: DATABASE_URL and REDIS_URL are mandatory in production.");
     }

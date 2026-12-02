@@ -207,12 +207,13 @@ export function computeSmartBotShot(
     return desiredKind === null || p.kind === desiredKind || p.kind === PieceKind.Queen;
   });
 
-  // Opening break shot: aim with strong break power directly through the rack center!
+  // Opening break shot: aim with strong break power directly through the rack center from ANY baseline (1v1 & 2v2)!
   if (state.shotCount === 0) {
     const breakSlide = findNearestValidStrikerSlide(state, seat, 180_000n);
     const sPos = getStrikerBaselinePosition(seat, state.playerCount, breakSlide);
-    const dirX = -Number(sPos.x) * 0.25;
-    const dirY = -Number(sPos.y);
+    const isHorizontalBaseline = Math.abs(Number(sPos.y)) >= Math.abs(Number(sPos.x));
+    const dirX = isHorizontalBaseline ? -Number(sPos.x) * 0.85 : -Number(sPos.x);
+    const dirY = isHorizontalBaseline ? -Number(sPos.y) : -Number(sPos.y) * 0.85;
     const aim = toAimMicro(dirX, dirY);
     return {
       strikerSlideMicro: breakSlide,

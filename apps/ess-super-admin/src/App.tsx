@@ -207,7 +207,7 @@ export const App: React.FC = () => {
           <button type="button" className={`nav-item ${route === "portfolio" ? "active" : ""}`} onClick={() => { setRoute("portfolio"); setSidebarOpen(false); }}>
             <span>Games Portfolio ({allGames.length})</span>
           </button>
-          {hasCap("LIVE_TABLES_REALTIME") && (
+          {(hasCap("LIVE_TABLES") || hasCap("LIVE_TABLES_REALTIME")) && (
             <button type="button" className={`nav-item ${route === "live-tables" ? "active" : ""}`} onClick={() => { setRoute("live-tables"); setSidebarOpen(false); }}>
               <span>Live Tables &amp; Pods</span>
             </button>
@@ -258,13 +258,13 @@ export const App: React.FC = () => {
               <span>Spinner · Bucket · Chests</span>
             </button>
           )}
-          {hasCap("AUDIO_MEME_VAULT") && (
+          {(hasCap("AUDIO_MEME_STUDIO") || hasCap("AUDIO_MEME_VAULT")) && (
             <button type="button" className={`nav-item ${route === "audio-vault" ? "active" : ""}`} onClick={() => { setRoute("audio-vault"); setSidebarOpen(false); }}>
               <span>Audio &amp; Meme Vault</span>
               {(overview?.kpis.pendingAudioCount ?? 0) > 0 && <span className="nav-badge">{overview!.kpis.pendingAudioCount}</span>}
             </button>
           )}
-          {hasCap("SOCIAL_CHAT_HUD") && (
+          {(hasCap("LIVE_CHAT") || hasCap("SOCIAL_CHAT_HUD")) && (
             <button type="button" className={`nav-item ${route === "chat" ? "active" : ""}`} onClick={() => { setRoute("chat"); setSidebarOpen(false); }}>
               <span>Chat Moderation</span>
               {(overview?.kpis.openChatReports ?? 0) > 0 && <span className="nav-badge red">{overview!.kpis.openChatReports}</span>}

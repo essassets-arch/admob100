@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 720px; height: 1280px; overflow: hidden; background: #0b1326; font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif; color: #fff; }
+  .frame { width: 720px; height: 1280px; position: relative; overflow: hidden; display: none; }
+  .frame.active { display: block; }
+  .bg-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 42px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 700; z-index: 30; }
+  .tap-ring {
+    position: absolute; width: 84px; height: 84px; border-radius: 50%;
+    border: 6px solid #fde047; background: rgba(253, 224, 71, 0.28);
+    box-shadow: 0 0 0 14px rgba(253, 224, 71, 0.18), 0 8px 28px rgba(0,0,0,0.45);
+    transform: translate(-50%, -50%); z-index: 40;
+  }
+  .caption-pill {
+    position: absolute; bottom: 52px; left: 36px; right: 36px;
+    background: rgba(9, 15, 30, 0.92); border: 2px solid rgba(250, 204, 21, 0.65);
+    border-radius: 22px; padding: 18px 24px; text-align: center;
+    font-size: 24px; font-weight: 800; color: #f8fafc;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.65); z-index: 45;
+  }
+  .caption-pill span { color: #fde047; }
+
+  /* Scene 2: Profile & Connect with Snapchat Modal */
+  .dim-layer { position: absolute; inset: 0; background: rgba(6, 10, 22, 0.84); display: flex; align-items: center; justify-content: center; padding: 42px; }
+  .modal-card {
+    width: 100%; border-radius: 34px; padding: 38px 34px;
+    background: linear-gradient(180deg, #1a2d54 0%, #0d1832 100%);
+    border: 3px solid #d4a246; box-shadow: 0 28px 70px rgba(0,0,0,0.75);
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .btn-prov {
+    width: 100%; padding: 24px 26px; border-radius: 22px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 26px; font-weight: 900; box-shadow: 0 -6px 0 rgba(0,0,0,0.28) inset, 0 10px 24px rgba(0,0,0,0.35);
+  }
+  .btn-google { background: linear-gradient(180deg, #ffffff, #e2e8f0); color: #0f172a; }
+  .btn-snap { background: linear-gradient(180deg, #fffc00, #f5d800); color: #0b0a04; border: 3px solid #ffffff; }
+  .btn-fb { background: linear-gradient(180deg, #2563eb, #1d4ed8); color: #ffffff; }
+
+  /* Scene 3: Official Snapchat OAuth2 Consent Screen */
+  .snap-page { width: 720px; height: 1280px; background: #ffffff; color: #16191c; display: flex; flex-direction: column; }
+  .browser-bar { background: #f1f5f9; padding: 52px 26px 18px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; color: #334155; }
+  .lock-dot { width: 14px; height: 14px; border-radius: 50%; background: #16a34a; display: inline-block; }
+  .snap-body { flex: 1; padding: 48px 46px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .snap-app-icon { width: 124px; height: 124px; border-radius: 28px; box-shadow: 0 14px 32px rgba(0,0,0,0.18); border: 2px solid #e2e8f0; }
+  .perm-list { width: 100%; margin-top: 34px; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 24px; padding: 26px 28px; text-align: left; display: flex; flex-direction: column; gap: 22px; }
+  .perm-row { display: flex; align-items: center; gap: 18px; }
+  .check-circle { width: 38px; height: 38px; border-radius: 50%; background: #0fadff; color: #fff; font-size: 22px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .snap-continue { margin-top: 44px; width: 100%; padding: 24px; border-radius: 999px; background: #fffc00; color: #000; font-size: 28px; font-weight: 900; box-shadow: 0 10px 26px rgba(0,0,0,0.14); }
+</style>
+</head>
+<body>
+
+  <!-- SCENE 1: CARROM CLASH LOBBY -> TAP PROFILE -->
+  <section class="frame" id="s1">
+    <img class="bg-img" src="file:///C:/Users/SYSTEM3/.gemini/antigravity/brain/a45512b8-290c-42a1-a76d-f284929aa758/qa_dubai_bot/01_lobby.png" alt="" />
+    <div class="tap-ring" style="left: 210px; top: 82px;"></div>
+    <div class="caption-pill">1. Player taps <span>Profile / Link Account</span> in Carrom Clash Lobby</div>
+  </section>
+
+  <!-- SCENE 2: PLAYER PROFILE -> TAP CONTINUE WITH SNAPCHAT -->
+  <section class="frame" id="s2">
+    <img class="bg-img" src="file:///C:/Users/SYSTEM3/.gemini/antigravity/brain/a45512b8-290c-42a1-a76d-f284929aa758/qa_dubai_bot/01_lobby.png" alt="" />
+    <div class="dim-layer">
+      <div class="modal-card">
+        <div style="display:flex;align-items:center;gap:20px;">
+          <img src="file:///d:/projects/admob100/docs/snapkit_submission/carrom_snapkit_icon_1024.png" style="width:88px;height:88px;border-radius:20px;border:2px solid #d4a246;" alt="" />
+          <div>
+            <div style="font-size:32px;font-weight:900;color:#fde047;">PLAYER PROFILE &amp; CLOUD</div>
+            <div style="font-size:20px;color:#cbd5e1;font-weight:700;margin-top:4px;">Striker_4C87 • ELO 1,200 • Guest</div>
+          </div>
+        </div>
+        <div style="font-size:20px;font-weight:800;color:#34d399;text-align:center;background:rgba(16,185,129,0.15);padding:12px;border-radius:14px;">
+          OPTIONAL CLOUD SYNC • EARN +500 BONUS COINS
+        </div>
+        <div class="btn-prov btn-google"><span>CONTINUE WITH GOOGLE</span><span style="font-size:18px;opacity:0.7;">Cloud Sync</span></div>
+        <div class="btn-prov btn-snap" style="position:relative;">
+          <span>CONTINUE WITH SNAPCHAT</span>
+          <span style="font-size:18px;font-weight:800;">Bitmoji Avatar</span>
+        </div>
+        <div class="btn-prov btn-fb"><span>CONTINUE WITH FACEBOOK</span><span style="font-size:18px;opacity:0.8;">Friends</span></div>
+      </div>
+    </div>
+    <div class="tap-ring" style="left: 360px; top: 730px;"></div>
+    <div class="caption-pill">2. Player taps <span>Continue with Snapchat</span> (PKCE OAuth 2.0)</div>
+  </section>
+
+  <!-- SCENE 3: OFFICIAL SNAPCHAT OAUTH2 CONSENT SCREEN -->
+  <section class="frame" id="s3">
+    <div class="snap-page">
+      <div class="browser-bar">
+        <span class="lock-dot"></span>
+        <span>accounts.snapchat.com/accounts/oauth2/authorize</span>
+      </div>
+      <div class="snap-body">
+        <img class="snap-app-icon" src="file:///d:/projects/admob100/docs/snapkit_submission/carrom_snapkit_icon_1024.png" alt="" />
+        <div style="font-size:34px;font-weight:900;margin-top:26px;color:#0f172a;">Connect Carrom Clash</div>
+        <div style="font-size:22px;color:#475569;margin-top:10px;line-height:1.4;">
+          Signed in as <strong>karan_mack</strong><br/>Carrom Clash is requesting access to:
+        </div>
+
+        <div class="perm-list">
+          <div class="perm-row">
+            <div class="check-circle">&#10003;</div>
+            <div>
+              <div style="font-size:24px;font-weight:800;color:#0f172a;">Display Name</div>
+              <div style="font-size:18px;color:#64748b;">Shown on Carrom match HUD &amp; leaderboards</div>
+            </div>
+          </div>
+          <div class="perm-row">
+            <div class="check-circle">&#10003;</div>
+            <div>
+              <div style="font-size:24px;font-weight:800;color:#0f172a;">Bitmoji Avatar</div>
+              <div style="font-size:18px;color:#64748b;">Displayed as your in-game circular player avatar</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="snap-continue">Continue</div>
+        <div style="margin-top:22px;font-size:20px;font-weight:700;color:#64748b;">Cancel</div>
+      </div>
+    </div>
+    <div class="tap-ring" style="left: 360px; top: 714px; border-color: #0fadff; background: rgba(15, 173, 255, 0.25);"></div>
+    <div class="caption-pill">3. User reviews <span>Display Name &amp; Bitmoji</span> scopes &amp; taps Continue</div>
+  </section>
+
+  <!-- SCENE 4: CALLBACK CONNECTED -> PROFILE SYNCED -->
+  <section class="frame" id="s4">
+    <img class="bg-img" src="file:///C:/Users/SYSTEM3/.gemini/antigravity/brain/a45512b8-290c-42a1-a76d-f284929aa758/qa_dubai_bot/01_lobby.png" alt="" />
+    <div class="dim-layer">
+      <div class="modal-card" style="text-align:center;align-items:center;">
+        <div style="width:128px;height:128px;border-radius:50%;border:5px solid #fffc00;overflow:hidden;box-shadow:0 0 32px rgba(255,252,0,0.4);">
+          <img src="file:///d:/projects/admob100/unity/games/game_021_carrom_clash/Assets/Resources/Art/Characters/char_01_arjun_striker.png" style="width:100%;height:100%;object-fit:cover;" alt="" />
+        </div>
+        <div style="font-size:22px;font-weight:900;color:#34d399;letter-spacing:0.06em;">SNAPCHAT LOGIN VERIFIED</div>
+        <div style="font-size:38px;font-weight:900;color:#fff;">karan_mack</div>
+        <div style="font-size:22px;color:#fde047;font-weight:800;">CONNECTED: SNAPCHAT (BITMOJI SYNCED)</div>
+        <div style="font-size:20px;color:#cbd5e1;line-height:1.45;">
+          Display Name &amp; Bitmoji Avatar synced across devices.<br/>
+          +500 Coins awarded • Unlink anytime in Settings.
+        </div>
+        <div style="width:100%;padding:22px;border-radius:20px;background:linear-gradient(180deg,#4ade80,#16a34a);color:#052010;font-size:26px;font-weight:900;margin-top:8px;">
+          PLAY ONLINE NOW
+        </div>
+      </div>
+    </div>
+    <div class="caption-pill">4. Callback returns to <span>Carrom Clash</span> with Display Name &amp; Bitmoji</div>
+  </section>
+
+  <!-- SCENE 5: LIVE 3D CARROM GAMEPLAY WITH LINKED PROFILE -->
+  <section class="frame" id="s5">
+    <img class="bg-img" src="file:///C:/Users/SYSTEM3/.gemini/antigravity/brain/a45512b8-290c-42a1-a76d-f284929aa758/qa_dubai_bot/06_gameplay_3d_hud.png" alt="" />
+    <div class="caption-pill">5. Player competes live in <span>Carrom Clash 3D Online</span> with synced profile</div>
+  </section>
+
+<script>
+  const scene = new URLSearchParams(window.location.search).get('s') || 's1';
+  const el = document.getElementById(scene);
+  if (el) el.classList.add('active');
+</script>
+</body>
+</html>

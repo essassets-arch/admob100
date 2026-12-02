@@ -2,8 +2,13 @@ import crypto from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppEnv } from "../../config/env.js";
-import { syncPlayerToCore } from "../../lib/platformCoreSync.js";
+import {
+  checkGlobalBanWithCore,
+  eraseUserInCore,
+  syncPlayerToCore,
+} from "../../lib/platformCoreSync.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
+import type { AuthoritativeCarromHub } from "../carrom/carromGateway.js";
 import { registerOAuthBrokerRoutes } from "./oauthBrokerRoutes.js";
 import { sha256Hex, type TokenService } from "./tokenService.js";
 
@@ -53,7 +58,8 @@ export function registerAuthRoutes(
   app: FastifyInstance,
   store: ICarromStore,
   tokens: TokenService,
-  env?: AppEnv
+  env?: AppEnv,
+  hub?: AuthoritativeCarromHub
 ) {
   if (env) {
     registerOAuthBrokerRoutes(app, store, tokens, env);
@@ -74,6 +80,17 @@ export function registerAuthRoutes(
       parsed.data.displayName,
       parsed.data.countryCode
     );
+    if (env) {
+      const banCheck = await checkGlobalBanWithCore(env, player.userId);
+      if (banCheck.banned) {
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: banCheck.reason || "This account is suspended.",
+          requestId: req.id,
+        });
+      }
+    }
     const accessToken = await tokens.signAccessToken({
       sub: player.userId,
       role: player.role,
@@ -146,6 +163,18 @@ export function registerAuthRoutes(
         requestId: req.id,
       });
     }
+    if (env) {
+      const banCheck = await checkGlobalBanWithCore(env, player.userId);
+      if (banCheck.banned) {
+        await store.revokeAllRefreshTokens(player.userId);
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: banCheck.reason || "This account is suspended.",
+          requestId: req.id,
+        });
+      }
+    }
 
     const accessToken = await tokens.signAccessToken({
       sub: player.userId,
@@ -174,7 +203,7 @@ export function registerAuthRoutes(
       });
     }
 
-    const verified = await tokens.verifyOAuthToken(parsed.data.provider, parsed.data.idToken);
+    const verified = await tokens.verifyOAuthToken(parsed.data.provider, parsed.data.idToken, false);
     const merged = await store.linkOAuthIdentity(
       current.userId,
       verified.provider,
@@ -188,6 +217,14 @@ export function registerAuthRoutes(
       sub: merged.userId,
       role: merged.role,
       provider: merged.provider,
+    });
+    const refresh = tokens.generateRefreshToken();
+    await store.saveRefreshToken({
+      userId: merged.userId,
+      familyId: crypto.randomUUID(),
+      tokenHash: refresh.hash,
+      deviceInfo: "oauth_link",
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
 
     if (env) {
@@ -203,7 +240,12 @@ export function registerAuthRoutes(
     }
 
     reply.header("Cache-Control", "private, no-store");
-    return reply.send({ accessToken, expiresInSec: 900, player: merged });
+    return reply.send({
+      accessToken,
+      refreshToken: refresh.raw,
+      expiresInSec: 900,
+      player: merged,
+    });
   });
 
   app.get("/v1/auth/me", async (req, reply) => {
@@ -222,6 +264,10 @@ export function registerAuthRoutes(
   app.delete("/v1/auth/account", async (req, reply) => {
     const player = await requireActivePlayer(req, store, tokens);
     await store.eraseUserAccount(player.userId);
+    hub?.disconnectUser(player.userId);
+    if (env) {
+      void eraseUserInCore(env, player.userId);
+    }
     reply.header("Cache-Control", "private, no-store");
     return reply.send({ erased: true, userId: player.userId });
   });

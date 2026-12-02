@@ -425,7 +425,7 @@ export function registerHooksAndSocialRoutes(
     const parsed = ChatReportSchema.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
 
-    const rep = {
+    const rep = store.recordChatReport({
       id: crypto.randomUUID(),
       gameId: req.params.gameId,
       reportedUserId: parsed.data.reportedUserId,
@@ -434,8 +434,7 @@ export function registerHooksAndSocialRoutes(
       transcript: parsed.data.transcript,
       status: "OPEN" as const,
       createdAt: new Date().toISOString(),
-    };
-    store.chatReports.set(rep.id, rep);
+    });
     return reply.code(201).send({ reported: true, reportId: rep.id });
   });
 
@@ -477,12 +476,25 @@ export function registerHooksAndSocialRoutes(
     return reply.code(200).send({ ok: true });
   });
 
+  const settledMatches = new Set<string>();
+
   app.post("/v1/internal/pods/settle", async (req, reply) => {
     if (!tokens.verifyInternalPodKey(String(req.headers["x-ess-internal-key"] ?? ""))) {
       return reply.code(403).send({ statusCode: 403, code: "INTERNAL_KEY_INVALID" });
     }
     const parsed = PodSettleSchema.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
+
+    // Strict idempotency across wins/trophies/goldenKeys/winChests (prevents duplicate settlement inflation!)
+    const matchKey = `${parsed.data.gameId}:${parsed.data.matchId}`;
+    if (settledMatches.has(matchKey)) {
+      return reply.code(200).send({ settled: true, replay: true, matchId: parsed.data.matchId });
+    }
+    settledMatches.add(matchKey);
+    if (settledMatches.size > 10_000) {
+      const oldest = settledMatches.values().next().value;
+      if (oldest) settledMatches.delete(oldest);
+    }
 
     const bible = store.getActiveBible(parsed.data.gameId)?.bible;
     const xpWin = parsed.data.is2v2 ? (bible?.progression.xpAwards.online2v2Win ?? 120) : (bible?.progression.xpAwards.online1v1Win ?? 100);
@@ -579,6 +591,112 @@ export function registerHooksAndSocialRoutes(
     return reply.code(200).send({ synced: true, userId: d.userId });
   });
 
+  // Internal social report proxy from game pods (carrom_clash_021 -> Super Admin Moderation Queue)
+  const InternalSocialReportSchema = z
+    .object({
+      gameId: z.string().min(2).max(64),
+      reporterUserId: z.string().min(2).max(128),
+      reportedUserId: z.string().min(2).max(128),
+      reason: z.string().min(2).max(120),
+      transcript: z
+        .array(
+          z.object({
+            senderId: z.string().max(128).optional(),
+            senderName: z.string().max(64),
+            body: z.string().max(240),
+            atUtc: z.string().max(48).optional(),
+            createdAt: z.string().max(48).optional(),
+          }),
+        )
+        .max(20)
+        .default([]),
+    })
+    .strict();
+
+  app.post("/v1/internal/social/report", async (req, reply) => {
+    if (!tokens.verifyInternalPodKey(String(req.headers["x-ess-internal-key"] ?? ""))) {
+      return reply.code(403).send({ statusCode: 403, code: "INTERNAL_KEY_INVALID" });
+    }
+    const parsed = InternalSocialReportSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
+    const rep = store.recordChatReport({
+      id: crypto.randomUUID(),
+      gameId: parsed.data.gameId,
+      reportedUserId: parsed.data.reportedUserId,
+      reporterUserId: parsed.data.reporterUserId,
+      reason: parsed.data.reason,
+      transcript: parsed.data.transcript.map((t) => ({
+        senderName: t.senderName,
+        body: t.body,
+        createdAt: t.createdAt ?? t.atUtc ?? new Date().toISOString(),
+      })),
+      status: "OPEN",
+      createdAt: new Date().toISOString(),
+    });
+    return reply.code(201).send({ reported: true, reportId: rep.id });
+  });
+
+  // Internal offline practice XP sync (strict daily caps, 0 online coins)
+  const InternalOfflineXpSchema = z
+    .object({
+      gameId: z.string().min(2).max(64),
+      userId: z.string().uuid(),
+      subMode: z.enum(["pass_and_play", "vs_bot"]).default("vs_bot"),
+      matchesCompleted: z.number().int().min(1).max(20).default(1),
+    })
+    .strict();
+
+  app.post("/v1/internal/offline/sync-xp", async (req, reply) => {
+    if (!tokens.verifyInternalPodKey(String(req.headers["x-ess-internal-key"] ?? ""))) {
+      return reply.code(403).send({ statusCode: 403, code: "INTERNAL_KEY_INVALID" });
+    }
+    const parsed = InternalOfflineXpSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ statusCode: 400, code: "VALIDATION_ERROR" });
+
+    const prof = store.ensureGameProfile(parsed.data.gameId, parsed.data.userId);
+    const bible = store.getActiveBible(parsed.data.gameId)?.bible;
+    const today = new Date().toISOString().slice(0, 10);
+    if (prof.offlineXpUtcDate !== today) {
+      prof.offlineXpUtcDate = today;
+      prof.offlinePassXpUsed = 0;
+      prof.offlineBotXpUsed = 0;
+    }
+
+    const perMatch =
+      parsed.data.subMode === "pass_and_play"
+        ? (bible?.progression.xpAwards.offlinePassPlay ?? 20)
+        : (bible?.progression.xpAwards.offlineVsBot ?? 15);
+    const cap =
+      parsed.data.subMode === "pass_and_play"
+        ? (bible?.progression.xpAwards.offlinePassPlayDailyXpCap ?? 100)
+        : (bible?.progression.xpAwards.offlineVsBotDailyXpCap ?? 75);
+    const used = parsed.data.subMode === "pass_and_play" ? prof.offlinePassXpUsed : prof.offlineBotXpUsed;
+    const xpAwarded = Math.max(0, Math.min(cap - used, perMatch * parsed.data.matchesCompleted));
+
+    if (xpAwarded > 0) {
+      if (parsed.data.subMode === "pass_and_play") prof.offlinePassXpUsed += xpAwarded;
+      else prof.offlineBotXpUsed += xpAwarded;
+      store.awardXpAndLevel(parsed.data.gameId, parsed.data.userId, xpAwarded);
+    }
+
+    return reply.code(200).send({
+      ok: true,
+      xpAwarded,
+      onlineCoinsAwarded: 0,
+      level: prof.level,
+      xp: prof.xp,
+    });
+  });
+
+  // Internal DPDP user erasure cascade from game pods
+  app.delete<{ Params: { userId: string } }>("/v1/internal/users/:userId", async (req, reply) => {
+    if (!tokens.verifyInternalPodKey(String(req.headers["x-ess-internal-key"] ?? ""))) {
+      return reply.code(403).send({ statusCode: 403, code: "INTERNAL_KEY_INVALID" });
+    }
+    const erased = store.eraseUser(req.params.userId);
+    return reply.code(200).send({ erased, userId: req.params.userId });
+  });
+
   // =========================================================================
   // ADMIN-ONLY STUDIO VOICE PACK CDN (Zero User Uploads!)
   // =========================================================================
@@ -620,7 +738,7 @@ export function registerHooksAndSocialRoutes(
         claims = null;
       }
     }
-    if (!claims || (claims.role !== "SUPER_ADMIN" && claims.role !== "LIVEOPS_MANAGER")) {
+    if (!claims || (claims.role !== "SUPER_ADMIN" && claims.role !== "LIVE_OPS")) {
       return reply.code(403).send({ statusCode: 403, code: "ADMIN_AUDIO_FORBIDDEN" });
     }
     const parsed = AdminAudioUploadSchema.safeParse(req.body ?? {});

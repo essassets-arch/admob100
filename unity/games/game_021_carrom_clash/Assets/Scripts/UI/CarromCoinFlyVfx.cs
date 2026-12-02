@@ -41,6 +41,64 @@ namespace Emperor.CarromClash
             StartCoroutine(CoinBurstRoutine(startWorldPos, targetCoinPill, targetWalletLabel, fromBalance, toBalance, Mathf.Clamp(coinCount, 6, 20)));
         }
 
+        /// <summary>
+        /// Flies a single pocketed White, Black, or Queen carrom coin smoothly along a parabolic arc
+        /// from the projected 3D corner pocket position right into the scoring player's top HUD card.
+        /// </summary>
+        public void PlaySingleTokenFly(Vector3 startScreenPos, RectTransform targetRect, Sprite customSprite = null, Action onLand = null)
+        {
+            Sprite sp = customSprite != null ? customSprite : _coinSprite;
+            if (_layerRoot == null || sp == null || targetRect == null || !isActiveAndEnabled)
+            {
+                onLand?.Invoke();
+                return;
+            }
+            StartCoroutine(SingleTokenArcRoutine(startScreenPos, targetRect, sp, onLand));
+        }
+
+        private IEnumerator SingleTokenArcRoutine(Vector3 origin, RectTransform targetRect, Sprite sprite, Action onLand)
+        {
+            var go = new GameObject("PocketedTokenFly", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(_layerRoot, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(44f, 44f);
+            rt.position = origin;
+            rt.localScale = Vector3.one * 0.45f;
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+
+            Vector3 dest = targetRect != null ? targetRect.position : origin;
+            Vector3 ctrl = (origin + dest) * 0.5f + new Vector3((dest.x >= origin.x ? 1f : -1f) * 65f, 110f, 0f);
+            const float flyDur = 0.42f;
+            float t = 0f;
+            while (t < flyDur)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(t / flyDur);
+                float ease = u * u * (3f - 2f * u);
+                float inv = 1f - ease;
+                if (targetRect != null) dest = targetRect.position;
+                rt.position = (inv * inv * origin) + (2f * inv * ease * ctrl) + (ease * ease * dest);
+                float sc = u < 0.25f ? Mathf.Lerp(0.45f, 1.08f, u / 0.25f) : Mathf.Lerp(1.08f, 0.52f, (u - 0.25f) / 0.75f);
+                rt.localScale = Vector3.one * sc;
+                yield return null;
+            }
+
+            Destroy(go);
+            if (targetRect != null) StartCoroutine(PunchCardSubtle(targetRect));
+            onLand?.Invoke();
+        }
+
+        private IEnumerator PunchCardSubtle(RectTransform card)
+        {
+            if (card == null) yield break;
+            card.localScale = new Vector3(1.045f, 1.045f, 1f);
+            yield return new WaitForSecondsRealtime(0.065f);
+            if (card != null) card.localScale = Vector3.one;
+        }
+
         private IEnumerator CoinBurstRoutine(
             Vector3 startWorldPos,
             RectTransform targetPill,

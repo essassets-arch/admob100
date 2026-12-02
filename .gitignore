@@ -19,6 +19,16 @@ GoogleService-Info.plist
 !.dev.vars.example
 .wrangler/
 
+# Terraform state & provider binaries (NEVER COMMIT — state contains live secrets!)
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
+
 # Build outputs
 dist/
 build/

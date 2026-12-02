@@ -1,21 +1,34 @@
 import crypto from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import Redis from "ioredis";
+import { getClubStakeById } from "../lib/clubStakes.js";
 import {
   DEFAULT_OWNED_COSMETICS,
   getCosmeticById,
 } from "../lib/cosmeticsCatalog.js";
 import {
+  applyMatchMissionProgress,
   type ChestRarity,
+  computeCoinBucketSnapshot,
+  computeEloDelta,
+  createDefaultDailyMissions,
+  type DailySpinResult,
   daysBetweenUtcDates,
   formatUtcDate,
+  GOLDEN_KEY_VAULT_REWARD,
+  GOLDEN_KEYS_FOR_VAULT,
   type ICarromStore,
   InMemoryCarromStore,
   type LeaderboardEntry,
   type MatchSettlementInput,
   type MatchSettlementResult,
+  MAX_REWARDED_SPINS_PER_DAY,
+  parseDailyMissions,
   pickChestRarity,
+  pickWeightedSpinSegment,
   type PlayerSnapshot,
+  sanitizeEquippedAgainstTrials,
+  SOCIAL_LINK_BONUS_COINS,
   type WinChestRecord,
   xpToLevel,
 } from "./dataStore.js";
@@ -36,13 +49,13 @@ const CHEST_REWARDS: Record<ChestRarity, { coins: number; xp: number }> = {
 
 /**
  * Production Aurora PostgreSQL (Prisma) + ElastiCache Valkey (Redis) Store.
- * Enforces atomic `$transaction` boundaries, append-only idempotent wallet ledger,
+ * Enforces atomic `$transaction` boundaries with `SELECT ... FOR UPDATE` row locks,
+ * append-only idempotent wallet ledger, persisted 24h cosmetic trials, AdMob SSV grants,
  * and Redis ZSET leaderboard caching with automatic PostgreSQL fallback.
  */
 export class PrismaCarromStore implements ICarromStore {
   private readonly prisma: PrismaClient;
   private readonly redis: Redis | null;
-  private readonly activeTrials = new Map<string, Record<string, string>>();
 
   constructor(databaseUrl: string, redisUrl?: string, customPrisma?: PrismaClient) {
     this.prisma =
@@ -53,6 +66,10 @@ export class PrismaCarromStore implements ICarromStore {
     this.redis = redisUrl
       ? new Redis(redisUrl, { maxRetriesPerRequest: 2, lazyConnect: true })
       : null;
+  }
+
+  getRedisClient(): Redis | null {
+    return this.redis;
   }
 
   async isHealthy(): Promise<boolean> {
@@ -75,6 +92,60 @@ export class PrismaCarromStore implements ICarromStore {
     }
   }
 
+  private async lockProfileRow(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$queryRaw`SELECT user_id FROM carrom_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
+  }
+
+  private async getCoinsBalance(tx: Prisma.TransactionClient, userId: string): Promise<number> {
+    const agg = await tx.walletLedger.aggregate({
+      where: { userId, currency: "coins" },
+      _sum: { deltaAmount: true },
+    });
+    return Math.max(0, agg._sum.deltaAmount ?? 0);
+  }
+
+  private async ensureRetentionState(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    nowUtc: Date = new Date()
+  ) {
+    const today = formatUtcDate(nowUtc);
+    let state = await tx.playerRetentionState.findUnique({ where: { userId } });
+    if (!state) {
+      state = await tx.playerRetentionState.create({
+        data: {
+          userId,
+          coinBucketStartedAt: nowUtc,
+          goldenKeys: 0,
+          socialLinkBonusClaimed: false,
+          dailyMissionsUtcDate: today,
+          missionsJson: createDefaultDailyMissions() as unknown as Prisma.InputJsonValue,
+          rewardedCapsUtcDate: today,
+          rewardedCapsJson: {} as Prisma.InputJsonValue,
+        },
+      });
+    } else if (state.dailyMissionsUtcDate !== today || state.rewardedCapsUtcDate !== today) {
+      state = await tx.playerRetentionState.update({
+        where: { userId },
+        data: {
+          ...(state.dailyMissionsUtcDate !== today
+            ? {
+                dailyMissionsUtcDate: today,
+                missionsJson: createDefaultDailyMissions() as unknown as Prisma.InputJsonValue,
+              }
+            : {}),
+          ...(state.rewardedCapsUtcDate !== today
+            ? {
+                rewardedCapsUtcDate: today,
+                rewardedCapsJson: {} as Prisma.InputJsonValue,
+              }
+            : {}),
+        },
+      });
+    }
+    return state;
+  }
+
   private async syncLeaderboardCache(userId: string, countryCode: string, eloRating: number) {
     if (!this.redis) return;
     try {
@@ -90,12 +161,17 @@ export class PrismaCarromStore implements ICarromStore {
   }
 
   async getPlayer(userId: string): Promise<PlayerSnapshot | null> {
+    const now = new Date();
+    const today = formatUtcDate(now);
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
         profile: true,
         identities: true,
         cosmeticUnlocks: true,
+        cosmeticTrials: { where: { expiresAt: { gt: now } } },
+        dailySpins: { where: { utcDate: today } },
+        retentionState: true,
         winChests: { where: { openedAt: null }, orderBy: { slotIndex: "asc" } },
         trickShotProgress: { orderBy: { levelId: "asc" } },
         dailyClaims: { orderBy: { claimedAt: "desc" }, take: 1 },
@@ -115,8 +191,58 @@ export class PrismaCarromStore implements ICarromStore {
       if (row.currency === "freezes") freezes = Math.max(0, row._sum.deltaAmount ?? 0);
     }
 
+    const ownedCosmetics = [
+      ...new Set([
+        ...DEFAULT_OWNED_COSMETICS,
+        ...user.cosmeticUnlocks.map((u) => u.cosmeticId),
+      ]),
+    ];
+
+    const rawTrials: Record<string, string> = {};
+    for (const t of user.cosmeticTrials) {
+      rawTrials[t.cosmeticId] = t.expiresAt.toISOString();
+    }
+
+    const sanitized = sanitizeEquippedAgainstTrials(
+      {
+        equippedStrikerId: user.profile.equippedStrikerId,
+        equippedBoardId: user.profile.equippedBoardId,
+        equippedPuckId: user.profile.equippedPuckId,
+        equippedTrailId: user.profile.equippedTrailId,
+      },
+      ownedCosmetics,
+      rawTrials,
+      now.getTime()
+    );
+
+    if (sanitized.changed) {
+      await this.prisma.carromProfile
+        .update({
+          where: { userId },
+          data: {
+            equippedStrikerId: sanitized.equippedStrikerId,
+            equippedBoardId: sanitized.equippedBoardId,
+            equippedPuckId: sanitized.equippedPuckId,
+            equippedTrailId: sanitized.equippedTrailId,
+          },
+        })
+        .catch(() => undefined);
+    }
+
+    const linkedProviders = [
+      ...new Set(user.identities.filter((i) => i.provider !== "guest").map((i) => i.provider)),
+    ];
     const oauthIdentity =
       user.identities.find((i) => i.provider !== "guest") ?? user.identities[0];
+
+    const freeUsed = user.dailySpins.filter((s) => !s.usedRewardedAd).length;
+    const rewardedUsed = user.dailySpins.filter((s) => s.usedRewardedAd).length;
+    const ret = user.retentionState;
+    const bucketStarted = ret?.coinBucketStartedAt ?? now;
+    const missions =
+      ret && ret.dailyMissionsUtcDate === today
+        ? parseDailyMissions(ret.missionsJson)
+        : createDefaultDailyMissions();
 
     return {
       userId: user.id,
@@ -138,17 +264,12 @@ export class PrismaCarromStore implements ICarromStore {
       queensCovered: user.profile.queensCovered,
       coins,
       freezes,
-      equippedStrikerId: user.profile.equippedStrikerId,
-      equippedBoardId: user.profile.equippedBoardId,
-      equippedPuckId: user.profile.equippedPuckId,
-      equippedTrailId: user.profile.equippedTrailId,
-      ownedCosmetics: [
-        ...new Set([
-          ...DEFAULT_OWNED_COSMETICS,
-          ...user.cosmeticUnlocks.map((u) => u.cosmeticId),
-        ]),
-      ],
-      activeTrials: { ...(this.activeTrials.get(user.id) ?? {}) },
+      equippedStrikerId: sanitized.equippedStrikerId,
+      equippedBoardId: sanitized.equippedBoardId,
+      equippedPuckId: sanitized.equippedPuckId,
+      equippedTrailId: sanitized.equippedTrailId,
+      ownedCosmetics,
+      activeTrials: sanitized.activeTrials,
       winChests: user.winChests.map((c) => ({
         id: c.id,
         slotIndex: c.slotIndex,
@@ -163,6 +284,13 @@ export class PrismaCarromStore implements ICarromStore {
       })),
       dailyStreakDay: user.dailyClaims[0]?.streakDay ?? 0,
       lastDailyClaimUtc: user.dailyClaims[0]?.utcClaimDate ?? null,
+      goldenKeys: ret?.goldenKeys ?? 0,
+      socialLinkBonusClaimed: ret?.socialLinkBonusClaimed ?? false,
+      linkedProviders,
+      dailyMissions: missions,
+      freeSpinsRemainingToday: Math.max(0, 1 - freeUsed),
+      rewardedSpinsRemainingToday: Math.max(0, MAX_REWARDED_SPINS_PER_DAY - rewardedUsed),
+      coinBucket: computeCoinBucketSnapshot(bucketStarted, now),
     };
   }
 
@@ -181,11 +309,32 @@ export class PrismaCarromStore implements ICarromStore {
   ): Promise<PlayerSnapshot> {
     const existing = await this.prisma.oAuthIdentity.findUnique({
       where: { provider_providerSubject: { provider: "guest", providerSubject: deviceKey } },
-      select: { userId: true },
+      include: {
+        user: {
+          include: {
+            identities: { select: { provider: true } },
+          },
+        },
+      },
     });
-    if (existing) {
-      const snap = await this.getPlayer(existing.userId);
-      if (snap) return snap;
+    if (existing?.user) {
+      if (existing.user.status === "SUSPENDED") {
+        throw Object.assign(new Error("Account is suspended."), {
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+        });
+      }
+      if (existing.user.status === "ACTIVE") {
+        const hasOAuth = existing.user.identities.some((i) => i.provider !== "guest");
+        if (hasOAuth) {
+          throw Object.assign(
+            new Error("This account is protected by social login. Please sign in with your linked provider."),
+            { statusCode: 403, code: "ACCOUNT_REQUIRES_OAUTH" }
+          );
+        }
+        const snap = await this.getPlayer(existing.userId);
+        if (snap) return snap;
+      }
     }
 
     const userId = crypto.randomUUID();
@@ -193,6 +342,8 @@ export class PrismaCarromStore implements ICarromStore {
       .trim()
       .slice(0, 32);
     const safeCountry = (countryCode || "US").toUpperCase().slice(0, 2);
+    const now = new Date();
+    const today = formatUtcDate(now);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.create({
@@ -205,6 +356,17 @@ export class PrismaCarromStore implements ICarromStore {
           },
           profile: {
             create: { displayName: safeName, countryCode: safeCountry },
+          },
+          retentionState: {
+            create: {
+              coinBucketStartedAt: now,
+              goldenKeys: 0,
+              socialLinkBonusClaimed: false,
+              dailyMissionsUtcDate: today,
+              missionsJson: createDefaultDailyMissions() as unknown as Prisma.InputJsonValue,
+              rewardedCapsUtcDate: today,
+              rewardedCapsJson: {} as Prisma.InputJsonValue,
+            },
           },
           walletEntries: {
             createMany: {
@@ -228,7 +390,7 @@ export class PrismaCarromStore implements ICarromStore {
             create: {
               slotIndex: 0,
               rarity: "bronze",
-              unlocksAt: new Date(Date.now() - 1000),
+              unlocksAt: new Date(now.getTime() - 1000),
             },
           },
         },
@@ -307,38 +469,72 @@ export class PrismaCarromStore implements ICarromStore {
   ): Promise<PlayerSnapshot> {
     const existing = await this.prisma.oAuthIdentity.findUnique({
       where: { provider_providerSubject: { provider, providerSubject } },
-      select: { userId: true },
+      include: { user: { select: { status: true } } },
     });
     if (existing && existing.userId !== userId) {
+      if (existing.user?.status === "SUSPENDED") {
+        throw Object.assign(new Error("Account is suspended."), {
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+        });
+      }
       if (avatarUrl || avatarProvider) {
-        await this.prisma.carromProfile.update({
-          where: { userId: existing.userId },
-          data: {
-            ...(avatarUrl ? { avatarUrl } : {}),
-            ...(avatarProvider ? { avatarProvider } : {}),
-          },
-        }).catch(() => undefined);
+        await this.prisma.carromProfile
+          .update({
+            where: { userId: existing.userId },
+            data: {
+              ...(avatarUrl ? { avatarUrl } : {}),
+              ...(avatarProvider ? { avatarProvider } : {}),
+            },
+          })
+          .catch(() => undefined);
       }
       const target = await this.getPlayer(existing.userId);
       if (target) return target;
     }
 
     await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+
       await tx.oAuthIdentity.upsert({
         where: { provider_providerSubject: { provider, providerSubject } },
         update: { emailMasked },
         create: { userId, provider, providerSubject, emailMasked },
       });
       if (displayName || avatarUrl || avatarProvider) {
+        const curProfile = await tx.carromProfile.findUnique({ where: { userId } });
+        const shouldRename =
+          Boolean(displayName) && Boolean(curProfile?.displayName.startsWith("Striker_"));
         await tx.carromProfile.update({
           where: { userId },
           data: {
-            ...(displayName ? { displayName: displayName.slice(0, 32) } : {}),
+            ...(shouldRename && displayName ? { displayName: displayName.slice(0, 32) } : {}),
             ...(avatarUrl ? { avatarUrl } : {}),
             ...(avatarProvider ? { avatarProvider } : {}),
           },
         });
       }
+
+      const ret = await this.ensureRetentionState(tx, userId);
+      if (!ret.socialLinkBonusClaimed) {
+        await tx.walletLedger.createMany({
+          data: [
+            {
+              userId,
+              currency: "coins",
+              deltaAmount: SOCIAL_LINK_BONUS_COINS,
+              reason: "social_link_bonus",
+              idempotencyKey: "social_link_bonus",
+            },
+          ],
+          skipDuplicates: true,
+        });
+        await tx.playerRetentionState.update({
+          where: { userId },
+          data: { socialLinkBonusClaimed: true },
+        });
+      }
+
       await tx.auditLog.create({
         data: {
           userId,
@@ -358,6 +554,7 @@ export class PrismaCarromStore implements ICarromStore {
     if (!item) throw Object.assign(new Error("Cosmetic item not found."), { statusCode: 404 });
 
     await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
       const profile = await tx.carromProfile.findUnique({ where: { userId } });
       if (!profile) throw Object.assign(new Error("Account not found."), { statusCode: 404 });
 
@@ -373,11 +570,7 @@ export class PrismaCarromStore implements ICarromStore {
         );
       }
 
-      const agg = await tx.walletLedger.aggregate({
-        where: { userId, currency: "coins" },
-        _sum: { deltaAmount: true },
-      });
-      const coins = agg._sum.deltaAmount ?? 0;
+      const coins = await this.getCoinsBalance(tx, userId);
       if (coins < item.coinCost) {
         throw Object.assign(new Error("Insufficient coins."), { statusCode: 400 });
       }
@@ -435,10 +628,31 @@ export class PrismaCarromStore implements ICarromStore {
   async activateCosmeticTrial(userId: string, cosmeticId: string): Promise<PlayerSnapshot> {
     const item = getCosmeticById(cosmeticId);
     if (!item) throw Object.assign(new Error("Cosmetic item not found."), { statusCode: 404 });
-    const map = this.activeTrials.get(userId) ?? {};
-    map[item.id] = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    this.activeTrials.set(userId, map);
-    return this.equipCosmetic(userId, cosmeticId);
+
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const profile = await tx.carromProfile.findUnique({ where: { userId } });
+      if (!profile) throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+
+      await tx.cosmeticTrial.upsert({
+        where: { userId_cosmeticId: { userId, cosmeticId: item.id } },
+        update: { expiresAt, category: item.category },
+        create: { userId, cosmeticId: item.id, category: item.category, expiresAt },
+      });
+
+      const field =
+        item.category === "striker"
+          ? { equippedStrikerId: item.id }
+          : item.category === "board"
+            ? { equippedBoardId: item.id }
+            : item.category === "puck"
+              ? { equippedPuckId: item.id }
+              : { equippedTrailId: item.id };
+      await tx.carromProfile.update({ where: { userId }, data: field });
+    });
+
+    return (await this.getPlayer(userId))!;
   }
 
   async claimDailyReward(
@@ -454,6 +668,8 @@ export class PrismaCarromStore implements ICarromStore {
   }> {
     const today = formatUtcDate(nowUtc);
     const result = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+
       const existing = await tx.dailyRewardClaim.findUnique({
         where: { userId_utcClaimDate: { userId, utcClaimDate: today } },
       });
@@ -532,7 +748,7 @@ export class PrismaCarromStore implements ICarromStore {
     userId: string,
     chestId: string,
     instantViaRewardedAd: boolean,
-    idempotencyKey?: string
+    _idempotencyKey?: string
   ): Promise<{
     snapshot: PlayerSnapshot;
     coinsAwarded: number;
@@ -540,6 +756,8 @@ export class PrismaCarromStore implements ICarromStore {
     rarity: ChestRarity;
   }> {
     const out = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+
       const chest = await tx.winChest.findFirst({ where: { id: chestId, userId } });
       if (!chest) throw Object.assign(new Error("Win chest not found."), { statusCode: 404 });
       if (chest.openedAt) throw Object.assign(new Error("Win chest already opened."), { statusCode: 409 });
@@ -550,13 +768,14 @@ export class PrismaCarromStore implements ICarromStore {
       const rarity = chest.rarity as ChestRarity;
       const reward = CHEST_REWARDS[rarity];
       await tx.winChest.update({ where: { id: chest.id }, data: { openedAt: new Date() } });
+      // Server-derived deterministic idempotency key (never trust client-supplied key!)
       await tx.walletLedger.create({
         data: {
           userId,
           currency: "coins",
           deltaAmount: reward.coins,
           reason: `chest_${rarity}`,
-          idempotencyKey: idempotencyKey || `chest_${chest.id}`,
+          idempotencyKey: `chest_claim_${chest.id}`,
         },
       });
       const prof = await tx.carromProfile.findUniqueOrThrow({ where: { userId } });
@@ -579,6 +798,8 @@ export class PrismaCarromStore implements ICarromStore {
     coinReward: number
   ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number }> {
     const coinsAwarded = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+
       const existing = await tx.trickShotProgress.findUnique({
         where: { userId_levelId: { userId, levelId } },
       });
@@ -604,19 +825,7 @@ export class PrismaCarromStore implements ICarromStore {
         return coinReward;
       }
 
-      let awarded = 0;
-      if (stars > existing.stars) {
-        awarded = (stars - existing.stars) * 25;
-        await tx.walletLedger.create({
-          data: {
-            userId,
-            currency: "coins",
-            deltaAmount: awarded,
-            reason: `saga_lv_${levelId}_stars`,
-            idempotencyKey: `saga_stars_${levelId}_${stars}`,
-          },
-        });
-      }
+      // Zero coin farming on replays/star upgrades; only update personal best stars & shots
       await tx.trickShotProgress.update({
         where: { userId_levelId: { userId, levelId } },
         data: {
@@ -625,7 +834,7 @@ export class PrismaCarromStore implements ICarromStore {
           syncedAt: new Date(),
         },
       });
-      return awarded;
+      return 0;
     });
 
     return { snapshot: (await this.getPlayer(userId))!, coinsAwarded };
@@ -634,8 +843,23 @@ export class PrismaCarromStore implements ICarromStore {
   async settleMatch(input: MatchSettlementInput): Promise<MatchSettlementResult> {
     const perUser: MatchSettlementResult["perUser"] = {};
     const humans = input.participants.filter((p) => !p.isBot);
+    const isRanked = input.isRanked !== false && !input.roomCode;
+    const now = new Date();
+    const club = input.clubId ? getClubStakeById(input.clubId) : null;
+    const basePrize =
+      typeof input.prizeCoins === "number" && input.prizeCoins > 0
+        ? input.prizeCoins
+        : club
+          ? club.prizeCoins
+          : 250;
 
     await this.prisma.$transaction(async (tx) => {
+      // Lock all human profiles in deterministic lexicographical order to prevent deadlocks
+      const sortedIds = [...new Set(humans.map((h) => h.userId))].sort();
+      for (const uid of sortedIds) {
+        await this.lockProfileRow(tx, uid);
+      }
+
       await tx.carromMatch.create({
         data: {
           id: input.matchId,
@@ -646,25 +870,45 @@ export class PrismaCarromStore implements ICarromStore {
           winnerTeam: input.winnerTeam,
           finalStateHash: input.finalStateHash,
           totalShots: input.totalShots,
-          finishedAt: new Date(),
+          finishedAt: now,
         },
       });
 
       const profiles = await tx.carromProfile.findMany({
-        where: { userId: { in: humans.map((h) => h.userId) } },
+        where: { userId: { in: sortedIds } },
       });
       const byId = new Map(profiles.map((p) => [p.userId, p]));
+
+      const team0Parts = input.participants.filter((p) => p.team === 0);
+      const team1Parts = input.participants.filter((p) => p.team === 1);
+      const avgTeam0Elo =
+        team0Parts.reduce((acc, p) => acc + (byId.get(p.userId)?.eloRating ?? 1200), 0) /
+        Math.max(1, team0Parts.length);
+      const avgTeam1Elo =
+        team1Parts.reduce((acc, p) => acc + (byId.get(p.userId)?.eloRating ?? 1200), 0) /
+        Math.max(1, team1Parts.length);
 
       for (const part of humans) {
         const prof = byId.get(part.userId);
         if (!prof) continue;
 
         const won = part.team === input.winnerTeam;
-        const eloDelta = input.antiFarmSuppressed ? 0 : won ? 24 : -18;
+        const oppElo = part.team === 0 ? avgTeam1Elo : avgTeam0Elo;
+        const suppressRanked = input.antiFarmSuppressed || !isRanked;
+        const eloDelta = computeEloDelta(prof.eloRating, oppElo, won, suppressRanked);
         const eloAfter = Math.max(400, prof.eloRating + eloDelta);
-        const nextStreak = won ? prof.winStreak + 1 : 0;
-        const coinsAwarded = won && !input.antiFarmSuppressed ? 250 + (part.queenCovered ? 50 : 0) : 0;
-        const xpAwarded = input.antiFarmSuppressed ? 0 : won ? 90 : 30;
+        const nextStreak = isRanked ? (won ? prof.winStreak + 1 : 0) : prof.winStreak;
+        const coinsAwarded =
+          won && !suppressRanked ? basePrize + (part.queenCovered ? 50 : 0) : 0;
+        const xpAwarded = input.antiFarmSuppressed
+          ? 0
+          : won
+            ? isRanked
+              ? 90 + (part.queenCovered ? 25 : 0)
+              : 30
+            : isRanked
+              ? 30
+              : 10;
         const nextXp = prof.playerXp + xpAwarded;
 
         await tx.carromProfile.update({
@@ -672,7 +916,7 @@ export class PrismaCarromStore implements ICarromStore {
           data: {
             eloRating: eloAfter,
             totalMatches: { increment: 1 },
-            totalWins: won ? { increment: 1 } : undefined,
+            totalWins: won && isRanked ? { increment: 1 } : undefined,
             queensCovered: part.queenCovered ? { increment: 1 } : undefined,
             winStreak: nextStreak,
             bestWinStreak: Math.max(prof.bestWinStreak, nextStreak),
@@ -707,8 +951,25 @@ export class PrismaCarromStore implements ICarromStore {
           });
         }
 
+        if (!input.antiFarmSuppressed) {
+          const ret = await this.ensureRetentionState(tx, part.userId, now);
+          const updatedMissions = applyMatchMissionProgress(
+            parseDailyMissions(ret.missionsJson),
+            part.pocketsCount,
+            part.queenCovered,
+            won && isRanked
+          );
+          await tx.playerRetentionState.update({
+            where: { userId: part.userId },
+            data: {
+              goldenKeys: won && !suppressRanked ? { increment: 1 } : undefined,
+              missionsJson: updatedMissions as unknown as Prisma.InputJsonValue,
+            },
+          });
+        }
+
         let chestDropped: WinChestRecord | null = null;
-        if (won && !input.antiFarmSuppressed) {
+        if (won && !suppressRanked) {
           const openChests = await tx.winChest.findMany({
             where: { userId: part.userId, openedAt: null },
             select: { slotIndex: true },
@@ -717,7 +978,7 @@ export class PrismaCarromStore implements ICarromStore {
           for (let slot = 0; slot < 4; slot++) {
             if (!used.has(slot)) {
               const rarity = pickChestRarity(prof.totalWins + 1);
-              const unlocksAt = new Date(Date.now() + CHEST_DURATION_MS[rarity]);
+              const unlocksAt = new Date(now.getTime() + CHEST_DURATION_MS[rarity]);
               const created = await tx.winChest.create({
                 data: { userId: part.userId, slotIndex: slot, rarity, unlocksAt },
               });
@@ -805,8 +1066,13 @@ export class PrismaCarromStore implements ICarromStore {
   }
 
   async eraseUserAccount(userId: string): Promise<boolean> {
-    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: { select: { countryCode: true } } },
+    });
     if (!existing || existing.status === "DELETED") return false;
+
+    const countryCode = existing.profile?.countryCode?.toUpperCase();
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -815,9 +1081,14 @@ export class PrismaCarromStore implements ICarromStore {
       });
       await tx.carromProfile.updateMany({
         where: { userId },
-        data: { displayName: "Deleted Player" },
+        data: {
+          displayName: "Deleted Player",
+          avatarUrl: null,
+          avatarProvider: "default",
+        },
       });
       await tx.oAuthIdentity.deleteMany({ where: { userId } });
+      await tx.cosmeticTrial.deleteMany({ where: { userId } });
       await tx.refreshToken.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -833,9 +1104,436 @@ export class PrismaCarromStore implements ICarromStore {
     });
 
     if (this.redis) {
-      await this.redis.zrem("carrom:lb:global", userId).catch(() => undefined);
+      const pipeline = this.redis.multi().zrem("carrom:lb:global", userId);
+      if (countryCode) {
+        pipeline.zrem(`carrom:lb:country:${countryCode}`, userId);
+      }
+      await pipeline.exec().catch(() => undefined);
     }
     return true;
+  }
+
+  async debitMatchEntry(
+    userId: string,
+    clubId: string,
+    matchRef: string
+  ): Promise<
+    | { ok: true; entryCoins: number; snapshot: PlayerSnapshot }
+    | { ok: false; code: string; message: string }
+  > {
+    const club = getClubStakeById(clubId);
+    const txOut = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const profile = await tx.carromProfile.findUnique({ where: { userId } });
+      if (!profile) {
+        return { ok: false as const, code: "ACCOUNT_NOT_FOUND", message: "Account not found." };
+      }
+      if (profile.playerLevel < club.unlockLevel) {
+        return {
+          ok: false as const,
+          code: "CLUB_LEVEL_LOCKED",
+          message: `${club.name} unlocks at Level ${club.unlockLevel}.`,
+        };
+      }
+      const coins = await this.getCoinsBalance(tx, userId);
+      if (coins < club.entryCoins) {
+        return {
+          ok: false as const,
+          code: "INSUFFICIENT_COINS",
+          message: `Requires ${club.entryCoins} coins to enter ${club.name}.`,
+        };
+      }
+      if (club.entryCoins > 0) {
+        await tx.walletLedger.createMany({
+          data: [
+            {
+              userId,
+              currency: "coins",
+              deltaAmount: -club.entryCoins,
+              reason: `club_entry_${club.id}`,
+              idempotencyKey: `entry_${matchRef}_${userId}`,
+            },
+          ],
+          skipDuplicates: true,
+        });
+      }
+      return { ok: true as const, entryCoins: club.entryCoins };
+    });
+
+    if (!txOut.ok) return txOut;
+    return { ok: true, entryCoins: txOut.entryCoins, snapshot: (await this.getPlayer(userId))! };
+  }
+
+  async refundMatchEntry(userId: string, entryCoins: number, matchRef: string): Promise<void> {
+    if (entryCoins <= 0) return;
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      await tx.walletLedger.createMany({
+        data: [
+          {
+            userId,
+            currency: "coins",
+            deltaAmount: entryCoins,
+            reason: "club_entry_refund",
+            idempotencyKey: `refund_${matchRef}_${userId}`,
+          },
+        ],
+        skipDuplicates: true,
+      });
+    });
+  }
+
+  async debitTableGift(
+    userId: string,
+    giftId: string,
+    coinCost: number,
+    txRef: string
+  ): Promise<boolean> {
+    if (coinCost <= 0) return true;
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const coins = await this.getCoinsBalance(tx, userId);
+      if (coins < coinCost) return false;
+      await tx.walletLedger.createMany({
+        data: [
+          {
+            userId,
+            currency: "coins",
+            deltaAmount: -coinCost,
+            reason: `gift_${giftId}`,
+            idempotencyKey: `gift_${txRef}`,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      return true;
+    });
+  }
+
+  async spinLuckyWheel(
+    userId: string,
+    usedRewardedAd: boolean,
+    nowUtc: Date = new Date()
+  ): Promise<DailySpinResult> {
+    const today = formatUtcDate(nowUtc);
+    const out = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const existing = await tx.dailySpinRecord.findMany({
+        where: { userId, utcDate: today },
+      });
+      const freeUsed = existing.filter((s) => !s.usedRewardedAd).length;
+      const rewardedUsed = existing.filter((s) => s.usedRewardedAd).length;
+
+      if (!usedRewardedAd) {
+        if (freeUsed >= 1) {
+          throw Object.assign(new Error("Daily free spin already used (UTC)."), {
+            statusCode: 409,
+            code: "FREE_SPIN_USED",
+          });
+        }
+      } else {
+        if (rewardedUsed >= MAX_REWARDED_SPINS_PER_DAY) {
+          throw Object.assign(new Error("Daily bonus spins exhausted (UTC)."), {
+            statusCode: 409,
+            code: "REWARDED_SPINS_EXHAUSTED",
+          });
+        }
+      }
+
+      const spinIndex = existing.length + 1;
+      const seg = pickWeightedSpinSegment();
+
+      await tx.dailySpinRecord.create({
+        data: {
+          userId,
+          utcDate: today,
+          spinIndex,
+          usedRewardedAd,
+          segmentIndex: seg.index,
+          coinsAwarded: seg.coins,
+          keysAwarded: seg.keys,
+        },
+      });
+
+      if (seg.coins > 0) {
+        await tx.walletLedger.create({
+          data: {
+            userId,
+            currency: "coins",
+            deltaAmount: seg.coins,
+            reason: "lucky_spin",
+            idempotencyKey: `spin_${today}_${spinIndex}`,
+          },
+        });
+      }
+
+      if (seg.keys > 0) {
+        await this.ensureRetentionState(tx, userId, nowUtc);
+        await tx.playerRetentionState.update({
+          where: { userId },
+          data: { goldenKeys: { increment: seg.keys } },
+        });
+      }
+
+      return {
+        segmentIndex: seg.index,
+        segmentLabel: seg.label,
+        coinsAwarded: seg.coins,
+        keysAwarded: seg.keys,
+        usedRewardedAd,
+        freeSpinsRemaining: Math.max(0, 1 - (freeUsed + (usedRewardedAd ? 0 : 1))),
+        rewardedSpinsRemaining: Math.max(
+          0,
+          MAX_REWARDED_SPINS_PER_DAY - (rewardedUsed + (usedRewardedAd ? 1 : 0))
+        ),
+      };
+    });
+
+    return { ...out, snapshot: (await this.getPlayer(userId))! };
+  }
+
+  async claimCoinBucket(
+    userId: string,
+    doubled: boolean,
+    nowUtc: Date = new Date()
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; doubled: boolean }> {
+    const coinsAwarded = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const ret = await this.ensureRetentionState(tx, userId, nowUtc);
+      const snap = computeCoinBucketSnapshot(ret.coinBucketStartedAt, nowUtc);
+      if (snap.accumulatedCoins < 1) {
+        throw Object.assign(new Error("Coin bucket has no coins ready yet."), {
+          statusCode: 409,
+          code: "BUCKET_EMPTY",
+        });
+      }
+
+      const award = doubled ? snap.accumulatedCoins * 2 : snap.accumulatedCoins;
+      await tx.walletLedger.create({
+        data: {
+          userId,
+          currency: "coins",
+          deltaAmount: award,
+          reason: doubled ? "coin_bucket_2x" : "coin_bucket",
+          idempotencyKey: `bucket_${ret.coinBucketStartedAt.getTime()}`,
+        },
+      });
+      await tx.playerRetentionState.update({
+        where: { userId },
+        data: { coinBucketStartedAt: nowUtc },
+      });
+      return award;
+    });
+
+    return { snapshot: (await this.getPlayer(userId))!, coinsAwarded, doubled };
+  }
+
+  async openGoldenKeyVault(
+    userId: string
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; xpAwarded: number }> {
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const ret = await this.ensureRetentionState(tx, userId);
+      if (ret.goldenKeys < GOLDEN_KEYS_FOR_VAULT) {
+        throw Object.assign(
+          new Error(`Need ${GOLDEN_KEYS_FOR_VAULT} Golden Keys to open the Royal Vault.`),
+          { statusCode: 409, code: "INSUFFICIENT_GOLDEN_KEYS" }
+        );
+      }
+
+      await tx.playerRetentionState.update({
+        where: { userId },
+        data: { goldenKeys: { decrement: GOLDEN_KEYS_FOR_VAULT } },
+      });
+      await tx.walletLedger.create({
+        data: {
+          userId,
+          currency: "coins",
+          deltaAmount: GOLDEN_KEY_VAULT_REWARD.coins,
+          reason: "golden_key_vault",
+          idempotencyKey: `vault_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
+        },
+      });
+      const prof = await tx.carromProfile.findUniqueOrThrow({ where: { userId } });
+      const nextXp = prof.playerXp + GOLDEN_KEY_VAULT_REWARD.xp;
+      await tx.carromProfile.update({
+        where: { userId },
+        data: { playerXp: nextXp, playerLevel: xpToLevel(nextXp) },
+      });
+    });
+
+    return {
+      snapshot: (await this.getPlayer(userId))!,
+      coinsAwarded: GOLDEN_KEY_VAULT_REWARD.coins,
+      xpAwarded: GOLDEN_KEY_VAULT_REWARD.xp,
+    };
+  }
+
+  async claimDailyMission(
+    userId: string,
+    missionId: string,
+    nowUtc: Date = new Date()
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; missionId: string }> {
+    const today = formatUtcDate(nowUtc);
+    const coinsAwarded = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const ret = await this.ensureRetentionState(tx, userId, nowUtc);
+      const missions = parseDailyMissions(ret.missionsJson);
+      const target = missions.find((m) => m.id === missionId);
+      if (!target) throw Object.assign(new Error("Daily mission not found."), { statusCode: 404 });
+      if (target.claimed) throw Object.assign(new Error("Daily mission already claimed."), { statusCode: 409 });
+      if (target.progress < target.target) {
+        throw Object.assign(new Error("Daily mission is not complete yet."), {
+          statusCode: 409,
+          code: "MISSION_INCOMPLETE",
+        });
+      }
+
+      target.claimed = true;
+      await tx.playerRetentionState.update({
+        where: { userId },
+        data: { missionsJson: missions as unknown as Prisma.InputJsonValue },
+      });
+      await tx.walletLedger.create({
+        data: {
+          userId,
+          currency: "coins",
+          deltaAmount: target.rewardCoins,
+          reason: `daily_mission_${target.id}`,
+          idempotencyKey: `mission_${today}_${target.id}`,
+        },
+      });
+      return target.rewardCoins;
+    });
+
+    return { snapshot: (await this.getPlayer(userId))!, coinsAwarded, missionId };
+  }
+
+  async doubleMatchReward(
+    userId: string,
+    matchId: string
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number }> {
+    const coinsAwarded = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+
+      const winEntry = await tx.walletLedger.findUnique({
+        where: { userId_idempotencyKey: { userId, idempotencyKey: `match_win_${matchId}_${userId}` } },
+      });
+      if (!winEntry || winEntry.deltaAmount <= 0) {
+        throw Object.assign(new Error("No eligible won match reward found to double."), {
+          statusCode: 404,
+        });
+      }
+
+      const dupKey = `match_2x_${matchId}_${userId}`;
+      const existingDouble = await tx.walletLedger.findUnique({
+        where: { userId_idempotencyKey: { userId, idempotencyKey: dupKey } },
+      });
+      if (existingDouble) {
+        throw Object.assign(new Error("Match reward was already doubled."), { statusCode: 409 });
+      }
+
+      const bonusCoins = Math.min(winEntry.deltaAmount, 1000);
+      await tx.walletLedger.create({
+        data: {
+          userId,
+          currency: "coins",
+          deltaAmount: bonusCoins,
+          reason: "match_win_2x_ad",
+          idempotencyKey: dupKey,
+        },
+      });
+      return bonusCoins;
+    });
+
+    return { snapshot: (await this.getPlayer(userId))!, coinsAwarded };
+  }
+
+  async recordAdMobSsvGrant(grant: {
+    transactionId: string;
+    userId: string;
+    adUnit: string;
+    rewardType: string;
+    rewardAmount: number;
+  }): Promise<boolean> {
+    const res = await this.prisma.adMobSsvGrant.createMany({
+      data: [
+        {
+          transactionId: grant.transactionId,
+          userId: grant.userId,
+          adUnit: grant.adUnit,
+          rewardType: grant.rewardType,
+          rewardAmount: grant.rewardAmount,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return res.count > 0;
+  }
+
+  async consumeAdMobRewardOrCap(
+    userId: string,
+    rewardType: string,
+    enforceSsv: boolean,
+    dailyCap: number,
+    nowUtc: Date = new Date()
+  ): Promise<{ ok: true; verifiedViaSsv: boolean } | { ok: false; code: string; message: string }> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const ret = await this.ensureRetentionState(tx, userId, nowUtc);
+      const caps =
+        ret.rewardedCapsJson && typeof ret.rewardedCapsJson === "object" && !Array.isArray(ret.rewardedCapsJson)
+          ? { ...(ret.rewardedCapsJson as Record<string, number>) }
+          : {};
+      const used = Number(caps[rewardType] ?? 0);
+
+      if (used >= dailyCap) {
+        return {
+          ok: false as const,
+          code: "REWARDED_DAILY_CAP",
+          message: `Daily rewarded limit reached for ${rewardType} (${dailyCap}/day UTC).`,
+        };
+      }
+
+      const minValid = new Date(nowUtc.getTime() - 15 * 60 * 1000);
+      const grant = await tx.adMobSsvGrant.findFirst({
+        where: {
+          userId,
+          consumedAt: null,
+          verifiedAt: { gte: minValid },
+          rewardType: { in: [rewardType, "rewarded_any"] },
+        },
+        orderBy: { verifiedAt: "asc" },
+      });
+
+      if (grant) {
+        await tx.adMobSsvGrant.update({
+          where: { transactionId: grant.transactionId },
+          data: { consumedAt: nowUtc },
+        });
+        caps[rewardType] = used + 1;
+        await tx.playerRetentionState.update({
+          where: { userId },
+          data: { rewardedCapsJson: caps as unknown as Prisma.InputJsonValue },
+        });
+        return { ok: true as const, verifiedViaSsv: true };
+      }
+
+      if (enforceSsv) {
+        return {
+          ok: false as const,
+          code: "ADMOB_SSV_REQUIRED",
+          message: "Verified AdMob rewarded completion required.",
+        };
+      }
+
+      caps[rewardType] = used + 1;
+      await tx.playerRetentionState.update({
+        where: { userId },
+        data: { rewardedCapsJson: caps as unknown as Prisma.InputJsonValue },
+      });
+      return { ok: true as const, verifiedViaSsv: false };
+    });
   }
 }
 

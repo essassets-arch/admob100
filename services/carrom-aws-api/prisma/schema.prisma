@@ -21,6 +21,9 @@ model User {
   profile           CarromProfile?
   walletEntries     WalletLedger[]
   cosmeticUnlocks   CosmeticUnlock[]
+  cosmeticTrials    CosmeticTrial[]
+  dailySpins        DailySpinRecord[]
+  retentionState    PlayerRetentionState?
   trickShotProgress TrickShotProgress[]
   dailyClaims       DailyRewardClaim[]
   winChests         WinChest[]
@@ -119,6 +122,67 @@ model CosmeticUnlock {
 
   @@id([userId, cosmeticId])
   @@map("cosmetic_unlocks")
+}
+
+model CosmeticTrial {
+  userId     String   @map("user_id") @db.Uuid
+  cosmeticId String   @map("cosmetic_id") @db.VarChar(64)
+  category   String   @db.VarChar(24) // striker | board | puck | trail
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, cosmeticId])
+  @@index([userId, expiresAt])
+  @@map("cosmetic_trials")
+}
+
+model DailySpinRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  utcDate        String   @map("utc_date") @db.Char(10)
+  spinIndex      Int      @map("spin_index") @db.SmallInt
+  usedRewardedAd Boolean  @default(false) @map("used_rewarded_ad")
+  segmentIndex   Int      @map("segment_index") @db.SmallInt
+  coinsAwarded   Int      @map("coins_awarded")
+  keysAwarded    Int      @default(0) @map("keys_awarded")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, utcDate, spinIndex])
+  @@index([userId, utcDate])
+  @@map("daily_spin_records")
+}
+
+model PlayerRetentionState {
+  userId                 String   @id @map("user_id") @db.Uuid
+  coinBucketStartedAt    DateTime @default(now()) @map("coin_bucket_started_at") @db.Timestamptz(6)
+  goldenKeys             Int      @default(0) @map("golden_keys")
+  socialLinkBonusClaimed Boolean  @default(false) @map("social_link_bonus_claimed")
+  dailyMissionsUtcDate   String   @default("") @map("daily_missions_utc_date") @db.Char(10)
+  missionsJson           Json     @default("[]") @map("missions_json")
+  rewardedCapsUtcDate    String   @default("") @map("rewarded_caps_utc_date") @db.Char(10)
+  rewardedCapsJson       Json     @default("{}") @map("rewarded_caps_json")
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("player_retention_states")
+}
+
+model AdMobSsvGrant {
+  transactionId String    @id @map("transaction_id") @db.VarChar(128)
+  userId        String    @map("user_id") @db.VarChar(64)
+  adUnit        String    @map("ad_unit") @db.VarChar(128)
+  rewardType    String    @map("reward_type") @db.VarChar(64)
+  rewardAmount  Int       @map("reward_amount")
+  verifiedAt    DateTime  @default(now()) @map("verified_at") @db.Timestamptz(6)
+  consumedAt    DateTime? @map("consumed_at") @db.Timestamptz(6)
+
+  @@index([userId, rewardType, consumedAt])
+  @@map("admob_ssv_grants")
 }
 
 model TrickShotProgress {

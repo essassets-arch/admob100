@@ -42,7 +42,10 @@ namespace Emperor.CarromClash.Core
             {
                 long breakSlide = CarromEngine.FindNearestValidStrikerSlide(state, seat, 180_000L);
                 Vec2Micro sp = CarromEngine.GetStrikerBaselinePosition(seat, state.PlayerCount, breakSlide);
-                ToAimMicro(-sp.X * 0.25f, -sp.Y, out long bx, out long by);
+                bool horizontalBaseline = Math.Abs(sp.Y) >= Math.Abs(sp.X);
+                float dx = horizontalBaseline ? -sp.X * 0.85f : -sp.X;
+                float dy = horizontalBaseline ? -sp.Y : -sp.Y * 0.85f;
+                ToAimMicro(dx, dy, out long bx, out long by);
                 return new ShotCommand
                 {
                     Seat = seat,

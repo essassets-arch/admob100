@@ -208,13 +208,13 @@ namespace Emperor.CarromClash.Core
                     float mx = du * microPerUV;
                     float absMx = Mathf.Abs(mx);
 
-                    // 1. Rounded outer frame mask (transparent for UI cards, seamless Royal Sapphire for opaque 3D bed!)
+                    // 1. Rounded outer frame mask (transparent for UI cards, seamless Dark Obsidian-Walnut for opaque 3D bed!)
                     float rx = Mathf.Max(0f, absU - innerHalfCorner);
                     float ry = Mathf.Max(0f, absV - innerHalfCorner);
                     float cornerDist = Mathf.Sqrt(rx * rx + ry * ry) - outerCornerR;
                     if (cornerDist > 1.5f / size)
                     {
-                        pixels[py * size + px] = includeMiniRack ? new Color32(0, 0, 0, 0) : new Color32(13, 37, 91, 255);
+                        pixels[py * size + px] = includeMiniRack ? new Color32(0, 0, 0, 0) : new Color32(20, 17, 15, 255);
                         continue;
                     }
                     float frameAlpha = Mathf.Clamp01((-cornerDist) * size * 0.9f + 0.5f);
@@ -250,7 +250,26 @@ namespace Emperor.CarromClash.Core
                         float orn = EvaluateFrameOrnament(style.CornerStyle, absU, absV, halfPlayUV);
                         if (orn > 0.001f)
                         {
-                            col = Color.Lerp(col, style.GoldTrim, orn);
+                            // Directional brushed metallic brass shading + recessed dark-bronze rivets
+                            float brassSheen = Mathf.Clamp01(0.50f + ((1f - u) + v - 1f) * 0.52f + Mathf.Sin((u + v) * 28f) * 0.12f);
+                            float brushGrain = Mathf.Sin((absU > absV ? v : u) * 320f) * 0.04f;
+                            Color brassHi = Color.Lerp(style.GoldTrim, new Color(1f, 0.96f, 0.85f, 1f), 0.36f);
+                            Color brassDark = Color.Lerp(style.GoldTrim, new Color(0.22f, 0.14f, 0.04f, 1f), 0.56f);
+                            Color shadedBrass = brassSheen < 0.5f
+                                ? Color.Lerp(brassDark, style.GoldTrim, brassSheen * 2f)
+                                : Color.Lerp(style.GoldTrim, brassHi, (brassSheen - 0.5f) * 2f);
+                            shadedBrass = OffsetBrightness(shadedBrass, brushGrain);
+
+                            if (orn < 0.35f)
+                            {
+                                // Recessed machined brass rivet stud
+                                Color rivetCol = Color.Lerp(new Color(0.15f, 0.09f, 0.03f, 1f), brassDark, orn * 1.4f);
+                                col = Color.Lerp(col, rivetCol, 0.92f);
+                            }
+                            else
+                            {
+                                col = Color.Lerp(col, shadedBrass, Mathf.Clamp01(orn));
+                            }
                         }
 
                         col.a = frameAlpha;
@@ -271,12 +290,19 @@ namespace Emperor.CarromClash.Core
                     float grainMask = (g1 * 0.65f + g2 * 0.35f) * style.GrainTint.a;
                     col = Color.Lerp(col, style.GrainTint, grainMask);
 
-                    // Recessed inner rail shadow right next to wooden cushion walls
-                    float wallEdgeDist = halfPlayUV - Mathf.Max(absU, absV);
-                    if (wallEdgeDist < 0.016f)
+                    // Deep directional recessed inner-rail contact shadow (key light from top-left N/W)
+                    float nWallDist = halfPlayUV - dv;
+                    float sWallDist = halfPlayUV + dv;
+                    float wWallDist = halfPlayUV + du;
+                    float eWallDist = halfPlayUV - du;
+                    float shN = nWallDist < 0.028f ? Mathf.Clamp01(1f - nWallDist / 0.028f) : 0f;
+                    float shW = wWallDist < 0.024f ? Mathf.Clamp01(1f - wWallDist / 0.024f) * 0.94f : 0f;
+                    float shS = sWallDist < 0.017f ? Mathf.Clamp01(1f - sWallDist / 0.017f) * 0.68f : 0f;
+                    float shE = eWallDist < 0.017f ? Mathf.Clamp01(1f - eWallDist / 0.017f) * 0.68f : 0f;
+                    float recessSh = Mathf.Max(Mathf.Max(shN, shW), Mathf.Max(shS, shE));
+                    if (recessSh > 0.001f)
                     {
-                        float sh = Mathf.Clamp01(1f - wallEdgeDist / 0.016f);
-                        col = Color.Lerp(col, new Color(0.10f, 0.04f, 0.015f, 1f), sh * sh * 0.44f);
+                        col = Color.Lerp(col, new Color(0.08f, 0.032f, 0.012f, 1f), recessSh * recessSh * 0.56f);
                     }
 
                     // ==================== 1. EXACT CENTER COMPASS ROSE / MANDALA ====================
@@ -470,9 +496,18 @@ namespace Emperor.CarromClash.Core
             switch (style)
             {
                 case CarromCornerOrnament.BrassL:
-                    if ((Mathf.Abs(absV - pad) < 0.007f && absU > span && absU <= pad + 0.007f) ||
-                        (Mathf.Abs(absU - pad) < 0.007f && absV > span && absV <= pad + 0.007f))
+                    if ((Mathf.Abs(absV - pad) < 0.0082f && absU > span && absU <= pad + 0.0082f) ||
+                        (Mathf.Abs(absU - pad) < 0.0082f && absV > span && absV <= pad + 0.0082f))
+                    {
                         orn = 1f;
+                        // Two recessed brass rivets per corner arm for machined-metal realism
+                        float r1 = Vector2.Distance(new Vector2(absU, absV), new Vector2(0.382f, pad));
+                        float r2 = Vector2.Distance(new Vector2(absU, absV), new Vector2(pad, 0.382f));
+                        float r3 = Vector2.Distance(new Vector2(absU, absV), new Vector2(0.440f, pad));
+                        float r4 = Vector2.Distance(new Vector2(absU, absV), new Vector2(pad, 0.440f));
+                        if (Mathf.Min(Mathf.Min(r1, r2), Mathf.Min(r3, r4)) < 0.0038f)
+                            orn = 0.18f;
+                    }
                     break;
 
                 case CarromCornerOrnament.ArchFiligree:
@@ -594,7 +629,7 @@ namespace Emperor.CarromClash.Core
                         float lt = Mathf.Clamp01(Mathf.Sqrt((dx + radF * 0.28f) * (dx + radF * 0.28f) + (dy - radF * 0.28f) * (dy - radF * 0.28f)) / (radF * 1.25f));
                         Color c = Color.Lerp(hi, lo, lt);
                         if (Mathf.Abs(u - 0.70f) < 0.08f) c = Color.Lerp(c, ring, 0.65f);
-                        if (isStriker && u < 0.30f) c = Color.Lerp(Hex(0x60A5FA), Hex(0x1E3A8A), u / 0.30f);
+                        if (isStriker && u < 0.30f) c = Color.Lerp(Hex(0xF6D98B), Hex(0x8C6422), u / 0.30f);
                         float alpha = Mathf.Clamp01(radF + 0.5f - d);
                         dst = Color.Lerp(dst, c, alpha);
                     }

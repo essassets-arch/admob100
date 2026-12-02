@@ -28,6 +28,9 @@ namespace Emperor.CarromClash.Core
         private static Texture2D _whiteCoinTex;
         private static Texture2D _blackCoinTex;
         private static Texture2D _queenTex;
+        private static Sprite _whiteCoinSprite;
+        private static Sprite _blackCoinSprite;
+        private static Sprite _queenSprite;
         private static Texture2D _sapphireBgTex;
         private static Sprite _sapphireBgSprite;
         private static Sprite _metallicRailSprite;
@@ -96,24 +99,48 @@ namespace Emperor.CarromClash.Core
         public static Texture2D GetWhiteCoinTexture()
         {
             if (_whiteCoinTex != null) return _whiteCoinTex;
-            // Pure pearl-ivory face + deep walnut grooves + crisp dark-espresso outer rim bevel (>5:1 contrast on ALL boards incl. Dubai!)
-            _whiteCoinTex = BuildLatheCoinTexture(256, Hex(0xFFFFFF), Hex(0xF5EFE3), Hex(0xA6814E), new Color(0.36f, 0.22f, 0.09f, 0.64f), Hex(0x362010), false);
+            // High-gloss lacquered pearl-ivory face + warm turned walnut rings + espresso bevel rim
+            _whiteCoinTex = BuildLatheCoinTexture(256, Hex(0xFFFFFF), Hex(0xF7EFE0), Hex(0xB38C56), new Color(0.36f, 0.22f, 0.09f, 0.62f), Hex(0x3B2312), false);
             return _whiteCoinTex;
         }
 
         public static Texture2D GetBlackCoinTexture()
         {
             if (_blackCoinTex != null) return _blackCoinTex;
-            // Obsidian slate face + subtle silver-champagne outer rim highlight so black coins pop on smoked wood beds too!
-            _blackCoinTex = BuildLatheCoinTexture(256, Hex(0x4D5D75), Hex(0x1B2538), Hex(0x070B14), new Color(0.84f, 0.89f, 0.96f, 0.40f), Hex(0x8899B0), false);
+            // Refined satin-ebony obsidian face + subtle brushed rim (gloss activates dynamically in motion!)
+            _blackCoinTex = BuildLatheCoinTexture(256, Hex(0x3B4657), Hex(0x181F2A), Hex(0x070A10), new Color(0.80f, 0.84f, 0.90f, 0.30f), Hex(0x6E7D92), false);
             return _blackCoinTex;
         }
 
         public static Texture2D GetQueenTexture()
         {
             if (_queenTex != null) return _queenTex;
-            _queenTex = BuildLatheCoinTexture(256, Hex(0xFF6B8E), Hex(0xE11D48), Hex(0x881337), new Color(0.99f, 0.90f, 0.50f, 0.72f), Hex(0x52081C), true);
+            _queenTex = BuildLatheCoinTexture(256, Hex(0xFF7B9C), Hex(0xDE1B46), Hex(0x780D29), new Color(1.00f, 0.92f, 0.56f, 0.76f), Hex(0x4F0618), true);
             return _queenTex;
+        }
+
+        public static Sprite GetWhiteCoinSprite()
+        {
+            if (_whiteCoinSprite != null) return _whiteCoinSprite;
+            Texture2D tex = GetWhiteCoinTexture();
+            _whiteCoinSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            return _whiteCoinSprite;
+        }
+
+        public static Sprite GetBlackCoinSprite()
+        {
+            if (_blackCoinSprite != null) return _blackCoinSprite;
+            Texture2D tex = GetBlackCoinTexture();
+            _blackCoinSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            return _blackCoinSprite;
+        }
+
+        public static Sprite GetQueenSprite()
+        {
+            if (_queenSprite != null) return _queenSprite;
+            Texture2D tex = GetQueenTexture();
+            _queenSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            return _queenSprite;
         }
 
         public static Texture2D GetStrikerTexture(string strikerId)
@@ -142,9 +169,10 @@ namespace Emperor.CarromClash.Core
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Clamp;
             var cols = new Color32[w * h];
-            Color cSpot = Hex(0x1B4AA6);
-            Color cMid = Hex(0x0D255B);
-            Color cDeep = Hex(0x05102B);
+            // Luxury Dark Walnut & Obsidian Club Spotlight (warm espresso pool-lamp glow, ZERO childish blue sunburst!)
+            Color cSpot = Hex(0x211A16);
+            Color cMid = Hex(0x110F11);
+            Color cDeep = Hex(0x07080B);
 
             for (int y = 0; y < h; y++)
             {
@@ -153,17 +181,15 @@ namespace Emperor.CarromClash.Core
                 {
                     float u = (float)x / (w - 1);
                     float dx = (u - 0.5f) * 1.15f;
-                    float dy = (v - 0.62f) * 1.45f;
+                    float dy = (v - 0.56f) * 1.38f;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
                     Color c = r < 0.55f
                         ? Color.Lerp(cSpot, cMid, r / 0.55f)
                         : Color.Lerp(cMid, cDeep, Mathf.Clamp01((r - 0.55f) / 0.65f));
 
-                    // Subtle geometric stadium sunburst rays
-                    float ang = Mathf.Atan2(dy, dx);
-                    float ray = Mathf.SmoothStep(0.35f, 0.92f, Mathf.Sin(ang * 18f) * 0.5f + 0.5f);
-                    float rayFade = Mathf.Clamp01(1f - r * 0.72f);
-                    c = Color.Lerp(c, new Color(0.58f, 0.78f, 1f, 1f), ray * rayFade * 0.042f);
+                    // Ultra-subtle warm champagne table-lamp warmth near center
+                    float lampGlow = Mathf.Exp(-r * r * 3.4f);
+                    c = Color.Lerp(c, Hex(0x382A1E), lampGlow * 0.22f);
                     cols[y * w + x] = c;
                 }
             }
@@ -215,28 +241,28 @@ namespace Emperor.CarromClash.Core
                     Color c;
                     if (dist > rInner)
                     {
-                        // Brushed steel machined metallic bezel
-                        float sheen = Mathf.Sin(vNorm * Mathf.PI * 2.2f) * 0.5f + 0.5f;
-                        float brushed = Mathf.Sin(x * 0.45f) * 0.03f;
-                        c = Color.Lerp(Hex(0x475569), Hex(0xE2E8F0), Mathf.Clamp01(sheen * 0.85f + 0.15f + brushed));
+                        // Luxury brushed satin champagne-bronze bezel
+                        float sheen = Mathf.Sin(vNorm * Mathf.PI * 2.1f) * 0.5f + 0.5f;
+                        float brushed = Mathf.Sin(x * 0.45f) * 0.025f;
+                        c = Color.Lerp(Hex(0x524432), Hex(0xD8BC84), Mathf.Clamp01(sheen * 0.80f + 0.16f + brushed));
                     }
                     else
                     {
-                        // Deep recessed Royal Navy metallic channel
-                        c = Color.Lerp(Hex(0x1A3A7D), Hex(0x091634), vNorm);
+                        // Deep smoked obsidian-espresso metallic channel
+                        c = Color.Lerp(Hex(0x1E1A18), Hex(0x0D0C0D), vNorm);
                         // Center slim recessed track groove
                         if (Mathf.Abs(dy) < 6f && x > 64 && x < w - 64)
                         {
                             float grooveT = Mathf.Clamp01(1f - Mathf.Abs(dy) / 6f);
-                            c = Color.Lerp(c, Hex(0x030816), grooveT * 0.82f);
+                            c = Color.Lerp(c, Hex(0x050506), grooveT * 0.85f);
                         }
-                        // Crisp directional chevrons `<` on left and `>` on right
+                        // Crisp champagne directional chevrons `<` on left and `>` on right
                         float chevL = Mathf.Abs(Mathf.Abs(dy) - (x - 30f));
                         float chevR = Mathf.Abs(Mathf.Abs(dy) - ((w - 30f) - x));
                         if ((x >= 28 && x <= 44 && Mathf.Abs(dy) <= 13f && chevL < 2.6f) ||
                             (x >= w - 44 && x <= w - 28 && Mathf.Abs(dy) <= 13f && chevR < 2.6f))
                         {
-                            c = Color.Lerp(c, new Color(0.88f, 0.93f, 0.98f, 1f), 0.78f);
+                            c = Color.Lerp(c, Hex(0xDFC48B), 0.72f);
                         }
                     }
 
@@ -476,15 +502,15 @@ namespace Emperor.CarromClash.Core
                         if (r < 0.14f + star * 0.13f) c = Color.Lerp(c, Hex(0xFEF08A), 0.75f);
                     }
 
-                    // Soft top-left glass specular glint
-                    float sp = Mathf.Sqrt((dx + 0.28f) * (dx + 0.28f) + (dy - 0.32f) * (dy - 0.32f));
-                    if (sp < 0.35f) c = Color.Lerp(c, Color.white, Mathf.Pow(1f - sp / 0.35f, 2f) * 0.28f);
+                    // Gentle natural wood-satin lighting falloff at rest (dynamic shine driven by shader ONLY during play/motion!)
+                    float sp = Mathf.Sqrt((dx + 0.28f) * (dx + 0.28f) + (dy - 0.30f) * (dy - 0.30f));
+                    if (sp < 0.38f) c = Color.Lerp(c, Color.white, Mathf.Pow(1f - sp / 0.38f, 2.2f) * 0.12f);
 
                     // Crisp machined high-contrast outer bevel rim (prevents white coins blending into pale wood beds!)
                     if (r > 0.865f)
                     {
                         float rimT = Mathf.SmoothStep(0.865f, 0.945f, r);
-                        c = Color.Lerp(c, outerRim, rimT * 0.92f);
+                        c = Color.Lerp(c, outerRim, rimT * 0.90f);
                     }
 
                     c.a = Mathf.Clamp01((0.985f - r) * 32f);
@@ -547,13 +573,13 @@ namespace Emperor.CarromClash.Core
                             c = Color.Lerp(c, s.InlayRing, gRim * 0.92f);
                         }
 
-                        // Studio Top-Left Glass Specular Glare Arc
+                        // Subtle brushed satin acrylic reflection at rest (bright dynamic shine triggers ONLY during motion!)
                         float rotX = dx * 0.84f - dy * 0.54f;
                         float rotY = dx * 0.54f + dy * 0.84f;
                         float specD = Mathf.Sqrt(((rotX + 0.05f) / 0.46f) * ((rotX + 0.05f) / 0.46f) + ((rotY - 0.38f) / 0.19f) * ((rotY - 0.38f) / 0.19f));
                         if (specD < 1f)
                         {
-                            c = Color.Lerp(c, Color.white, (1f - specD * specD) * 0.44f);
+                            c = Color.Lerp(c, Color.white, (1f - specD * specD) * 0.14f);
                         }
                     }
 

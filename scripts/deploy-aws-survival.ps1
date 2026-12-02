@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Emperor Smart Solutions (ESS) — Ultra-Lean Survival Stack Deployer (~$15.90/mo on AWS)
   1. Exports short-lived STS credentials from `aws login --profile ess-prod` strictly in memory.
@@ -54,7 +54,9 @@ docker run --privileged --rm tonistiigi/binfmt --install arm64 | Out-Null
 $tmpDockerCfg = Join-Path $env:TEMP ("ess_docker_cfg_" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmpDockerCfg | Out-Null
 $prevDockerCfg = $env:DOCKER_CONFIG
+$prevDockerHost = $env:DOCKER_HOST
 $env:DOCKER_CONFIG = $tmpDockerCfg
+$env:DOCKER_HOST = "npipe:////./pipe/dockerDesktopLinuxEngine"
 
 try {
   $ecrPw = (aws ecr get-login-password --region $Region).Trim()
@@ -88,6 +90,7 @@ try {
   }
 } finally {
   $env:DOCKER_CONFIG = $prevDockerCfg
+  $env:DOCKER_HOST = $prevDockerHost
   Remove-Item $tmpDockerCfg -Recurse -Force -ErrorAction SilentlyContinue
 }
 
@@ -111,6 +114,7 @@ $remoteCmd = @(
   "cd /opt/ess && docker compose pull",
   "cd /opt/ess && docker compose up -d postgres redis",
   "sleep 8",
+  "test -x /opt/ess/backup-db.sh && /opt/ess/backup-db.sh || true",
   "cd /opt/ess && docker compose run --rm --no-deps platform_core sh -c './services/ess-platform-core-api/node_modules/.bin/prisma db push --schema=services/ess-platform-core-api/prisma/schema.prisma --skip-generate'",
   "cd /opt/ess && docker compose run --rm --no-deps carrom_api sh -c './services/carrom-aws-api/node_modules/.bin/prisma db push --schema=services/carrom-aws-api/prisma/schema.prisma --skip-generate'",
   "cd /opt/ess && docker compose up -d",

@@ -185,5 +185,241 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(xml.Contains("ca-app-pub-9661048212416719~5335114277"),
                 "Missing official Carrom Clash AdMob APPLICATION_ID!");
         }
+
+        [Test]
+        public void AdMobManager_BalancedMiniclipPolicy_HidesBannerInModalsAndSkipsMatch1Interstitial()
+        {
+            var go = new GameObject("TestAdMobBalanced");
+            try
+            {
+                var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
+                mgr.InitializeConsentAndPreload();
+                Assert.GreaterOrEqual(mgr.InterstitialCooldownSec, 180f, "Miniclip standard requires >= 180s interstitial cooldown.");
+                Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 120f, "Miniclip standard requires >= 120s post-rewarded suppression.");
+
+                // Lobby visible when idle; strictly hidden in gameplay OR whenever any modal is open!
+                Assert.IsTrue(mgr.IsLobbyBannerVisible);
+                mgr.SetModalOverlayOpen(true);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Banner MUST hide while Lucky Spin / Coin Bucket / Settings modal is open!");
+                mgr.SetModalOverlayOpen(false);
+                Assert.IsTrue(mgr.IsLobbyBannerVisible);
+                mgr.SetGameplayActive(true);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Banner MUST NEVER show during active gameplay!");
+                mgr.SetGameplayActive(false);
+
+                // Match 1 NEVER shows an interstitial
+                Assert.IsFalse(mgr.RecordCompletedMatchAndTryShowInterstitial(), "Match 1 must NEVER fire an interstitial.");
+                Assert.AreEqual(1, mgr.CompletedMatchesThisSession);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void AcousticWavLibrary_All18RealisticCarromAudioFilesPresentAndValidRiff()
+        {
+            string audioDir = Path.Combine(Application.dataPath, "Resources", "Audio");
+            string[] expected =
+            {
+                "sfx_clack_soft.wav", "sfx_clack_mid.wav", "sfx_clack_hard.wav",
+                "sfx_rail_cushion_soft.wav", "sfx_rail_cushion_hard.wav",
+                "sfx_pocket_drop_1.wav", "sfx_pocket_drop_2.wav",
+                "sfx_powder_slide.wav", "sfx_striker_flick.wav",
+                "sfx_ui_wood_tap.wav", "sfx_aim_tick.wav", "sfx_wheel_tick.wav",
+                "sfx_foul_knock.wav", "sfx_queen_santoor.wav", "sfx_kitbox_open.wav",
+                "sfx_victory_club.wav", "sfx_coin_fly_clink.wav", "amb_club_lounge_loop.wav"
+            };
+            for (int i = 0; i < expected.Length; i++)
+            {
+                string full = Path.Combine(audioDir, expected[i]);
+                Assert.IsTrue(File.Exists(full), $"Missing studio WAV: {expected[i]}");
+                byte[] bytes = File.ReadAllBytes(full);
+                Assert.Greater(bytes.Length, 1024, $"Studio WAV unexpectedly small: {expected[i]}");
+                Assert.AreEqual((byte)'R', bytes[0]);
+                Assert.AreEqual((byte)'I', bytes[1]);
+                Assert.AreEqual((byte)'F', bytes[2]);
+                Assert.AreEqual((byte)'F', bytes[3]);
+            }
+        }
+
+        [Test]
+        public void AvatarLoader_HollowRingSprite_HasTransparentCenterAndOpaqueStroke()
+        {
+            Sprite ring = CarromAvatarLoader.GetHollowRingSprite(192, 0.055f);
+            Assert.IsNotNull(ring);
+            Assert.IsNotNull(ring.texture);
+            Assert.AreEqual(192, ring.texture.width);
+
+            // Center must be 100% transparent so VS radar rings NEVER render as foggy solid circles
+            Color32 center = ring.texture.GetPixel(96, 96);
+            Assert.AreEqual(0, center.a, "Hollow radar ring center pixel must have alpha == 0.");
+
+            // Ring stroke pixel near radius ~0.935 (x = 96 + 89 = 185, y = 96) must be opaque
+            Color32 stroke = ring.texture.GetPixel(185, 96);
+            Assert.Greater(stroke.a, 200, "Hollow radar ring stroke pixel must have alpha > 200.");
+        }
+
+        [Test]
+        public void ProceduralPieces_CoinAndQueenSprites_GenerateValidOpaqueDiscs()
+        {
+            Sprite white = ProceduralCarromPieces3D.GetWhiteCoinSprite();
+            Sprite black = ProceduralCarromPieces3D.GetBlackCoinSprite();
+            Sprite queen = ProceduralCarromPieces3D.GetQueenSprite();
+
+            Assert.IsNotNull(white);
+            Assert.IsNotNull(black);
+            Assert.IsNotNull(queen);
+            Assert.AreEqual(256, white.texture.width);
+            Assert.Greater(white.texture.GetPixel(128, 128).a, 0.95f);
+            Assert.Greater(black.texture.GetPixel(128, 128).a, 0.95f);
+            Assert.Greater(queen.texture.GetPixel(128, 128).a, 0.95f);
+            Assert.Less(queen.texture.GetPixel(0, 0).a, 0.01f, "Corner outside disc must stay transparent.");
+        }
+
+        [Test]
+        public void SocialHud_DismissFloatingToast_HidesActiveToastImmediately()
+        {
+            var go = new GameObject("TestSocialHudRoot", typeof(RectTransform));
+            try
+            {
+                var hud = go.AddComponent<Emperor.Core.UI.EssGameSocialHud>();
+                hud.Initialize(
+                    go.transform,
+                    "carrom_clash_021",
+                    new Emperor.Core.UI.EssSocialHudTheme
+                    {
+                        PanelBg = Color.black,
+                        HeaderBg = Color.black,
+                        Accent = Color.yellow,
+                        AccentSecondary = Color.green,
+                        TextPrimary = Color.white,
+                        TextMuted = Color.gray,
+                        ButtonBg = Color.gray,
+                        Danger = Color.red
+                    },
+                    null, null, null,
+                    new Vector2(0.75f, 0.13f),
+                    new Vector2(0.95f, 0.18f));
+
+                hud.ReceiveRemoteChat("rival_1", "Anjali_Pure", "Nice shot!", "quick");
+                Assert.IsTrue(hud.IsToastVisible, "Remote chat should display floating toast.");
+
+                hud.DismissFloatingToast();
+                Assert.IsFalse(hud.IsToastVisible, "DismissFloatingToast() must hide active toast immediately before match callouts.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void CarromEngine_ClassicQueenIllegalClear_AwardsOpponentWinner()
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            // Leave Queen on board + 1 white piece far away + 1 black piece directly in front of Pocket 0
+            var sPos = CarromEngine.GetStrikerBaselinePosition(0, 2, 0L);
+            long sx = sPos.X;
+            long sy = sPos.Y;
+            long px = CarromEngine.Pockets[0].X;
+            long py = CarromEngine.Pockets[0].Y;
+            long dx = px - sx;
+            long dy = py - sy;
+
+            for (int i = 0; i < st.Pieces.Count; i++)
+            {
+                var p = st.Pieces[i];
+                if (p.Kind == PieceKind.Striker) continue;
+                if (p.Id == 0) { p.Pocketed = false; p.X = 0L; p.Y = 0L; } // Queen still on board
+                else if (p.Id == 1) { p.Pocketed = false; p.X = -260_000L; p.Y = 200_000L; } // Team 0 white
+                else if (p.Id == 2)
+                {
+                    p.Pocketed = false;
+                    p.X = sx + (dx * 9L) / 10L;
+                    p.Y = sy + (dy * 9L) / 10L;
+                }
+                else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+            }
+
+            var outc = CarromEngine.ExecuteShot(st, new ShotCommand
+            {
+                Seat = 0,
+                StrikerSlideMicro = 0L,
+                AimDirXMicro = dx,
+                AimDirYMicro = dy,
+                PowerMicro = 450_000L
+            });
+
+            Assert.IsTrue(outc.Accepted);
+            Assert.IsTrue(outc.MatchFinished, "Clearing opponent's last coin while Queen is on board must finish match.");
+            Assert.AreEqual(1, outc.WinnerTeam, "Team 0 illegally clearing Team 1's last coin while Queen is on board must forfeit to Team 1 (1 - activeTeam).");
+        }
+
+        [Test]
+        public void CarromBotBrain_2v2EastAndWestSeats_BreakIntoCenterRack()
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 4);
+
+            st.ActiveSeat = 1; // East baseline -> must aim West (AimDirXMicro < 0)
+            var eastShot = CarromBotBrain.ComputeShot(st, CarromBotTier.ClubRegular);
+            Assert.Less(eastShot.AimDirXMicro, -100_000L, "2v2 Seat 1 (East) opening break must aim West toward the center rack.");
+
+            st.ActiveSeat = 3; // West baseline -> must aim East (AimDirXMicro > 0)
+            var westShot = CarromBotBrain.ComputeShot(st, CarromBotTier.ClubRegular);
+            Assert.Greater(westShot.AimDirXMicro, 100_000L, "2v2 Seat 3 (West) opening break must aim East toward the center rack.");
+        }
+
+        [Test]
+        public void ReleaseV105_VersionCode6_AndRefreshTokenStrippedFromBackup()
+        {
+            Assert.AreEqual(6, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.5 release requires Android versionCode 6.");
+            var data = CarromSaveStore.CreateFresh();
+            data.accessToken = "jwt-access-secret";
+            data.refreshToken = "jwt-refresh-secret";
+            string backup = CarromSaveStore.ExportEssBackupJson(data);
+            Assert.IsFalse(backup.Contains("jwt-access-secret"), "accessToken must never leak in .essbackup");
+            Assert.IsFalse(backup.Contains("jwt-refresh-secret"), "refreshToken must never leak in .essbackup");
+        }
+
+        [Test]
+        public void AdMobManager_SsvOverloadAndRealImpressionOnly()
+        {
+            var go = new GameObject("TestAdMobSsv");
+            try
+            {
+                var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
+                int bannerImpressions = 0;
+                mgr.OnAdTelemetryEvent += (ev, fmt) =>
+                {
+                    if (ev == "AD_IMPRESSION" && fmt == "banner") bannerImpressions++;
+                };
+                mgr.InitializeConsentAndPreload();
+                mgr.SetModalOverlayOpen(true);
+                mgr.SetModalOverlayOpen(false);
+                Assert.AreEqual(0, bannerImpressions, "Toggling banner visibility must NEVER emit fake AD_IMPRESSION events.");
+
+                mgr.OnNativeAdImpression("banner");
+                Assert.AreEqual(1, bannerImpressions, "Real native onAdImpression callback must emit AD_IMPRESSION.");
+
+                bool cbFired = false;
+                mgr.ShowRewardedAd(earned => cbFired = earned, "user_test_1", "lucky_spin");
+                Assert.IsTrue(cbFired, "Editor/dev SSV rewarded overload should invoke callback cleanly.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void CarromClashApp_SourceContainsZeroUnsupportedDegreeGlyphs()
+        {
+            string appPath = Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs");
+            Assert.IsTrue(File.Exists(appPath));
+            string src = File.ReadAllText(appPath);
+            Assert.IsFalse(src.Contains("°"), "Static JetBrainsMono-Bold SDF lacks the degree symbol; use 'DEG' instead.");
+        }
     }
 }

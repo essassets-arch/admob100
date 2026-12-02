@@ -30,9 +30,13 @@ const EnvSchema = z.object({
     .transform((v) => v === "true"),
   ADDRESSABLES_CDN_URL: z.string().default("https://cdn.carromclash.app/liveops/v1/catalog.json"),
   LIVEOPS_SEASON: z.string().default("Season 1: Maple Pavilion"),
-  MIN_BINARY_VERSION: z.string().default("1.0.0"),
+  MIN_BINARY_VERSION: z.string().default("1.0.5"),
   PLATFORM_CORE_URL: z.string().optional().default(""),
   ESS_INTERNAL_SERVICE_KEY: z.string().default("dev-only-ess-internal-pod-hmac-key-2026"),
+  ADMOB_SSV_ENFORCE: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
@@ -43,10 +47,16 @@ export function loadEnv(overrides?: Partial<Record<string, string>>): AppEnv {
 
   if (parsed.NODE_ENV === "production") {
     if (parsed.JWT_SECRET.startsWith("dev-only-")) {
-      throw new Error("FATAL: Production JWT_SECRET must be supplied via AWS Secrets Manager!");
+      throw new Error("FATAL: Production JWT_SECRET must be supplied via secure env/Secrets Manager!");
     }
     if (parsed.ALLOW_DEV_OAUTH_TOKENS) {
       throw new Error("FATAL: ALLOW_DEV_OAUTH_TOKENS cannot be enabled in production!");
+    }
+    if (parsed.ESS_INTERNAL_SERVICE_KEY.startsWith("dev-only-")) {
+      throw new Error("FATAL: Production ESS_INTERNAL_SERVICE_KEY cannot use dev-only default!");
+    }
+    if (!parsed.DATABASE_URL || !parsed.DATABASE_URL.trim()) {
+      throw new Error("FATAL: Production DATABASE_URL is required (cannot boot volatile memory store)!");
     }
   }
   return parsed;

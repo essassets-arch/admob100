@@ -135,7 +135,7 @@ export function registerAnalyticsRoutes(
   // Batched telemetry ingestion (rate-limited, bounded payload, device-hashed for privacy)
   app.post("/v1/telemetry/events", async (req, reply) => {
     const ip = extractTrustedClientIp(req, env.TRUST_PROXY_HOPS);
-    const rate = await limiter.consume(`telemetry:${ip}`, 90, 60);
+    const rate = await limiter.consume(`telemetry:${ip}`, 90, 60_000);
     if (!rate.allowed) {
       return reply.code(429).send({
         statusCode: 429,

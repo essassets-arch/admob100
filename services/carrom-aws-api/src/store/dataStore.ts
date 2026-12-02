@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import type Redis from "ioredis";
+import { getClubStakeById } from "../lib/clubStakes.js";
 import {
   COSMETICS_CATALOG,
   DEFAULT_OWNED_COSMETICS,
@@ -7,6 +9,198 @@ import {
 } from "../lib/cosmeticsCatalog.js";
 
 export type ChestRarity = "bronze" | "silver" | "gold" | "emperor";
+
+export interface DailyMissionProgress {
+  id: string;
+  title: string;
+  target: number;
+  progress: number;
+  rewardCoins: number;
+  claimed: boolean;
+}
+
+export interface CoinBucketSnapshot {
+  accumulatedCoins: number;
+  maxCapacityCoins: number;
+  fillRatio: number;
+  isFull: boolean;
+  secondsUntilFull: number;
+}
+
+export interface DailySpinResult {
+  segmentIndex: number;
+  segmentLabel: string;
+  coinsAwarded: number;
+  keysAwarded: number;
+  usedRewardedAd: boolean;
+  freeSpinsRemaining: number;
+  rewardedSpinsRemaining: number;
+  snapshot: PlayerSnapshot;
+}
+
+export const LUCKY_WHEEL_SEGMENTS = [
+  { index: 0, id: "seg_100", label: "100 COINS", coins: 100, keys: 0, weight: 28 },
+  { index: 1, id: "seg_150", label: "150 COINS", coins: 150, keys: 0, weight: 22 },
+  { index: 2, id: "seg_250", label: "250 COINS", coins: 250, keys: 0, weight: 18 },
+  { index: 3, id: "seg_key1", label: "1 GOLD KEY", coins: 75, keys: 1, weight: 12 },
+  { index: 4, id: "seg_400", label: "400 COINS", coins: 400, keys: 0, weight: 9 },
+  { index: 5, id: "seg_600", label: "600 COINS", coins: 600, keys: 0, weight: 6 },
+  { index: 6, id: "seg_key2", label: "2 GOLD KEYS", coins: 150, keys: 2, weight: 3 },
+  { index: 7, id: "seg_jackpot", label: "1,500 JACKPOT", coins: 1500, keys: 1, weight: 2 },
+] as const;
+
+export const BUCKET_MAX_COINS = 600;
+export const BUCKET_FILL_SEC = 3 * 3600 + 30 * 60; // 3.5 hours
+export const MAX_REWARDED_SPINS_PER_DAY = 2;
+export const GOLDEN_KEYS_FOR_VAULT = 10;
+export const GOLDEN_KEY_VAULT_REWARD = { coins: 1200, xp: 250 } as const;
+export const SOCIAL_LINK_BONUS_COINS = 500;
+
+export const DEFAULT_EQUIPPED_COSMETICS = {
+  striker: "striker_cobalt_comet",
+  board: "board_hinoki_maple",
+  puck: "puck_ivory_obsidian",
+  trail: "trail_cobalt_spark",
+} as const;
+
+export function createDefaultDailyMissions(): DailyMissionProgress[] {
+  return [
+    { id: "m_pocket_10", title: "Pocket 10 Coins", target: 10, progress: 0, rewardCoins: 150, claimed: false },
+    { id: "m_cover_queen", title: "Cover the Red Queen", target: 1, progress: 0, rewardCoins: 250, claimed: false },
+    { id: "m_win_2", title: "Win 2 Club Matches", target: 2, progress: 0, rewardCoins: 300, claimed: false },
+  ];
+}
+
+export function parseDailyMissions(raw: unknown): DailyMissionProgress[] {
+  if (!Array.isArray(raw) || raw.length === 0) return createDefaultDailyMissions();
+  const valid = raw.filter(
+    (m): m is DailyMissionProgress =>
+      Boolean(m) &&
+      typeof m === "object" &&
+      typeof (m as DailyMissionProgress).id === "string" &&
+      typeof (m as DailyMissionProgress).target === "number" &&
+      typeof (m as DailyMissionProgress).rewardCoins === "number"
+  );
+  if (valid.length === 0) return createDefaultDailyMissions();
+  return valid.map((m) => ({
+    id: m.id,
+    title: String(m.title ?? m.id),
+    target: Math.max(1, Math.floor(m.target)),
+    progress: Math.max(0, Math.floor(m.progress ?? 0)),
+    rewardCoins: Math.max(0, Math.floor(m.rewardCoins)),
+    claimed: Boolean(m.claimed),
+  }));
+}
+
+export function applyMatchMissionProgress(
+  missions: DailyMissionProgress[],
+  pocketsCount: number,
+  queenCovered: boolean,
+  won: boolean
+): DailyMissionProgress[] {
+  return missions.map((m) => {
+    let next = m.progress;
+    if (m.id === "m_pocket_10" && pocketsCount > 0) {
+      next = Math.min(m.target, next + pocketsCount);
+    } else if (m.id === "m_cover_queen" && queenCovered) {
+      next = Math.min(m.target, next + 1);
+    } else if (m.id === "m_win_2" && won) {
+      next = Math.min(m.target, next + 1);
+    }
+    return { ...m, progress: next };
+  });
+}
+
+export function sanitizeEquippedAgainstTrials(
+  equipped: {
+    equippedStrikerId: string;
+    equippedBoardId: string;
+    equippedPuckId: string;
+    equippedTrailId: string;
+  },
+  ownedCosmetics: string[],
+  rawTrials: Record<string, string>,
+  nowMs: number = Date.now()
+): {
+  changed: boolean;
+  equippedStrikerId: string;
+  equippedBoardId: string;
+  equippedPuckId: string;
+  equippedTrailId: string;
+  activeTrials: Record<string, string>;
+} {
+  const activeTrials: Record<string, string> = {};
+  for (const [id, exp] of Object.entries(rawTrials)) {
+    if (Date.parse(exp) > nowMs) activeTrials[id] = exp;
+  }
+  const owned = new Set(ownedCosmetics);
+  const canWear = (id: string) => owned.has(id) || Boolean(activeTrials[id]);
+
+  const equippedStrikerId = canWear(equipped.equippedStrikerId)
+    ? equipped.equippedStrikerId
+    : DEFAULT_EQUIPPED_COSMETICS.striker;
+  const equippedBoardId = canWear(equipped.equippedBoardId)
+    ? equipped.equippedBoardId
+    : DEFAULT_EQUIPPED_COSMETICS.board;
+  const equippedPuckId = canWear(equipped.equippedPuckId)
+    ? equipped.equippedPuckId
+    : DEFAULT_EQUIPPED_COSMETICS.puck;
+  const equippedTrailId = canWear(equipped.equippedTrailId)
+    ? equipped.equippedTrailId
+    : DEFAULT_EQUIPPED_COSMETICS.trail;
+
+  const changed =
+    equippedStrikerId !== equipped.equippedStrikerId ||
+    equippedBoardId !== equipped.equippedBoardId ||
+    equippedPuckId !== equipped.equippedPuckId ||
+    equippedTrailId !== equipped.equippedTrailId;
+
+  return {
+    changed,
+    equippedStrikerId,
+    equippedBoardId,
+    equippedPuckId,
+    equippedTrailId,
+    activeTrials,
+  };
+}
+
+export function computeCoinBucketSnapshot(startedAt: Date, nowUtc: Date = new Date()): CoinBucketSnapshot {
+  const elapsedSec = Math.max(0, (nowUtc.getTime() - startedAt.getTime()) / 1000);
+  const fillRatio = Math.min(1, Math.max(0, elapsedSec / BUCKET_FILL_SEC));
+  const accumulatedCoins = Math.floor(fillRatio * BUCKET_MAX_COINS);
+  const secondsUntilFull = Math.max(0, Math.ceil(BUCKET_FILL_SEC - elapsedSec));
+  return {
+    accumulatedCoins,
+    maxCapacityCoins: BUCKET_MAX_COINS,
+    fillRatio,
+    isFull: fillRatio >= 0.999,
+    secondsUntilFull,
+  };
+}
+
+export function pickWeightedSpinSegment() {
+  const totalWeight = LUCKY_WHEEL_SEGMENTS.reduce((sum, s) => sum + s.weight, 0);
+  const roll = crypto.randomInt(0, totalWeight);
+  let acc = 0;
+  for (const seg of LUCKY_WHEEL_SEGMENTS) {
+    acc += seg.weight;
+    if (roll < acc) return seg;
+  }
+  return LUCKY_WHEEL_SEGMENTS[0];
+}
+
+export function computeEloDelta(
+  playerElo: number,
+  oppElo: number,
+  won: boolean,
+  suppressed: boolean
+): number {
+  if (suppressed) return 0;
+  const expected = 1 / (1 + Math.pow(10, (oppElo - playerElo) / 400));
+  const rawDelta = Math.round(32 * ((won ? 1 : 0) - expected));
+  return won ? Math.max(8, rawDelta) : Math.min(-6, rawDelta);
+}
 
 export interface WinChestRecord {
   id: string;
@@ -52,6 +246,13 @@ export interface PlayerSnapshot {
   trickShotProgress: TrickShotRecord[];
   dailyStreakDay: number;
   lastDailyClaimUtc: string | null;
+  goldenKeys: number;
+  socialLinkBonusClaimed: boolean;
+  linkedProviders: string[];
+  dailyMissions: DailyMissionProgress[];
+  freeSpinsRemainingToday: number;
+  rewardedSpinsRemainingToday: number;
+  coinBucket: CoinBucketSnapshot;
 }
 
 export interface LeaderboardEntry {
@@ -76,6 +277,9 @@ export interface MatchSettlementInput {
   finalStateHash: string;
   totalShots: number;
   antiFarmSuppressed: boolean;
+  clubId?: string;
+  prizeCoins?: number;
+  isRanked?: boolean;
   participants: Array<{
     userId: string;
     isBot: boolean;
@@ -193,6 +397,53 @@ export interface ICarromStore {
 
   exportUserData(userId: string): Promise<Record<string, unknown> | null>;
   eraseUserAccount(userId: string): Promise<boolean>;
+
+  // Hardened Server-Authoritative Stakes, Retention & AdMob SSV Methods
+  debitMatchEntry(
+    userId: string,
+    clubId: string,
+    matchRef: string
+  ): Promise<
+    | { ok: true; entryCoins: number; snapshot: PlayerSnapshot }
+    | { ok: false; code: string; message: string }
+  >;
+  refundMatchEntry(userId: string, entryCoins: number, matchRef: string): Promise<void>;
+  debitTableGift(userId: string, giftId: string, coinCost: number, txRef: string): Promise<boolean>;
+
+  spinLuckyWheel(userId: string, usedRewardedAd: boolean, nowUtc?: Date): Promise<DailySpinResult>;
+  claimCoinBucket(
+    userId: string,
+    doubled: boolean,
+    nowUtc?: Date
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; doubled: boolean }>;
+  openGoldenKeyVault(
+    userId: string
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; xpAwarded: number }>;
+  claimDailyMission(
+    userId: string,
+    missionId: string,
+    nowUtc?: Date
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; missionId: string }>;
+  doubleMatchReward(
+    userId: string,
+    matchId: string,
+    nowUtc?: Date
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number }>;
+  recordAdMobSsvGrant(grant: {
+    transactionId: string;
+    userId: string;
+    adUnit: string;
+    rewardType: string;
+    rewardAmount: number;
+  }): Promise<boolean>;
+  consumeAdMobRewardOrCap(
+    userId: string,
+    rewardType: string,
+    enforceSsv: boolean,
+    dailyCap: number,
+    nowUtc?: Date
+  ): Promise<{ ok: true; verifiedViaSsv: boolean } | { ok: false; code: string; message: string }>;
+  getRedisClient?(): Redis | null;
 }
 
 const CHEST_DURATION_MS: Record<ChestRarity, number> = {
@@ -233,6 +484,24 @@ export function pickChestRarity(totalWins: number): ChestRarity {
 export class InMemoryCarromStore implements ICarromStore {
   private users = new Map<string, PlayerSnapshot>();
   private identityToUser = new Map<string, string>(); // `${provider}:${subject}` -> userId
+  private linkedProvidersByUser = new Map<string, Set<string>>();
+  private bucketStartedAtByUser = new Map<string, Date>();
+  private spinsByUserDay = new Map<string, { freeUsed: number; rewardedUsed: number }>();
+  private missionsByUser = new Map<string, { utcDate: string; missions: DailyMissionProgress[] }>();
+  private rewardedCapsByUserDay = new Map<string, Record<string, number>>();
+  private ssvGrants = new Map<
+    string,
+    {
+      transactionId: string;
+      userId: string;
+      adUnit: string;
+      rewardType: string;
+      rewardAmount: number;
+      verifiedAt: string;
+      consumedAt: string | null;
+    }
+  >();
+  private matchWinPayouts = new Map<string, number>(); // `${matchId}:${userId}` -> coins
   private ledgerKeys = new Set<string>(); // `${userId}:${idempotencyKey}`
   private ledgerLog: Array<{
     userId: string;
@@ -251,13 +520,63 @@ export class InMemoryCarromStore implements ICarromStore {
 
   async close(): Promise<void> {}
 
-  private clone(p: PlayerSnapshot): PlayerSnapshot {
+  getRedisClient(): Redis | null {
+    return null;
+  }
+
+  private getOrInitMissions(userId: string, nowUtc: Date = new Date()): DailyMissionProgress[] {
+    const today = formatUtcDate(nowUtc);
+    const cur = this.missionsByUser.get(userId);
+    if (cur && cur.utcDate === today) return cur.missions;
+    const fresh = createDefaultDailyMissions();
+    this.missionsByUser.set(userId, { utcDate: today, missions: fresh });
+    return fresh;
+  }
+
+  private getSpinCounters(userId: string, nowUtc: Date = new Date()) {
+    const key = `${userId}:${formatUtcDate(nowUtc)}`;
+    let rec = this.spinsByUserDay.get(key);
+    if (!rec) {
+      rec = { freeUsed: 0, rewardedUsed: 0 };
+      this.spinsByUserDay.set(key, rec);
+    }
+    return rec;
+  }
+
+  private clone(p: PlayerSnapshot, nowUtc: Date = new Date()): PlayerSnapshot {
+    const sanitized = sanitizeEquippedAgainstTrials(
+      {
+        equippedStrikerId: p.equippedStrikerId,
+        equippedBoardId: p.equippedBoardId,
+        equippedPuckId: p.equippedPuckId,
+        equippedTrailId: p.equippedTrailId,
+      },
+      p.ownedCosmetics,
+      p.activeTrials,
+      nowUtc.getTime()
+    );
+    p.equippedStrikerId = sanitized.equippedStrikerId;
+    p.equippedBoardId = sanitized.equippedBoardId;
+    p.equippedPuckId = sanitized.equippedPuckId;
+    p.equippedTrailId = sanitized.equippedTrailId;
+    p.activeTrials = sanitized.activeTrials;
+
+    const spinRec = this.getSpinCounters(p.userId, nowUtc);
+    const bucketStarted = this.bucketStartedAtByUser.get(p.userId) ?? nowUtc;
+    const missions = this.getOrInitMissions(p.userId, nowUtc);
+    const linked = [...(this.linkedProvidersByUser.get(p.userId) ?? [])];
+
     return {
       ...p,
       ownedCosmetics: [...p.ownedCosmetics],
-      activeTrials: { ...p.activeTrials },
+      activeTrials: { ...sanitized.activeTrials },
       winChests: p.winChests.map((c) => ({ ...c })),
       trickShotProgress: p.trickShotProgress.map((t) => ({ ...t })),
+      linkedProviders: linked,
+      dailyMissions: missions.map((m) => ({ ...m })),
+      freeSpinsRemainingToday: Math.max(0, 1 - spinRec.freeUsed),
+      rewardedSpinsRemainingToday: Math.max(0, MAX_REWARDED_SPINS_PER_DAY - spinRec.rewardedUsed),
+      coinBucket: computeCoinBucketSnapshot(bucketStarted, nowUtc),
     };
   }
 
@@ -293,7 +612,24 @@ export class InMemoryCarromStore implements ICarromStore {
     const existingId = this.identityToUser.get(key);
     if (existingId) {
       const existing = this.users.get(existingId);
-      if (existing && existing.status === "ACTIVE") return this.clone(existing);
+      if (existing) {
+        if (existing.status === "SUSPENDED") {
+          throw Object.assign(new Error("Account is suspended."), {
+            statusCode: 403,
+            code: "ACCOUNT_SUSPENDED",
+          });
+        }
+        if (existing.status === "ACTIVE") {
+          const linked = this.linkedProvidersByUser.get(existing.userId);
+          if (linked && linked.size > 0) {
+            throw Object.assign(
+              new Error("This account is protected by social login. Please sign in with your linked provider."),
+              { statusCode: 403, code: "ACCOUNT_REQUIRES_OAUTH" }
+            );
+          }
+          return this.clone(existing);
+        }
+      }
     }
 
     const userId = crypto.randomUUID();
@@ -301,14 +637,20 @@ export class InMemoryCarromStore implements ICarromStore {
       .trim()
       .slice(0, 32);
     const safeCountry = (countryCode || "US").toUpperCase().slice(0, 2);
+    const now = new Date();
 
     const welcomeChest: WinChestRecord = {
       id: `welcome_${userId.slice(0, 8)}`,
       slotIndex: 0,
       rarity: "bronze",
-      unlocksAt: new Date(Date.now() - 1000).toISOString(), // Immediately ready starter reward
+      unlocksAt: new Date(now.getTime() - 1000).toISOString(),
       openedAt: null,
     };
+
+    this.bucketStartedAtByUser.set(userId, now);
+    this.linkedProvidersByUser.set(userId, new Set());
+    const initialMissions = createDefaultDailyMissions();
+    this.missionsByUser.set(userId, { utcDate: formatUtcDate(now), missions: initialMissions });
 
     const profile: PlayerSnapshot = {
       userId,
@@ -327,16 +669,23 @@ export class InMemoryCarromStore implements ICarromStore {
       queensCovered: 0,
       coins: 500,
       freezes: 1,
-      equippedStrikerId: "striker_cobalt_comet",
-      equippedBoardId: "board_hinoki_maple",
-      equippedPuckId: "puck_ivory_obsidian",
-      equippedTrailId: "trail_cobalt_spark",
+      equippedStrikerId: DEFAULT_EQUIPPED_COSMETICS.striker,
+      equippedBoardId: DEFAULT_EQUIPPED_COSMETICS.board,
+      equippedPuckId: DEFAULT_EQUIPPED_COSMETICS.puck,
+      equippedTrailId: DEFAULT_EQUIPPED_COSMETICS.trail,
       ownedCosmetics: [...DEFAULT_OWNED_COSMETICS],
       activeTrials: {},
       winChests: [welcomeChest],
       trickShotProgress: [],
       dailyStreakDay: 0,
       lastDailyClaimUtc: null,
+      goldenKeys: 0,
+      socialLinkBonusClaimed: false,
+      linkedProviders: [],
+      dailyMissions: initialMissions,
+      freeSpinsRemainingToday: 1,
+      rewardedSpinsRemainingToday: MAX_REWARDED_SPINS_PER_DAY,
+      coinBucket: computeCoinBucketSnapshot(now, now),
     };
 
     this.users.set(userId, profile);
@@ -347,9 +696,9 @@ export class InMemoryCarromStore implements ICarromStore {
       deltaAmount: 500,
       reason: "starter_grant",
       idempotencyKey: `starter_coins_${userId}`,
-      createdAt: new Date().toISOString(),
+      createdAt: now.toISOString(),
     });
-    return this.clone(profile);
+    return this.clone(profile, now);
   }
 
   async getPlayer(userId: string): Promise<PlayerSnapshot | null> {
@@ -389,7 +738,6 @@ export class InMemoryCarromStore implements ICarromStore {
     if (!existing) return null;
     const now = new Date();
 
-    // Reuse detection: revoke entire family immediately!
     if (existing.usedAt || existing.revokedAt) {
       for (const rec of this.refreshTokens.values()) {
         if (rec.familyId === existing.familyId) rec.revokedAt = now;
@@ -438,6 +786,12 @@ export class InMemoryCarromStore implements ICarromStore {
     const existingOwner = this.identityToUser.get(oauthKey);
     if (existingOwner && existingOwner !== userId) {
       const target = this.users.get(existingOwner);
+      if (target && target.status === "SUSPENDED") {
+        throw Object.assign(new Error("Account is suspended."), {
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+        });
+      }
       if (target && target.status === "ACTIVE") {
         if (avatarUrl) target.avatarUrl = avatarUrl;
         if (avatarProvider) target.avatarProvider = avatarProvider;
@@ -446,6 +800,10 @@ export class InMemoryCarromStore implements ICarromStore {
     }
 
     this.identityToUser.set(oauthKey, userId);
+    const providers = this.linkedProvidersByUser.get(userId) ?? new Set<string>();
+    providers.add(provider);
+    this.linkedProvidersByUser.set(userId, providers);
+
     current.provider = provider;
     if (emailMasked) current.emailMasked = emailMasked;
     if (avatarUrl) current.avatarUrl = avatarUrl;
@@ -453,6 +811,21 @@ export class InMemoryCarromStore implements ICarromStore {
     if (displayName && current.displayName.startsWith("Striker_")) {
       current.displayName = displayName.slice(0, 32);
     }
+
+    if (!current.socialLinkBonusClaimed) {
+      if (
+        this.addLedger(
+          current,
+          "coins",
+          SOCIAL_LINK_BONUS_COINS,
+          "social_link_bonus",
+          "social_link_bonus"
+        )
+      ) {
+        current.socialLinkBonusClaimed = true;
+      }
+    }
+
     return this.clone(current);
   }
 
@@ -468,7 +841,6 @@ export class InMemoryCarromStore implements ICarromStore {
     if (user.ownedCosmetics.includes(item.id)) {
       return this.clone(user);
     }
-    // Dual-gate merit unlock enforcement (Level + Earned Coins, zero pay-to-win)
     if (user.playerLevel < item.requiredLevel) {
       throw Object.assign(
         new Error(`Requires Player Level ${item.requiredLevel} (current: ${user.playerLevel}).`),
@@ -585,7 +957,7 @@ export class InMemoryCarromStore implements ICarromStore {
     user.lastDailyClaimUtc = today;
 
     return {
-      snapshot: this.clone(user),
+      snapshot: this.clone(user, nowUtc),
       coinsAwarded,
       freezesAwarded,
       streakDay: nextStreak,
@@ -597,7 +969,7 @@ export class InMemoryCarromStore implements ICarromStore {
     userId: string,
     chestId: string,
     instantViaRewardedAd: boolean,
-    idempotencyKey?: string
+    _idempotencyKey?: string
   ): Promise<{
     snapshot: PlayerSnapshot;
     coinsAwarded: number;
@@ -613,7 +985,6 @@ export class InMemoryCarromStore implements ICarromStore {
       throw Object.assign(new Error("Win chest not found."), { statusCode: 404 });
     }
     if (chest.openedAt) {
-      // Idempotent duplicate claim returns 409 cleanly
       throw Object.assign(new Error("Win chest already opened."), { statusCode: 409 });
     }
     if (!instantViaRewardedAd && Date.parse(chest.unlocksAt) > Date.now()) {
@@ -624,8 +995,11 @@ export class InMemoryCarromStore implements ICarromStore {
     }
 
     const reward = CHEST_REWARDS[chest.rarity];
-    const key = idempotencyKey || `chest_${chest.id}`;
-    this.addLedger(user, "coins", reward.coins, `chest_${chest.rarity}`, key);
+    // Server-derived deterministic idempotency key (never trust client-supplied key!)
+    const key = `chest_claim_${chest.id}`;
+    if (!this.addLedger(user, "coins", reward.coins, `chest_${chest.rarity}`, key)) {
+      throw Object.assign(new Error("Win chest already opened."), { statusCode: 409 });
+    }
     user.playerXp += reward.xp;
     user.playerLevel = xpToLevel(user.playerXp);
     chest.openedAt = new Date().toISOString();
@@ -661,21 +1035,8 @@ export class InMemoryCarromStore implements ICarromStore {
         user.playerLevel = xpToLevel(user.playerXp);
       }
     } else {
-      if (stars > existing.stars) {
-        const bonus = (stars - existing.stars) * 25;
-        if (
-          this.addLedger(
-            user,
-            "coins",
-            bonus,
-            `saga_lv_${levelId}_stars`,
-            `saga_stars_${levelId}_${stars}`
-          )
-        ) {
-          coinsAwarded = bonus;
-        }
-        existing.stars = stars;
-      }
+      // Zero coin farming on replays/star step-ups; only record personal best stars & shots
+      if (stars > existing.stars) existing.stars = stars;
       if (shotsUsed < existing.bestShots) existing.bestShots = shotsUsed;
     }
 
@@ -687,6 +1048,8 @@ export class InMemoryCarromStore implements ICarromStore {
     const perUser: MatchSettlementResult["perUser"] = {};
 
     const humans = input.participants.filter((p) => !p.isBot);
+    const isRanked = input.isRanked !== false && !input.roomCode;
+
     const avgTeam0Elo =
       input.participants
         .filter((p) => p.team === 0)
@@ -698,15 +1061,23 @@ export class InMemoryCarromStore implements ICarromStore {
         .reduce((acc, p) => acc + (this.users.get(p.userId)?.eloRating ?? 1200), 0) /
       Math.max(1, input.participants.filter((p) => p.team === 1).length);
 
+    const now = new Date();
+    const club = input.clubId ? getClubStakeById(input.clubId) : null;
+    const basePrize =
+      typeof input.prizeCoins === "number" && input.prizeCoins > 0
+        ? input.prizeCoins
+        : club
+          ? club.prizeCoins
+          : 250;
+
     for (const part of humans) {
       const user = this.users.get(part.userId);
       if (!user || user.status !== "ACTIVE") continue;
 
       const won = part.team === input.winnerTeam;
       const oppElo = part.team === 0 ? avgTeam1Elo : avgTeam0Elo;
-      const expected = 1 / (1 + Math.pow(10, (oppElo - user.eloRating) / 400));
-      const rawDelta = Math.round(32 * ((won ? 1 : 0) - expected));
-      const eloDelta = input.antiFarmSuppressed ? 0 : won ? Math.max(8, rawDelta) : Math.min(-6, rawDelta);
+      const suppressRanked = input.antiFarmSuppressed || !isRanked;
+      const eloDelta = computeEloDelta(user.eloRating, oppElo, won, suppressRanked);
 
       const eloBefore = user.eloRating;
       user.eloRating = Math.max(400, user.eloRating + eloDelta);
@@ -718,17 +1089,29 @@ export class InMemoryCarromStore implements ICarromStore {
       let chestDropped: WinChestRecord | null = null;
 
       if (won) {
-        user.totalWins++;
-        user.winStreak++;
-        if (user.winStreak > user.bestWinStreak) user.bestWinStreak = user.winStreak;
-        if (!input.antiFarmSuppressed) {
-          coinsAwarded = 250 + (part.queenCovered ? 50 : 0);
+        if (isRanked) {
+          user.totalWins++;
+          user.winStreak++;
+          if (user.winStreak > user.bestWinStreak) user.bestWinStreak = user.winStreak;
+        }
+        if (!suppressRanked) {
+          coinsAwarded = basePrize + (part.queenCovered ? 50 : 0);
           xpAwarded = 90 + (part.queenCovered ? 25 : 0);
-          this.addLedger(user, "coins", coinsAwarded, "match_win", `match_win_${input.matchId}_${user.userId}`);
+          if (
+            this.addLedger(
+              user,
+              "coins",
+              coinsAwarded,
+              "match_win",
+              `match_win_${input.matchId}_${user.userId}`
+            )
+          ) {
+            this.matchWinPayouts.set(`${input.matchId}:${user.userId}`, coinsAwarded);
+            user.goldenKeys += 1;
+          }
           user.playerXp += xpAwarded;
           user.playerLevel = xpToLevel(user.playerXp);
 
-          // Drop timed Win Chest into first free slot (0..3)
           const usedSlots = new Set(user.winChests.map((c) => c.slotIndex));
           for (let slot = 0; slot < 4; slot++) {
             if (!usedSlots.has(slot)) {
@@ -737,21 +1120,36 @@ export class InMemoryCarromStore implements ICarromStore {
                 id: crypto.randomUUID(),
                 slotIndex: slot,
                 rarity,
-                unlocksAt: new Date(Date.now() + CHEST_DURATION_MS[rarity]).toISOString(),
+                unlocksAt: new Date(now.getTime() + CHEST_DURATION_MS[rarity]).toISOString(),
                 openedAt: null,
               };
               user.winChests.push(chestDropped);
               break;
             }
           }
-        }
-      } else {
-        user.winStreak = 0;
-        if (!input.antiFarmSuppressed) {
+        } else if (!input.antiFarmSuppressed) {
           xpAwarded = 30;
           user.playerXp += xpAwarded;
           user.playerLevel = xpToLevel(user.playerXp);
         }
+      } else {
+        if (isRanked) user.winStreak = 0;
+        if (!input.antiFarmSuppressed) {
+          xpAwarded = isRanked ? 30 : 10;
+          user.playerXp += xpAwarded;
+          user.playerLevel = xpToLevel(user.playerXp);
+        }
+      }
+
+      if (!input.antiFarmSuppressed) {
+        const missions = this.getOrInitMissions(user.userId, now);
+        const updatedMissions = applyMatchMissionProgress(
+          missions,
+          part.pocketsCount,
+          part.queenCovered,
+          won && isRanked
+        );
+        this.missionsByUser.set(user.userId, { utcDate: formatUtcDate(now), missions: updatedMissions });
       }
 
       perUser[user.userId] = {
@@ -817,7 +1215,326 @@ export class InMemoryCarromStore implements ICarromStore {
     u.status = "DELETED";
     u.displayName = "Deleted Player";
     u.emailMasked = undefined;
+    u.avatarUrl = undefined;
+    u.avatarProvider = "default";
+    for (const [k, uid] of this.identityToUser.entries()) {
+      if (uid === userId) this.identityToUser.delete(k);
+    }
+    this.linkedProvidersByUser.delete(userId);
     await this.revokeAllRefreshTokens(userId);
     return true;
+  }
+
+  async debitMatchEntry(
+    userId: string,
+    clubId: string,
+    matchRef: string
+  ): Promise<
+    | { ok: true; entryCoins: number; snapshot: PlayerSnapshot }
+    | { ok: false; code: string; message: string }
+  > {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") {
+      return { ok: false, code: "ACCOUNT_NOT_FOUND", message: "Account not found." };
+    }
+    const club = getClubStakeById(clubId);
+    if (user.playerLevel < club.unlockLevel) {
+      return {
+        ok: false,
+        code: "CLUB_LEVEL_LOCKED",
+        message: `${club.name} unlocks at Level ${club.unlockLevel}.`,
+      };
+    }
+    if (user.coins < club.entryCoins) {
+      return {
+        ok: false,
+        code: "INSUFFICIENT_COINS",
+        message: `Requires ${club.entryCoins} coins to enter ${club.name}.`,
+      };
+    }
+    if (club.entryCoins > 0) {
+      this.addLedger(user, "coins", -club.entryCoins, `club_entry_${club.id}`, `entry_${matchRef}_${userId}`);
+    }
+    return { ok: true, entryCoins: club.entryCoins, snapshot: this.clone(user) };
+  }
+
+  async refundMatchEntry(userId: string, entryCoins: number, matchRef: string): Promise<void> {
+    if (entryCoins <= 0) return;
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") return;
+    this.addLedger(user, "coins", entryCoins, "club_entry_refund", `refund_${matchRef}_${userId}`);
+  }
+
+  async debitTableGift(
+    userId: string,
+    giftId: string,
+    coinCost: number,
+    txRef: string
+  ): Promise<boolean> {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") return false;
+    if (coinCost <= 0) return true;
+    if (user.coins < coinCost) return false;
+    this.addLedger(user, "coins", -coinCost, `gift_${giftId}`, `gift_${txRef}`);
+    return true;
+  }
+
+  async spinLuckyWheel(
+    userId: string,
+    usedRewardedAd: boolean,
+    nowUtc: Date = new Date()
+  ): Promise<DailySpinResult> {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") {
+      throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    const today = formatUtcDate(nowUtc);
+    const counters = this.getSpinCounters(userId, nowUtc);
+    if (!usedRewardedAd) {
+      if (counters.freeUsed >= 1) {
+        throw Object.assign(new Error("Daily free spin already used (UTC)."), {
+          statusCode: 409,
+          code: "FREE_SPIN_USED",
+        });
+      }
+      counters.freeUsed += 1;
+    } else {
+      if (counters.rewardedUsed >= MAX_REWARDED_SPINS_PER_DAY) {
+        throw Object.assign(new Error("Daily bonus spins exhausted (UTC)."), {
+          statusCode: 409,
+          code: "REWARDED_SPINS_EXHAUSTED",
+        });
+      }
+      counters.rewardedUsed += 1;
+    }
+
+    const spinIndex = counters.freeUsed + counters.rewardedUsed;
+    const seg = pickWeightedSpinSegment();
+    if (seg.coins > 0) {
+      this.addLedger(user, "coins", seg.coins, "lucky_spin", `spin_${today}_${spinIndex}`);
+    }
+    if (seg.keys > 0) {
+      user.goldenKeys += seg.keys;
+    }
+
+    return {
+      segmentIndex: seg.index,
+      segmentLabel: seg.label,
+      coinsAwarded: seg.coins,
+      keysAwarded: seg.keys,
+      usedRewardedAd,
+      freeSpinsRemaining: Math.max(0, 1 - counters.freeUsed),
+      rewardedSpinsRemaining: Math.max(0, MAX_REWARDED_SPINS_PER_DAY - counters.rewardedUsed),
+      snapshot: this.clone(user, nowUtc),
+    };
+  }
+
+  async claimCoinBucket(
+    userId: string,
+    doubled: boolean,
+    nowUtc: Date = new Date()
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; doubled: boolean }> {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") {
+      throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    const started = this.bucketStartedAtByUser.get(userId) ?? nowUtc;
+    const snap = computeCoinBucketSnapshot(started, nowUtc);
+    if (snap.accumulatedCoins < 1) {
+      throw Object.assign(new Error("Coin bucket has no coins ready yet."), {
+        statusCode: 409,
+        code: "BUCKET_EMPTY",
+      });
+    }
+
+    const coinsAwarded = doubled ? snap.accumulatedCoins * 2 : snap.accumulatedCoins;
+    this.addLedger(
+      user,
+      "coins",
+      coinsAwarded,
+      doubled ? "coin_bucket_2x" : "coin_bucket",
+      `bucket_${started.getTime()}`
+    );
+    this.bucketStartedAtByUser.set(userId, nowUtc);
+
+    return {
+      snapshot: this.clone(user, nowUtc),
+      coinsAwarded,
+      doubled,
+    };
+  }
+
+  async openGoldenKeyVault(
+    userId: string
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; xpAwarded: number }> {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") {
+      throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    if (user.goldenKeys < GOLDEN_KEYS_FOR_VAULT) {
+      throw Object.assign(
+        new Error(`Need ${GOLDEN_KEYS_FOR_VAULT} Golden Keys to open the Royal Vault.`),
+        { statusCode: 409, code: "INSUFFICIENT_GOLDEN_KEYS" }
+      );
+    }
+
+    user.goldenKeys -= GOLDEN_KEYS_FOR_VAULT;
+    this.addLedger(
+      user,
+      "coins",
+      GOLDEN_KEY_VAULT_REWARD.coins,
+      "golden_key_vault",
+      `vault_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`
+    );
+    user.playerXp += GOLDEN_KEY_VAULT_REWARD.xp;
+    user.playerLevel = xpToLevel(user.playerXp);
+
+    return {
+      snapshot: this.clone(user),
+      coinsAwarded: GOLDEN_KEY_VAULT_REWARD.coins,
+      xpAwarded: GOLDEN_KEY_VAULT_REWARD.xp,
+    };
+  }
+
+  async claimDailyMission(
+    userId: string,
+    missionId: string,
+    nowUtc: Date = new Date()
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; missionId: string }> {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") {
+      throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    const today = formatUtcDate(nowUtc);
+    const missions = this.getOrInitMissions(userId, nowUtc);
+    const mission = missions.find((m) => m.id === missionId);
+    if (!mission) {
+      throw Object.assign(new Error("Daily mission not found."), { statusCode: 404 });
+    }
+    if (mission.claimed) {
+      throw Object.assign(new Error("Daily mission already claimed."), { statusCode: 409 });
+    }
+    if (mission.progress < mission.target) {
+      throw Object.assign(new Error("Daily mission is not complete yet."), {
+        statusCode: 409,
+        code: "MISSION_INCOMPLETE",
+      });
+    }
+
+    mission.claimed = true;
+    this.addLedger(
+      user,
+      "coins",
+      mission.rewardCoins,
+      `daily_mission_${mission.id}`,
+      `mission_${today}_${mission.id}`
+    );
+
+    return {
+      snapshot: this.clone(user, nowUtc),
+      coinsAwarded: mission.rewardCoins,
+      missionId: mission.id,
+    };
+  }
+
+  async doubleMatchReward(
+    userId: string,
+    matchId: string,
+    nowUtc: Date = new Date()
+  ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number }> {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") {
+      throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    const baseCoins = this.matchWinPayouts.get(`${matchId}:${userId}`);
+    if (!baseCoins || baseCoins <= 0) {
+      throw Object.assign(new Error("No eligible won match reward found to double."), {
+        statusCode: 404,
+      });
+    }
+    const bonusCoins = Math.min(baseCoins, 1000);
+    const added = this.addLedger(
+      user,
+      "coins",
+      bonusCoins,
+      "match_win_2x_ad",
+      `match_2x_${matchId}_${userId}`
+    );
+    if (!added) {
+      throw Object.assign(new Error("Match reward was already doubled."), { statusCode: 409 });
+    }
+    return { snapshot: this.clone(user, nowUtc), coinsAwarded: bonusCoins };
+  }
+
+  async recordAdMobSsvGrant(grant: {
+    transactionId: string;
+    userId: string;
+    adUnit: string;
+    rewardType: string;
+    rewardAmount: number;
+  }): Promise<boolean> {
+    if (this.ssvGrants.has(grant.transactionId)) return false;
+    this.ssvGrants.set(grant.transactionId, {
+      ...grant,
+      verifiedAt: new Date().toISOString(),
+      consumedAt: null,
+    });
+    return true;
+  }
+
+  async consumeAdMobRewardOrCap(
+    userId: string,
+    rewardType: string,
+    enforceSsv: boolean,
+    dailyCap: number,
+    nowUtc: Date = new Date()
+  ): Promise<{ ok: true; verifiedViaSsv: boolean } | { ok: false; code: string; message: string }> {
+    const today = formatUtcDate(nowUtc);
+    const capKey = `${userId}:${today}`;
+    const caps = this.rewardedCapsByUserDay.get(capKey) ?? {};
+    const used = caps[rewardType] ?? 0;
+
+    // 1. Always enforce hard server UTC daily cap
+    if (used >= dailyCap) {
+      return {
+        ok: false,
+        code: "REWARDED_DAILY_CAP",
+        message: `Daily rewarded limit reached for ${rewardType} (${dailyCap}/day UTC).`,
+      };
+    }
+
+    // 2. Consume a matching verified AdMob SSV grant if one exists (within last 15 min)
+    const minValidTs = nowUtc.getTime() - 15 * 60 * 1000;
+    let matchedGrant: (typeof this.ssvGrants extends Map<string, infer V> ? V : never) | null = null;
+    for (const g of this.ssvGrants.values()) {
+      if (
+        g.userId === userId &&
+        !g.consumedAt &&
+        Date.parse(g.verifiedAt) >= minValidTs &&
+        (g.rewardType === rewardType || g.rewardType === "rewarded_any")
+      ) {
+        matchedGrant = g;
+        break;
+      }
+    }
+
+    if (matchedGrant) {
+      matchedGrant.consumedAt = nowUtc.toISOString();
+      caps[rewardType] = used + 1;
+      this.rewardedCapsByUserDay.set(capKey, caps);
+      return { ok: true, verifiedViaSsv: true };
+    }
+
+    if (enforceSsv) {
+      return {
+        ok: false,
+        code: "ADMOB_SSV_REQUIRED",
+        message: "Verified AdMob rewarded completion required.",
+      };
+    }
+
+    caps[rewardType] = used + 1;
+    this.rewardedCapsByUserDay.set(capKey, caps);
+    return { ok: true, verifiedViaSsv: false };
   }
 }

@@ -52,8 +52,10 @@ describe("PrismaCarromStore — Atomic Transaction & Security Boundaries", () =>
     );
   });
 
-  it("enforces dual-gate merit level check in unlockCosmetic transaction", async () => {
+  it("enforces dual-gate merit level check and SELECT FOR UPDATE row lock in unlockCosmetic transaction", async () => {
+    const queryRaw = vi.fn().mockResolvedValue([{ user_id: "u-1" }]);
     const mockTx = {
+      $queryRaw: queryRaw,
       carromProfile: {
         findUnique: vi.fn().mockResolvedValue({ userId: "u-1", playerLevel: 1 }),
       },
@@ -70,12 +72,14 @@ describe("PrismaCarromStore — Atomic Transaction & Security Boundaries", () =>
     await expect(store.unlockCosmetic("u-1", "striker_obsidian_crown")).rejects.toThrow(
       /Requires Player Level 8/
     );
+    expect(queryRaw).toHaveBeenCalledTimes(1);
   });
 
-  it("erases account atomically (marks DELETED, scrubs displayName, wipes OAuth identities, revokes tokens, writes AuditLog)", async () => {
+  it("erases account atomically (marks DELETED, scrubs displayName & avatar, wipes OAuth & trials, revokes tokens, writes AuditLog)", async () => {
     const userUpdate = vi.fn().mockResolvedValue({});
     const profileUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
     const oauthDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
+    const trialDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
     const rtUpdateMany = vi.fn().mockResolvedValue({ count: 2 });
     const auditCreate = vi.fn().mockResolvedValue({});
 
@@ -83,11 +87,18 @@ describe("PrismaCarromStore — Atomic Transaction & Security Boundaries", () =>
       user: { update: userUpdate },
       carromProfile: { updateMany: profileUpdateMany },
       oAuthIdentity: { deleteMany: oauthDeleteMany },
+      cosmeticTrial: { deleteMany: trialDeleteMany },
       refreshToken: { updateMany: rtUpdateMany },
       auditLog: { create: auditCreate },
     };
     const mockPrisma = {
-      user: { findUnique: vi.fn().mockResolvedValue({ id: "u-erase", status: "ACTIVE" }) },
+      user: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "u-erase",
+          status: "ACTIVE",
+          profile: { countryCode: "IN" },
+        }),
+      },
       $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(mockTx)),
       $disconnect: vi.fn().mockResolvedValue(undefined),
     } as unknown as PrismaClient;
@@ -96,8 +107,17 @@ describe("PrismaCarromStore — Atomic Transaction & Security Boundaries", () =>
     const ok = await store.eraseUserAccount("u-erase");
     expect(ok).toBe(true);
     expect(userUpdate).toHaveBeenCalledTimes(1);
-    expect(profileUpdateMany).toHaveBeenCalledTimes(1);
+    expect(profileUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          displayName: "Deleted Player",
+          avatarUrl: null,
+          avatarProvider: "default",
+        }),
+      })
+    );
     expect(oauthDeleteMany).toHaveBeenCalledTimes(1);
+    expect(trialDeleteMany).toHaveBeenCalledTimes(1);
     expect(rtUpdateMany).toHaveBeenCalledTimes(1);
     expect(auditCreate).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -17,6 +17,27 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
+    public class CarromDailyMissionDto
+    {
+        public string id;
+        public string title;
+        public int target;
+        public int progress;
+        public int rewardCoins;
+        public bool claimed;
+    }
+
+    [Serializable]
+    public class CarromCoinBucketDto
+    {
+        public int accumulatedCoins;
+        public int maxCapacityCoins;
+        public float fillRatio;
+        public bool isFull;
+        public int secondsUntilFull;
+    }
+
+    [Serializable]
     public class CarromPlayerDto
     {
         public string userId;
@@ -43,6 +64,13 @@ namespace Emperor.CarromClash
         public CarromChestDto[] winChests;
         public int dailyStreakDay;
         public string lastDailyClaimUtc;
+        public int goldenKeys;
+        public bool socialLinkBonusClaimed;
+        public string[] linkedProviders;
+        public CarromDailyMissionDto[] dailyMissions;
+        public int freeSpinsRemainingToday;
+        public int rewardedSpinsRemainingToday;
+        public CarromCoinBucketDto coinBucket;
     }
 
     [Serializable]
@@ -64,12 +92,23 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
+    public class CarromOAuthTicketDto
+    {
+        public string ticket;
+        public string sessionId;
+        public string provider;
+        public string startUrl;
+        public int expiresInSec;
+    }
+
+    [Serializable]
     public class CarromCompleteOAuthDto
     {
         public string status;
         public string provider;
         public string message;
         public string accessToken;
+        public string refreshToken;
         public int expiresInSec;
         public CarromPlayerDto player;
     }
@@ -81,6 +120,78 @@ namespace Emperor.CarromClash
         public int xpAwarded;
         public string rarity;
         public CarromPlayerDto player;
+    }
+
+    [Serializable]
+    public class CarromDailyClaimResponseDto
+    {
+        public int coinsAwarded;
+        public int freezesAwarded;
+        public int streakDay;
+        public bool freezeShieldUsed;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
+    public class CarromSpinResponseDto
+    {
+        public int segmentIndex;
+        public string segmentLabel;
+        public int coinsAwarded;
+        public int keysAwarded;
+        public bool usedRewardedAd;
+        public int freeSpinsRemaining;
+        public int rewardedSpinsRemaining;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
+    public class CarromBucketClaimResponseDto
+    {
+        public int coinsAwarded;
+        public bool doubled;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
+    public class CarromVaultOpenResponseDto
+    {
+        public int coinsAwarded;
+        public int xpAwarded;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
+    public class CarromMissionClaimResponseDto
+    {
+        public string missionId;
+        public int coinsAwarded;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
+    public class CarromDoubleMatchResponseDto
+    {
+        public int coinsAwarded;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
+    public class CarromClubLiveCountDto
+    {
+        public string id;
+        public string name;
+        public int entryCoins;
+        public int prizeCoins;
+        public int unlockLevel;
+        public int activePlayers;
+        public int activeTables;
+    }
+
+    [Serializable]
+    public class CarromClubLiveCountsResponseDto
+    {
+        public CarromClubLiveCountDto[] clubs;
     }
 
     [Serializable]
@@ -106,9 +217,11 @@ namespace Emperor.CarromClash
     }
 
     /// <summary>
-    /// Isolated HTTP REST Client for Carrom Clash AWS API (Port 4201 / Same-Origin 4176 WebGL Proxy).
-    /// Handles silent zero-wall Guest Auth, Chest claims, Armory unlock/equip/24h trial,
-    /// Trick-Shot Saga sync, and paginated Global/Country Leaderboards.
+    /// Isolated HTTP REST Client for Carrom Clash AWS API (Port 4201 / Production HTTPS).
+    /// - Transparent 401 JWT auto-refresh & single retry using persisted RefreshToken.
+    /// - Single-use 60s OAuth launch tickets (zero JWT in browser URLs).
+    /// - Full server-authoritative Spin, Coin Bucket, Golden Vault, Daily Streak, Daily Missions,
+    ///   2X Match Bonus, Armory Buy/Equip/Trial, Club Live Counts, Social Reports & DPDP Erasure.
     /// </summary>
     public class CarromAwsClient : MonoBehaviour
     {
@@ -116,7 +229,12 @@ namespace Emperor.CarromClash
 
         public string BaseApiUrl { get; private set; } = "http://127.0.0.1:4201";
         public string AccessToken { get; private set; } = string.Empty;
+        public string RefreshToken { get; private set; } = string.Empty;
         public bool IsOnlineAuthenticated => !string.IsNullOrEmpty(AccessToken);
+
+        public event Action<string, string, CarromPlayerDto> OnTokensRefreshed;
+
+        private bool _isRefreshing = false;
 
         private void Awake()
         {
@@ -132,6 +250,18 @@ namespace Emperor.CarromClash
             {
                 BaseApiUrl = buildConfig.ResolveBaseApiUrl(webUrl);
             }
+        }
+
+        public void SetStoredSessionTokens(string accessToken, string refreshToken)
+        {
+            if (!string.IsNullOrEmpty(accessToken)) AccessToken = accessToken;
+            if (!string.IsNullOrEmpty(refreshToken)) RefreshToken = refreshToken;
+        }
+
+        public void ClearSessionTokens()
+        {
+            AccessToken = string.Empty;
+            RefreshToken = string.Empty;
         }
 
         public string GetWebSocketUrl()
@@ -153,6 +283,7 @@ namespace Emperor.CarromClash
                 if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
                 {
                     AccessToken = dto.accessToken;
+                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
                     onSuccess?.Invoke(dto);
                 }
                 else
@@ -160,6 +291,35 @@ namespace Emperor.CarromClash
                     onError?.Invoke("Malformed auth response");
                 }
             }, onError));
+        }
+
+        public void RefreshSession(
+            string refreshToken,
+            Action<CarromAuthResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            string tok = !string.IsNullOrEmpty(refreshToken) ? refreshToken : RefreshToken;
+            if (string.IsNullOrEmpty(tok))
+            {
+                onError?.Invoke("No refresh token stored.");
+                return;
+            }
+            string body = $"{{\"refreshToken\":\"{Escape(tok)}\"}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/auth/refresh", body, false, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromAuthResponseDto>(raw);
+                if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                {
+                    AccessToken = dto.accessToken;
+                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
+                    OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
+                    onSuccess?.Invoke(dto);
+                }
+                else
+                {
+                    onError?.Invoke("Malformed refresh response");
+                }
+            }, onError, allowRefreshRetry: false));
         }
 
         public void LinkSocialProvider(
@@ -175,6 +335,7 @@ namespace Emperor.CarromClash
                 if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
                 {
                     AccessToken = dto.accessToken;
+                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
                     onSuccess?.Invoke(dto);
                 }
                 else
@@ -191,6 +352,20 @@ namespace Emperor.CarromClash
             StartCoroutine(SendJsonRequest("GET", "/v1/auth/oauth/config", null, false, raw =>
             {
                 var dto = JsonUtility.FromJson<CarromOAuthConfigDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void RequestOAuthTicket(
+            string provider,
+            Action<CarromOAuthTicketDto> onSuccess,
+            Action<string> onError = null)
+        {
+            string cleanProv = string.IsNullOrEmpty(provider) ? "google" : provider.Trim().ToLowerInvariant();
+            string body = $"{{\"provider\":\"{Escape(cleanProv)}\"}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/ticket", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromOAuthTicketDto>(raw);
                 onSuccess?.Invoke(dto);
             }, onError));
         }
@@ -213,9 +388,140 @@ namespace Emperor.CarromClash
                 if (dto != null && dto.status == "COMPLETED" && !string.IsNullOrEmpty(dto.accessToken))
                 {
                     AccessToken = dto.accessToken;
+                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
+                    OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
                 }
                 onSuccess?.Invoke(dto);
             }, onError));
+        }
+
+        public void FetchCurrentPlayer(Action<CarromPlayerDto> onSuccess, Action<string> onError = null)
+        {
+            StartCoroutine(SendJsonRequest("GET", "/v1/auth/me", null, true, raw =>
+            {
+                var wrap = JsonUtility.FromJson<CarromAuthResponseDto>(raw);
+                onSuccess?.Invoke(wrap?.player);
+            }, onError));
+        }
+
+        public void EraseAccount(Action<bool> onComplete, Action<string> onError = null)
+        {
+            StartCoroutine(SendJsonRequest("DELETE", "/v1/auth/account", null, true, _ =>
+            {
+                ClearSessionTokens();
+                onComplete?.Invoke(true);
+            }, err =>
+            {
+                onError?.Invoke(err);
+                onComplete?.Invoke(false);
+            }));
+        }
+
+        public void ClaimDailyReward(
+            bool doubled,
+            Action<CarromDailyClaimResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            string body = $"{{\"doubled\":{(doubled ? "true" : "false")}}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/daily/claim", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromDailyClaimResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void SpinLuckyWheel(
+            bool usedRewardedAd,
+            Action<CarromSpinResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            string body = $"{{\"usedRewardedAd\":{(usedRewardedAd ? "true" : "false")}}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/hooks/spin", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromSpinResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void ClaimCoinBucket(
+            bool doubled,
+            Action<CarromBucketClaimResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            string body = $"{{\"doubled\":{(doubled ? "true" : "false")}}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/hooks/bucket/claim", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromBucketClaimResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void OpenGoldenKeyVault(
+            Action<CarromVaultOpenResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            StartCoroutine(SendJsonRequest("POST", "/v1/hooks/vault/open", "{}", true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromVaultOpenResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void ClaimDailyMission(
+            string missionId,
+            Action<CarromMissionClaimResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            string body = $"{{\"missionId\":\"{Escape(missionId)}\"}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/missions/claim", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromMissionClaimResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void DoubleMatchReward(
+            string matchId,
+            Action<CarromDoubleMatchResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            StartCoroutine(SendJsonRequest("POST", $"/v1/matches/{Uri.EscapeDataString(matchId)}/double", "{}", true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromDoubleMatchResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void FetchClubLiveCounts(
+            Action<CarromClubLiveCountsResponseDto> onSuccess,
+            Action<string> onError = null)
+        {
+            StartCoroutine(SendJsonRequest("GET", "/v1/clubs/live-counts", null, false, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromClubLiveCountsResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        public void SubmitSocialReport(
+            string reportedUserId,
+            string reason,
+            string roomId,
+            string transcriptJsonArray,
+            Action<bool> onComplete = null)
+        {
+            string safeTranscript = string.IsNullOrEmpty(transcriptJsonArray) ? "[]" : transcriptJsonArray;
+            string body = $"{{\"reportedUserId\":\"{Escape(reportedUserId)}\",\"reason\":\"{Escape(reason)}\",\"roomId\":\"{Escape(roomId)}\",\"transcript\":{safeTranscript}}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/social/report", body, true,
+                _ => onComplete?.Invoke(true),
+                _ => onComplete?.Invoke(false)));
+        }
+
+        public void SyncOfflinePracticeXp(string subMode, int matchesCompleted = 1)
+        {
+            string cleanMode = subMode == "pass_and_play" ? "pass_and_play" : "vs_bot";
+            string body = $"{{\"subMode\":\"{cleanMode}\",\"matchesCompleted\":{Mathf.Clamp(matchesCompleted, 1, 20)}}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/offline/sync-xp", body, true, _ => { }, _ => { }));
         }
 
         public void ClaimChest(
@@ -288,7 +594,8 @@ namespace Emperor.CarromClash
             string jsonBody,
             bool requireAuth,
             Action<string> onSuccess,
-            Action<string> onError)
+            Action<string> onError,
+            bool allowRefreshRetry = true)
         {
             string url = BaseApiUrl + path;
             using var req = new UnityWebRequest(url, method);
@@ -311,12 +618,63 @@ namespace Emperor.CarromClash
             if (req.result == UnityWebRequest.Result.Success)
             {
                 onSuccess?.Invoke(req.downloadHandler.text);
+                yield break;
             }
-            else
+
+            // Transparent 401 JWT refresh + single retry!
+            if (req.responseCode == 401 && requireAuth && allowRefreshRetry && !string.IsNullOrEmpty(RefreshToken))
             {
-                string detail = string.IsNullOrEmpty(req.downloadHandler?.text) ? req.error : req.downloadHandler.text;
-                onError?.Invoke($"HTTP {req.responseCode}: {detail}");
+                bool refreshed = false;
+                yield return TryRefreshTokenInline(ok => refreshed = ok);
+                if (refreshed)
+                {
+                    yield return SendJsonRequest(method, path, jsonBody, true, onSuccess, onError, allowRefreshRetry: false);
+                    yield break;
+                }
             }
+
+            string detail = string.IsNullOrEmpty(req.downloadHandler?.text) ? req.error : req.downloadHandler.text;
+            onError?.Invoke($"HTTP {req.responseCode}: {detail}");
+        }
+
+        private IEnumerator TryRefreshTokenInline(Action<bool> onDone)
+        {
+            if (_isRefreshing)
+            {
+                float wait = 0f;
+                while (_isRefreshing && wait < 5f)
+                {
+                    wait += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                onDone?.Invoke(!string.IsNullOrEmpty(AccessToken));
+                yield break;
+            }
+
+            _isRefreshing = true;
+            string body = $"{{\"refreshToken\":\"{Escape(RefreshToken)}\"}}";
+            using var req = new UnityWebRequest(BaseApiUrl + "/v1/auth/refresh", "POST");
+            req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
+            req.SetRequestHeader("Content-Type", "application/json");
+            req.downloadHandler = new DownloadHandlerBuffer();
+            req.timeout = 10;
+
+            yield return req.SendWebRequest();
+            _isRefreshing = false;
+
+            if (req.result == UnityWebRequest.Result.Success)
+            {
+                var dto = JsonUtility.FromJson<CarromAuthResponseDto>(req.downloadHandler.text);
+                if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                {
+                    AccessToken = dto.accessToken;
+                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
+                    OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
+                    onDone?.Invoke(true);
+                    yield break;
+                }
+            }
+            onDone?.Invoke(false);
         }
 
         private static string Escape(string s)

@@ -1,4 +1,5 @@
 import type { AppEnv } from "../config/env.js";
+import { DEFAULT_APPROVED_AUDIO_CLIPS } from "./clubStakes.js";
 
 export interface PodHeartbeatMetrics {
   ccu: number;
@@ -122,4 +123,145 @@ export async function syncPlayerToCore(env: AppEnv, payload: PodPlayerSyncPayloa
   } catch {
     // Non-fatal: pod stays live during Control Plane restarts
   }
+}
+
+export interface CoreRemoteConfigDto {
+  minSupportedVersionCode?: number;
+  latestVersionName?: string;
+  forceUpdate?: boolean;
+  message?: string;
+  playStoreUrl?: string;
+  bannerInGameplayEnabled?: boolean;
+  interstitialCooldownSec?: number;
+  globalAudioKillSwitch?: boolean;
+}
+
+export async function fetchRemoteConfigFromCore(
+  env: AppEnv,
+  gameId = "carrom_clash_021"
+): Promise<CoreRemoteConfigDto | null> {
+  const baseUrl = getCoreBaseUrl(env);
+  if (!baseUrl || env.NODE_ENV === "test") return null;
+  try {
+    const res = await fetch(`${baseUrl}/v1/public/games/${encodeURIComponent(gameId)}/remote-config`, {
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CoreRemoteConfigDto;
+  } catch {
+    return null;
+  }
+}
+
+export async function submitSocialReportToCore(
+  env: AppEnv,
+  payload: {
+    gameId: string;
+    reporterUserId: string;
+    reportedUserId: string;
+    reason: string;
+    transcript: Array<{ senderId: string; senderName: string; body: string; atUtc?: string }>;
+  }
+): Promise<boolean> {
+  const baseUrl = getCoreBaseUrl(env);
+  if (!baseUrl || env.NODE_ENV === "test") return true;
+  try {
+    const res = await fetch(`${baseUrl}/v1/internal/social/report`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-ess-internal-key": env.ESS_INTERNAL_SERVICE_KEY,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(2500),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncOfflineXpToCore(
+  env: AppEnv,
+  payload: {
+    gameId: string;
+    userId: string;
+    subMode: "pass_and_play" | "vs_bot";
+    matchesCompleted: number;
+  }
+): Promise<boolean> {
+  const baseUrl = getCoreBaseUrl(env);
+  if (!baseUrl || env.NODE_ENV === "test") return true;
+  try {
+    const res = await fetch(`${baseUrl}/v1/internal/offline/sync-xp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-ess-internal-key": env.ESS_INTERNAL_SERVICE_KEY,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(2000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function eraseUserInCore(env: AppEnv, userId: string): Promise<void> {
+  const baseUrl = getCoreBaseUrl(env);
+  if (!baseUrl || env.NODE_ENV === "test") return;
+  try {
+    await fetch(`${baseUrl}/v1/internal/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+      headers: {
+        "x-ess-internal-key": env.ESS_INTERNAL_SERVICE_KEY,
+      },
+      signal: AbortSignal.timeout(2500),
+    });
+  } catch {
+    // Non-fatal: local carrom_021 erasure already committed
+  }
+}
+
+let cachedAudioCatalogAt = 0;
+let cachedGlobalKillSwitch = false;
+let cachedApprovedClipIds = new Set<string>(DEFAULT_APPROVED_AUDIO_CLIPS);
+
+export async function isAudioClipAllowedWithCore(
+  env: AppEnv,
+  clipId: string,
+  gameId = "carrom_clash_021"
+): Promise<{ allowed: boolean; killSwitched: boolean }> {
+  const baseUrl = getCoreBaseUrl(env);
+  if (!baseUrl || env.NODE_ENV === "test") {
+    return { allowed: cachedApprovedClipIds.has(clipId), killSwitched: false };
+  }
+  const now = Date.now();
+  if (now - cachedAudioCatalogAt > 30_000) {
+    try {
+      const res = await fetch(`${baseUrl}/v1/public/games/${encodeURIComponent(gameId)}/bootstrap`, {
+        signal: AbortSignal.timeout(1500),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          audioVault?: Array<{ clipId?: string; status?: string }>;
+          globalAudioKillSwitch?: boolean;
+        };
+        cachedGlobalKillSwitch = Boolean(data.globalAudioKillSwitch);
+        if (Array.isArray(data.audioVault) && data.audioVault.length > 0) {
+          const next = new Set<string>();
+          for (const clip of data.audioVault) {
+            if (clip.clipId && clip.status === "APPROVED") next.add(clip.clipId);
+          }
+          if (next.size > 0) cachedApprovedClipIds = next;
+        }
+        cachedAudioCatalogAt = now;
+      }
+    } catch {
+      // Keep last cached state during transient Core outage
+    }
+  }
+  if (cachedGlobalKillSwitch) return { allowed: false, killSwitched: true };
+  return { allowed: cachedApprovedClipIds.has(clipId), killSwitched: false };
 }

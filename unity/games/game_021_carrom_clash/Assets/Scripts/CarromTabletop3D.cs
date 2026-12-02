@@ -35,6 +35,7 @@ namespace Emperor.CarromClash
             public float BaseHeight;
             public float SpinYawDeg;
             public float SpinVelDeg;
+            public float MotionShine;
             public Vector3 PrevWorldPos;
             public Vector3 CurrWorldPos;
             public Vector3 LastPos;
@@ -84,6 +85,7 @@ namespace Emperor.CarromClash
         private MeshRenderer _cutBeamMr;
         private readonly List<Transform> _sightDots = new List<Transform>(30);
         private MaterialPropertyBlock _mpb;
+        private static readonly int MotionShinePropId = Shader.PropertyToID("_MotionShine");
         private float _bottomBannerNormInset = 0f;
 
         // Tactical Match Boosters (Boric Powder / Thunder Power Shot / Pro Sight)
@@ -101,6 +103,9 @@ namespace Emperor.CarromClash
         private readonly long[] _lastPreferredSlideMicro = new long[4];
         private string _equippedBoardId = "board_hinoki_maple";
         private string _equippedStrikerId = "striker_cobalt_comet";
+        private string _equippedPuckId = "puck_ivory_obsidian";
+        private string _equippedTrailId = "trail_cobalt_spark";
+        private TrailRenderer _strikerTrail;
         private bool _isVisible = false;
 
         public event Action<float> OnStrikerSlideSynced;
@@ -113,6 +118,20 @@ namespace Emperor.CarromClash
         private float _dragPower01 = 0f;
         private int _lastPowerBand = 0;
         private float _lastAimEmitTime = -10f;
+
+        // Cross-Board Turn-Pass Striker Glide & Live Opponent Aim Preview State
+        private int _lastVisualActiveSeat = -1;
+        private bool _isStrikerTurnGliding = false;
+        private float _strikerGlideElapsed = 0f;
+        private const float StrikerGlideDuration = 0.42f;
+        private Vector3 _strikerGlideFrom = Vector3.zero;
+        private Vector3 _strikerGlideTo = Vector3.zero;
+        private bool _hasOpponentPreview = false;
+        private int _opponentPreviewSeat = -1;
+        private Vector3 _opponentStrikerTargetPos = Vector3.zero;
+        private Vector2 _opponentAimDir = Vector2.down;
+        private float _opponentAimPower01 = 0f;
+        private float _opponentPreviewExpiresAt = 0f;
 
         // Zero-Alloc Real-Time Incremental Physics Runner (0ms release delay, locked 60/120 FPS!)
         private readonly CarromEngine.CarromLiveShotSim _liveSim = new CarromEngine.CarromLiveShotSim();
@@ -145,6 +164,7 @@ namespace Emperor.CarromClash
         public event Action<bool> OnStrikerClearanceChanged;
         public event Action OnBeginAim;
         public event Action OnQueenPocketedLive;
+        public event Action<PieceKind, Vector3> OnPiecePocketedLive;
 
         public void Initialize(Camera mainCam, CarromSoundStudio sound)
         {
@@ -543,7 +563,7 @@ namespace Emperor.CarromClash
             _cam.nearClipPlane = 1.0f;
             _cam.farClipPlane = 200f;
             _cam.clearFlags = CameraClearFlags.SolidColor;
-            _cam.backgroundColor = new Color(0.024f, 0.071f, 0.188f, 1f); // #061230 Palette A Deep Royal Sapphire
+            _cam.backgroundColor = new Color(0.043f, 0.051f, 0.071f, 1f); // #0B0D12 Luxury Obsidian Club Surround
 
             float aspect = Mathf.Clamp((float)Mathf.Max(1, w) / Mathf.Max(1, h), 0.38f, 1.4f);
             float halfVFov = _cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
@@ -572,8 +592,15 @@ namespace Emperor.CarromClash
 
         public void ApplyBoardTheme(string boardCosmeticId, string strikerCosmeticId)
         {
+            ApplyEquippedCosmetics(boardCosmeticId, strikerCosmeticId, _equippedPuckId, _equippedTrailId);
+        }
+
+        public void ApplyEquippedCosmetics(string boardCosmeticId, string strikerCosmeticId, string puckCosmeticId, string trailCosmeticId)
+        {
             if (!string.IsNullOrEmpty(boardCosmeticId)) _equippedBoardId = boardCosmeticId;
             if (!string.IsNullOrEmpty(strikerCosmeticId)) _equippedStrikerId = strikerCosmeticId;
+            if (!string.IsNullOrEmpty(puckCosmeticId)) _equippedPuckId = puckCosmeticId;
+            if (!string.IsNullOrEmpty(trailCosmeticId)) _equippedTrailId = trailCosmeticId;
 
             ApplyBoardVisual();
 
@@ -581,6 +608,83 @@ namespace Emperor.CarromClash
             {
                 Texture2D sTex = ProceduralCarromPieces3D.GetStrikerTexture(_equippedStrikerId);
                 if (sTex != null) sv.TopRenderer.material.mainTexture = sTex;
+            }
+            ApplyPuckAndTrailVisuals();
+        }
+
+        private void ApplyPuckAndTrailVisuals()
+        {
+            Color whiteTint = Color.white;
+            Color whiteSide = new Color(0.62f, 0.48f, 0.30f, 1f);
+            Color blackTint = Color.white;
+            Color blackSide = new Color(0.18f, 0.22f, 0.29f, 1f);
+
+            switch (_equippedPuckId)
+            {
+                case "puck_jade_lotus":
+                    whiteTint = new Color(0.86f, 0.96f, 0.90f, 1f);
+                    whiteSide = new Color(0.32f, 0.56f, 0.44f, 1f);
+                    blackTint = new Color(0.76f, 0.96f, 0.88f, 1f);
+                    blackSide = new Color(0.10f, 0.26f, 0.21f, 1f);
+                    break;
+                case "puck_royal_amber":
+                    whiteTint = new Color(1.00f, 0.91f, 0.72f, 1f);
+                    whiteSide = new Color(0.74f, 0.53f, 0.20f, 1f);
+                    blackTint = new Color(0.96f, 0.86f, 0.76f, 1f);
+                    blackSide = new Color(0.28f, 0.16f, 0.09f, 1f);
+                    break;
+                case "puck_nebula_prism":
+                    whiteTint = new Color(0.90f, 0.89f, 1.00f, 1f);
+                    whiteSide = new Color(0.45f, 0.44f, 0.68f, 1f);
+                    blackTint = new Color(0.84f, 0.86f, 1.00f, 1f);
+                    blackSide = new Color(0.15f, 0.17f, 0.34f, 1f);
+                    break;
+            }
+
+            foreach (var kv in _pieceVisuals)
+            {
+                var pv = kv.Value;
+                if (pv.Kind == PieceKind.White)
+                {
+                    if (pv.TopRenderer != null && pv.TopRenderer.sharedMaterial != null) pv.TopRenderer.sharedMaterial.color = whiteTint;
+                    if (pv.SideRenderer != null && pv.SideRenderer.sharedMaterial != null) pv.SideRenderer.sharedMaterial.color = whiteSide;
+                }
+                else if (pv.Kind == PieceKind.Black)
+                {
+                    if (pv.TopRenderer != null && pv.TopRenderer.sharedMaterial != null) pv.TopRenderer.sharedMaterial.color = blackTint;
+                    if (pv.SideRenderer != null && pv.SideRenderer.sharedMaterial != null) pv.SideRenderer.sharedMaterial.color = blackSide;
+                }
+            }
+
+            if (_strikerTrail != null)
+            {
+                Color cStart;
+                Color cEnd;
+                switch (_equippedTrailId)
+                {
+                    case "trail_jade_petal":
+                        cStart = new Color(0.20f, 0.86f, 0.58f, 0.62f);
+                        cEnd = new Color(0.10f, 0.52f, 0.35f, 0f);
+                        break;
+                    case "trail_gold_kintsugi":
+                        cStart = new Color(0.95f, 0.78f, 0.34f, 0.68f);
+                        cEnd = new Color(0.76f, 0.52f, 0.14f, 0f);
+                        break;
+                    case "trail_aurora_ribbon":
+                        cStart = new Color(0.56f, 0.68f, 0.98f, 0.66f);
+                        cEnd = new Color(0.76f, 0.36f, 0.92f, 0f);
+                        break;
+                    default:
+                        cStart = new Color(0.35f, 0.68f, 0.98f, 0.56f);
+                        cEnd = new Color(0.16f, 0.36f, 0.78f, 0f);
+                        break;
+                }
+                var grad = new Gradient();
+                grad.SetKeys(
+                    new[] { new GradientColorKey(cStart, 0f), new GradientColorKey(cEnd, 1f) },
+                    new[] { new GradientAlphaKey(cStart.a, 0f), new GradientAlphaKey(0f, 1f) }
+                );
+                _strikerTrail.colorGradient = grad;
             }
         }
 
@@ -624,6 +728,9 @@ namespace Emperor.CarromClash
             _pocketDrops.Clear();
             _pocketedDuringShot.Clear();
             _isDraggingAim = false;
+            _isStrikerTurnGliding = false;
+            _hasOpponentPreview = false;
+            _lastVisualActiveSeat = state.ActiveSeat;
             HideAimOverlay();
             Array.Clear(_lastPreferredSlideMicro, 0, _lastPreferredSlideMicro.Length);
             _currentSlideMicro = CarromEngine.FindNearestValidStrikerSlide(state, state.ActiveSeat, 0L);
@@ -649,46 +756,47 @@ namespace Emperor.CarromClash
             for (int i = 0; i < state.Pieces.Count; i++)
             {
                 PieceState p = state.Pieces[i];
-                float worldRadius = CarromWorldGeometry.MicroRadiusToUnityWorld(p.Radius);
-                float height = p.Kind == PieceKind.Striker ? 0.155f : 0.125f;
+                float baseWorldRadius = CarromWorldGeometry.MicroRadiusToUnityWorld(p.Radius);
+                float visualRadius = p.Kind == PieceKind.Striker ? baseWorldRadius * 1.045f : baseWorldRadius * 1.032f;
+                float height = p.Kind == PieceKind.Striker ? 0.178f : 0.142f;
 
                 var root = new GameObject($"Coin3D_{p.Id}_{p.Kind}");
                 root.transform.SetParent(_worldRoot.transform, false);
 
-                // Grounded 3D contact shadow (higher contrast for White Coins so they pop on light & Dubai wood beds!)
+                // Grounded 3D contact shadow (crisp contact depth for glossy coins & striker!)
                 var shMat = new Material(_unlitAlphaMatBase);
                 shMat.mainTexture = _softCircleTex;
-                float shadowAlpha = p.Kind == PieceKind.White ? 0.56f : (p.Kind == PieceKind.Striker ? 0.52f : 0.48f);
-                shMat.color = new Color(0.03f, 0.01f, 0.005f, shadowAlpha);
+                float shadowAlpha = p.Kind == PieceKind.White ? 0.58f : (p.Kind == PieceKind.Striker ? 0.56f : 0.52f);
+                shMat.color = new Color(0.02f, 0.01f, 0.005f, shadowAlpha);
                 shMat.renderQueue = 2500;
                 var shadowGo = CreateMeshObject("Shadow", _quadMesh, shMat, root.transform);
-                shadowGo.transform.localPosition = new Vector3(0.05f, 0.005f, -0.06f);
+                shadowGo.transform.localPosition = new Vector3(0.055f, 0.005f, -0.065f);
                 shadowGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                shadowGo.transform.localScale = Vector3.one * (worldRadius * 2.30f);
+                shadowGo.transform.localScale = Vector3.one * (visualRadius * 2.34f);
 
                 // 3D Lathe-Turned Beveled Side Wall
                 var sideGo = new GameObject("BevelBody", typeof(MeshFilter), typeof(MeshRenderer));
                 sideGo.transform.SetParent(root.transform, false);
                 sideGo.transform.localPosition = Vector3.zero;
-                sideGo.transform.localScale = new Vector3(worldRadius, height, worldRadius);
+                sideGo.transform.localScale = new Vector3(visualRadius, height, visualRadius);
                 sideGo.GetComponent<MeshFilter>().sharedMesh = _beveledCoinMesh;
                 Color sideCol = p.Kind switch
                 {
-                    PieceKind.White => new Color(0.54f, 0.40f, 0.24f, 1f),
-                    PieceKind.Black => new Color(0.14f, 0.17f, 0.23f, 1f),
-                    PieceKind.Queen => new Color(0.76f, 0.10f, 0.22f, 1f),
-                    _ => new Color(0.82f, 0.86f, 0.92f, 1f)
+                    PieceKind.White => new Color(0.62f, 0.48f, 0.30f, 1f),
+                    PieceKind.Black => new Color(0.18f, 0.22f, 0.29f, 1f),
+                    PieceKind.Queen => new Color(0.82f, 0.11f, 0.25f, 1f),
+                    _ => new Color(0.88f, 0.90f, 0.94f, 1f)
                 };
                 var sideMr = sideGo.GetComponent<MeshRenderer>();
-                var sideMat = MakeLitMat(sideCol, p.Kind == PieceKind.Striker ? 0.72f : 0.48f);
+                var sideMat = MakeLitMat(sideCol, p.Kind == PieceKind.Striker ? 0.85f : 0.68f);
                 sideMat.renderQueue = 2550;
                 sideMr.sharedMaterial = sideMat;
 
-                // Sculpted Procedural Top Face Cap with Lathe-Turned 3D Specular Dome (renderQueue 3000!)
+                // Sculpted Procedural Top Face Cap with Dual-Lobe Lacquered Specular Dome (renderQueue 3000!)
                 var topGo = new GameObject("TopArtCap", typeof(MeshFilter), typeof(MeshRenderer));
                 topGo.transform.SetParent(root.transform, false);
                 topGo.transform.localPosition = new Vector3(0f, height + 0.002f, 0f);
-                topGo.transform.localScale = new Vector3(worldRadius * 0.985f, 1f, worldRadius * 0.985f);
+                topGo.transform.localScale = new Vector3(visualRadius * 0.988f, 1f, visualRadius * 0.988f);
                 topGo.GetComponent<MeshFilter>().sharedMesh = _flatCapMesh;
                 var topMr = topGo.GetComponent<MeshRenderer>();
                 var topMat = new Material(_turnedPieceMatBase);
@@ -702,7 +810,9 @@ namespace Emperor.CarromClash
                 };
                 topMat.color = Color.white;
                 if (topMat.HasProperty("_SpecBoost"))
-                    topMat.SetFloat("_SpecBoost", p.Kind == PieceKind.Striker ? 0.54f : p.Kind == PieceKind.Queen ? 0.48f : 0.36f);
+                    topMat.SetFloat("_SpecBoost", p.Kind == PieceKind.Striker ? 0.28f : p.Kind == PieceKind.Queen ? 0.26f : 0.22f);
+                if (topMat.HasProperty("_MotionShine"))
+                    topMat.SetFloat("_MotionShine", 0f);
                 if (topMat.HasProperty("_PowerGlow"))
                     topMat.SetFloat("_PowerGlow", 0f);
                 topMr.sharedMaterial = topMat;
@@ -716,8 +826,30 @@ namespace Emperor.CarromClash
                     Kind = p.Kind,
                     BaseHeight = height
                 };
+
+                if (p.Kind == PieceKind.Striker)
+                {
+                    var trailGo = new GameObject("StrikerMotionTrail");
+                    trailGo.transform.SetParent(root.transform, false);
+                    trailGo.transform.localPosition = new Vector3(0f, height * 0.55f, 0f);
+                    _strikerTrail = trailGo.AddComponent<TrailRenderer>();
+                    _strikerTrail.time = 0.22f;
+                    _strikerTrail.minVertexDistance = 0.05f;
+                    _strikerTrail.startWidth = visualRadius * 1.15f;
+                    _strikerTrail.endWidth = 0.03f;
+                    _strikerTrail.numCapVertices = 4;
+                    _strikerTrail.alignment = LineAlignment.TransformZ;
+                    trailGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    var trMat = new Material(_unlitAlphaMatBase);
+                    trMat.mainTexture = null;
+                    trMat.color = Color.white;
+                    trMat.renderQueue = 2650;
+                    _strikerTrail.sharedMaterial = trMat;
+                    _strikerTrail.emitting = false;
+                }
             }
 
+            ApplyPuckAndTrailVisuals();
             SyncVisualPositionsFromState();
             OnStrikerClearanceChanged?.Invoke(true);
         }
@@ -839,7 +971,63 @@ namespace Emperor.CarromClash
             striker.X = pos.X;
             striker.Y = pos.Y;
             SyncVisualPositionsFromState();
+            SetPieceMotionShine(99, 0.55f);
             OnStrikerSlideSynced?.Invoke(CurrentSlideNormalized);
+            if (Time.unscaledTime - _lastAimEmitTime >= 0.095f)
+            {
+                _lastAimEmitTime = Time.unscaledTime;
+                OnAimPreviewChanged?.Invoke(_currentSlideMicro, 0L, 0L, 0L);
+            }
+        }
+
+        /// <summary>
+        /// Smoothly glides the striker from its previous board location to the newly active player's baseline
+        /// with a crisp subtle vertical lift arc so players visibly watch the striker pass side-to-side!
+        /// </summary>
+        public void TriggerStrikerTurnPassGlide(Vector3 fromWorld, Vector3 toWorld)
+        {
+            if ((toWorld - fromWorld).sqrMagnitude < 0.04f) return;
+            _isStrikerTurnGliding = true;
+            _strikerGlideElapsed = 0f;
+            _strikerGlideFrom = fromWorld;
+            _strikerGlideTo = toWorld;
+            _sound?.PlayTurnPassGlide();
+        }
+
+        /// <summary>
+        /// Renders real-time opponent striker baseline sliding and subtle aim pullback ring (Online AIM_PREVIEW & Offline Bot telegraph).
+        /// </summary>
+        public void ShowOpponentAimPreview(int seat, long strikerSlideMicro, long aimDirXMicro, long aimDirYMicro, long powerMicro)
+        {
+            if (_boundState == null || _isAnimating || _boundState.Pieces.Count == 0) return;
+            if (seat == _localSeat && _canShoot) return;
+
+            long clampedSlide = CarromFixedMath.Clamp(strikerSlideMicro, -CarromFixedMath.SCALE, CarromFixedMath.SCALE);
+            Vec2Micro pos = CarromEngine.GetStrikerBaselinePosition(seat, _boundState.PlayerCount, clampedSlide);
+            PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
+            striker.X = pos.X;
+            striker.Y = pos.Y;
+            striker.Pocketed = false;
+
+            _hasOpponentPreview = true;
+            _opponentPreviewSeat = seat;
+            _opponentStrikerTargetPos = MicroToWorld(pos.X, pos.Y);
+            _opponentAimPower01 = Mathf.Clamp01((float)powerMicro / CarromFixedMath.SCALE);
+            Vector2 rawDir = new Vector2((float)aimDirXMicro / CarromFixedMath.SCALE, (float)aimDirYMicro / CarromFixedMath.SCALE);
+            if (rawDir.sqrMagnitude > 0.0001f) _opponentAimDir = rawDir.normalized;
+            _opponentPreviewExpiresAt = Time.unscaledTime + 2.4f;
+
+            if (_pieceVisuals.TryGetValue(99, out PieceVisual3D vis) && vis.Root != null && !vis.Root.activeSelf)
+            {
+                vis.Root.SetActive(true);
+            }
+        }
+
+        public void ClearOpponentAimPreview()
+        {
+            _hasOpponentPreview = false;
+            _opponentAimPower01 = 0f;
+            if (!_isDraggingAim) HideAimOverlay();
         }
 
         /// <summary>
@@ -917,6 +1105,8 @@ namespace Emperor.CarromClash
 
         public ShotRejectReason StartLiveShot(CarromMatchState state, ShotCommand cmd)
         {
+            _isStrikerTurnGliding = false;
+            _hasOpponentPreview = false;
             HideAimOverlay();
             _boundState = state;
             ShotRejectReason reject = CarromEngine.BeginLiveShot(state, cmd, _liveSim);
@@ -940,6 +1130,11 @@ namespace Emperor.CarromClash
             UpdatePowderVisualTarget();
 
             _isAnimating = true;
+            if (_strikerTrail != null)
+            {
+                _strikerTrail.Clear();
+                _strikerTrail.emitting = true;
+            }
             _substepAccumulator = 0f;
             _clackCooldown = 0f;
             _wallCooldown = 0f;
@@ -968,6 +1163,8 @@ namespace Emperor.CarromClash
 
             UpdateCameraPunch();
             UpdatePointerAimInput();
+            UpdateStrikerTurnGlideAndOpponentPreview();
+            UpdateRestingPieceMotionShineFade();
             UpdateActiveStrikerAndBaselineHalo();
             UpdatePocketDrops3D();
 
@@ -1046,10 +1243,12 @@ namespace Emperor.CarromClash
                         _sound?.PlayQueenChime();
                         _shakeIntensity = Mathf.Max(_shakeIntensity, 0.065f);
                         OnQueenPocketedLive?.Invoke();
+                        OnPiecePocketedLive?.Invoke(pe.Kind, pocketCenter);
                     }
                     else
                     {
                         _sound?.PlayPocket();
+                        OnPiecePocketedLive?.Invoke(pe.Kind, pocketCenter);
                     }
                 }
 
@@ -1084,7 +1283,13 @@ namespace Emperor.CarromClash
             if (!stillMoving)
             {
                 _isAnimating = false;
+                if (_strikerTrail != null) _strikerTrail.emitting = false;
                 _activeShotIsPower = false;
+                Vector3 strikerRestPos = Vector3.zero;
+                bool hadStrikerVis = _pieceVisuals.TryGetValue(99, out PieceVisual3D preVis) && preVis.Root != null;
+                if (hadStrikerVis) strikerRestPos = preVis.Root.transform.position;
+                int prevSeat = _lastVisualActiveSeat;
+
                 ShotOutcome outcome = CarromEngine.FinalizeLiveShot(_boundState, _liveSim);
                 UpdateStrikerPowerGlow();
                 UpdatePowderVisualTarget();
@@ -1096,6 +1301,20 @@ namespace Emperor.CarromClash
                 {
                     SyncVisualPositionsFromState();
                 }
+
+                // Visibly glide the striker from where it rested to the next player's rail whenever turn changes or returns to baseline!
+                if (!_boundState.IsFinished && hadStrikerVis && _pieceVisuals.TryGetValue(99, out PieceVisual3D postVis) && postVis.Root != null)
+                {
+                    Vector3 targetPos = postVis.Root.transform.position;
+                    bool sideChanged = prevSeat >= 0 && prevSeat != _boundState.ActiveSeat;
+                    if (sideChanged || (targetPos - strikerRestPos).magnitude > 0.45f)
+                    {
+                        postVis.Root.transform.position = strikerRestPos;
+                        TriggerStrikerTurnPassGlide(strikerRestPos, targetPos);
+                    }
+                }
+                _lastVisualActiveSeat = _boundState.ActiveSeat;
+
                 if (outcome.QueenCoveredThisShot)
                 {
                     _sound?.PlayQueenChime();
@@ -1173,8 +1392,159 @@ namespace Emperor.CarromClash
                 if (vis.TopRenderer != null)
                 {
                     vis.TopRenderer.transform.localRotation = Quaternion.Euler(0f, vis.SpinYawDeg, 0f);
+                    // Activate glossy shine dynamically ONLY while this coin or striker is sliding/playing!
+                    float targetShine = speed > 0.35f ? Mathf.Clamp01(speed / 5.2f) : 0f;
+                    float rate = targetShine > vis.MotionShine ? 11f : 4.2f;
+                    vis.MotionShine = Mathf.MoveTowards(vis.MotionShine, targetShine, dt * rate);
+                    ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
                 }
                 _pieceVisuals[p.Id] = vis;
+            }
+        }
+
+        private void UpdateStrikerTurnGlideAndOpponentPreview()
+        {
+            if (_isAnimating || _boundState == null || _boundState.IsFinished) return;
+
+            if (_isStrikerTurnGliding && _pieceVisuals.TryGetValue(99, out PieceVisual3D gVis) && gVis.Root != null)
+            {
+                _strikerGlideElapsed += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(_strikerGlideElapsed / StrikerGlideDuration);
+                float ease = 1f - Mathf.Pow(1f - u, 3f);
+                Vector3 pos = Vector3.Lerp(_strikerGlideFrom, _strikerGlideTo, ease);
+                float arcLift = Mathf.Sin(u * Mathf.PI) * 0.24f;
+                pos.y = arcLift;
+                gVis.Root.SetActive(true);
+                gVis.Root.transform.position = pos;
+                SetPieceMotionShine(99, Mathf.Sin(u * Mathf.PI) * 0.85f);
+                if (gVis.ShadowTransform != null)
+                {
+                    gVis.ShadowTransform.localPosition = new Vector3(0.055f + arcLift * 0.35f, 0.005f - arcLift, -0.065f - arcLift * 0.35f);
+                }
+                if (u >= 1f)
+                {
+                    _isStrikerTurnGliding = false;
+                    gVis.Root.transform.position = _strikerGlideTo;
+                    SetPieceMotionShine(99, 0f);
+                    if (gVis.ShadowTransform != null) gVis.ShadowTransform.localPosition = new Vector3(0.055f, 0.005f, -0.065f);
+                }
+                return;
+            }
+
+            if (_hasOpponentPreview && !_canShoot)
+            {
+                if (Time.unscaledTime > _opponentPreviewExpiresAt)
+                {
+                    ClearOpponentAimPreview();
+                    return;
+                }
+                if (_pieceVisuals.TryGetValue(99, out PieceVisual3D rVis) && rVis.Root != null)
+                {
+                    rVis.Root.SetActive(true);
+                    Vector3 cur = rVis.Root.transform.position;
+                    Vector3 next = Vector3.Lerp(cur, _opponentStrikerTargetPos, Mathf.Clamp01(Time.unscaledDeltaTime * 12f));
+                    rVis.Root.transform.position = next;
+
+                    if (_opponentAimPower01 > 0.08f)
+                    {
+                        RenderOpponentAimHint3D(next, _opponentAimDir, _opponentAimPower01);
+                    }
+                    else
+                    {
+                        HideAimOverlay();
+                    }
+                }
+            }
+        }
+
+        private void RenderOpponentAimHint3D(Vector3 strikerWorld, Vector2 dir, float power01)
+        {
+            const float yOverlay = 0.20f;
+            Vector3 center = new Vector3(strikerWorld.x, yOverlay, strikerWorld.z);
+            Color rivalTint = new Color(0.86f, 0.69f, 0.36f, 0.72f); // Translucent Luxury Champagne Gold
+
+            float dialDiam = Mathf.Lerp(1.10f, 2.55f, power01);
+            if (_frostedAimRingQuad != null)
+            {
+                _frostedAimRingQuad.gameObject.SetActive(true);
+                _frostedAimRingQuad.position = center;
+                _frostedAimRingQuad.localScale = new Vector3(dialDiam, dialDiam, 1f);
+                _mpb.SetColor("_Color", rivalTint);
+                _frostedAimRingMr.SetPropertyBlock(_mpb);
+            }
+            if (_pullArrowQuad != null)
+            {
+                float pullLen = Mathf.Lerp(0.40f, 1.25f, power01);
+                Vector2 backDir = -dir;
+                float yawDeg = Mathf.Atan2(backDir.x, backDir.y) * Mathf.Rad2Deg;
+                _pullArrowQuad.gameObject.SetActive(true);
+                _pullArrowQuad.position = center + new Vector3(backDir.x * pullLen * 0.5f, 0.005f, backDir.y * pullLen * 0.5f);
+                _pullArrowQuad.rotation = Quaternion.Euler(90f, yawDeg, 0f);
+                _pullArrowQuad.localScale = new Vector3(0.38f, pullLen, 1f);
+                if (_pullArrowMr != null)
+                {
+                    _mpb.SetColor("_Color", rivalTint);
+                    _pullArrowMr.SetPropertyBlock(_mpb);
+                }
+            }
+            // Show 5 crisp short preview dots so you see where rival is aiming without spoiling full pro sight
+            const float dotSpacing = 0.36f;
+            for (int i = 0; i < _sightDots.Count; i++)
+            {
+                if (i < 5)
+                {
+                    float d = (i + 1) * dotSpacing;
+                    _sightDots[i].gameObject.SetActive(true);
+                    _sightDots[i].position = center + new Vector3(dir.x * d, 0f, dir.y * d);
+                }
+                else if (_sightDots[i].gameObject.activeSelf)
+                {
+                    _sightDots[i].gameObject.SetActive(false);
+                }
+            }
+            if (_ghostBallQuad != null) _ghostBallQuad.gameObject.SetActive(false);
+            if (_cutBeamQuad != null) _cutBeamQuad.gameObject.SetActive(false);
+        }
+
+        private void ApplyPieceMotionShineMpb(MeshRenderer mr, float shine01)
+        {
+            if (mr == null || _mpb == null) return;
+            mr.GetPropertyBlock(_mpb);
+            _mpb.SetFloat(MotionShinePropId, Mathf.Clamp01(shine01));
+            mr.SetPropertyBlock(_mpb);
+        }
+
+        private void SetPieceMotionShine(int pieceId, float shine01)
+        {
+            if (_pieceVisuals.TryGetValue(pieceId, out PieceVisual3D vis) && vis.TopRenderer != null)
+            {
+                vis.MotionShine = Mathf.Clamp01(shine01);
+                ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
+                _pieceVisuals[pieceId] = vis;
+            }
+        }
+
+        private void UpdateRestingPieceMotionShineFade()
+        {
+            if (_isAnimating || _boundState == null) return;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            for (int i = 0; i < _boundState.Pieces.Count; i++)
+            {
+                PieceState p = _boundState.Pieces[i];
+                if (!_pieceVisuals.TryGetValue(p.Id, out PieceVisual3D vis) || vis.TopRenderer == null) continue;
+                float target = 0f;
+                if (p.Id == 99)
+                {
+                    if (_isDraggingAim && _dragPower01 > 0.05f) target = Mathf.Lerp(0.30f, 0.78f, _dragPower01);
+                    else if (_hasOpponentPreview && _opponentAimPower01 > 0.08f) target = Mathf.Lerp(0.25f, 0.65f, _opponentAimPower01);
+                    else if (_isStrikerTurnGliding) continue;
+                }
+                if (Mathf.Abs(vis.MotionShine - target) > 0.004f)
+                {
+                    vis.MotionShine = Mathf.MoveTowards(vis.MotionShine, target, dt * (target > vis.MotionShine ? 8f : 3.6f));
+                    ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
+                    _pieceVisuals[p.Id] = vis;
+                }
             }
         }
 
@@ -1553,7 +1923,7 @@ namespace Emperor.CarromClash
             return Mathf.Max(0.1f, Mathf.Min(tx, ty));
         }
 
-        private void HideAimOverlay()
+        public void HideAimOverlay()
         {
             if (_frostedAimRingQuad != null) _frostedAimRingQuad.gameObject.SetActive(false);
             if (_pullArrowQuad != null) _pullArrowQuad.gameObject.SetActive(false);
@@ -1566,9 +1936,17 @@ namespace Emperor.CarromClash
             }
         }
 
-        public void SyncVisualPositionsFromState()
+        public void SyncVisualPositionsFromState(bool animateStrikerGlide = false)
         {
             if (_boundState == null) return;
+            Vector3 prevStrikerPos = Vector3.zero;
+            bool hadPrevStriker = false;
+            if (animateStrikerGlide && _pieceVisuals.TryGetValue(99, out PieceVisual3D prevSv) && prevSv.Root != null && prevSv.Root.activeSelf)
+            {
+                hadPrevStriker = true;
+                prevStrikerPos = prevSv.Root.transform.position;
+            }
+
             for (int i = 0; i < _boundState.Pieces.Count; i++)
             {
                 PieceState p = _boundState.Pieces[i];
@@ -1583,14 +1961,28 @@ namespace Emperor.CarromClash
                     vis.CurrWorldPos = wp;
                     vis.LastPos = wp;
                     vis.SpinVelDeg = 0f;
+                    vis.MotionShine = 0f;
                     if (vis.TopRenderer != null && vis.TopRenderer.sharedMaterial != null)
                     {
                         Color c = vis.TopRenderer.sharedMaterial.color;
                         c.a = 1f;
                         vis.TopRenderer.sharedMaterial.color = c;
+                        ApplyPieceMotionShineMpb(vis.TopRenderer, 0f);
                     }
                     _pieceVisuals[p.Id] = vis;
                 }
+            }
+
+            if (hadPrevStriker && !_boundState.IsFinished && _pieceVisuals.TryGetValue(99, out PieceVisual3D nextSv) && nextSv.Root != null && nextSv.Root.activeSelf)
+            {
+                Vector3 nextPos = nextSv.Root.transform.position;
+                bool seatChanged = _lastVisualActiveSeat >= 0 && _lastVisualActiveSeat != _boundState.ActiveSeat;
+                if (seatChanged || (nextPos - prevStrikerPos).magnitude > 0.45f)
+                {
+                    nextSv.Root.transform.position = prevStrikerPos;
+                    TriggerStrikerTurnPassGlide(prevStrikerPos, nextPos);
+                }
+                _lastVisualActiveSeat = _boundState.ActiveSeat;
             }
         }
 

@@ -341,24 +341,31 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       expect((m1.state as { stateHash: string }).stateHash).toBe(
         (m2.state as { stateHash: string }).stateHash
       );
+      const firstSeat = m1.firstTurnSeat as number;
+      expect([0, 1]).toContain(firstSeat);
+      expect((m1.state as { activeSeat: number }).activeSeat).toBe(firstSeat);
 
-      // Wrong-turn shot by Player 2 must be rejected cleanly
-      c2.send({
+      const activeClient = firstSeat === 0 ? c1 : c2;
+      const idleClient = firstSeat === 0 ? c2 : c1;
+      const aimForwardY = firstSeat === 0 ? 990_000 : -990_000;
+
+      // Wrong-turn shot by non-breaking player must be rejected cleanly
+      idleClient.send({
         type: "SUBMIT_SHOT",
         strikerSlideMicro: 0,
         aimDirXMicro: 0,
-        aimDirYMicro: -1_000_000,
+        aimDirYMicro: -aimForwardY,
         powerMicro: 700_000,
       });
-      const errMsg = await c2.nextOfType("ERROR");
+      const errMsg = await idleClient.nextOfType("ERROR");
       expect(errMsg.code).toBe("NOT_YOUR_TURN");
 
-      // Player 1 executes authoritative break shot -> both receive identical SHOT_RESULT + stateHash!
-      c1.send({
+      // Active breaking player executes authoritative break shot -> both receive identical SHOT_RESULT + stateHash!
+      activeClient.send({
         type: "SUBMIT_SHOT",
         strikerSlideMicro: 150_000,
         aimDirXMicro: -140_000,
-        aimDirYMicro: 990_000,
+        aimDirYMicro: aimForwardY,
         powerMicro: 900_000,
       });
       const [s1, s2] = await Promise.all([
@@ -416,6 +423,9 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       ]);
       expect((r1.state as { shotCount: number }).shotCount).toBe(0);
       expect((r2.state as { shotCount: number }).shotCount).toBe(0);
+      // Fair alternating break on Rematch: opposite player breaks second game!
+      expect(r1.firstTurnSeat).toBe((firstSeat + 1) % 2);
+      expect(r2.firstTurnSeat).toBe((firstSeat + 1) % 2);
     } finally {
       c1.close();
       c2.close();
@@ -600,6 +610,73 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       c1.send({ type: "REMATCH" });
       const unavailableMsg = await c1.nextOfType("OPPONENT_LEFT");
       expect(unavailableMsg.reason).toBe("OPPONENT_UNAVAILABLE");
+    } finally {
+      c1.close();
+      c2.close();
+    }
+  });
+
+  it("assigns fair randomized first-turn breaks across rooms and relays live AIM_PREVIEW striker movements", async () => {
+    const p1 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-fair-toss-p1", displayName: "TossP1", countryCode: "IN" },
+      })
+    ).json();
+    const p2 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-fair-toss-p2", displayName: "TossP2", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, p1.accessToken);
+    const c2 = await openWs(baseWs, p2.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+
+      const seenSeats = new Set<number>();
+      let lastFirstSeat = 0;
+      for (let i = 0; i < 16; i++) {
+        c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 });
+        const created = await c1.nextOfType("ROOM_CREATED");
+        c2.send({ type: "JOIN_ROOM", roomCode: created.roomCode as string });
+        const [m1] = await Promise.all([
+          c1.nextOfType("MATCH_STARTED"),
+          c2.nextOfType("MATCH_STARTED"),
+        ]);
+        lastFirstSeat = m1.firstTurnSeat as number;
+        seenSeats.add(lastFirstSeat);
+
+        if (i === 0) {
+          // Verify real-time AIM_PREVIEW striker slide & aim relay from active breaker to rival!
+          const activeC = lastFirstSeat === 0 ? c1 : c2;
+          const passiveC = lastFirstSeat === 0 ? c2 : c1;
+          activeC.send({
+            type: "AIM_PREVIEW",
+            strikerSlideMicro: 420_000,
+            aimDirXMicro: 120_000,
+            aimDirYMicro: lastFirstSeat === 0 ? 980_000 : -980_000,
+            powerMicro: 640_000,
+          });
+          const preview = await passiveC.nextOfType("AIM_PREVIEW");
+          expect(preview.seat).toBe(lastFirstSeat);
+          expect(preview.strikerSlideMicro).toBe(420_000);
+          expect(preview.powerMicro).toBe(640_000);
+        }
+
+        c1.send({ type: "FORFEIT" });
+        await Promise.all([c1.nextOfType("MATCH_FINISHED"), c2.nextOfType("MATCH_FINISHED")]);
+        c1.send({ type: "LEAVE_ROOM" });
+        c2.send({ type: "LEAVE_ROOM" });
+        if (seenSeats.size === 2 && i >= 3) break;
+      }
+
+      // Over 16 independent rooms, both Seat 0 and Seat 1 MUST win opening breaks (prob of all-same = 1/32768)!
+      expect(seenSeats.has(0)).toBe(true);
+      expect(seenSeats.has(1)).toBe(true);
     } finally {
       c1.close();
       c2.close();

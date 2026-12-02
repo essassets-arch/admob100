@@ -19,15 +19,25 @@ interface PendingOAuthSession {
   errorMessage?: string;
   completedResult?: {
     accessToken: string;
+    refreshToken: string;
     expiresInSec: number;
     player: PlayerSnapshot;
   };
 }
 
+interface OAuthLaunchTicket {
+  userId: string;
+  sessionId: string;
+  provider: "google" | "snapchat" | "facebook";
+  expiresAtMs: number;
+}
+
 const MAX_PENDING_SESSIONS = 5000;
 const SESSION_TTL_MS = 10 * 60 * 1000;
+const TICKET_TTL_SEC = 60;
 const sessionsByState = new Map<string, PendingOAuthSession>();
 const sessionsById = new Map<string, PendingOAuthSession>();
+const ticketsFallback = new Map<string, OAuthLaunchTicket>();
 
 function pruneExpiredSessions(now = Date.now()): void {
   for (const [id, sess] of sessionsById) {
@@ -35,6 +45,9 @@ function pruneExpiredSessions(now = Date.now()): void {
       sessionsById.delete(id);
       sessionsByState.delete(sess.state);
     }
+  }
+  for (const [tk, rec] of ticketsFallback) {
+    if (rec.expiresAtMs <= now) ticketsFallback.delete(tk);
   }
   while (sessionsById.size > MAX_PENDING_SESSIONS) {
     const oldestKey = sessionsById.keys().next().value;
@@ -105,10 +118,21 @@ const StartParamsSchema = z.object({
   provider: z.enum(["google", "snapchat", "facebook"]),
 });
 
-const StartQuerySchema = z.object({
-  sessionId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
-  token: z.string().min(16).max(2048),
-});
+const TicketBodySchema = z
+  .object({
+    provider: z.enum(["google", "snapchat", "facebook"]),
+  })
+  .strict();
+
+const StartQuerySchema = z.union([
+  z.object({
+    ticket: z.string().regex(/^[A-Za-z0-9_-]{20,96}$/),
+  }),
+  z.object({
+    sessionId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    token: z.string().min(16).max(2048),
+  }),
+]);
 
 const CompleteSessionSchema = z
   .object({
@@ -132,6 +156,45 @@ export function registerOAuthBrokerRoutes(
 
   const publicBase = env.PUBLIC_API_BASE_URL.replace(/\/+$/, "");
 
+  const saveLaunchTicket = async (ticket: string, payload: OAuthLaunchTicket): Promise<void> => {
+    const redis = store.getRedisClient?.();
+    if (redis) {
+      try {
+        if (redis.status === "wait") await redis.connect();
+        await redis.set(`carrom:oauth:ticket:${ticket}`, JSON.stringify(payload), "EX", TICKET_TTL_SEC);
+        return;
+      } catch {
+        // Fallback cleanly to memory map
+      }
+    }
+    ticketsFallback.set(ticket, payload);
+  };
+
+  const consumeLaunchTicket = async (ticket: string): Promise<OAuthLaunchTicket | null> => {
+    const redis = store.getRedisClient?.();
+    if (redis) {
+      try {
+        if (redis.status === "wait") await redis.connect();
+        const key = `carrom:oauth:ticket:${ticket}`;
+        const raw = await redis.getdel(key).catch(async () => {
+          const val = await redis.get(key);
+          if (val) await redis.del(key);
+          return val;
+        });
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as OAuthLaunchTicket;
+        if (parsed.expiresAtMs <= Date.now()) return null;
+        return parsed;
+      } catch {
+        // Fall through
+      }
+    }
+    const rec = ticketsFallback.get(ticket);
+    ticketsFallback.delete(ticket);
+    if (!rec || rec.expiresAtMs <= Date.now()) return null;
+    return rec;
+  };
+
   // Public runtime OAuth client discovery (allows Android Credential Manager & OAuth buttons to activate without app rebuild!)
   app.get("/v1/auth/oauth/config", async (_req, reply) => {
     const googleWebClientId = resolveGoogleWebClientId();
@@ -141,6 +204,39 @@ export function registerOAuthBrokerRoutes(
       googleConfigured: Boolean(googleWebClientId),
       snapchatConfigured: Boolean(env.SNAPCHAT_CLIENT_ID.trim()),
       facebookConfigured: Boolean(env.FACEBOOK_APP_ID.trim() && env.FACEBOOK_APP_SECRET.trim()),
+    });
+  });
+
+  // Issue a 60-second single-use opaque OAuth launch ticket + server-generated sessionId (never put JWT in browser URL!)
+  app.post("/v1/auth/oauth/ticket", async (req, reply) => {
+    const current = await requireActivePlayer(req, store, tokens);
+    const parsed = TicketBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        statusCode: 400,
+        code: "VALIDATION_ERROR",
+        message: "Invalid OAuth provider.",
+        requestId: req.id,
+      });
+    }
+
+    pruneExpiredSessions();
+    const ticket = crypto.randomBytes(24).toString("base64url");
+    const sessionId = crypto.randomBytes(18).toString("base64url");
+    await saveLaunchTicket(ticket, {
+      userId: current.userId,
+      sessionId,
+      provider: parsed.data.provider,
+      expiresAtMs: Date.now() + TICKET_TTL_SEC * 1000,
+    });
+
+    reply.header("Cache-Control", "private, no-store");
+    return reply.send({
+      ticket,
+      sessionId,
+      provider: parsed.data.provider,
+      startUrl: `${publicBase}/v1/auth/oauth/start/${parsed.data.provider}?ticket=${encodeURIComponent(ticket)}`,
+      expiresInSec: TICKET_TTL_SEC,
     });
   });
 
@@ -161,19 +257,53 @@ export function registerOAuthBrokerRoutes(
     }
 
     const { provider } = pParsed.data;
-    const { sessionId, token } = qParsed.data;
-    const claims = await tokens.verifyAccessToken(token);
-    if (!claims) {
-      reply.type("text/html; charset=utf-8");
-      return reply.code(401).send(
-        buildReturnHtml({
-          ok: false,
-          title: "Session Expired",
-          subtitle: "Please reopen Carrom Clash and try connecting your account again.",
-          sessionId,
-          provider,
-        })
-      );
+    let userId = "";
+    let sessionId = "";
+
+    if ("ticket" in qParsed.data) {
+      const consumed = await consumeLaunchTicket(qParsed.data.ticket);
+      if (!consumed || consumed.provider !== provider) {
+        reply.type("text/html; charset=utf-8");
+        return reply.code(401).send(
+          buildReturnHtml({
+            ok: false,
+            title: "Sign-In Link Expired",
+            subtitle: "Please return to Carrom Clash and tap Sign In again.",
+            provider,
+          })
+        );
+      }
+      userId = consumed.userId;
+      sessionId = consumed.sessionId;
+    } else {
+      // Legacy fallback for pre-v1.0.5 clients; prevent cross-user sessionId hijacking
+      const claims = await tokens.verifyAccessToken(qParsed.data.token);
+      if (!claims) {
+        reply.type("text/html; charset=utf-8");
+        return reply.code(401).send(
+          buildReturnHtml({
+            ok: false,
+            title: "Session Expired",
+            subtitle: "Please reopen Carrom Clash and try connecting your account again.",
+            sessionId: qParsed.data.sessionId,
+            provider,
+          })
+        );
+      }
+      const existingSess = sessionsById.get(qParsed.data.sessionId);
+      if (existingSess && existingSess.userId !== claims.sub) {
+        reply.type("text/html; charset=utf-8");
+        return reply.code(409).send(
+          buildReturnHtml({
+            ok: false,
+            title: "Invalid Session",
+            subtitle: "Please reopen Carrom Clash and start a new sign-in session.",
+            provider,
+          })
+        );
+      }
+      userId = claims.sub;
+      sessionId = qParsed.data.sessionId;
     }
 
     pruneExpiredSessions();
@@ -253,6 +383,8 @@ export function registerOAuthBrokerRoutes(
       u.searchParams.set("response_type", "code");
       u.searchParams.set("scope", "public_profile,email");
       u.searchParams.set("state", state);
+      u.searchParams.set("code_challenge", codeChallenge);
+      u.searchParams.set("code_challenge_method", "S256");
       authorizeUrl = u.toString();
     }
 
@@ -260,7 +392,7 @@ export function registerOAuthBrokerRoutes(
     const record: PendingOAuthSession = {
       sessionId,
       state,
-      userId: claims.sub,
+      userId,
       provider,
       codeVerifier,
       createdAtMs: now,
@@ -374,6 +506,7 @@ export function registerOAuthBrokerRoutes(
         u.searchParams.set("client_secret", env.FACEBOOK_APP_SECRET.trim());
         u.searchParams.set("redirect_uri", redirectUri);
         u.searchParams.set("code", code);
+        u.searchParams.set("code_verifier", sess.codeVerifier);
         const tokRes = await fetch(u.toString(), { signal: AbortSignal.timeout(7000) });
         if (!tokRes.ok) {
           throw new Error("Facebook token exchange rejected.");
@@ -383,7 +516,7 @@ export function registerOAuthBrokerRoutes(
         tokenForVerify = tokJson.access_token;
       }
 
-      const verified = await tokens.verifyOAuthToken(provider as SocialOAuthProvider, tokenForVerify);
+      const verified = await tokens.verifyOAuthToken(provider as SocialOAuthProvider, tokenForVerify, true);
       const merged = await store.linkOAuthIdentity(
         sess.userId,
         verified.provider,
@@ -397,6 +530,14 @@ export function registerOAuthBrokerRoutes(
         sub: merged.userId,
         role: merged.role,
         provider: merged.provider,
+      });
+      const refresh = tokens.generateRefreshToken();
+      await store.saveRefreshToken({
+        userId: merged.userId,
+        familyId: crypto.randomUUID(),
+        tokenHash: refresh.hash,
+        deviceInfo: `oauth_broker_${provider}`,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
       });
 
       void syncPlayerToCore(env, {
@@ -413,6 +554,7 @@ export function registerOAuthBrokerRoutes(
       sess.expiresAtMs = Date.now() + 5 * 60 * 1000;
       sess.completedResult = {
         accessToken,
+        refreshToken: refresh.raw,
         expiresInSec: 900,
         player: merged,
       };
@@ -490,6 +632,7 @@ export function registerOAuthBrokerRoutes(
       status: "COMPLETED",
       provider: sess.provider,
       accessToken: sess.completedResult.accessToken,
+      refreshToken: sess.completedResult.refreshToken,
       expiresInSec: sess.completedResult.expiresInSec,
       player: sess.completedResult.player,
     });

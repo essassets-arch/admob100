@@ -48,13 +48,23 @@ const PROFANITY_TERMS = [
   "pikina",
   "ghochu",
   "chodu",
+  // Devanagari & Gujarati native scripts
+  "मादरचोद",
+  "बहनचोद",
+  "चूतिया",
+  "भोसड़ी",
+  "गांडू",
+  "हरामी",
+  "ભડવો",
+  "ચોદુ",
+  "ગાંડો",
 ];
 
 const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-const UPI_RE = /\b[a-z0-9._-]{2,}@(okaxis|okhdfcbank|okicici|oksbi|ybl|paytm|ibl|axl|upi|airtel|apl|fbl|jupiteraxis)\b/gi;
+const UPI_RE = /\b[a-z0-9._-]{2,}@(okaxis|okhdfcbank|okicici|oksbi|ybl|paytm|ibl|axl|upi|airtel|apl|fbl|jupiteraxis|sbi|icici|hdfcbank|kotak|indus|barodampay|freecharge|okbizaxis|ptyes|ptaxis|pthdfc|ptsbi)\b/gi;
 const PHONE_RE = /(?:\+?\d[\d\s\-().]{8,}\d)/g;
-const SCAM_MESSAGING_URL_RE = /\b(?:https?:\/\/)?(?:wa\.me\/\S+|t\.me\/\S+|chat\.whatsapp\.com\/\S+|telegram\.me\/\S+)/gi;
-const GENERIC_URL_RE = /\b(?:https?:\/\/\S+|www\.\S+)/gi;
+const SCAM_MESSAGING_URL_RE = /\b(?:https?:\/\/)?(?:wa\.me\/\S+|t\.me\/\S+|chat\.whatsapp\.com\/\S+|telegram\.me\/\S+|bit\.ly\/\S+|tinyurl\.com\/\S+|rb\.gy\/\S+)/gi;
+const GENERIC_URL_RE = /\b(?:https?:\/\/\S+|www\.\S+|[a-z0-9-]{2,}\.(?:com|in|org|net|xyz|io|app|co|me|ly)\/\S*)/gi;
 
 function normalizeForScan(input: string): string {
   return input
@@ -159,12 +169,15 @@ export function moderateMultiLangChat(
   const collapsedSanitized = normalizeForScan(text);
   for (const term of PROFANITY_TERMS) {
     const compact = term.replace(/\s+/g, "");
-    const rx = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const isAscii = /^[\x00-\x7F]+$/.test(term);
+    // Word-boundary match for ASCII prevents false-positive masking inside clean words (e.g. "mishit")
+    const rx = isAscii ? new RegExp(`\\b${escaped}\\b`, "gi") : new RegExp(escaped, "gi");
     if (rx.test(text)) {
       rx.lastIndex = 0;
       text = text.replace(rx, "***");
       if (!reasons.includes("PROFANITY_MASKED")) reasons.push("PROFANITY_MASKED");
-    } else if (compact.length >= 4 && collapsedSanitized.includes(compact)) {
+    } else if (isAscii && compact.length >= 5 && collapsedSanitized.includes(compact)) {
       if (!reasons.includes("PROFANITY_OBFUSCATED_BLOCKED")) reasons.push("PROFANITY_OBFUSCATED_BLOCKED");
       return {
         allowed: false,

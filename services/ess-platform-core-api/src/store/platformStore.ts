@@ -326,7 +326,9 @@ export class PlatformCoreStore {
     this.seedPortfolioAndFlagshipGames();
     this.seedAdmins();
     this.seedInitialAudioVault();
-    this.seedInitialSamplePlayers();
+    if (this.env.NODE_ENV !== "production") {
+      this.seedInitialSamplePlayers();
+    }
   }
 
   private seedPortfolioAndFlagshipGames(): void {
@@ -390,6 +392,7 @@ export class PlatformCoreStore {
       for (const file of files) {
         const raw = JSON.parse(fs.readFileSync(path.join(gamesDir, file), "utf8"));
         const parsedBible = ExecutableGameBibleSchema.parse(raw.defaultBible);
+        const isProd = this.env.NODE_ENV === "production";
         const rec: RegisteredGameRecord = {
           gameId: raw.gameId,
           registrySlot: raw.registrySlot,
@@ -400,22 +403,30 @@ export class PlatformCoreStore {
           engine: raw.engine,
           status: "ACTIVE",
           isFlagshipUnity: true,
-          podLocalUrl: raw.podLocalUrl ?? null,
+          podLocalUrl: (isProd && raw.podProdUrl) ? raw.podProdUrl : (raw.podLocalUrl ?? null),
           webglLocalUrl: raw.webglLocalUrl ?? null,
           worldTheme: raw.worldTheme,
           capabilities: raw.capabilities,
-          livePodTelemetry: {
-            ccu: raw.gameId === "carrom_clash_021" ? 184 : raw.gameId === "inkclash_001" ? 142 : 36,
-            activeTables: raw.gameId === "carrom_clash_021" ? 48 : raw.gameId === "inkclash_001" ? 39 : 11,
-            modeBreakdown:
-              raw.gameId === "carrom_clash_021"
-                ? { oneVsOne: 28, twoVsTwo: 14, privateRooms: 6 }
-                : raw.gameId === "inkclash_001"
-                  ? { oneVsOne: 24, twoVsTwo: 10, privateRooms: 5 }
-                  : { oneVsOne: 11, twoVsTwo: 0, privateRooms: 0 },
-            lastHeartbeatAt: new Date().toISOString(),
-            healthy: true,
-          },
+          livePodTelemetry: isProd
+            ? {
+                ccu: 0,
+                activeTables: 0,
+                modeBreakdown: { oneVsOne: 0, twoVsTwo: 0, privateRooms: 0 },
+                lastHeartbeatAt: null,
+                healthy: true,
+              }
+            : {
+                ccu: raw.gameId === "carrom_clash_021" ? 184 : raw.gameId === "inkclash_001" ? 142 : 36,
+                activeTables: raw.gameId === "carrom_clash_021" ? 48 : raw.gameId === "inkclash_001" ? 39 : 11,
+                modeBreakdown:
+                  raw.gameId === "carrom_clash_021"
+                    ? { oneVsOne: 28, twoVsTwo: 14, privateRooms: 6 }
+                    : raw.gameId === "inkclash_001"
+                      ? { oneVsOne: 24, twoVsTwo: 10, privateRooms: 5 }
+                      : { oneVsOne: 11, twoVsTwo: 0, privateRooms: 0 },
+                lastHeartbeatAt: new Date().toISOString(),
+                healthy: true,
+              },
         };
         this.games.set(rec.gameId, rec);
         this.bibles.set(rec.gameId, [
@@ -441,28 +452,33 @@ export class PlatformCoreStore {
         role: "SUPER_ADMIN",
         allowedGameIds: ["*"],
       },
-      {
-        email: "liveops@emperorsmartsolutions.com",
-        displayName: "Aarav LiveOps",
-        password: "LiveOps#2026!",
-        role: "LIVE_OPS",
-        allowedGameIds: ["carrom_clash_021", "inkclash_001"],
-      },
-      {
-        email: "risk@emperorsmartsolutions.com",
-        displayName: "Meera Risk & Safety",
-        password: "RiskGuard#2026!",
-        role: "RISK",
-        allowedGameIds: ["*"],
-      },
-      {
-        email: "finance@emperorsmartsolutions.com",
-        displayName: "Rohan Treasury",
-        password: "Treasury#2026!",
-        role: "FINANCE",
-        allowedGameIds: ["*"],
-      },
     ];
+    // Never seed hardcoded dev/demo admin credentials in production!
+    if (this.env.NODE_ENV !== "production") {
+      accounts.push(
+        {
+          email: "liveops@emperorsmartsolutions.com",
+          displayName: "Aarav LiveOps",
+          password: "LiveOps#2026!",
+          role: "LIVE_OPS",
+          allowedGameIds: ["carrom_clash_021", "inkclash_001"],
+        },
+        {
+          email: "risk@emperorsmartsolutions.com",
+          displayName: "Meera Risk & Safety",
+          password: "RiskGuard#2026!",
+          role: "RISK",
+          allowedGameIds: ["*"],
+        },
+        {
+          email: "finance@emperorsmartsolutions.com",
+          displayName: "Rohan Treasury",
+          password: "Treasury#2026!",
+          role: "FINANCE",
+          allowedGameIds: ["*"],
+        },
+      );
+    }
     for (const acc of accounts) {
       const id = crypto.randomUUID();
       this.admins.set(acc.email.toLowerCase(), {
@@ -901,6 +917,36 @@ export class PlatformCoreStore {
 
   isTargetBanned(userId: string, deviceKey: string, ipHash: string): boolean {
     return this.getActiveBan(userId, deviceKey, ipHash) !== null;
+  }
+
+  createGlobalBan(ban: GlobalBanRecord): GlobalBanRecord {
+    this.globalBans.set(ban.id, ban);
+    if (ban.targetType === "USER" && this.players.has(ban.targetValue)) {
+      this.players.get(ban.targetValue)!.status = "BANNED";
+    }
+    return ban;
+  }
+
+  recordChatReport(rep: ChatReportRecord): ChatReportRecord {
+    this.chatReports.set(rep.id, rep);
+    return rep;
+  }
+
+  eraseUser(userId: string): boolean {
+    const player = this.players.get(userId);
+    if (player) {
+      player.status = "DELETED";
+      player.displayName = "Deleted Player";
+      this.deviceToUserId.delete(player.deviceKey);
+    }
+    for (const rec of this.refreshTokens.values()) {
+      if (rec.userId === userId) rec.revoked = true;
+    }
+    return Boolean(player);
+  }
+
+  async initializeFromDb(): Promise<void> {
+    // No-op for in-memory store
   }
 
   revokeGlobalBan(banId: string): GlobalBanRecord | null {

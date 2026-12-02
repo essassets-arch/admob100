@@ -5,6 +5,12 @@
 
 terraform {
   required_version = ">= 1.7.0"
+  backend "s3" {
+    bucket  = "ess-prod-tfstate-772530610652"
+    key     = "ess-aws-survival/terraform.tfstate"
+    region  = "ap-southeast-2"
+    encrypt = true
+  }
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -114,6 +120,22 @@ resource "aws_s3_bucket_public_access_block" "backups" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_versioning" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "backups_expire" {
@@ -253,7 +275,7 @@ resource "aws_instance" "ess_host" {
     volume_type           = "gp3"
     volume_size           = 20
     encrypted             = true
-    delete_on_termination = true
+    delete_on_termination = false
   }
 
   user_data = <<-EOF
@@ -335,33 +357,31 @@ resource "aws_instance" "ess_host" {
     }
 
     :80 {
-      handle /v1/* {
-        reverse_proxy platform_core:4250
-      }
       handle /health {
         reverse_proxy carrom_api:4201
       }
       handle /app-ads.txt {
         reverse_proxy carrom_api:4201
       }
-      handle /privacy {
-        reverse_proxy carrom_api:4201
-      }
-      handle /account-deletion {
-        reverse_proxy carrom_api:4201
-      }
       handle {
-        reverse_proxy super_admin:3300
+        redir https://{host}{uri} 301
       }
     }
     CADDYEOF
 
     # 5. Write Production Docker Compose Stack
     cat > /opt/ess/docker-compose.yml <<'COMPOSEEOF'
+    x-logging: &default-logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
     services:
       postgres:
         image: postgres:16-alpine
         restart: unless-stopped
+        logging: *default-logging
         environment:
           POSTGRES_USER: $${POSTGRES_USER}
           POSTGRES_PASSWORD: $${POSTGRES_PASSWORD}
@@ -377,6 +397,7 @@ resource "aws_instance" "ess_host" {
       redis:
         image: redis:7-alpine
         restart: unless-stopped
+        logging: *default-logging
         command: ["redis-server", "--requirepass", "$${REDIS_PASSWORD}", "--maxmemory", "192mb", "--maxmemory-policy", "allkeys-lru", "--save", "60", "100"]
         volumes:
           - redis_data:/data
@@ -389,6 +410,7 @@ resource "aws_instance" "ess_host" {
       platform_core:
         image: $${ECR_BASE}/ess-platform-core-api:$${IMAGE_TAG}
         restart: unless-stopped
+        logging: *default-logging
         depends_on:
           postgres:
             condition: service_healthy
@@ -411,6 +433,7 @@ resource "aws_instance" "ess_host" {
       carrom_api:
         image: $${ECR_BASE}/carrom-aws-api:$${IMAGE_TAG}
         restart: unless-stopped
+        logging: *default-logging
         depends_on:
           postgres:
             condition: service_healthy
@@ -427,6 +450,7 @@ resource "aws_instance" "ess_host" {
           PLATFORM_CORE_URL: $${PLATFORM_CORE_URL}
           CORS_ALLOWED_ORIGINS: $${CORS_ALLOWED_ORIGINS}
           PUBLIC_API_BASE_URL: https://carrom.${var.root_domain}
+          ADMOB_SSV_ENFORCE: $${ADMOB_SSV_ENFORCE:-false}
           GOOGLE_CLIENT_IDS: $${GOOGLE_CLIENT_IDS:-}
           GOOGLE_OAUTH_CLIENT_ID: $${GOOGLE_OAUTH_CLIENT_ID:-}
           GOOGLE_OAUTH_CLIENT_SECRET: $${GOOGLE_OAUTH_CLIENT_SECRET:-}
@@ -438,10 +462,12 @@ resource "aws_instance" "ess_host" {
       super_admin:
         image: $${ECR_BASE}/ess-super-admin:$${IMAGE_TAG}
         restart: unless-stopped
+        logging: *default-logging
 
       caddy:
         image: caddy:2.9-alpine
         restart: unless-stopped
+        logging: *default-logging
         ports:
           - "80:80"
           - "443:443"
@@ -459,7 +485,7 @@ resource "aws_instance" "ess_host" {
       redis_data:
     COMPOSEEOF
 
-    # 6. Install daily 03:00 UTC encrypted PostgreSQL -> S3 backup cron job
+    # 6. Install daily 03:00 UTC encrypted PostgreSQL -> S3 backup cron job with gzip integrity check
     cat > /opt/ess/backup-db.sh <<'BKPEOF'
     #!/bin/bash
     set -euo pipefail
@@ -467,6 +493,8 @@ resource "aws_instance" "ess_host" {
     TS=$(date -u +%Y%m%d_%H%M%S)
     FILE="/opt/ess/backups/ess_pg_$${TS}.sql.gz"
     docker compose -f /opt/ess/docker-compose.yml exec -T postgres pg_dump -U "$${POSTGRES_USER}" "$${POSTGRES_DB}" | gzip > "$${FILE}"
+    gzip -t "$${FILE}"
+    test -s "$${FILE}"
     aws s3 cp "$${FILE}" "s3://$${BACKUP_BUCKET}/daily/ess_pg_$${TS}.sql.gz" --sse AES256 --region "$${AWS_REGION}"
     rm -f "$${FILE}"
     BKPEOF

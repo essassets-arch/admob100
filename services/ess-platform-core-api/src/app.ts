@@ -25,6 +25,7 @@ export async function buildPlatformCoreApp(
 ): Promise<BuiltPlatformCore> {
   const env = loadPlatformEnv(envOverrides);
   const store = customStore ?? createPlatformCoreStore(env);
+  await store.initializeFromDb();
   const tokens = new PlatformTokenService(env);
   const limiter = new DistributedRateLimiter(env.REDIS_URL);
 

@@ -956,16 +956,12 @@ export function executeShot(
     state.team0Score = (9 - whiteLeft) + qBonus0;
     state.team1Score = (9 - blackLeft) + qBonus1;
 
-    // Board clear check: clearing last own puck while Queen is STILL OnBoard forfeits board!
+    // Board clear check: clearing last puck of EITHER color while Queen is STILL OnBoard forfeits board for activeTeam!
     if (whiteLeft === 0 || blackLeft === 0) {
       if (state.queenState === QueenState.OnBoard) {
-        // Illegal clear before Queen is pocketed: opponent wins board!
+        // Illegal clear before Queen is pocketed: active striker's team loses the board!
         state.isFinished = true;
-        if (whiteLeft === 0 && blackLeft === 0) {
-          state.winnerTeam = 1 - activeTeam;
-        } else {
-          state.winnerTeam = whiteLeft === 0 ? 1 : 0;
-        }
+        state.winnerTeam = 1 - activeTeam;
       } else if (
         state.queenState === QueenState.CoveredTeam0 ||
         state.queenState === QueenState.CoveredTeam1
@@ -983,10 +979,10 @@ export function executeShot(
           state.team1Score = 9 + whiteLeft + (state.queenState === QueenState.CoveredTeam1 ? 3 : 0);
         }
       } else {
-        // Pending cover while last puck already cleared -> cannot cover, return Queen and opponent wins
+        // Pending cover while a color was already cleared without covering -> return Queen and active team loses
         if (returnQueenToBoard(state)) queenReturnedToCenter = true;
         state.isFinished = true;
-        state.winnerTeam = whiteLeft === 0 ? 1 : 0;
+        state.winnerTeam = 1 - activeTeam;
       }
     }
   } else if (state.mode === CarromMode.Freestyle) {

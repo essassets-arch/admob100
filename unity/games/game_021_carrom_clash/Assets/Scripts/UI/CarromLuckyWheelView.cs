@@ -297,24 +297,24 @@ namespace Emperor.CarromClash
             var cols = new Color32[size * size];
             float half = (size - 1) * 0.5f;
 
-            // Palette A High-Contrast Casino Jewel Wedges synced 1:1 with EssDailyHooksController.DefaultWheelSegments:
-            // 0:+100 Sky, 1:+150 Royal Cobalt, 2:+250 Emerald, 3:1 KEY Violet,
-            // 4:+400 Teal, 5:+600 Ruby Crimson, 6:2 KEYS Amethyst, 7:1,500 JACKPOT Sunburst Gold!
+            // Luxury Private-Club Casino Jewel Wedges synced 1:1 with EssDailyHooksController.DefaultWheelSegments:
+            // 0:+100 Obsidian Slate, 1:+150 Roasted Espresso, 2:+250 Club Emerald, 3:1 KEY Royal Plum,
+            // 4:+400 Deep Petrol Teal, 5:+600 Velvet Burgundy, 6:2 KEYS Smoked Charcoal, 7:1,500 JACKPOT Brushed 24k Gold!
             Color[] wedgeOuter =
             {
-                new Color(0.055f, 0.647f, 0.914f, 1f), // +100 Sky Blue
-                new Color(0.145f, 0.388f, 0.922f, 1f), // +150 Royal Cobalt
-                new Color(0.063f, 0.725f, 0.506f, 1f), // +250 Emerald
-                new Color(0.486f, 0.227f, 0.929f, 1f), // 1 KEY Violet
-                new Color(0.078f, 0.722f, 0.651f, 1f), // +400 Teal
-                new Color(0.882f, 0.114f, 0.282f, 1f), // +600 Ruby Crimson
-                new Color(0.545f, 0.361f, 0.965f, 1f), // 2 KEYS Amethyst
-                new Color(0.992f, 0.878f, 0.278f, 1f)  // 1,500 JACKPOT 24k Gold
+                new Color(0.145f, 0.169f, 0.216f, 1f), // +100 Obsidian Slate
+                new Color(0.243f, 0.173f, 0.133f, 1f), // +150 Roasted Walnut
+                new Color(0.067f, 0.412f, 0.278f, 1f), // +250 Club Emerald
+                new Color(0.267f, 0.149f, 0.349f, 1f), // 1 KEY Royal Plum
+                new Color(0.075f, 0.314f, 0.341f, 1f), // +400 Deep Petrol Teal
+                new Color(0.565f, 0.114f, 0.196f, 1f), // +600 Velvet Burgundy
+                new Color(0.165f, 0.153f, 0.165f, 1f), // 2 KEYS Smoked Charcoal
+                new Color(0.859f, 0.678f, 0.318f, 1f)  // 1,500 JACKPOT Brushed 24k Champagne Gold
             };
 
-            Color goldHi = new Color(0.996f, 0.941f, 0.541f, 1f);
-            Color goldMid = new Color(0.851f, 0.467f, 0.024f, 1f);
-            Color goldDark = new Color(0.471f, 0.208f, 0.059f, 1f);
+            Color goldHi = new Color(0.957f, 0.867f, 0.631f, 1f);
+            Color goldMid = new Color(0.757f, 0.565f, 0.251f, 1f);
+            Color goldDark = new Color(0.376f, 0.251f, 0.106f, 1f);
 
             for (int y = 0; y < size; y++)
             {

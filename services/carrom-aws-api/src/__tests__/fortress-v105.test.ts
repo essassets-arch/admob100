@@ -1,0 +1,500 @@
+import crypto from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import WebSocket from "ws";
+import { buildCarromApp, type BuiltCarromServer } from "../app.js";
+import {
+  CarromMode,
+  POCKETS,
+  PieceKind,
+  QueenState,
+  createStandardMatch,
+  executeShot,
+  getStrikerBaselinePosition,
+} from "../engine/carromEngine.js";
+import { computeSmartBotShot } from "../modules/carrom/carromBotBrain.js";
+import { AdMobSsvVerifier } from "../modules/progression/admobSsvService.js";
+
+interface WsClient {
+  ws: WebSocket;
+  queue: Array<Record<string, unknown>>;
+  nextOfType(type: string, timeoutMs?: number): Promise<Record<string, unknown>>;
+  send(msg: Record<string, unknown>): void;
+  close(): void;
+}
+
+async function openWs(baseWsUrl: string, token: string): Promise<WsClient> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${baseWsUrl}/v1/ws/carrom?token=${encodeURIComponent(token)}`);
+    const queue: Array<Record<string, unknown>> = [];
+    const waiters: Array<{
+      type: string;
+      resolve: (m: Record<string, unknown>) => void;
+      reject: (e: Error) => void;
+      timer: NodeJS.Timeout;
+    }> = [];
+
+    ws.on("message", (raw) => {
+      const msg = JSON.parse(raw.toString("utf-8")) as Record<string, unknown>;
+      const idx = waiters.findIndex((w) => w.type === msg.type);
+      if (idx >= 0) {
+        const [w] = waiters.splice(idx, 1);
+        clearTimeout(w.timer);
+        w.resolve(msg);
+      } else {
+        queue.push(msg);
+      }
+    });
+
+    ws.on("open", () => {
+      resolve({
+        ws,
+        queue,
+        send(m) {
+          ws.send(JSON.stringify(m));
+        },
+        nextOfType(type: string, timeoutMs = 4000) {
+          const idx = queue.findIndex((m) => m.type === type);
+          if (idx >= 0) {
+            const [m] = queue.splice(idx, 1);
+            return Promise.resolve(m);
+          }
+          return new Promise((res, rej) => {
+            const timer = setTimeout(() => {
+              const wi = waiters.findIndex((x) => x.resolve === res);
+              if (wi >= 0) waiters.splice(wi, 1);
+              rej(new Error(`Timed out waiting for WS event ${type}`));
+            }, timeoutMs);
+            waiters.push({ type, resolve: res, reject: rej, timer });
+          });
+        },
+        close() {
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
+        },
+      });
+    });
+
+    ws.on("error", reject);
+  });
+}
+
+describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Timers & Rules", () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", {
+    namedCurve: "prime256v1",
+  });
+  const pubPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  const ssvVerifier = new AdMobSsvVerifier(async (keyId) => (keyId === 3335741209 ? pubPem : null));
+
+  let server: BuiltCarromServer;
+  let baseWs: string;
+
+  beforeAll(async () => {
+    server = await buildCarromApp(
+      {
+        NODE_ENV: "test",
+        PORT: "4202",
+        ALLOW_DEV_OAUTH_TOKENS: "true",
+        ADMOB_SSV_ENFORCE: "false",
+      },
+      undefined,
+      ssvVerifier
+    );
+    const addr = await server.app.listen({ port: 0, host: "127.0.0.1" });
+    baseWs = addr.replace("http://", "ws://");
+  });
+
+  afterAll(async () => {
+    await server.app.close();
+  });
+
+  it("blocks guest takeover after OAuth link, awards one-time +500 social bonus, and issues single-use OAuth tickets", async () => {
+    const g1 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-takeover-guard-01", displayName: "TakeoverTest", countryCode: "IN" },
+      })
+    ).json();
+    expect(g1.player.coins).toBe(500);
+    expect(g1.player.socialLinkBonusClaimed).toBe(false);
+
+    // Link Google -> +500 one-time bonus -> coins = 1000
+    const linked = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/oauth/link",
+        headers: { authorization: `Bearer ${g1.accessToken}` },
+        payload: { provider: "google", idToken: "dev:takeover01:user@example.com:VerifiedUser" },
+      })
+    ).json();
+    expect(linked.player.coins).toBe(1000);
+    expect(linked.player.socialLinkBonusClaimed).toBe(true);
+    expect(linked.refreshToken).toBeTruthy();
+
+    // Attacker trying POST /v1/auth/guest with leaked deviceKey MUST get 403 ACCOUNT_REQUIRES_OAUTH!
+    const hijackAttempt = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/guest",
+      payload: { deviceKey: "device-takeover-guard-01" },
+    });
+    expect(hijackAttempt.statusCode).toBe(403);
+    expect(hijackAttempt.json().code).toBe("ACCOUNT_REQUIRES_OAUTH");
+
+    // Issue 60s opaque OAuth launch ticket -> startUrl has NO JWT, single-use enforced
+    const ticketRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/ticket",
+      headers: { authorization: `Bearer ${linked.accessToken}` },
+      payload: { provider: "google" },
+    });
+    expect(ticketRes.statusCode).toBe(200);
+    const tk = ticketRes.json();
+    expect(tk.ticket).toBeTruthy();
+    expect(tk.startUrl).not.toContain(linked.accessToken);
+
+    // First consumption fails 503 (no Google secret in test env) after consuming ticket; replay MUST be 401!
+    const start1 = await server.app.inject({
+      method: "GET",
+      url: `/v1/auth/oauth/start/google?ticket=${encodeURIComponent(tk.ticket)}`,
+    });
+    expect(start1.statusCode).toBe(503);
+
+    const startReplay = await server.app.inject({
+      method: "GET",
+      url: `/v1/auth/oauth/start/google?ticket=${encodeURIComponent(tk.ticket)}`,
+    });
+    expect(startReplay.statusCode).toBe(401);
+  });
+
+  it("verifies Google AdMob ECDSA SSV callbacks and enforces strict SSV when ADMOB_SSV_ENFORCE=true", async () => {
+    const strictServer = await buildCarromApp(
+      {
+        NODE_ENV: "test",
+        PORT: "4203",
+        ALLOW_DEV_OAUTH_TOKENS: "true",
+        ADMOB_SSV_ENFORCE: "true",
+      },
+      undefined,
+      ssvVerifier
+    );
+    try {
+      const auth = (
+        await strictServer.app.inject({
+          method: "POST",
+          url: "/v1/auth/guest",
+          payload: { deviceKey: "device-ssv-strict-01", displayName: "SsvPlayer", countryCode: "IN" },
+        })
+      ).json();
+      const hdr = { authorization: `Bearer ${auth.accessToken}` };
+
+      // Without SSV grant -> rewarded spin MUST be rejected 403 ADMOB_SSV_REQUIRED
+      const blockedSpin = await strictServer.app.inject({
+        method: "POST",
+        url: "/v1/hooks/spin",
+        headers: hdr,
+        payload: { usedRewardedAd: true },
+      });
+      expect(blockedSpin.statusCode).toBe(403);
+      expect(blockedSpin.json().code).toBe("ADMOB_SSV_REQUIRED");
+
+      // Tampered SSV signature MUST return 403
+      const baseQuery = `ad_network=5450213213286189855&ad_unit=ca-app-pub-9661048212416719/111&custom_data=lucky_spin&reward_amount=1&reward_item=Coins&timestamp=1796135137&transaction_id=tx-ssv-001&user_id=${auth.player.userId}`;
+      const badSsv = await strictServer.app.inject({
+        method: "GET",
+        url: `/v1/admob/ssv-callback?${baseQuery}&signature=AAAA_INVALID_SIG&key_id=3335741209`,
+      });
+      expect(badSsv.statusCode).toBe(403);
+
+      // Valid ECDSA-SHA256 signed SSV callback -> 200 recorded=true (replay -> recorded=false)
+      const signer = crypto.createSign("SHA256");
+      signer.update(Buffer.from(baseQuery, "utf8"));
+      signer.end();
+      const sigB64Url = signer.sign(privateKey).toString("base64url");
+
+      const okSsv = await strictServer.app.inject({
+        method: "GET",
+        url: `/v1/admob/ssv-callback?${baseQuery}&signature=${sigB64Url}&key_id=3335741209`,
+      });
+      expect(okSsv.statusCode).toBe(200);
+      expect(okSsv.json().recorded).toBe(true);
+
+      const dupSsv = await strictServer.app.inject({
+        method: "GET",
+        url: `/v1/admob/ssv-callback?${baseQuery}&signature=${sigB64Url}&key_id=3335741209`,
+      });
+      expect(dupSsv.statusCode).toBe(200);
+      expect(dupSsv.json().recorded).toBe(false);
+
+      // Now rewarded spin succeeds and consumes the grant!
+      const okSpin = await strictServer.app.inject({
+        method: "POST",
+        url: "/v1/hooks/spin",
+        headers: hdr,
+        payload: { usedRewardedAd: true },
+      });
+      expect(okSpin.statusCode).toBe(200);
+      expect(okSpin.json().coinsAwarded).toBeGreaterThanOrEqual(75);
+      expect(okSpin.json().rewardedSpinsRemaining).toBe(1);
+
+      // Second rewarded spin without another SSV grant MUST fail again!
+      const secondBlocked = await strictServer.app.inject({
+        method: "POST",
+        url: "/v1/hooks/spin",
+        headers: hdr,
+        payload: { usedRewardedAd: true },
+      });
+      expect(secondBlocked.statusCode).toBe(403);
+    } finally {
+      await strictServer.app.close();
+    }
+  });
+
+  it("enforces server-authoritative Lucky Spin, Coin Bucket, Vault, Saga zero-farming & social/offline proxies", async () => {
+    const auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-hooks-v105", displayName: "HookTester", countryCode: "IN" },
+      })
+    ).json();
+    const hdr = { authorization: `Bearer ${auth.accessToken}` };
+
+    // 1. Lucky Wheel: 1 free + 2 rewarded, then 409
+    const free1 = await server.app.inject({ method: "POST", url: "/v1/hooks/spin", headers: hdr, payload: { usedRewardedAd: false } });
+    expect(free1.statusCode).toBe(200);
+    expect(free1.json().freeSpinsRemaining).toBe(0);
+
+    const free2 = await server.app.inject({ method: "POST", url: "/v1/hooks/spin", headers: hdr, payload: { usedRewardedAd: false } });
+    expect(free2.statusCode).toBe(409);
+
+    const ad1 = await server.app.inject({ method: "POST", url: "/v1/hooks/spin", headers: hdr, payload: { usedRewardedAd: true } });
+    expect(ad1.statusCode).toBe(200);
+    const ad2 = await server.app.inject({ method: "POST", url: "/v1/hooks/spin", headers: hdr, payload: { usedRewardedAd: true } });
+    expect(ad2.statusCode).toBe(200);
+    const ad3 = await server.app.inject({ method: "POST", url: "/v1/hooks/spin", headers: hdr, payload: { usedRewardedAd: true } });
+    expect(ad3.statusCode).toBe(409);
+
+    // 2. Coin Bucket: empty at t=0 -> 409; full after 3.5h -> 600 coins (1200 doubled)
+    const emptyBucket = await server.app.inject({ method: "POST", url: "/v1/hooks/bucket/claim", headers: hdr, payload: { doubled: false } });
+    expect(emptyBucket.statusCode).toBe(409);
+
+    const futureClaim = await server.store.claimCoinBucket(
+      auth.player.userId,
+      true,
+      new Date(Date.now() + 4 * 3600 * 1000)
+    );
+    expect(futureClaim.coinsAwarded).toBe(1200);
+
+    // 3. Golden Key Vault (< 10 keys -> 409)
+    const vaultRes = await server.app.inject({ method: "POST", url: "/v1/hooks/vault/open", headers: hdr });
+    expect(vaultRes.statusCode).toBe(409);
+
+    // 4. Trick-Shot Saga repeat-star exploit closed: 1st clear pays 60, 2nd clear with 3 stars pays 0!
+    const s1 = await server.app.inject({
+      method: "POST",
+      url: "/v1/saga/complete",
+      headers: hdr,
+      payload: { levelId: 1, stars: 1, shotsUsed: 3 },
+    });
+    expect(s1.statusCode).toBe(200);
+    expect(s1.json().coinsAwarded).toBe(60);
+
+    const s2 = await server.app.inject({
+      method: "POST",
+      url: "/v1/saga/complete",
+      headers: hdr,
+      payload: { levelId: 1, stars: 3, shotsUsed: 1 },
+    });
+    expect(s2.statusCode).toBe(200);
+    expect(s2.json().coinsAwarded).toBe(0);
+
+    // 5. Social report & offline XP proxies return 202/200 cleanly
+    const rep = await server.app.inject({
+      method: "POST",
+      url: "/v1/social/report",
+      headers: hdr,
+      payload: { reportedUserId: "rival-1", reason: "Abusive chat", transcript: [] },
+    });
+    expect(rep.statusCode).toBe(202);
+
+    const off = await server.app.inject({
+      method: "POST",
+      url: "/v1/offline/sync-xp",
+      headers: hdr,
+      payload: { subMode: "vs_bot", matchesCompleted: 1 },
+    });
+    expect(off.statusCode).toBe(200);
+    expect(off.json().onlineCoinsAwarded).toBe(0);
+  });
+
+  it("enforces club stakes escrow, real live counts, audio moderation, gift debit, server turn timeout & 30s disconnect rejoin", async () => {
+    const p1 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-fortress-p1", displayName: "EscrowP1", countryCode: "IN" },
+      })
+    ).json();
+    const p2 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-fortress-p2", displayName: "EscrowP2", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, p1.accessToken);
+    const c2 = await openWs(baseWs, p2.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+
+      // 1. Club Level Lock (Dubai requires LV 8) & Insufficient Coins (Kolkata requires 1500)
+      c1.send({ type: "JOIN_QUEUE", clubId: "dubai", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      expect((await c1.nextOfType("ERROR")).code).toBe("CLUB_LEVEL_LOCKED");
+
+      c1.send({ type: "JOIN_QUEUE", clubId: "kolkata", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      expect((await c1.nextOfType("ERROR")).code).toBe("INSUFFICIENT_COINS");
+
+      // 2. Both join Mumbai Gymkhana (entry 100, prize 200) -> escrow deducts 100 each (500 -> 400)!
+      c1.send({ type: "JOIN_QUEUE", clubId: "mumbai", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      await c1.nextOfType("QUEUE_JOINED");
+      c2.send({ type: "JOIN_QUEUE", clubId: "mumbai", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      await c2.nextOfType("QUEUE_JOINED");
+
+      const [m1] = await Promise.all([c1.nextOfType("MATCH_STARTED"), c2.nextOfType("MATCH_STARTED")]);
+      expect(m1.clubId).toBe("mumbai");
+      expect(m1.entryCoins).toBe(100);
+      expect(m1.prizeCoins).toBe(200);
+
+      const p1Snap = await server.store.getPlayer(p1.player.userId);
+      expect(p1Snap?.coins).toBe(400);
+
+      // 3. Real live counts endpoint reflects active Mumbai table!
+      const countsRes = await server.app.inject({ method: "GET", url: "/v1/clubs/live-counts" });
+      expect(countsRes.statusCode).toBe(200);
+      const mumbaiLive = countsRes.json().clubs.find((x: { id: string }) => x.id === "mumbai");
+      expect(mumbaiLive.activeTables).toBeGreaterThanOrEqual(1);
+      expect(mumbaiLive.activePlayers).toBeGreaterThanOrEqual(2);
+
+      // 4. AUDIO_MEME blocks unapproved clipId & UPI scams in caption; GIFT_THROW blocks unknown gift & debits coins
+      c1.send({ type: "AUDIO_MEME", clipId: "fake_unapproved_clip", caption: "Hello" });
+      expect((await c1.nextOfType("ERROR")).code).toBe("AUDIO_CLIP_NOT_APPROVED");
+
+      c1.send({ type: "AUDIO_MEME", clipId: "meme_rani_to_pappa_ni", caption: "pay me at scam@okaxis" });
+      expect((await c1.nextOfType("ERROR")).code).toBe("UPI_SCAM_BLOCKED");
+
+      c1.send({ type: "GIFT_THROW", giftId: "gift_nonexistent", targetSeat: 1 });
+      expect((await c1.nextOfType("ERROR")).code).toBe("UNKNOWN_GIFT");
+
+      c1.send({ type: "GIFT_THROW", giftId: "gift_royal_crown", targetSeat: 1 });
+      const giftRx = await c2.nextOfType("SOCIAL_GIFT_THROW");
+      expect(giftRx.seat).toBe(0);
+      expect(giftRx.fromSeat).toBe(0);
+      expect(giftRx.coinCost).toBe(100);
+      expect((await server.store.getPlayer(p1.player.userId))?.coins).toBe(300);
+
+      // 5. Disconnect Grace + seamless auto-rejoin (ROOM_STATE_SYNC + OPPONENT_RECONNECTED)
+      server.hub.setDisconnectGraceMsForTest(800);
+      c2.close();
+      const reconnecting = await c1.nextOfType("OPPONENT_RECONNECTING");
+      expect(reconnecting.userId).toBe(p2.player.userId);
+
+      const c2Rejoined = await openWs(baseWs, p2.accessToken);
+      try {
+        await c2Rejoined.nextOfType("WELCOME");
+        const [syncMsg, reconnectedMsg] = await Promise.all([
+          c2Rejoined.nextOfType("ROOM_STATE_SYNC"),
+          c1.nextOfType("OPPONENT_RECONNECTED"),
+        ]);
+        expect(syncMsg.roomId).toBe(m1.roomId);
+        expect(reconnectedMsg.userId).toBe(p2.player.userId);
+
+        // 6. Server-side turn timer advances turn on timeout!
+        server.hub.setTurnTimeoutMsForTest(150);
+        // Trigger a clean turn start via REJOIN/shot or create a quick timeout check:
+        const curSeat = (syncMsg.state as { activeSeat: number }).activeSeat;
+        const activeC = curSeat === 0 ? c1 : c2Rejoined;
+        activeC.send({
+          type: "SUBMIT_SHOT",
+          strikerSlideMicro: 0,
+          aimDirXMicro: 0,
+          aimDirYMicro: curSeat === 0 ? 990_000 : -990_000,
+          powerMicro: 450_000,
+        });
+        await Promise.all([c1.nextOfType("SHOT_RESULT"), c2Rejoined.nextOfType("SHOT_RESULT")]);
+        const timeoutEvt = await c1.nextOfType("TURN_TIMEOUT", 1500);
+        expect(timeoutEvt.timeoutsCount).toBe(1);
+      } finally {
+        server.hub.setTurnTimeoutMsForTest(25_000);
+        server.hub.setDisconnectGraceMsForTest(30_000);
+        c2Rejoined.close();
+      }
+    } finally {
+      c1.close();
+      c2.close();
+    }
+  });
+
+  it("fixes 2v2 bot break shot on Seats 1 & 3 and ClassicQueen illegal opponent-last-puck clear", () => {
+    // 1. 2v2 Seat 1 & Seat 3 break shot hits center rack cleanly (>5 collisions)
+    for (const seat of [1, 3]) {
+      const st = createStandardMatch(CarromMode.ClassicQueen, 4);
+      st.activeSeat = seat;
+      const plan = computeSmartBotShot(st, 3);
+      expect(plan.shotKind).toBe("break");
+      const out = executeShot(st, {
+        seat,
+        strikerSlideMicro: plan.strikerSlideMicro,
+        aimDirXMicro: plan.aimDirXMicro,
+        aimDirYMicro: plan.aimDirYMicro,
+        powerMicro: plan.powerMicro,
+      });
+      expect(out.accepted).toBe(true);
+      expect(out.pieceCollisions).toBeGreaterThanOrEqual(5);
+    }
+
+    // 2. ClassicQueen illegal clear: Team 0 sinks Team 1's LAST Black puck while Queen is OnBoard -> Team 1 MUST win!
+    const st = createStandardMatch(CarromMode.ClassicQueen, 2);
+    st.activeSeat = 0; // Team 0 (White)
+    st.queenState = QueenState.OnBoard;
+    const sPos = getStrikerBaselinePosition(0, 2, 0n);
+    const pocket = POCKETS[0]; // top-right pocket
+    // Place the single remaining black puck squarely on the exact line from striker to pocket (90% of the way)
+    const targetX = sPos.x + ((pocket.x - sPos.x) * 90n) / 100n;
+    const targetY = sPos.y + ((pocket.y - sPos.y) * 90n) / 100n;
+    let keptOneBlack = false;
+    for (const p of st.pieces) {
+      if (p.kind === PieceKind.Black) {
+        if (!keptOneBlack) {
+          p.x = targetX;
+          p.y = targetY;
+          p.pocketed = false;
+          keptOneBlack = true;
+        } else {
+          p.pocketed = true;
+        }
+      } else if (p.kind === PieceKind.White) {
+        p.x = -250_000n;
+        p.y = -150_000n;
+        p.pocketed = false;
+      } else if (p.kind === PieceKind.Queen) {
+        p.x = -200_000n;
+        p.y = 200_000n;
+        p.pocketed = false;
+      }
+    }
+    const out = executeShot(st, {
+      seat: 0,
+      strikerSlideMicro: 0n,
+      aimDirXMicro: pocket.x - sPos.x,
+      aimDirYMicro: pocket.y - sPos.y,
+      powerMicro: 750_000n,
+    });
+    expect(out.accepted).toBe(true);
+    expect(st.isFinished).toBe(true);
+    expect(st.winnerTeam).toBe(1);
+  });
+});

@@ -7,6 +7,7 @@
   "engine": "unity6",
   "unityProjectPath": "unity/games/game_021_carrom_clash",
   "podService": "services/carrom-aws-api",
+  "podProdUrl": "https://carrom.emperorsmartsolutions.com",
   "podLocalUrl": "http://127.0.0.1:4201",
   "webglLocalUrl": "http://127.0.0.1:4176",
   "worldTheme": {

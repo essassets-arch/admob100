@@ -17,15 +17,17 @@ namespace Emperor.Core
         public const string AndroidTestInterstitialId = "ca-app-pub-3940256099942544/1033173712";
         public const string AndroidTestRewardedId = "ca-app-pub-3940256099942544/5224354917";
 
-        [Header("Cooldown Policy")]
-        [SerializeField] private float interstitialCooldownSec = 150f;
-        [SerializeField] private float postRewardedSuppressionSec = 90f;
-        [SerializeField] private int maxInterstitialsPerSession = 8;
+        [Header("Balanced Miniclip Cooldown Policy")]
+        [SerializeField] private float interstitialCooldownSec = 180f;
+        [SerializeField] private float postRewardedSuppressionSec = 120f;
+        [SerializeField] private int maxInterstitialsPerSession = 5;
+        [SerializeField] private int matchesPerInterstitial = 2;
         [SerializeField] private bool allowBottomBannerInGameplay = false;
 
         private float _lastInterstitialShownAt = -9999f;
         private float _lastRewardedCompletedAt = -9999f;
         private int _sessionInterstitialCount = 0;
+        private int _completedMatchesThisSession = 0;
         private bool _isInterstitialPreloaded = false;
         private bool _isRewardedPreloaded = false;
 
@@ -40,13 +42,24 @@ namespace Emperor.Core
         public bool ConsentReady { get; private set; }
         public bool NonPersonalizedAdsOnly { get; private set; } = true;
         public bool IsGameplayActive { get; private set; }
+        public bool IsModalOverlayOpen { get; private set; }
         public int CurrentBannerHeightPx { get; private set; }
-        public bool IsLobbyBannerVisible => ConsentReady && (!IsGameplayActive || allowBottomBannerInGameplay);
+        public int CompletedMatchesThisSession => _completedMatchesThisSession;
+        public float InterstitialCooldownSec => interstitialCooldownSec;
+        public float PostRewardedSuppressionSec => postRewardedSuppressionSec;
+        public bool IsLobbyBannerVisible => ConsentReady && !IsModalOverlayOpen && (!IsGameplayActive || allowBottomBannerInGameplay);
 
         public void SetAllowBottomBannerInGameplay(bool allow)
         {
             allowBottomBannerInGameplay = allow;
-            SetGameplayActive(IsGameplayActive);
+            UpdateNativeBannerVisibility();
+        }
+
+        public void SetModalOverlayOpen(bool modalOpen)
+        {
+            if (IsModalOverlayOpen == modalOpen) return;
+            IsModalOverlayOpen = modalOpen;
+            UpdateNativeBannerVisibility();
         }
 
         public void ConfigureProductionUnitIds(string bannerUnitId, string interstitialUnitId, string rewardedUnitId)
@@ -67,13 +80,18 @@ namespace Emperor.Core
         }
 
         /// <summary>
-        /// Enforces the Emperor UI Director rule: adaptive banners ONLY appear in Lobby/Leagues/Shop,
-        /// NEVER during active 1v1 duels or Solo gameplay.
+        /// Enforces the Balanced Miniclip AdMob Policy: adaptive banners ONLY appear on main Lobby/Tabs
+        /// when ZERO modals are open — NEVER during active gameplay or behind Lucky Spin/Bucket/Settings modals.
         /// </summary>
         public void SetGameplayActive(bool active)
         {
             IsGameplayActive = active;
-            bool showBanner = ConsentReady && (!active || allowBottomBannerInGameplay);
+            UpdateNativeBannerVisibility();
+        }
+
+        private void UpdateNativeBannerVisibility()
+        {
+            bool showBanner = IsLobbyBannerVisible;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
@@ -81,13 +99,17 @@ namespace Emperor.Core
                 {
                     bridge.CallStatic("setBannerVisible", showBanner);
                 }
-                if (showBanner) OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", "banner");
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[Emperor.AdMobManager] Native banner toggle warning: {ex.Message}");
             }
 #endif
+            if (!showBanner && CurrentBannerHeightPx > 0)
+            {
+                CurrentBannerHeightPx = 0;
+                OnBannerHeightPxChanged?.Invoke(0);
+            }
             Debug.Log(showBanner
                 ? "[Emperor.AdMobManager] Adaptive Bottom Banner active (zero-clip dock)."
                 : "[Emperor.AdMobManager] Adaptive Bottom Banner hidden.");
@@ -170,6 +192,30 @@ namespace Emperor.Core
             cb?.Invoke(earned);
         }
 
+        public void OnNativeAdImpression(string format)
+        {
+            if (!string.IsNullOrEmpty(format))
+            {
+                OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", format);
+            }
+        }
+
+        public bool IsPrivacyOptionsRequired()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                {
+                    return bridge.CallStatic<bool>("isPrivacyOptionsRequired");
+                }
+            }
+            catch { return false; }
+#else
+            return true;
+#endif
+        }
+
         public void OpenPrivacyOptionsForm(Action onClosed = null)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -184,6 +230,21 @@ namespace Emperor.Core
 #endif
             Debug.Log("[Emperor.AdMobManager] Opening UMP GDPR/CCPA Privacy Options Form.");
             onClosed?.Invoke();
+        }
+
+        /// <summary>
+        /// Balanced Miniclip Standard: NEVER fires an interstitial after Match 1; eligible at most
+        /// once every 2 completed matches, subject to 180s cooldown & 120s post-rewarded suppression.
+        /// </summary>
+        public bool RecordCompletedMatchAndTryShowInterstitial()
+        {
+            _completedMatchesThisSession++;
+            int cadence = Mathf.Max(2, matchesPerInterstitial);
+            if (_completedMatchesThisSession < cadence || (_completedMatchesThisSession % cadence) != 0)
+            {
+                return false;
+            }
+            return TryShowPreloadedInterstitial();
         }
 
         public bool TryShowPreloadedInterstitial()
@@ -208,6 +269,11 @@ namespace Emperor.Core
 
         public void ShowRewardedAd(Action<bool> onComplete)
         {
+            ShowRewardedAd(onComplete, null, null);
+        }
+
+        public void ShowRewardedAd(Action<bool> onComplete, string ssvUserId, string ssvCustomData)
+        {
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
@@ -216,7 +282,7 @@ namespace Emperor.Core
                     if (bridge.CallStatic<bool>("isRewardedReady"))
                     {
                         _pendingRewardedCallback = onComplete;
-                        bridge.CallStatic("showRewarded");
+                        bridge.CallStatic("showRewardedWithSsv", ssvUserId ?? string.Empty, ssvCustomData ?? string.Empty);
                         return;
                     }
                 }

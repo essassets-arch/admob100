@@ -6,6 +6,7 @@ import {
   PlatformCoreStore,
   type AdminAuditRecord,
   type BibleVersionEntry,
+  type ChatReportRecord,
   type DoubleEntryRecord,
   type GlobalBanRecord,
 } from "./platformStore.js";
@@ -17,6 +18,7 @@ export interface IPrismaTxClient {
 
 export interface IPrismaPlatformClient {
   $transaction<T>(fn: (tx: IPrismaTxClient) => Promise<T>): Promise<T>;
+  $queryRawUnsafe?<T = unknown>(query: string, ...values: unknown[]): Promise<T>;
   $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number>;
   $disconnect(): Promise<void>;
 }
@@ -101,6 +103,13 @@ export class PrismaPlatformCoreStore extends PlatformCoreStore {
 
       const lockedBalances = new Map<string, { balanceMinor: bigint; frozen: boolean }>();
       for (const uid of playerIdsToLock) {
+        // Ensure parent `users` row exists first to satisfy `wallet_accounts_user_id_fkey` FK constraint!
+        await tx.$executeRawUnsafe(
+          `INSERT INTO users (id, status, created_at, updated_at)
+           VALUES ($1::uuid, 'ACTIVE', NOW(), NOW())
+           ON CONFLICT (id) DO NOTHING`,
+          uid,
+        );
         await tx.$executeRawUnsafe(
           `INSERT INTO wallet_accounts (id, game_id, user_id, currency, balance_minor, frozen, updated_at)
            VALUES ($1::uuid, $2, $3::uuid, $4, 0, false, NOW())
@@ -246,6 +255,125 @@ export class PrismaPlatformCoreStore extends PlatformCoreStore {
       )
       .catch(() => undefined);
     return rec;
+  }
+
+  override createGlobalBan(ban: GlobalBanRecord): GlobalBanRecord {
+    const saved = super.createGlobalBan(ban);
+    void this.prisma
+      .$executeRawUnsafe(
+        `INSERT INTO global_bans (id, target_type, target_value, reason, banned_by, expires_at, active, created_at)
+         VALUES ($1::uuid, $2, $3, $4, $5, $6::timestamptz, $7, $8::timestamptz)
+         ON CONFLICT (id) DO UPDATE SET active = EXCLUDED.active`,
+        saved.id,
+        saved.targetType,
+        saved.targetValue,
+        saved.reason,
+        saved.bannedBy,
+        null,
+        saved.active,
+        saved.createdAt,
+      )
+      .catch(() => undefined);
+    return saved;
+  }
+
+  override recordChatReport(rep: ChatReportRecord): ChatReportRecord {
+    const saved = super.recordChatReport(rep);
+    void this.prisma
+      .$executeRawUnsafe(
+        `INSERT INTO chat_reports (id, game_id, reported_user_id, reporter_user_id, reason, transcript_json, status, created_at)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6::jsonb, $7, $8::timestamptz)
+         ON CONFLICT (id) DO NOTHING`,
+        saved.id,
+        saved.gameId,
+        saved.reportedUserId,
+        saved.reporterUserId,
+        saved.reason,
+        JSON.stringify(saved.transcript),
+        saved.status,
+        saved.createdAt,
+      )
+      .catch(() => undefined);
+    return saved;
+  }
+
+  override eraseUser(userId: string): boolean {
+    const existed = super.eraseUser(userId);
+    void this.prisma
+      .$executeRawUnsafe(
+        `UPDATE users SET status = 'DELETED', deleted_at = NOW(), updated_at = NOW() WHERE id = $1::uuid`,
+        userId,
+      )
+      .catch(() => undefined);
+    void this.prisma
+      .$executeRawUnsafe(
+        `UPDATE game_player_profiles SET display_name = 'Deleted Player', avatar_url = NULL, avatar_provider = 'default', updated_at = NOW() WHERE user_id = $1::uuid`,
+        userId,
+      )
+      .catch(() => undefined);
+    void this.prisma
+      .$executeRawUnsafe(`DELETE FROM oauth_identities WHERE user_id = $1::uuid`, userId)
+      .catch(() => undefined);
+    void this.prisma
+      .$executeRawUnsafe(`UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1::uuid AND revoked_at IS NULL`, userId)
+      .catch(() => undefined);
+    return existed;
+  }
+
+  override async initializeFromDb(): Promise<void> {
+    if (!this.prisma.$queryRawUnsafe) return;
+    try {
+      const bans = await this.prisma.$queryRawUnsafe<
+        Array<{
+          id: string;
+          target_type: "USER" | "DEVICE" | "IP_HASH";
+          target_value: string;
+          reason: string;
+          banned_by: string;
+          expires_at: Date | string | null;
+          active: boolean;
+          created_at: Date | string;
+        }>
+      >(`SELECT id, target_type, target_value, reason, banned_by, expires_at, active, created_at FROM global_bans WHERE active = true`);
+      for (const b of bans) {
+        this.globalBans.set(b.id, {
+          id: b.id,
+          targetType: b.target_type,
+          targetValue: b.target_value,
+          reason: b.reason,
+          bannedBy: b.banned_by,
+          active: Boolean(b.active),
+          createdAt: typeof b.created_at === "string" ? b.created_at : b.created_at.toISOString(),
+        });
+      }
+
+      const reports = await this.prisma.$queryRawUnsafe<
+        Array<{
+          id: string;
+          game_id: string;
+          reported_user_id: string;
+          reporter_user_id: string;
+          reason: string;
+          transcript_json: unknown;
+          status: "OPEN" | "MUTED" | "SHADOW_MUTED" | "DISMISSED";
+          created_at: Date | string;
+        }>
+      >(`SELECT id, game_id, reported_user_id, reporter_user_id, reason, transcript_json, status, created_at FROM chat_reports ORDER BY created_at DESC LIMIT 200`);
+      for (const r of reports) {
+        this.chatReports.set(r.id, {
+          id: r.id,
+          gameId: r.game_id,
+          reportedUserId: r.reported_user_id,
+          reporterUserId: r.reporter_user_id,
+          reason: r.reason,
+          transcript: Array.isArray(r.transcript_json) ? (r.transcript_json as ChatReportRecord["transcript"]) : [],
+          status: r.status,
+          createdAt: typeof r.created_at === "string" ? r.created_at : r.created_at.toISOString(),
+        });
+      }
+    } catch {
+      // Non-fatal during initial schema bootstrap
+    }
   }
 
   override async close(): Promise<void> {

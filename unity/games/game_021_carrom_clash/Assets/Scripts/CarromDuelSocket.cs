@@ -19,8 +19,9 @@ namespace Emperor.CarromClash
 
     /// <summary>
     /// Cross-Platform Authoritative Live PvP WebSocket Transport for Carrom Clash (Unity 6.3 LTS).
-    /// Native browser WebSocket via `CarromWebBridge.jslib` on WebGL/iPhone Safari,
-    /// and zero-dependency `ClientWebSocket` on Android IL2CPP / iOS / Editor.
+    /// - Exponential auto-reconnect (1s -> 2s -> 4s -> 8s -> 15s) with fresh JWT URL provider & REJOIN_ROOM support.
+    /// - Native browser WebSocket via `CarromWebBridge.jslib` on WebGL/iPhone Safari,
+    ///   and zero-dependency `ClientWebSocket` on Android IL2CPP / iOS / Editor.
     /// </summary>
     public class CarromDuelSocket : MonoBehaviour
     {
@@ -35,6 +36,16 @@ namespace Emperor.CarromClash
 #endif
 
         private readonly ConcurrentQueue<string> _incoming = new ConcurrentQueue<string>();
+        private static readonly float[] ReconnectBackoffSec = { 1f, 2f, 4f, 8f, 15f, 15f };
+
+        private Func<string> _urlProvider;
+        private string _lastUrl = string.Empty;
+        private bool _manualDisconnect = false;
+        private bool _reconnectPending = false;
+        private float _reconnectAtUnscaledTime = 0f;
+        private int _reconnectAttempt = 0;
+
+        public bool AutoReconnectEnabled { get; set; } = true;
 
         public bool IsConnected
         {
@@ -51,10 +62,19 @@ namespace Emperor.CarromClash
         public event Action OnConnected;
         public event Action<string, string> OnMessage;
         public event Action<string> OnDisconnected;
+        public event Action<int> OnReconnecting;
+
+        public void SetUrlProvider(Func<string> urlProvider)
+        {
+            _urlProvider = urlProvider;
+        }
 
         public void Connect(string wsUrl)
         {
             if (string.IsNullOrEmpty(wsUrl)) return;
+            _manualDisconnect = false;
+            _reconnectPending = false;
+            _lastUrl = wsUrl;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
             CarromWsConnect(gameObject.name, wsUrl);
@@ -73,8 +93,19 @@ namespace Emperor.CarromClash
 #endif
         }
 
+        public void SendRejoinRoom(string roomId = null)
+        {
+            if (string.IsNullOrEmpty(roomId))
+                SendJson("{\"type\":\"REJOIN_ROOM\"}");
+            else
+                SendJson($"{{\"type\":\"REJOIN_ROOM\",\"roomId\":\"{roomId}\"}}");
+        }
+
         public void Disconnect()
         {
+            _manualDisconnect = true;
+            _reconnectPending = false;
+            _reconnectAttempt = 0;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
             CarromWsClose();
@@ -88,6 +119,8 @@ namespace Emperor.CarromClash
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = true;
 #endif
+            _reconnectAttempt = 0;
+            _reconnectPending = false;
             OnConnected?.Invoke();
         }
 
@@ -101,7 +134,7 @@ namespace Emperor.CarromClash
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
 #endif
-            OnDisconnected?.Invoke(error);
+            HandleDrop(error, fatalClose: false);
         }
 
         public void OnJsWsClose(string reason)
@@ -109,7 +142,29 @@ namespace Emperor.CarromClash
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
 #endif
+            HandleDrop(reason, fatalClose: IsFatalCloseReason(reason));
+        }
+
+        private static bool IsFatalCloseReason(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) return false;
+            return reason.Contains("4001", StringComparison.Ordinal)
+                || reason.Contains("4002", StringComparison.Ordinal)
+                || reason.Contains("4003", StringComparison.Ordinal)
+                || reason.Contains("erased", StringComparison.OrdinalIgnoreCase)
+                || reason.Contains("banned", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void HandleDrop(string reason, bool fatalClose)
+        {
             OnDisconnected?.Invoke(reason);
+            if (_manualDisconnect || !AutoReconnectEnabled || fatalClose) return;
+            if (_reconnectAttempt >= ReconnectBackoffSec.Length) return;
+
+            float delay = ReconnectBackoffSec[_reconnectAttempt++];
+            _reconnectPending = true;
+            _reconnectAtUnscaledTime = Time.unscaledTime + delay;
+            OnReconnecting?.Invoke(_reconnectAttempt);
         }
 
         private void Update()
@@ -118,15 +173,33 @@ namespace Emperor.CarromClash
             {
                 if (raw == "__CONNECTED__")
                 {
+                    _reconnectAttempt = 0;
+                    _reconnectPending = false;
                     OnConnected?.Invoke();
+                    continue;
+                }
+                if (raw.StartsWith("__DISCONNECTED_FATAL__:", StringComparison.Ordinal))
+                {
+                    HandleDrop(raw.Substring("__DISCONNECTED_FATAL__:".Length), fatalClose: true);
                     continue;
                 }
                 if (raw.StartsWith("__DISCONNECTED__:", StringComparison.Ordinal))
                 {
-                    OnDisconnected?.Invoke(raw.Substring("__DISCONNECTED__:".Length));
+                    string r = raw.Substring("__DISCONNECTED__:".Length);
+                    HandleDrop(r, fatalClose: IsFatalCloseReason(r));
                     continue;
                 }
                 DispatchRawMessage(raw);
+            }
+
+            if (_reconnectPending && !_manualDisconnect && !IsConnected && Time.unscaledTime >= _reconnectAtUnscaledTime)
+            {
+                _reconnectPending = false;
+                string targetUrl = _urlProvider != null ? _urlProvider() : _lastUrl;
+                if (!string.IsNullOrEmpty(targetUrl))
+                {
+                    Connect(targetUrl);
+                }
             }
         }
 
@@ -197,7 +270,10 @@ namespace Emperor.CarromClash
                         res = await socket.ReceiveAsync(new ArraySegment<byte>(buf), token);
                         if (res.MessageType == WebSocketMessageType.Close)
                         {
-                            _incoming.Enqueue("__DISCONNECTED__:Closed by server");
+                            int code = (int)(res.CloseStatus ?? WebSocketCloseStatus.NormalClosure);
+                            bool fatal = code == 4001 || code == 4002 || code == 4003;
+                            string prefix = fatal ? "__DISCONNECTED_FATAL__:" : "__DISCONNECTED__:";
+                            _incoming.Enqueue($"{prefix}Closed ({code}) {res.CloseStatusDescription}");
                             return;
                         }
                         sb.Append(Encoding.UTF8.GetString(buf, 0, res.Count));

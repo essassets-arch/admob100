@@ -26,7 +26,8 @@ Every Emperor Smart Solutions flagship app or game MUST look and feel like a top
 | **Clean UI & Body** | `Plus Jakarta Sans` | `Regular`, `Medium`, `SemiBold`, `Bold` | Card subtitles, pills, segmented controls, navigation labels, hints |
 | **Tabular Telemetry** | `JetBrains Mono` | `Medium`, `Bold` | Clocks (`00:42`), live scores (`1,840`), ELO deltas (`+28 ELO`), room codes (`CAR-79ZX`), countdown timers (`2h 14m`) |
 
-## 3. Core Visual Tokens (Porcelain Alabaster Studio)
+## 3. Core Visual Tokens (Example Light Atelier Palette — Always Pick a Distinct World Palette Per Game!)
+- **Note:** Never reuse the same palette across unrelated games (e.g., Carrom Clash `#021` uses **Luxury Dark Walnut & Obsidian Club** `#0B0D12` / `#201E1F` / `#D4AF63`; Nonogram `#001` uses **Sunlit Kyoto Washi Atelier** `#F5EFE2`). Below is the baseline light tactile reference:
 - **Canvas:** `#F6F7FA` (Porcelain Alabaster)
 - **Elevated Ceramic Surface:** `#FFFFFF` with crisp `#E2E8F0` hairline + soft dual ambient drop shadow (`rgba(15, 23, 42, 0.06)`)
 - **Recessed Game Tray:** `#DFE6F1` / `#EAEFF7` with subtle inset depth
@@ -58,3 +59,12 @@ Every new game or UI redesign MUST execute these 5 stages in order (full scripts
 ## 6. Layout Discipline
 - **Maximum 2 header clusters** on any Lobby screen (Left: Avatar/Name/ELO; Right: Coins + Settings).
 - **Mandatory Phase 0 Sign-Off Gate:** Present high-resolution rendered screenshots of all core screens (using the real processed 3D PNGs) and obtain visual sign-off before locking final UI implementation.
+
+## 7. Real-Device Unity uGUI, Motion-Only Shine & GPU QA Invariants (Learned from Carrom #021)
+1. **Adult Luxury Craft Over Hyper-Casual Loudness:** Match each game's distinct world palette with razor-thin hairline borders (`_BorderWidth ~ 0.0065`), restrained specular rim (`0.075`), and dark derived physical lips (`bottom * 0.48` whenever `border.a < 0.90` so translucent frost borders never bleed as white bottom stripes).
+2. **Calm Matte-Satin at Rest, Motion-Only Specular Shine:** Never bake harsh permanent glare onto resting playing pieces or strikers. Keep resting pieces matte-satin (`_SpecBoost 0.22–0.28`, subtle texture highlight `<= 0.14`) and animate `_MotionShine` per-piece via `MaterialPropertyBlock` strictly while moving, sliding, or aiming.
+3. **Corner Close Buttons & Drawers:** Pin modal/drawer close (`X`) buttons with fixed `sizeDelta` (e.g., `68×68`) and `anchorMin = anchorMax = pivot = (1,1)` — NEVER attach `AspectRatioFitter.FitInParent` (it forces the button into the parent's center and collides with adjacent header controls).
+4. **Inset Pill Progress Bars at Tiny Percentages (`< 2%`):** Render progress fills inside a padded child (`6px` inset) using a rounded pill surface with a minimum capsule width (`Mathf.Max(0.068f, ratio)`) rather than square `RectMask2D` clipping so `1%` fill never pokes outside a rounded track.
+5. **Static TMP SDF Font Safety:** Baked static SDF atlases omit glyphs like `±` and `°`. Standardize UI telemetry strings on ASCII (`+/-`, `DEG`, `->`) and add an EditMode regression test banning missing glyphs.
+6. **Non-Blocking Onboarding & Callout Deconfliction:** Place first-match tabletop coaches in the upper gutter off the board (`y: 0.77..0.89`), dismiss floating chat toasts before showing Foul/Objective callout banners, and suppress overlapping coin-toss banners while a coach card is visible.
+7. **Physically Modeled Acoustics & Win64 GPU QA Harness:** Use velocity-layered studio WAVs (soft/mid/hard impacts, cushions, pockets, UI wood taps — never raw oscillator beeps) and maintain a batch-runnable Win64 GPU QA runner (`-qaCaptureDir=...` at portrait mobile aspect `540×1170`) covering every screen and modal, visually inspected via `read_file` before any release build.

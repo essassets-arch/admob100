@@ -4,7 +4,8 @@ Shader "Emperor/CarromTurnedPiece"
     {
         _MainTex ("Piece Cap Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
-        _SpecBoost ("Acrylic Gloss", Range(0, 1)) = 0.42
+        _SpecBoost ("Satin Finish", Range(0, 1)) = 0.24
+        _MotionShine ("Active Motion Shine", Range(0, 1)) = 0.0
         _PowerGlow ("Power Shot Glow", Range(0, 1)) = 0.0
     }
     SubShader
@@ -40,6 +41,7 @@ Shader "Emperor/CarromTurnedPiece"
             float4 _MainTex_ST;
             fixed4 _Color;
             half _SpecBoost;
+            half _MotionShine;
             half _PowerGlow;
 
             v2f vert(appdata v)
@@ -59,20 +61,35 @@ Shader "Emperor/CarromTurnedPiece"
                 float r2 = dot(d, d);
                 float r = sqrt(max(r2, 0.0001));
 
-                half groove = sin(r * 28.0) * 0.025 * smoothstep(0.15, 0.85, r);
-                float nz = sqrt(saturate(1.0 - r2 * 0.42));
-                float3 domeN = normalize(float3(d.x * 0.48, d.y * 0.48, nz));
+                // Subtle lathe-turned concentric micro-grooves
+                half groove = sin(r * 30.0) * 0.022 * smoothstep(0.14, 0.86, r);
+                float nz = sqrt(saturate(1.0 - r2 * 0.50));
+                float3 domeN = normalize(float3(d.x * 0.52, d.y * 0.52, nz));
 
-                float3 keyDir = normalize(float3(-0.46, 0.54, 0.70));
+                // Warm overhead studio softbox key + subtle edge fill
+                float3 keyDir = normalize(float3(-0.42, 0.56, 0.72));
+                float3 fillDir = normalize(float3(0.56, -0.44, 0.70));
                 float3 viewDir = float3(0.0, 0.0, 1.0);
-                float3 halfV = normalize(keyDir + viewDir);
+                float3 halfKey = normalize(keyDir + viewDir);
+                float3 halfFill = normalize(fillDir + viewDir);
 
                 half diff = saturate(dot(domeN, keyDir));
-                half spec = pow(max(saturate(dot(domeN, halfV)), 0.0001), 26.0) * _SpecBoost;
-                half rim = pow(max(saturate(r), 0.0001), 4.0) * smoothstep(1.0, 0.82, r) * 0.16;
+                // Calm matte-satin resting finish (NEVER over-bright when stationary!)
+                half satinRest = pow(max(saturate(dot(domeN, halfKey)), 0.0001), 20.0) * (0.14 * _SpecBoost);
+                half restRim = pow(saturate(1.0 - nz), 3.0) * smoothstep(1.0, 0.76, r) * 0.14;
 
-                half3 col = tex.rgb * (0.86 + diff * 0.22 + groove);
-                col += half3(1.0, 0.97, 0.91) * (spec + rim);
+                // Dynamic shine activates ONLY while this coin or striker is actively sliding/playing (_MotionShine > 0)!
+                half m = saturate(_MotionShine);
+                half activeGloss = pow(max(saturate(dot(domeN, halfKey)), 0.0001), 72.0) * (0.78 * m);
+                half activeFill = pow(max(saturate(dot(domeN, halfFill)), 0.0001), 42.0) * (0.28 * m);
+                float sweepPhase = sin(_Time.y * 5.2) * 0.35;
+                float bandCoord = d.x * 0.64 - d.y * 0.76 + sweepPhase;
+                half lampSweep = smoothstep(0.26, 0.0, abs(bandCoord)) * smoothstep(0.94, 0.25, r) * (0.34 * m);
+                half motionRim = pow(saturate(1.0 - nz), 2.5) * smoothstep(1.0, 0.70, r) * (0.26 * m);
+
+                half3 col = tex.rgb * (0.86 + diff * 0.20 + groove);
+                col += half3(1.0, 0.98, 0.94) * (satinRest + activeGloss + lampSweep);
+                col += half3(0.88, 0.94, 1.0) * (restRim * 0.45 + activeFill + motionRim * 0.55);
 
                 if (_PowerGlow > 0.01)
                 {

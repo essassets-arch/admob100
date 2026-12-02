@@ -64,9 +64,13 @@ export class TokenService {
 
   constructor(private readonly env: AppEnv) {
     this.secretKey = new TextEncoder().encode(env.JWT_SECRET);
-    this.googleClientIds = env.GOOGLE_CLIENT_IDS.split(",")
+    const gIds = env.GOOGLE_CLIENT_IDS.split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    if (env.GOOGLE_OAUTH_CLIENT_ID.trim() && !gIds.includes(env.GOOGLE_OAUTH_CLIENT_ID.trim())) {
+      gIds.push(env.GOOGLE_OAUTH_CLIENT_ID.trim());
+    }
+    this.googleClientIds = gIds;
     this.appleClientIds = env.APPLE_CLIENT_IDS.split(",")
       .map((s) => s.trim())
       .filter(Boolean);
@@ -107,7 +111,8 @@ export class TokenService {
 
   async verifyOAuthToken(
     provider: SocialOAuthProvider,
-    idToken: string
+    idToken: string,
+    fromBroker = false
   ): Promise<VerifiedOAuthIdentity> {
     // Dev/test synthetic token strictly blocked in production
     if (idToken.startsWith("dev:")) {
@@ -142,6 +147,12 @@ export class TokenService {
         throw Object.assign(
           new Error("OAuth snapchat production client ID is not configured on this server."),
           { statusCode: 503 }
+        );
+      }
+      if (this.env.NODE_ENV === "production" && !fromBroker) {
+        throw Object.assign(
+          new Error("Snapchat sign-in must use the server OAuth PKCE broker flow."),
+          { statusCode: 400, code: "USE_OAUTH_BROKER" }
         );
       }
       const res = await fetch("https://kit.snapchat.com/v1/me", {

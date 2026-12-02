@@ -4,7 +4,9 @@
   "references": [
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
+    "Unity.TextMeshPro",
     "Emperor.Core",
+    "Emperor.Core.UI",
     "Emperor.CarromClash"
   ],
   "includePlatforms": [

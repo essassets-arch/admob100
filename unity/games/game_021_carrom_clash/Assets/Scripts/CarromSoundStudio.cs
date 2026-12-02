@@ -64,7 +64,7 @@ namespace Emperor.CarromClash
         private float _lastCushionTime = -10f;
         private int _pocketAlt = 0;
         private bool _inMatch = false;
-        private float _targetAmbVol = 0.22f;
+        private float _targetAmbVol = 0.14f;
 
         public bool Muted { get; private set; }
         public bool MusicMuted { get; private set; }
@@ -221,26 +221,31 @@ namespace Emperor.CarromClash
         {
             if (Time.unscaledTime - _lastTapTime < 0.045f) return;
             _lastTapTime = Time.unscaledTime;
-            PlayCue(_uiSource, CueTap, _uiWoodTap, 0.90f, Random.Range(0.95f, 1.07f));
+            PlayCue(_uiSource, CueTap, _uiWoodTap, 0.72f, Random.Range(0.96f, 1.05f));
         }
 
         public void PlaySlidePowder()
         {
             if (Time.unscaledTime - _lastPowderTime < 0.070f) return;
             _lastPowderTime = Time.unscaledTime;
-            PlayCue(_foleySource, CuePowderSlide, _powderSlide, 0.54f, Random.Range(0.92f, 1.12f));
+            PlayCue(_foleySource, CuePowderSlide, _powderSlide, 0.44f, Random.Range(0.94f, 1.09f));
+        }
+
+        public void PlayTurnPassGlide()
+        {
+            PlayCue(_foleySource, CuePowderSlide, _powderSlide, 0.50f, Random.Range(0.88f, 1.02f));
         }
 
         public void PlayAimTension(float power01)
         {
-            if (Time.unscaledTime - _lastAimTickTime < 0.085f) return;
+            if (Time.unscaledTime - _lastAimTickTime < 0.090f) return;
             _lastAimTickTime = Time.unscaledTime;
-            PlayCue(_foleySource, CueAimTick, _aimTick, Mathf.Lerp(0.32f, 0.62f, power01), Mathf.Lerp(0.86f, 1.26f, power01));
+            PlayCue(_foleySource, CueAimTick, _aimTick, Mathf.Lerp(0.24f, 0.48f, power01), Mathf.Lerp(0.90f, 1.18f, power01));
         }
 
         public void PlayStrikerFlick(float power01)
         {
-            PlayCue(_foleySource, CueStrikerFlick, _strikerFlick, Mathf.Lerp(0.62f, 0.98f, power01), Mathf.Lerp(0.90f, 1.14f, power01));
+            PlayCue(_foleySource, CueStrikerFlick, _strikerFlick, Mathf.Lerp(0.56f, 0.92f, power01), Mathf.Lerp(0.92f, 1.10f, power01));
             if (power01 > 0.55f) TriggerHaptic(1);
         }
 
