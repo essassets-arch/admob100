@@ -23,6 +23,9 @@ export const LiveGameBibleView: React.FC<Props> = ({ gameId, section, onNotify }
   const [draft, setDraft] = useState<ExecutableBible | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [newPlId, setNewPlId] = useState("");
+  const [newPlLabel, setNewPlLabel] = useState("");
+  const [newPlFormat, setNewPlFormat] = useState<"banner" | "interstitial" | "rewarded" | "app_open">("rewarded");
 
   async function load() {
     setError(null);
@@ -212,71 +215,280 @@ export const LiveGameBibleView: React.FC<Props> = ({ gameId, section, onNotify }
       )}
 
       {section === "admob" && (
-        <div className="grid-2">
-          <div className="card">
-            <div className="card-head">
-              <div>
-                <div className="card-title">Policy-Safe AdMob Controls</div>
-                <div className="card-sub">High-ARPDAU pacing (~65% opt-in Rewarded) with zero forced-ad bans</div>
+        <div>
+          <div className="grid-2">
+            <div className="card">
+              <div className="card-head">
+                <div>
+                  <div className="card-title">Policy-Safe AdMob Controls</div>
+                  <div className="card-sub">Balanced ad pacing with opt-in rewards and automatic safety limits</div>
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 800 }}>
+                  <input
+                    type="checkbox"
+                    checked={draft.admob.enabled}
+                    onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, enabled: e.target.checked } })}
+                  />
+                  <span className={`pill ${draft.admob.enabled ? "pill-green" : "pill-red"}`}>
+                    {draft.admob.enabled ? "ADMOB LIVE" : "EMERGENCY OFF"}
+                  </span>
+                </label>
               </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 800 }}>
-                <input
-                  type="checkbox"
-                  checked={draft.admob.enabled}
-                  onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, enabled: e.target.checked } })}
-                />
-                <span className={`pill ${draft.admob.enabled ? "pill-green" : "pill-red"}`}>
-                  {draft.admob.enabled ? "ADMOB LIVE" : "EMERGENCY OFF"}
-                </span>
-              </label>
+
+              <div style={{ padding: 12, borderRadius: 10, background: "var(--emerald-soft)", color: "#065F46", fontSize: 12, fontWeight: 700, marginBottom: 14, display: "flex", justifyContent: "space-between" }}>
+                <span>Active Gameplay Banner Ads (Safety Lock)</span>
+                <span className="font-mono">LOCKED OFF</span>
+              </div>
+
+              <div className="grid-2">
+                <div>
+                  <label className="field-label">Ad-Free First Matches</label>
+                  <input className="input font-mono" type="number" min={0} max={20} value={draft.admob.adFreeFirstNGames} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, adFreeFirstNGames: Number(e.target.value) } })} />
+                </div>
+                <div>
+                  <label className="field-label">Interstitial Cooldown (sec &gt;= 90)</label>
+                  <input className="input font-mono" type="number" min={90} max={600} value={draft.admob.interstitialCooldownSec} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, interstitialCooldownSec: Number(e.target.value) } })} />
+                </div>
+                <div>
+                  <label className="field-label">Interstitial Every N Matches</label>
+                  <input className="input font-mono" type="number" min={1} max={10} value={draft.admob.interstitialEveryNMatches} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, interstitialEveryNMatches: Number(e.target.value) } })} />
+                </div>
+                <div>
+                  <label className="field-label">Max Interstitials Per Session</label>
+                  <input className="input font-mono" type="number" min={0} max={12} value={draft.admob.maxInterstitialsPerSession} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, maxInterstitialsPerSession: Number(e.target.value) } })} />
+                </div>
+                <div>
+                  <label className="field-label">Pause Interstitial After Rewarded (sec)</label>
+                  <input className="input font-mono" type="number" min={60} max={600} value={draft.admob.suppressInterstitialAfterRewardedSec} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, suppressInterstitialAfterRewardedSec: Number(e.target.value) } })} />
+                </div>
+                <div>
+                  <label className="field-label">App Open Cooldown (hours)</label>
+                  <input className="input font-mono" type="number" min={1} max={24} value={draft.admob.appOpenCooldownHours} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, appOpenCooldownHours: Number(e.target.value) } })} />
+                </div>
+              </div>
             </div>
 
-            <div style={{ padding: 12, borderRadius: 10, background: "var(--emerald-soft)", color: "#065F46", fontSize: 12, fontWeight: 700, marginBottom: 14, display: "flex", justifyContent: "space-between" }}>
-              <span>Active Gameplay Banner Ads (Constitution Lock)</span>
-              <span className="font-mono">HARD-LOCKED OFF (false)</span>
-            </div>
-
-            <div className="grid-2">
-              <div>
-                <label className="field-label">Ad-Free Honeymoon Games</label>
-                <input className="input font-mono" type="number" min={0} max={20} value={draft.admob.adFreeFirstNGames} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, adFreeFirstNGames: Number(e.target.value) } })} />
-              </div>
-              <div>
-                <label className="field-label">Interstitial Cooldown (sec &gt;= 90)</label>
-                <input className="input font-mono" type="number" min={90} max={600} value={draft.admob.interstitialCooldownSec} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, interstitialCooldownSec: Number(e.target.value) } })} />
-              </div>
-              <div>
-                <label className="field-label">Suppress Interstitial After Rewarded (sec)</label>
-                <input className="input font-mono" type="number" min={60} max={600} value={draft.admob.suppressInterstitialAfterRewardedSec} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, suppressInterstitialAfterRewardedSec: Number(e.target.value) } })} />
-              </div>
-              <div>
-                <label className="field-label">Rewarded Win Multiplier (x)</label>
-                <input className="input font-mono" type="number" step="0.5" min={1} max={4} value={draft.admob.rewardedWinMultiplier} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, rewardedWinMultiplier: Number(e.target.value) } })} />
+            <div className="card">
+              <div className="card-title">Remote AdMob Unit IDs &amp; Future Purchases</div>
+              <div className="card-sub" style={{ marginBottom: 12 }}>Swap Android/iOS Ad Unit IDs live without uploading a new app build</div>
+              <label className="field-label">Android Banner Unit ID</label>
+              <input className="input font-mono" value={draft.admob.androidUnitIds.banner} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, androidUnitIds: { ...draft.admob.androidUnitIds, banner: e.target.value } } })} />
+              <label className="field-label">Android Interstitial Unit ID</label>
+              <input className="input font-mono" value={draft.admob.androidUnitIds.interstitial} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, androidUnitIds: { ...draft.admob.androidUnitIds, interstitial: e.target.value } } })} />
+              <label className="field-label">Android Rewarded Unit ID</label>
+              <input className="input font-mono" value={draft.admob.androidUnitIds.rewarded} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, androidUnitIds: { ...draft.admob.androidUnitIds, rewarded: e.target.value } } })} />
+              <label className="field-label">Android App Open Unit ID</label>
+              <input className="input font-mono" value={draft.admob.androidUnitIds.appOpen} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, androidUnitIds: { ...draft.admob.androidUnitIds, appOpen: e.target.value } } })} />
+              <label className="field-label">iOS Rewarded Unit ID</label>
+              <input className="input font-mono" value={draft.admob.iosUnitIds.rewarded} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, iosUnitIds: { ...draft.admob.iosUnitIds, rewarded: e.target.value } } })} />
+              <div style={{ marginTop: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>Future Purchase Packs (Opt-In Rewarded Stays Active)</div>
+                {draft.admob.futureIapSkus.length === 0 ? (
+                  <div className="card-sub">No purchase packs configured yet.</div>
+                ) : (
+                  draft.admob.futureIapSkus.map((sku) => (
+                    <div key={sku.sku} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border)", fontSize: 12 }}>
+                      <span className="font-mono">{sku.sku}</span>
+                      <strong>{sku.title} (${sku.priceUsd})</strong>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
 
-          <div className="card">
-            <div className="card-title">Remote AdMob Unit IDs &amp; Future IAP Harmony</div>
-            <div className="card-sub" style={{ marginBottom: 12 }}>Swap Android/iOS Ad Unit IDs live without APK rebuilds</div>
-            <label className="field-label">Android Rewarded Unit ID</label>
-            <input className="input font-mono" value={draft.admob.androidUnitIds.rewarded} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, androidUnitIds: { ...draft.admob.androidUnitIds, rewarded: e.target.value } } })} />
-            <label className="field-label">Android Interstitial Unit ID</label>
-            <input className="input font-mono" value={draft.admob.androidUnitIds.interstitial} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, androidUnitIds: { ...draft.admob.androidUnitIds, interstitial: e.target.value } } })} />
-            <label className="field-label">iOS Rewarded Unit ID</label>
-            <input className="input font-mono" value={draft.admob.iosUnitIds.rewarded} onChange={(e) => setDraft({ ...draft, admob: { ...draft.admob, iosUnitIds: { ...draft.admob.iosUnitIds, rewarded: e.target.value } } })} />
-            <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>Future IAP SKUs (Keeps Opt-In Rewarded Active)</div>
-              {draft.admob.futureIapSkus.length === 0 ? (
-                <div className="card-sub">No IAP SKUs configured yet.</div>
-              ) : (
-                draft.admob.futureIapSkus.map((sku) => (
-                  <div key={sku.sku} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border)", fontSize: 12 }}>
-                    <span className="font-mono">{sku.sku}</span>
-                    <strong>{sku.title} (${sku.priceUsd})</strong>
-                  </div>
-                ))
-              )}
+          <div className="card" style={{ marginTop: 16 }}>
+            <div className="card-head">
+              <div>
+                <div className="card-title">When to Show Which Ad — Per-Placement Matrix</div>
+                <div className="card-sub">Turn individual ad placements on or off and set caps/cooldowns per game in real time</div>
+              </div>
+              <span className="pill pill-blue">{(draft.admob.placements ?? []).length} PLACEMENTS</span>
+            </div>
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Placement ID</th>
+                    <th>Description</th>
+                    <th>Format</th>
+                    <th>Daily Cap (0 = ∞)</th>
+                    <th>Cooldown (sec)</th>
+                    <th>Android Override Unit ID</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(draft.admob.placements ?? []).length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="card-sub">No individual placements defined yet — add one below to control slots independently.</td>
+                    </tr>
+                  ) : (
+                    (draft.admob.placements ?? []).map((pl, idx) => (
+                      <tr key={pl.id}>
+                        <td>
+                          <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={pl.enabled}
+                              onChange={(e) => {
+                                const next = (draft.admob.placements ?? []).slice();
+                                next[idx] = { ...pl, enabled: e.target.checked };
+                                setDraft({ ...draft, admob: { ...draft.admob, placements: next } });
+                              }}
+                            />
+                            <span className={`pill ${pl.enabled ? "pill-green" : "pill-slate"}`}>{pl.enabled ? "ON" : "OFF"}</span>
+                          </label>
+                        </td>
+                        <td className="font-mono" style={{ fontWeight: 700 }}>{pl.id}</td>
+                        <td>
+                          <input
+                            className="input"
+                            style={{ padding: "4px 8px", minWidth: 160 }}
+                            value={pl.label}
+                            onChange={(e) => {
+                              const next = (draft.admob.placements ?? []).slice();
+                              next[idx] = { ...pl, label: e.target.value };
+                              setDraft({ ...draft, admob: { ...draft.admob, placements: next } });
+                            }}
+                          />
+                        </td>
+                        <td><span className="pill pill-blue">{pl.format.toUpperCase()}</span></td>
+                        <td>
+                          <input
+                            className="input font-mono"
+                            style={{ width: 76, padding: "4px 8px" }}
+                            type="number"
+                            min={0}
+                            max={50}
+                            value={pl.dailyCap}
+                            onChange={(e) => {
+                              const next = (draft.admob.placements ?? []).slice();
+                              next[idx] = { ...pl, dailyCap: Number(e.target.value) };
+                              setDraft({ ...draft, admob: { ...draft.admob, placements: next } });
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input font-mono"
+                            style={{ width: 92, padding: "4px 8px" }}
+                            type="number"
+                            min={0}
+                            max={86400}
+                            value={pl.cooldownSec}
+                            onChange={(e) => {
+                              const next = (draft.admob.placements ?? []).slice();
+                              next[idx] = { ...pl, cooldownSec: Number(e.target.value) };
+                              setDraft({ ...draft, admob: { ...draft.admob, placements: next } });
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="input font-mono"
+                            style={{ minWidth: 180, padding: "4px 8px" }}
+                            placeholder="Use default format ID"
+                            value={pl.unitIdOverrideAndroid}
+                            onChange={(e) => {
+                              const next = (draft.admob.placements ?? []).slice();
+                              next[idx] = { ...pl, unitIdOverrideAndroid: e.target.value };
+                              setDraft({ ...draft, admob: { ...draft.admob, placements: next } });
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => {
+                              const next = (draft.admob.placements ?? []).filter((_, i) => i !== idx);
+                              setDraft({ ...draft, admob: { ...draft.admob, placements: next } });
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+              <div>
+                <label className="field-label">New Placement ID</label>
+                <input
+                  className="input font-mono"
+                  placeholder="e.g. rewarded_revive"
+                  value={newPlId}
+                  onChange={(e) => setNewPlId(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                />
+              </div>
+              <div>
+                <label className="field-label">Display Label</label>
+                <input
+                  className="input"
+                  placeholder="e.g. Second Chance Revive"
+                  value={newPlLabel}
+                  onChange={(e) => setNewPlLabel(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label">Ad Format</label>
+                <select
+                  className="input"
+                  value={newPlFormat}
+                  onChange={(e) => setNewPlFormat(e.target.value as "banner" | "interstitial" | "rewarded" | "app_open")}
+                >
+                  <option value="rewarded">REWARDED</option>
+                  <option value="interstitial">INTERSTITIAL</option>
+                  <option value="banner">BANNER</option>
+                  <option value="app_open">APP OPEN</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  const id = newPlId.trim();
+                  if (!/^[a-z0-9_]{3,48}$/.test(id)) {
+                    onNotify("Placement ID must be 3-48 lowercase letters, digits, or underscores.");
+                    return;
+                  }
+                  const cur = draft.admob.placements ?? [];
+                  if (cur.some((p) => p.id === id)) {
+                    onNotify(`Placement '${id}' already exists.`);
+                    return;
+                  }
+                  setDraft({
+                    ...draft,
+                    admob: {
+                      ...draft.admob,
+                      placements: [
+                        ...cur,
+                        {
+                          id,
+                          label: newPlLabel.trim() || id,
+                          enabled: true,
+                          format: newPlFormat,
+                          dailyCap: newPlFormat === "rewarded" ? 5 : 0,
+                          cooldownSec: newPlFormat === "interstitial" ? 180 : 0,
+                          unitIdOverrideAndroid: "",
+                          unitIdOverrideIos: "",
+                        },
+                      ],
+                    },
+                  });
+                  setNewPlId("");
+                  setNewPlLabel("");
+                }}
+              >
+                + Add Placement
+              </button>
             </div>
           </div>
         </div>

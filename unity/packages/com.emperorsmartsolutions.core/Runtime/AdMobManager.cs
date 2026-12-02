@@ -1,53 +1,115 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Emperor.Core
 {
+    public enum EssAdScreen
+    {
+        Lobby,
+        Shop,
+        Leagues,
+        Gameplay,
+        Modal
+    }
+
     /// <summary>
-    /// Preloaded, Leak-Free AdMob & UMP/ATT Consent Orchestrator for Unity 6 games.
-    /// - Enforces Google Test Ad IDs whenever in Editor or Development Builds (IVT protection).
-    /// - Strict sequence: Google UMP -> iOS ATT -> MobileAds.Initialize() -> Preload Interstitial & Rewarded.
-    /// - Exposes OpenPrivacyOptionsForm() for mandatory GDPR/CCPA Settings button.
-    /// - Enforces hard minimum 90s interstitial cooldown (default 150s), automatic 90s post-rewarded
-    ///   suppression, and ZERO banner ads during active 1v1 or Solo gameplay (`SetGameplayActive(true)`).
+    /// Universal Preloaded, Policy-Safe AdMob & UMP/ATT Consent Orchestrator for ALL ESS Unity 6 games.
+    /// - Controlled live from ESS Master Super Admin via ApplyRemotePolicy(EssRemoteAdMobPolicyDto).
+    /// - Enforces Google Test Ad IDs in Editor & Debug builds automatically (IVT protection).
+    /// - Enforces hard-locked bannerInGameplay = false, honeymoon games, cooldowns, post-rewarded
+    ///   suppression, per-placement toggles/caps, and App Open first-launch skip.
     /// </summary>
     public class AdMobManager : MonoBehaviour
     {
         public const string AndroidTestBannerId = "ca-app-pub-3940256099942544/9214589741";
         public const string AndroidTestInterstitialId = "ca-app-pub-3940256099942544/1033173712";
         public const string AndroidTestRewardedId = "ca-app-pub-3940256099942544/5224354917";
+        public const string AndroidTestAppOpenId = "ca-app-pub-3940256099942544/9257395921";
+
+        private const string UniversalBridgeClass = "com.emperorsmartsolutions.core.EssAdMobBridge";
+        private const string LegacyCarromBridgeClass = "com.emperorsmartsolutions.carromclash.CarromAdMobBridge";
+        private const string PrefFirstLaunchSeen = "ESS_AdMob_FirstLaunchSeen_V1";
+        private const string PrefLifetimeMatches = "ESS_AdMob_LifetimeMatches_V1";
 
         [Header("Balanced Miniclip Cooldown Policy")]
         [SerializeField] private float interstitialCooldownSec = 180f;
         [SerializeField] private float postRewardedSuppressionSec = 120f;
         [SerializeField] private int maxInterstitialsPerSession = 5;
         [SerializeField] private int matchesPerInterstitial = 2;
+        [SerializeField] private int adFreeFirstNGames = 3;
+        [SerializeField] private int appOpenCooldownHours = 4;
         [SerializeField] private bool allowBottomBannerInGameplay = false;
 
+        private bool _masterAdsEnabled = true;
         private float _lastInterstitialShownAt = -9999f;
         private float _lastRewardedCompletedAt = -9999f;
+        private float _lastAppOpenShownAt = -99999f;
         private int _sessionInterstitialCount = 0;
         private int _completedMatchesThisSession = 0;
+        private int _lifetimeMatchesCompleted = 0;
+        private bool _isFirstLaunchSession = false;
         private bool _isInterstitialPreloaded = false;
         private bool _isRewardedPreloaded = false;
+        private bool _isAppOpenPreloaded = false;
+        private EssAdScreen _currentScreen = EssAdScreen.Lobby;
 
         private string _prodBannerUnitId = "";
         private string _prodInterstitialUnitId = "";
         private string _prodRewardedUnitId = "";
+        private string _prodAppOpenUnitId = "";
         private Action<bool> _pendingRewardedCallback;
+        private string _pendingRewardedPlacementId = "";
+
+        private readonly HashSet<string> _allowedBannerScreens = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "LOBBY",
+            "LEAGUES",
+            "SHOP"
+        };
+        private readonly Dictionary<string, EssRemoteAdPlacementDto> _placements = new Dictionary<string, EssRemoteAdPlacementDto>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, int> _placementDailyCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, float> _placementLastShownAt = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+        private string _dailyCountUtcDate = "";
 
         public event Action<string, string> OnAdTelemetryEvent;
         public event Action<int> OnBannerHeightPxChanged;
 
+        public bool AdsEnabled => _masterAdsEnabled;
         public bool ConsentReady { get; private set; }
         public bool NonPersonalizedAdsOnly { get; private set; } = true;
         public bool IsGameplayActive { get; private set; }
         public bool IsModalOverlayOpen { get; private set; }
         public int CurrentBannerHeightPx { get; private set; }
         public int CompletedMatchesThisSession => _completedMatchesThisSession;
+        public int LifetimeMatchesCompleted => _lifetimeMatchesCompleted;
+        public int AdFreeFirstNGames => adFreeFirstNGames;
         public float InterstitialCooldownSec => interstitialCooldownSec;
         public float PostRewardedSuppressionSec => postRewardedSuppressionSec;
-        public bool IsLobbyBannerVisible => ConsentReady && !IsModalOverlayOpen && (!IsGameplayActive || allowBottomBannerInGameplay);
+        public float RewardedWinMultiplier { get; private set; } = 2f;
+
+        public bool IsLobbyBannerVisible
+        {
+            get
+            {
+                if (!_masterAdsEnabled || !ConsentReady || IsModalOverlayOpen) return false;
+                if (IsGameplayActive && !allowBottomBannerInGameplay) return false;
+                if (!IsPlacementEnabled("lobby_banner")) return false;
+                return IsCurrentScreenBannerAllowed();
+            }
+        }
+
+        private void Awake()
+        {
+            _isFirstLaunchSession = PlayerPrefs.GetInt(PrefFirstLaunchSeen, 0) == 0;
+            if (_isFirstLaunchSession)
+            {
+                PlayerPrefs.SetInt(PrefFirstLaunchSeen, 1);
+                PlayerPrefs.Save();
+            }
+            _lifetimeMatchesCompleted = Mathf.Max(0, PlayerPrefs.GetInt(PrefLifetimeMatches, 0));
+            _dailyCountUtcDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        }
 
         public void SetAllowBottomBannerInGameplay(bool allow)
         {
@@ -62,11 +124,132 @@ namespace Emperor.Core
             UpdateNativeBannerVisibility();
         }
 
-        public void ConfigureProductionUnitIds(string bannerUnitId, string interstitialUnitId, string rewardedUnitId)
+        public void SetScreenContext(EssAdScreen screen)
+        {
+            _currentScreen = screen;
+            IsGameplayActive = screen == EssAdScreen.Gameplay;
+            if (screen == EssAdScreen.Modal)
+            {
+                IsModalOverlayOpen = true;
+            }
+            else if (screen == EssAdScreen.Lobby || screen == EssAdScreen.Shop || screen == EssAdScreen.Leagues)
+            {
+                IsModalOverlayOpen = false;
+            }
+            UpdateNativeBannerVisibility();
+        }
+
+        private bool IsCurrentScreenBannerAllowed()
+        {
+            if (_currentScreen == EssAdScreen.Gameplay || _currentScreen == EssAdScreen.Modal) return false;
+            if (_allowedBannerScreens.Count == 0) return true;
+            string key = _currentScreen switch
+            {
+                EssAdScreen.Shop => "SHOP",
+                EssAdScreen.Leagues => "LEAGUES",
+                _ => "LOBBY"
+            };
+            return _allowedBannerScreens.Contains(key);
+        }
+
+        public void ConfigureProductionUnitIds(string bannerUnitId, string interstitialUnitId, string rewardedUnitId, string appOpenUnitId = "")
         {
             _prodBannerUnitId = bannerUnitId ?? string.Empty;
             _prodInterstitialUnitId = interstitialUnitId ?? string.Empty;
             _prodRewardedUnitId = rewardedUnitId ?? string.Empty;
+            _prodAppOpenUnitId = appOpenUnitId ?? string.Empty;
+        }
+
+        /// <summary>
+        /// Applies live policy pushed from ESS Master Super Admin (/v1/public/games/:gameId/bootstrap).
+        /// Always keeps bannerInGameplay hard-locked false.
+        /// </summary>
+        public void ApplyRemotePolicy(EssRemoteAdMobPolicyDto policy)
+        {
+            if (policy == null) return;
+            _masterAdsEnabled = policy.enabled;
+            adFreeFirstNGames = Mathf.Clamp(policy.adFreeFirstNGames, 0, 20);
+            interstitialCooldownSec = Mathf.Clamp(policy.interstitialCooldownSec, 90, 600);
+            matchesPerInterstitial = Mathf.Clamp(policy.interstitialEveryNMatches, 1, 10);
+            maxInterstitialsPerSession = Mathf.Clamp(policy.maxInterstitialsPerSession, 0, 12);
+            postRewardedSuppressionSec = Mathf.Clamp(policy.suppressInterstitialAfterRewardedSec, 60, 600);
+            RewardedWinMultiplier = Mathf.Clamp(policy.rewardedWinMultiplier <= 0f ? 2f : policy.rewardedWinMultiplier, 1f, 4f);
+            appOpenCooldownHours = Mathf.Clamp(policy.appOpenCooldownHours, 1, 24);
+            allowBottomBannerInGameplay = false; // Hard constitution lock
+
+            if (policy.bannerAllowedScreens != null && policy.bannerAllowedScreens.Length > 0)
+            {
+                _allowedBannerScreens.Clear();
+                for (int i = 0; i < policy.bannerAllowedScreens.Length; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(policy.bannerAllowedScreens[i]))
+                        _allowedBannerScreens.Add(policy.bannerAllowedScreens[i].Trim());
+                }
+            }
+
+            _placements.Clear();
+            if (policy.placements != null)
+            {
+                for (int i = 0; i < policy.placements.Length; i++)
+                {
+                    var pl = policy.placements[i];
+                    if (pl != null && !string.IsNullOrWhiteSpace(pl.id))
+                    {
+                        _placements[pl.id.Trim()] = pl;
+                    }
+                }
+            }
+
+#if UNITY_IOS && !UNITY_EDITOR
+            var units = policy.iosUnitIds;
+#else
+            var units = policy.androidUnitIds;
+#endif
+            if (units != null)
+            {
+                ConfigureProductionUnitIds(units.banner, units.interstitial, units.rewarded, units.appOpen);
+            }
+
+            UpdateNativeBannerVisibility();
+        }
+
+        public bool IsPlacementEnabled(string placementId)
+        {
+            if (!_masterAdsEnabled) return false;
+            if (string.IsNullOrWhiteSpace(placementId)) return true;
+
+            ResetDailyCountersIfNewUtcDay();
+            if (_placements.TryGetValue(placementId, out EssRemoteAdPlacementDto rule))
+            {
+                if (!rule.enabled) return false;
+                if (rule.dailyCap > 0 && _placementDailyCounts.TryGetValue(placementId, out int used) && used >= rule.dailyCap)
+                {
+                    return false;
+                }
+                if (rule.cooldownSec > 0 && _placementLastShownAt.TryGetValue(placementId, out float lastAt))
+                {
+                    if (Time.realtimeSinceStartup - lastAt < rule.cooldownSec) return false;
+                }
+            }
+            return true;
+        }
+
+        private void RecordPlacementUse(string placementId)
+        {
+            if (string.IsNullOrWhiteSpace(placementId)) return;
+            ResetDailyCountersIfNewUtcDay();
+            _placementDailyCounts[placementId] = _placementDailyCounts.TryGetValue(placementId, out int c) ? c + 1 : 1;
+            _placementLastShownAt[placementId] = Time.realtimeSinceStartup;
+        }
+
+        private void ResetDailyCountersIfNewUtcDay()
+        {
+            string today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+            if (!string.Equals(_dailyCountUtcDate, today, StringComparison.Ordinal))
+            {
+                _dailyCountUtcDate = today;
+                _placementDailyCounts.Clear();
+            }
         }
 
         public string ResolveSafeUnitId(string productionUnitId, string testUnitId)
@@ -79,15 +262,27 @@ namespace Emperor.Core
             return productionUnitId;
         }
 
-        /// <summary>
-        /// Enforces the Balanced Miniclip AdMob Policy: adaptive banners ONLY appear on main Lobby/Tabs
-        /// when ZERO modals are open — NEVER during active gameplay or behind Lucky Spin/Bucket/Settings modals.
-        /// </summary>
         public void SetGameplayActive(bool active)
         {
             IsGameplayActive = active;
+            if (active) _currentScreen = EssAdScreen.Gameplay;
+            else if (_currentScreen == EssAdScreen.Gameplay) _currentScreen = EssAdScreen.Lobby;
             UpdateNativeBannerVisibility();
         }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static AndroidJavaClass OpenAndroidBridge()
+        {
+            try
+            {
+                return new AndroidJavaClass(UniversalBridgeClass);
+            }
+            catch
+            {
+                return new AndroidJavaClass(LegacyCarromBridgeClass);
+            }
+        }
+#endif
 
         private void UpdateNativeBannerVisibility()
         {
@@ -95,7 +290,7 @@ namespace Emperor.Core
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                using (var bridge = OpenAndroidBridge())
                 {
                     bridge.CallStatic("setBannerVisible", showBanner);
                 }
@@ -110,14 +305,12 @@ namespace Emperor.Core
                 CurrentBannerHeightPx = 0;
                 OnBannerHeightPxChanged?.Invoke(0);
             }
-            Debug.Log(showBanner
-                ? "[Emperor.AdMobManager] Adaptive Bottom Banner active (zero-clip dock)."
-                : "[Emperor.AdMobManager] Adaptive Bottom Banner hidden.");
         }
 
-        public bool CanShowInterstitialNow()
+        public bool CanShowInterstitialNow(string placementId = "post_match_interstitial")
         {
-            if (IsGameplayActive) return false;
+            if (!_masterAdsEnabled || IsGameplayActive) return false;
+            if (!IsPlacementEnabled(placementId)) return false;
             float floor = Mathf.Max(90f, interstitialCooldownSec);
             if (_sessionInterstitialCount >= maxInterstitialsPerSession) return false;
             float now = Time.realtimeSinceStartup;
@@ -126,7 +319,7 @@ namespace Emperor.Core
             bool ready = _isInterstitialPreloaded;
             try
             {
-                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                using (var bridge = OpenAndroidBridge())
                 {
                     ready = bridge.CallStatic<bool>("isInterstitialReady");
                 }
@@ -143,17 +336,28 @@ namespace Emperor.Core
             ConsentReady = true;
             _isInterstitialPreloaded = false;
             _isRewardedPreloaded = false;
+            _isAppOpenPreloaded = false;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 string safeBanner = ResolveSafeUnitId(_prodBannerUnitId, AndroidTestBannerId);
                 string safeInter = ResolveSafeUnitId(_prodInterstitialUnitId, AndroidTestInterstitialId);
                 string safeReward = ResolveSafeUnitId(_prodRewardedUnitId, AndroidTestRewardedId);
+                string safeAppOpen = string.IsNullOrEmpty(_prodAppOpenUnitId)
+                    ? ""
+                    : ResolveSafeUnitId(_prodAppOpenUnitId, AndroidTestAppOpenId);
                 using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
                 using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                using (var bridge = OpenAndroidBridge())
                 {
-                    bridge.CallStatic("initialize", activity, gameObject.name, safeBanner, safeInter, safeReward);
+                    try
+                    {
+                        bridge.CallStatic("initializeWithAppOpen", activity, gameObject.name, safeBanner, safeInter, safeReward, safeAppOpen);
+                    }
+                    catch
+                    {
+                        bridge.CallStatic("initialize", activity, gameObject.name, safeBanner, safeInter, safeReward);
+                    }
                 }
             }
             catch (Exception ex)
@@ -161,13 +365,14 @@ namespace Emperor.Core
                 Debug.LogWarning($"[Emperor.AdMobManager] Native Android init warning: {ex.Message}");
             }
 #endif
+            UpdateNativeBannerVisibility();
             onReady?.Invoke();
         }
 
         public void OnNativeAdsReady(string readyFlag)
         {
             ConsentReady = true;
-            SetGameplayActive(IsGameplayActive);
+            UpdateNativeBannerVisibility();
         }
 
         public void OnNativeBannerHeightPx(string pxStr)
@@ -182,10 +387,13 @@ namespace Emperor.Core
         public void OnNativeRewardedResult(string earnedFlag)
         {
             bool earned = earnedFlag == "1";
+            string placement = string.IsNullOrEmpty(_pendingRewardedPlacementId) ? "rewarded" : _pendingRewardedPlacementId;
+            _pendingRewardedPlacementId = "";
             if (earned)
             {
                 _lastRewardedCompletedAt = Time.realtimeSinceStartup;
-                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", "rewarded");
+                RecordPlacementUse(placement);
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", placement);
             }
             var cb = _pendingRewardedCallback;
             _pendingRewardedCallback = null;
@@ -205,7 +413,7 @@ namespace Emperor.Core
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                using (var bridge = OpenAndroidBridge())
                 {
                     return bridge.CallStatic<bool>("isPrivacyOptionsRequired");
                 }
@@ -221,7 +429,7 @@ namespace Emperor.Core
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                using (var bridge = OpenAndroidBridge())
                 {
                     bridge.CallStatic("openPrivacyOptionsForm");
                 }
@@ -233,38 +441,79 @@ namespace Emperor.Core
         }
 
         /// <summary>
-        /// Balanced Miniclip Standard: NEVER fires an interstitial after Match 1; eligible at most
-        /// once every 2 completed matches, subject to 180s cooldown & 120s post-rewarded suppression.
+        /// Call strictly AFTER the player sees match results and taps Play Again / Home.
+        /// Respects adFreeFirstNGames honeymoon, cadence, 180s cooldown, and 120s post-rewarded suppression.
         /// </summary>
-        public bool RecordCompletedMatchAndTryShowInterstitial()
+        public bool OnMatchResultAcknowledged(string placementId = "post_match_interstitial")
+        {
+            return RecordCompletedMatchAndTryShowInterstitial(placementId);
+        }
+
+        public bool RecordCompletedMatchAndTryShowInterstitial(string placementId = "post_match_interstitial")
         {
             _completedMatchesThisSession++;
-            int cadence = Mathf.Max(2, matchesPerInterstitial);
+            _lifetimeMatchesCompleted++;
+            PlayerPrefs.SetInt(PrefLifetimeMatches, _lifetimeMatchesCompleted);
+            if (_lifetimeMatchesCompleted <= adFreeFirstNGames)
+            {
+                return false;
+            }
+            int cadence = Mathf.Max(1, matchesPerInterstitial);
             if (_completedMatchesThisSession < cadence || (_completedMatchesThisSession % cadence) != 0)
             {
                 return false;
             }
-            return TryShowPreloadedInterstitial();
+            return TryShowPreloadedInterstitial(placementId);
         }
 
-        public bool TryShowPreloadedInterstitial()
+        public bool TryShowPreloadedInterstitial(string placementId = "post_match_interstitial")
         {
-            if (!CanShowInterstitialNow()) return false;
+            if (!CanShowInterstitialNow(placementId)) return false;
             _lastInterstitialShownAt = Time.realtimeSinceStartup;
             _sessionInterstitialCount++;
             _isInterstitialPreloaded = false;
+            RecordPlacementUse(placementId);
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                using (var bridge = OpenAndroidBridge())
                 {
                     bridge.CallStatic("showInterstitial");
                 }
             }
             catch { }
 #endif
-            OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", "interstitial");
+            OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placementId);
             return true;
+        }
+
+        public bool TryShowAppOpen(string placementId = "app_open_resume")
+        {
+            if (!_masterAdsEnabled || _isFirstLaunchSession || IsGameplayActive || IsModalOverlayOpen) return false;
+            if (!IsPlacementEnabled(placementId)) return false;
+            float cooldownSec = Mathf.Max(3600f, appOpenCooldownHours * 3600f);
+            if (Time.realtimeSinceStartup - _lastAppOpenShownAt < cooldownSec) return false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = OpenAndroidBridge())
+                {
+                    if (!bridge.CallStatic<bool>("isAppOpenReady")) return false;
+                    _lastAppOpenShownAt = Time.realtimeSinceStartup;
+                    RecordPlacementUse(placementId);
+                    bridge.CallStatic("showAppOpen");
+                    return true;
+                }
+            }
+            catch { return false; }
+#else
+            if (!_isAppOpenPreloaded) return false;
+            _isAppOpenPreloaded = false;
+            _lastAppOpenShownAt = Time.realtimeSinceStartup;
+            RecordPlacementUse(placementId);
+            OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placementId);
+            return true;
+#endif
         }
 
         public void ShowRewardedAd(Action<bool> onComplete)
@@ -272,17 +521,38 @@ namespace Emperor.Core
             ShowRewardedAd(onComplete, null, null);
         }
 
+        public void ShowRewardedPlacement(string placementId, string ssvUserId, Action<bool> onComplete)
+        {
+            if (!IsPlacementEnabled(placementId))
+            {
+                onComplete?.Invoke(false);
+                return;
+            }
+            _pendingRewardedPlacementId = placementId ?? "rewarded";
+            ShowRewardedAd(onComplete, ssvUserId, _pendingRewardedPlacementId);
+        }
+
         public void ShowRewardedAd(Action<bool> onComplete, string ssvUserId, string ssvCustomData)
         {
+            if (!_masterAdsEnabled)
+            {
+                onComplete?.Invoke(false);
+                return;
+            }
+            string placement = string.IsNullOrEmpty(_pendingRewardedPlacementId)
+                ? (string.IsNullOrEmpty(ssvCustomData) ? "rewarded" : ssvCustomData)
+                : _pendingRewardedPlacementId;
+
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carromclash.CarromAdMobBridge"))
+                using (var bridge = OpenAndroidBridge())
                 {
                     if (bridge.CallStatic<bool>("isRewardedReady"))
                     {
+                        _pendingRewardedPlacementId = placement;
                         _pendingRewardedCallback = onComplete;
-                        bridge.CallStatic("showRewardedWithSsv", ssvUserId ?? string.Empty, ssvCustomData ?? string.Empty);
+                        bridge.CallStatic("showRewardedWithSsv", ssvUserId ?? string.Empty, ssvCustomData ?? placement);
                         return;
                     }
                 }
@@ -296,7 +566,9 @@ namespace Emperor.Core
             {
                 _isRewardedPreloaded = false;
                 _lastRewardedCompletedAt = Time.realtimeSinceStartup;
-                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", "rewarded");
+                RecordPlacementUse(placement);
+                _pendingRewardedPlacementId = "";
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", placement);
                 onComplete?.Invoke(true);
                 return;
             }
@@ -305,8 +577,10 @@ namespace Emperor.Core
             if (simulated)
             {
                 _lastRewardedCompletedAt = Time.realtimeSinceStartup;
-                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", "rewarded_dev");
+                RecordPlacementUse(placement);
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", placement + "_dev");
             }
+            _pendingRewardedPlacementId = "";
             onComplete?.Invoke(simulated);
         }
     }

@@ -114,6 +114,68 @@
         "banner": "",
         "appOpen": "ca-app-pub-3940256099942544/5575463023"
       },
+      "placements": [
+        {
+          "id": "lobby_banner",
+          "label": "Lobby / Tabs Adaptive Banner",
+          "enabled": true,
+          "format": "banner",
+          "dailyCap": 0,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "post_match_interstitial",
+          "label": "Post-Match Victory Acknowledge",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 180,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_double_coins",
+          "label": "2X Club Coins",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 8,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_daily_spin",
+          "label": "Extra Lucky Spin",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 2,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_bucket_2x",
+          "label": "2X Coin Bucket Boost",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 4,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_armory_trial",
+          "label": "24H Cosmetic Trial",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 4,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        }
+      ],
       "futureIapSkus": [
         { "sku": "carrom_remove_forced_ads", "title": "Remove Forced Ads", "priceUsd": 3.99, "keepsRewarded": true },
         { "sku": "carrom_club_season_pass", "title": "Heritage Club Season Pass", "priceUsd": 4.99, "keepsRewarded": true }

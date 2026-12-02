@@ -2,8 +2,10 @@
   "dependencies": {
     "com.emperorsmartsolutions.core": "file:../../../packages/com.emperorsmartsolutions.core",
     "com.unity.2d.sprite": "1.0.0",
+    "com.unity.device-simulator.devices": "1.0.1",
     "com.unity.inputsystem": "1.14.0",
     "com.unity.mobile.notifications": "2.4.2",
+    "com.unity.pipeline": "1.0.1",
     "com.unity.render-pipelines.universal": "17.3.0",
     "com.unity.test-framework": "1.6.0",
     "com.unity.ugui": "2.0.0",

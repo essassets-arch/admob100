@@ -130,7 +130,8 @@ Shader "Emperor/UI/StudioGradientCard"
                 }
 
                 float topRim = smoothstep(0.84, 0.99, i.uv.y) * _Specular;
-                grad.rgb += topRim;
+                float glossDome = smoothstep(0.50, 0.56, i.uv.y) * smoothstep(1.0, 0.86, i.uv.y) * _Specular * 0.38;
+                grad.rgb += topRim + glossDome;
 
                 if (_SheenSpeed > 0.01)
                 {

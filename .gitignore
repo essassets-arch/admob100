@@ -61,3 +61,7 @@ unity/games/*/Builds/
 *.log
 .DS_Store
 Thumbs.db
+
+# Independent game repositories cloned locally alongside the platform hub
+/Flipora/
+

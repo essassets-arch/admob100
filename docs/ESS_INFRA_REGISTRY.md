@@ -2,8 +2,8 @@
 
 > **SECURITY LAW:** NEVER commit passwords, API tokens, SSH keys, `.env` secrets, or credentialed `DATABASE_URL` strings here. Record ONLY host aliases, secret vault paths, env var names, and port allocations.
 
-- **Last Updated:** `2026-11-29`
-- **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (starts `:4250`, `:3300`, `:4200`, `:4201`, `:4175`, `:4176`; intentionally excludes retired `apps/inkclash-admin` `:4300`)
+- **Last Updated:** `2026-12-02`
+- **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (starts `:4250`, `:3300`, `:4200`, `:4201`, `:4175`, `:4176`; Flipora Pod runs independently on `:4202`; intentionally excludes retired `apps/inkclash-admin` `:4300`)
 - **Unified AWS IaC Directory:** `infrastructure/ess-aws-terraform/` (consolidating legacy `infrastructure/aws-terraform/` and `infrastructure/carrom-terraform/`)
 
 ---
@@ -30,6 +30,7 @@ All local backend/admin ports bind strictly to `127.0.0.1` except mobile LAN QA 
 | **`services/ess-platform-core-api`** | Local / AWS ECS | `4250` | `127.0.0.1` | Fastify 5 + Prisma + `rate-limiter-flexible` | Aurora schema `platform_core` · Valkey `ess:core:*` | `http://127.0.0.1:4250/health` | `ACTIVE` |
 | **`services/nonogram-aws-api`** (Pod `#001`) | Local / AWS ECS | `4200` | `127.0.0.1` | Fastify 5 WS + Nonogram Engine (`1v1`/`2v2`) | Aurora schema `pod_nonogram` · Valkey `game:inkclash_001:*` | `http://127.0.0.1:4200/health` | `ACTIVE` |
 | **`services/carrom-aws-api`** (Pod `#021`) | Local / AWS ECS | `4201` | `127.0.0.1` | Fastify 5 WS + 240Hz Fixed-Point Carrom Engine (`1v1`/`2v2`) | Aurora schema `pod_carrom` · Valkey `game:carrom_clash_021:*` | `http://127.0.0.1:4201/health` | `ACTIVE` |
+| **`Flipora/Server`** (External Repo Pod `#022`) | Local / AWS Survival | `4202` | `0.0.0.0` | Zero-dep Node 22 RFC-6455 WS Card Pod (`flipora-pod`) | Stateless rooms + Heartbeat/Ban check -> `ess-platform-core-api` | `http://127.0.0.1:4202/health` | `READY_TO_DEPLOY` |
 | **`tools/nonogram-duel-qa`** (WebGL Proxy) | Local LAN QA | `4175` | `0.0.0.0` | Node HTTP/WS proxy → `game_001` WebGL + `:4200` + `:4250` | None | `http://127.0.0.1:4175/health` | `ACTIVE` |
 | **`tools/carrom-qa`** (WebGL Proxy) | Local LAN QA | `4176` | `0.0.0.0` | Node HTTP/WS proxy → `game_021` WebGL + `:4201` + `:4250` | None | `http://127.0.0.1:4176/health` | `ACTIVE` |
 | **`tools/duel-qa-harness`** | Local QA | `4173` | `127.0.0.1` | Split-screen `#011` Block Grid Zen QA harness | None | `http://127.0.0.1:4173/` | `ACTIVE` |
@@ -44,6 +45,7 @@ All local backend/admin ports bind strictly to `127.0.0.1` except mobile LAN QA 
   - `https://admin.emperorsmartsolutions.com` → `ess-super-admin:3300` (`200 OK`, CORS + `SUPER_ADMIN` login verified)
   - `https://api.emperorsmartsolutions.com` → `ess-platform-core-api:4250` (`200 OK`, `storageMode: "prisma"`, `103` games, analytics timeseries verified)
   - `https://carrom.emperorsmartsolutions.com` (+ `wss://.../v1/ws/carrom`, `/health`, `/app-ads.txt`, `/privacy`, `/account-deletion`) → `carrom-aws-api:4201` (all `200 OK`)
+  - `https://flipora.emperorsmartsolutions.com` (+ `wss://flipora.emperorsmartsolutions.com`, `/health`) → `flipora-pod:4202` (`READY_TO_DEPLOY` — add DNS `A` record `flipora -> 13.54.107.62` & push ECR image `flipora-pod`)
 - **Local Android Play Upload Keystore (Outside Git!):** `C:\Users\SYSTEM3\.ess-vault\carrom_clash_upload.jks` (Alias: `carrom_upload`, Env Vars: `CARROM_KEYSTORE_PATH`, `CARROM_KEYSTORE_PASS`, `CARROM_KEY_ALIAS`, `CARROM_KEY_PASS`)
 - **Google Cloud OAuth 2.0 Project (`karanmack5356@gmail.com` — Published In Production):** `carrom-clash-516310` (Vault path outside Git: `C:\Users\SYSTEM3\.ess-vault\carrom_oauth_secrets.txt`; Web Client + 3 Android SHA-1 Clients covering Play App Signing, Legacy Lineage & Upload Key)
 - **AWS Secrets Manager Variable Names:**

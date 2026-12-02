@@ -172,7 +172,6 @@ export function registerMonetizationAndPushRoutes(
   const seenReceiptHashes = new Set<string>();
   const pushTokens = new Map<string, PushTokenRecord>();
   const pushCampaigns: PushCampaignRecord[] = [];
-  const remoteConfigs = new Map<string, RemoteGameConfig>();
   const releaseGates: ReleaseGateRecord[] = [
     {
       id: crypto.randomUUID(),
@@ -187,23 +186,7 @@ export function registerMonetizationAndPushRoutes(
     },
   ];
 
-  const getOrInitRemoteConfig = (gameId: string): RemoteGameConfig => {
-    const existing = remoteConfigs.get(gameId);
-    if (existing) return existing;
-    const def: RemoteGameConfig = {
-      gameId,
-      maintenanceMode: false,
-      minSupportedVersionCode: 5,
-      bannerInGameplayEnabled: false,
-      botFallbackDelayMs: 5000,
-      eventCoinMultiplier: 1.0,
-      announcementBanner: "",
-      updatedBy: "system",
-      updatedAt: new Date().toISOString(),
-    };
-    remoteConfigs.set(gameId, def);
-    return def;
-  };
+  const getOrInitRemoteConfig = (gameId: string): RemoteGameConfig => store.getOrInitRemoteConfig(gameId);
 
   const verifyPlayerOrInternal = async (
     req: FastifyRequest,
@@ -471,7 +454,7 @@ export function registerMonetizationAndPushRoutes(
       updatedBy: admin.email,
       updatedAt: new Date().toISOString(),
     };
-    remoteConfigs.set(req.params.gameId, updated);
+    store.remoteConfigs.set(req.params.gameId, updated);
 
     store.recordAdminAudit({
       actorId: admin.email,

@@ -497,4 +497,55 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
     expect(st.isFinished).toBe(true);
     expect(st.winnerTeam).toBe(1);
   });
+
+  it("syncs authoritative turnDurationMs/turnRemainingMs and guarantees strict single-turn bot behavior after timeout", async () => {
+    const auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-bot-timeout-fortress", displayName: "BotTimerTester", countryCode: "IN" },
+      })
+    ).json();
+
+    server.hub.setTurnTimeoutMsForTest(220);
+    const client = await openWs(baseWs, auth.accessToken);
+    try {
+      client.send({ type: "JOIN_QUEUE", mode: "classic_queen", playerCount: 2, clubId: "mumbai", allowBotFallback: true });
+      const started = await client.nextOfType("MATCH_STARTED", 3000);
+      expect(started.turnDurationMs).toBe(220);
+      expect(started.turnRemainingMs).toBeGreaterThanOrEqual(0);
+      expect(started.turnRemainingMs).toBeLessThanOrEqual(250);
+
+      // If bot broke first, wait for bot's shot to pass turn back to human; if human broke first, let human time out once.
+      const mySeat = (started.seats as Array<{ seat: number; userId: string }>).find((s) => s.userId === auth.player.userId)!.seat;
+      let activeSeat = (started.state as { activeSeat: number }).activeSeat;
+      let safety = 0;
+      while (activeSeat !== mySeat && safety < 6) {
+        const res = await client.nextOfType("SHOT_RESULT", 2000);
+        expect(res.turnDurationMs).toBe(220);
+        activeSeat = (res.state as { activeSeat: number }).activeSeat;
+        safety++;
+      }
+
+      if (activeSeat === mySeat) {
+        const toEvt = await client.nextOfType("TURN_TIMEOUT", 1500);
+        expect(toEvt.timedOutSeat).toBe(mySeat);
+        expect(toEvt.nextSeat).toBe(1 - mySeat);
+        expect(toEvt.turnDurationMs).toBe(220);
+
+        // Bot must execute its turn cleanly without stalling and only keep turn if it legally earned extraTurnAwarded.
+        const botRes = await client.nextOfType("SHOT_RESULT", 2000);
+        expect(botRes.seat).toBe(1 - mySeat);
+        expect(botRes.turnDurationMs).toBe(220);
+        const botOutcome = botRes.outcome as { extraTurnAwarded: boolean };
+        const botState = botRes.state as { isFinished: boolean; activeSeat: number };
+        if (!botOutcome.extraTurnAwarded && !botState.isFinished) {
+          expect(botState.activeSeat).toBe(mySeat);
+        }
+      }
+    } finally {
+      server.hub.setTurnTimeoutMsForTest(25_000);
+      client.close();
+    }
+  });
 });

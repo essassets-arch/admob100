@@ -2,14 +2,14 @@
 
 ## 1. Distinct Tactile World Identities (Zero Porcelain Sameness!)
 
-| Surface / Token | Carrom Clash (`#021`) — Dark Warm Heritage Club Lounge | InkClash Nonogram (`#001`) — Sunlit Kyoto Sumi & Washi Atelier | ESS Master Super Admin (`apps/ess-super-admin`) |
+| Surface / Token | Carrom Clash (`#021`) — Royal Arcade Tournament (*Carrom Pool* × *8 Ball Pool*) | InkClash Nonogram (`#001`) — Sunlit Kyoto Sumi & Washi Atelier | ESS Master Super Admin (`apps/ess-super-admin`) |
 | :--- | :--- | :--- | :--- |
-| **Canvas / Background** | `#120A06` Espresso Walnut | `#F5EFE2` Warm Kinari Washi Paper | `#F8FAFC` Warm Studio Slate |
-| **Elevated Card / Frame** | `#301B10` Smoked Rosewood | `#EAE0CC` Handmade Washi + `#C49A6C` Hinoki Cedar | `#FFFFFF` Pure Card / `#0F172A` Ink Sidebar |
-| **Primary Hero CTA** | `#1FA862` Emerald Club Baize | `#1E40AF` Indigo Aizome Sumi | `#1D4ED8` Studio Cobalt |
-| **Secondary / Accent** | `#D4A54A` Antique Brass | `#2D7A4F` Matcha Bamboo / `#D99B26` Kintsugi Gold | `#059669` Live Emerald / `#D97706` Pending Amber |
-| **Highlight / Danger** | `#D62843` Crimson Queen | `#D63344` Vermilion Hanko Seal | `#DC2626` Kill-Switch Crimson |
-| **Primary Text** | `#FAF3E6` Boric Ivory | `#161B26` Sumi Charcoal Ink | `#0F172A` Deep Slate Ink |
+| **Canvas / Background** | `#09173D` → `#163880` Illuminated Royal Sapphire (`Backdrops/bg_royal_lobby.png`, `bg_tabletop_surround.png`, `bg_victory_sunburst.png`) | `#F5EFE2` Warm Kinari Washi Paper | `#F8FAFC` Warm Studio Slate |
+| **Elevated Card / Frame** | `#1B3B85` → `#0E2152` Royal Cobalt Glass + `#FFD54F` Champion Gold Bezel | `#EAE0CC` Handmade Washi + `#C49A6C` Hinoki Cedar | `#FFFFFF` Pure Card / `#0F172A` Ink Sidebar |
+| **Primary Hero CTA** | `#2EE66B` → `#0EA846` Candy-Glass Arcade Emerald (`#086B2B` Lip) | `#1E40AF` Indigo Aizome Sumi | `#1D4ED8` Studio Cobalt |
+| **Secondary / Accent** | `#38BDF8` → `#1D6FE0` Arcade Sky Blue · `#FFE259` → `#F59E0B` Champion Gold | `#2D7A4F` Matcha Bamboo / `#D99B26` Kintsugi Gold | `#059669` Live Emerald / `#D97706` Pending Amber |
+| **Highlight / Danger** | `#F43F5E` Ruby Crimson (Rival / Urgent Shot Clock) + Rarity Tiers (Common/Rare/Epic/Legendary) | `#D63344` Vermilion Hanko Seal | `#DC2626` Kill-Switch Crimson |
+| **Primary Text** | `#FFFFFF` Crisp White · `#BFD4FF` Ice Periwinkle | `#161B26` Sumi Charcoal Ink | `#0F172A` Deep Slate Ink |
 | **Typography** | `Outfit` · `Plus Jakarta Sans` · `JetBrains Mono` | `Outfit` · `Plus Jakarta Sans` · `JetBrains Mono` | `Outfit` · `Plus Jakarta Sans` · `JetBrains Mono` |
 | **Bans** | ZERO raw Unicode emojis · ZERO flat clipart SVGs · ZERO gameplay banners | ZERO raw Unicode emojis · ZERO flat clipart SVGs · ZERO gameplay banners | ZERO hardcoded prod keys · ZERO dead KPIs |
 

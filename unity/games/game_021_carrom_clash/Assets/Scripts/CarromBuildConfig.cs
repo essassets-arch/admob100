@@ -17,7 +17,7 @@ namespace Emperor.CarromClash
     [CreateAssetMenu(fileName = "CarromBuildConfig", menuName = "Emperor/Carrom Clash Build Config")]
     public class CarromBuildConfig : ScriptableObject
     {
-        public const int CurrentAndroidVersionCode = 6;
+        public const int CurrentAndroidVersionCode = 7;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
@@ -53,6 +53,13 @@ namespace Emperor.CarromClash
 
             if (string.IsNullOrWhiteSpace(webAbsoluteUrl))
             {
+#if UNITY_STANDALONE || UNITY_EDITOR
+                string desktopOverride = ResolveDesktopLocalOverride();
+                if (!string.IsNullOrWhiteSpace(desktopOverride))
+                {
+                    return TrimTrailingSlash(desktopOverride);
+                }
+#endif
                 return TrimTrailingSlash(fallback);
             }
 
@@ -96,6 +103,44 @@ namespace Emperor.CarromClash
         {
             return string.IsNullOrEmpty(url) ? string.Empty : url.TrimEnd('/');
         }
+
+#if UNITY_STANDALONE || UNITY_EDITOR
+        private static string ResolveDesktopLocalOverride()
+        {
+            try
+            {
+                string[] args = Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (args[i] != null && args[i].StartsWith("-apiUrl=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string raw = args[i].Substring("-apiUrl=".Length).Trim().Trim('"');
+                        if (TryValidateHttpUrl(raw, out string clean)) return clean;
+                    }
+                }
+                string envUrl = Environment.GetEnvironmentVariable("CARROM_API_URL");
+                if (TryValidateHttpUrl(envUrl, out string cleanEnv)) return cleanEnv;
+            }
+            catch
+            {
+                // Ignore environment access issues and fall back to configured environment.
+            }
+            return null;
+        }
+
+        private static bool TryValidateHttpUrl(string raw, out string normalized)
+        {
+            normalized = null;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+            if (Uri.TryCreate(raw.Trim(), UriKind.Absolute, out Uri uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            {
+                normalized = uri.GetLeftPart(UriPartial.Authority) + uri.AbsolutePath.TrimEnd('/');
+                return true;
+            }
+            return false;
+        }
+#endif
 
         private static string ExtractQueryParam(string query, string key)
         {

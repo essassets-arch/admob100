@@ -73,6 +73,7 @@ export function registerPublicAndAuthRoutes(
         priceCoins: c.priceCoins,
       }));
 
+    const remoteCfg = store.getOrInitRemoteConfig(game.gameId);
     reply.header("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
     return reply.code(200).send({
       gameId: game.gameId,
@@ -81,7 +82,10 @@ export function registerPublicAndAuthRoutes(
       worldTheme: game.worldTheme,
       capabilities: game.capabilities,
       podUrl: game.podLocalUrl,
+      podProdUrl: game.podProdUrl,
       bibleVersion: bibleEntry?.version ?? 1,
+      admob: bibleEntry?.bible.admob ?? null,
+      remoteConfig: remoteCfg,
       liveBible: bibleEntry?.bible ?? null,
       approvedAudioPack: approvedAudio,
     });

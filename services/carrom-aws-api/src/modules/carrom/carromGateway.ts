@@ -231,8 +231,10 @@ interface CarromRoom {
   createdAtMs: number;
   finishedAtMs?: number;
   botTimer?: NodeJS.Timeout;
+  botAimTimer?: NodeJS.Timeout;
   rematchTimer?: NodeJS.Timeout;
   turnTimer?: NodeJS.Timeout;
+  turnDeadlineAtMs?: number;
   consecutiveTimeouts: Map<string, number>;
   disconnectTimers: Map<string, NodeJS.Timeout>;
 }
@@ -416,11 +418,30 @@ export class AuthoritativeCarromHub {
     }
   }
 
-  private clearRoomTimers(room: CarromRoom): void {
+  private clearBotTimers(room: CarromRoom): void {
     if (room.botTimer) {
       clearTimeout(room.botTimer);
       room.botTimer = undefined;
     }
+    if (room.botAimTimer) {
+      clearTimeout(room.botAimTimer);
+      room.botAimTimer = undefined;
+    }
+  }
+
+  private getTurnTimingFields(room: CarromRoom): { turnDurationMs: number; turnRemainingMs: number } {
+    const duration = this.turnTimeoutMs;
+    if (!room.turnDeadlineAtMs) {
+      return { turnDurationMs: duration, turnRemainingMs: duration };
+    }
+    return {
+      turnDurationMs: duration,
+      turnRemainingMs: Math.max(0, Math.min(duration + 16_000, room.turnDeadlineAtMs - Date.now())),
+    };
+  }
+
+  private clearRoomTimers(room: CarromRoom): void {
+    this.clearBotTimers(room);
     if (room.rematchTimer) {
       clearTimeout(room.rematchTimer);
       room.rematchTimer = undefined;
@@ -429,6 +450,7 @@ export class AuthoritativeCarromHub {
       clearTimeout(room.turnTimer);
       room.turnTimer = undefined;
     }
+    room.turnDeadlineAtMs = undefined;
     for (const t of room.disconnectTimers.values()) {
       clearTimeout(t);
     }
@@ -536,6 +558,7 @@ export class AuthoritativeCarromHub {
       mode: room.mode,
       playerCount: room.playerCount,
       status: room.status,
+      ...this.getTurnTimingFields(room),
       seats: this.serializeSeats(room),
       state: serializeState(room.state),
     });
@@ -702,6 +725,7 @@ export class AuthoritativeCarromHub {
       mode: room.mode,
       playerCount: room.playerCount,
       status: room.status,
+      ...this.getTurnTimingFields(room),
       seats: this.serializeSeats(room),
       state: serializeState(room.state),
     });
@@ -874,8 +898,8 @@ export class AuthoritativeCarromHub {
     };
 
     this.rooms.set(roomId, room);
+    this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
     this.broadcastMatchStarted(room);
-    this.startTurnTimer(room);
     this.scheduleBotTurnIfNeeded(room);
   }
 
@@ -1048,8 +1072,8 @@ export class AuthoritativeCarromHub {
       for (const s of room.seats) {
         if (s && !s.isBot) this.userActiveRoom.set(s.userId, room.id);
       }
+      this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
       this.broadcastMatchStarted(room);
-      this.startTurnTimer(room);
       this.scheduleBotTurnIfNeeded(room);
     }
   }
@@ -1103,8 +1127,8 @@ export class AuthoritativeCarromHub {
     for (const s of room.seats) {
       if (s && !s.isBot) this.userActiveRoom.set(s.userId, room.id);
     }
+    this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
     this.broadcastMatchStarted(room);
-    this.startTurnTimer(room);
     this.scheduleBotTurnIfNeeded(room);
   }
 
@@ -1141,6 +1165,7 @@ export class AuthoritativeCarromHub {
       playerCount: room.playerCount,
       firstTurnSeat: room.state.activeSeat,
       turnTimeoutSec: Math.round(this.turnTimeoutMs / 1000),
+      ...this.getTurnTimingFields(room),
       matchSeed: room.matchSeed,
       seats: this.serializeSeats(room),
       state: serializeState(room.state),
@@ -1152,16 +1177,19 @@ export class AuthoritativeCarromHub {
       clearTimeout(room.turnTimer);
       room.turnTimer = undefined;
     }
+    room.turnDeadlineAtMs = undefined;
     if (room.status !== "ACTIVE" || !room.state) return;
     const activeSlot = room.seats[room.state.activeSeat];
     if (!activeSlot || activeSlot.isBot) return;
 
     const activeUserId = activeSlot.userId;
     const expectedTurn = room.state.turnNumber;
+    const totalMs = this.turnTimeoutMs + Math.max(0, extraRollMs);
+    room.turnDeadlineAtMs = Date.now() + totalMs;
 
     room.turnTimer = setTimeout(() => {
       void this.handleTurnTimeout(room, activeUserId, expectedTurn);
-    }, this.turnTimeoutMs + extraRollMs);
+    }, totalMs);
   }
 
   private async handleTurnTimeout(room: CarromRoom, timedOutUserId: string, expectedTurn: number) {
@@ -1169,6 +1197,13 @@ export class AuthoritativeCarromHub {
     if (room.state.turnNumber !== expectedTurn) return;
     const slot = room.seats[room.state.activeSeat];
     if (!slot || slot.userId !== timedOutUserId) return;
+
+    this.clearBotTimers(room);
+    if (room.turnTimer) {
+      clearTimeout(room.turnTimer);
+      room.turnTimer = undefined;
+    }
+    room.turnDeadlineAtMs = undefined;
 
     const count = (room.consecutiveTimeouts.get(timedOutUserId) ?? 0) + 1;
     room.consecutiveTimeouts.set(timedOutUserId, count);
@@ -1192,6 +1227,8 @@ export class AuthoritativeCarromHub {
       striker.pocketed = false;
     }
 
+    this.startTurnTimer(room);
+
     this.broadcastRoom(room, {
       type: "TURN_TIMEOUT",
       roomId: room.id,
@@ -1199,10 +1236,10 @@ export class AuthoritativeCarromHub {
       timedOutUserId,
       timeoutsCount: count,
       nextSeat,
+      ...this.getTurnTimingFields(room),
       state: serializeState(room.state),
     });
 
-    this.startTurnTimer(room);
     this.scheduleBotTurnIfNeeded(room);
   }
 
@@ -1255,26 +1292,55 @@ export class AuthoritativeCarromHub {
     }
   ) {
     if (!room.state || room.status !== "ACTIVE") return;
+    if (slot.seat !== room.state.activeSeat) return;
 
+    this.clearBotTimers(room);
     if (room.turnTimer) {
       clearTimeout(room.turnTimer);
       room.turnTimer = undefined;
     }
+    room.turnDeadlineAtMs = undefined;
 
-    const outcome: ShotOutcome = executeShot(
+    let activeShot = shot;
+    let outcome: ShotOutcome = executeShot(
       room.state,
       {
         seat: slot.seat,
-        strikerSlideMicro: shot.strikerSlideMicro,
-        aimDirXMicro: shot.aimDirXMicro,
-        aimDirYMicro: shot.aimDirYMicro,
-        powerMicro: shot.powerMicro,
-        useBoricPowder: shot.useBoricPowder,
-        usePowerShot: shot.usePowerShot,
-        useProSight: shot.useProSight,
+        strikerSlideMicro: activeShot.strikerSlideMicro,
+        aimDirXMicro: activeShot.aimDirXMicro,
+        aimDirYMicro: activeShot.aimDirYMicro,
+        powerMicro: activeShot.powerMicro,
+        useBoricPowder: activeShot.useBoricPowder,
+        usePowerShot: activeShot.usePowerShot,
+        useProSight: activeShot.useProSight,
       },
       false
     );
+
+    // If an AI bot's planned shot is ever rejected, immediately retry ONCE with a guaranteed-valid clamped slide toward center.
+    if (!outcome.accepted && slot.isBot) {
+      const safeSlide = findNearestValidStrikerSlide(room.state, slot.seat, 0n);
+      const safePos = getStrikerBaselinePosition(slot.seat, room.playerCount, safeSlide);
+      const dirX = safePos.x === 0n && safePos.y === 0n ? 0n : -safePos.x;
+      const dirY = safePos.x === 0n && safePos.y === 0n ? 1_000_000n : -safePos.y;
+      activeShot = {
+        strikerSlideMicro: safeSlide,
+        aimDirXMicro: dirX,
+        aimDirYMicro: dirY,
+        powerMicro: 620_000n,
+      };
+      outcome = executeShot(
+        room.state,
+        {
+          seat: slot.seat,
+          strikerSlideMicro: activeShot.strikerSlideMicro,
+          aimDirXMicro: activeShot.aimDirXMicro,
+          aimDirYMicro: activeShot.aimDirYMicro,
+          powerMicro: activeShot.powerMicro,
+        },
+        false
+      );
+    }
 
     if (!outcome.accepted) {
       if (!slot.isBot) {
@@ -1285,8 +1351,27 @@ export class AuthoritativeCarromHub {
             rejectReason: outcome.rejectReason,
           });
         }
+        this.startTurnTimer(room);
+      } else {
+        // Hard safety net: never let a rejected bot shot freeze the room — pass turn cleanly to next seat.
+        const nextSeat = (slot.seat + 1) % room.playerCount;
+        room.state.activeSeat = nextSeat;
+        room.state.turnNumber += 1;
+        this.startTurnTimer(room);
+        this.broadcastRoom(room, {
+          type: "ROOM_STATE_SYNC",
+          roomId: room.id,
+          roomCode: room.roomCode,
+          clubId: room.clubId,
+          mode: room.mode,
+          playerCount: room.playerCount,
+          status: room.status,
+          ...this.getTurnTimingFields(room),
+          seats: this.serializeSeats(room),
+          state: serializeState(room.state),
+        });
+        this.scheduleBotTurnIfNeeded(room);
       }
-      this.startTurnTimer(room);
       return;
     }
 
@@ -1296,18 +1381,26 @@ export class AuthoritativeCarromHub {
     slot.pocketsCount += pucksPocketed;
     if (outcome.queenCoveredThisShot) slot.queenCovered = true;
 
+    const rollMs =
+      outcome.matchFinished || this.isTestEnv || outcome.substepsSimulated <= 0
+        ? 0
+        : Math.min(14_000, Math.ceil((outcome.substepsSimulated / 240) * 1000) + 1200);
+    if (!outcome.matchFinished) {
+      this.startTurnTimer(room, rollMs);
+    }
+
     this.broadcastRoom(room, {
       type: "SHOT_RESULT",
       roomId: room.id,
       seat: slot.seat,
       cmd: {
-        strikerSlideMicro: Number(shot.strikerSlideMicro),
-        aimDirXMicro: Number(shot.aimDirXMicro),
-        aimDirYMicro: Number(shot.aimDirYMicro),
-        powerMicro: Number(shot.powerMicro),
-        useBoricPowder: Boolean(shot.useBoricPowder),
-        usePowerShot: Boolean(shot.usePowerShot),
-        useProSight: Boolean(shot.useProSight),
+        strikerSlideMicro: Number(activeShot.strikerSlideMicro),
+        aimDirXMicro: Number(activeShot.aimDirXMicro),
+        aimDirYMicro: Number(activeShot.aimDirYMicro),
+        powerMicro: Number(activeShot.powerMicro),
+        useBoricPowder: Boolean(activeShot.useBoricPowder),
+        usePowerShot: Boolean(activeShot.usePowerShot),
+        useProSight: Boolean(activeShot.useProSight),
       },
       outcome: {
         substepsSimulated: outcome.substepsSimulated,
@@ -1324,30 +1417,25 @@ export class AuthoritativeCarromHub {
         nextSeat: outcome.nextSeat,
         stateHash: outcome.stateHash,
       },
+      ...this.getTurnTimingFields(room),
       state: serializeState(room.state),
     });
 
     if (outcome.matchFinished) {
       await this.finishRoom(room, outcome.winnerTeam, false);
     } else {
-      const rollMs =
-        this.isTestEnv || outcome.substepsSimulated <= 0
-          ? 0
-          : Math.min(6200, Math.ceil((outcome.substepsSimulated / 240) * 1000) + 420);
-      this.startTurnTimer(room, rollMs);
       this.scheduleBotTurnIfNeeded(room, outcome.substepsSimulated);
     }
   }
 
   private scheduleBotTurnIfNeeded(room: CarromRoom, lastShotSubsteps = 0) {
-    if (room.botTimer) {
-      clearTimeout(room.botTimer);
-      room.botTimer = undefined;
-    }
+    this.clearBotTimers(room);
     if (room.status !== "ACTIVE" || !room.state) return;
     const activeSlot = room.seats[room.state.activeSeat];
     if (!activeSlot || !activeSlot.isBot) return;
 
+    const expectedSeat = activeSlot.seat;
+    const expectedTurn = room.state.turnNumber;
     const persona = activeSlot.botPersona;
     const thinkDelay =
       this.botFallbackDelayMs < 1000
@@ -1358,17 +1446,25 @@ export class AuthoritativeCarromHub {
     const rollDurationMs =
       this.botFallbackDelayMs < 1000 || lastShotSubsteps <= 0
         ? 0
-        : Math.min(6200, Math.ceil((lastShotSubsteps / 240) * 1000) + 420);
+        : Math.min(14_000, Math.ceil((lastShotSubsteps / 240) * 1000) + 650);
     const delay = thinkDelay + rollDurationMs;
     const tier = resolveBotTierFromElo(activeSlot.eloRating, 5);
     const botShot = computeSmartBotShot(room.state, tier);
 
     if (this.botFallbackDelayMs >= 1000 && delay > 900) {
-      setTimeout(() => {
-        if (room.status !== "ACTIVE" || !room.state || room.state.activeSeat !== activeSlot.seat) return;
+      room.botAimTimer = setTimeout(() => {
+        room.botAimTimer = undefined;
+        if (
+          room.status !== "ACTIVE" ||
+          !room.state ||
+          room.state.activeSeat !== expectedSeat ||
+          room.state.turnNumber !== expectedTurn
+        ) {
+          return;
+        }
         this.broadcastRoom(room, {
           type: "AIM_PREVIEW",
-          seat: activeSlot.seat,
+          seat: expectedSeat,
           strikerSlideMicro: Number(botShot.strikerSlideMicro),
           aimDirXMicro: Number(botShot.aimDirXMicro),
           aimDirYMicro: Number(botShot.aimDirYMicro),
@@ -1378,7 +1474,15 @@ export class AuthoritativeCarromHub {
     }
 
     room.botTimer = setTimeout(() => {
-      if (room.status !== "ACTIVE" || !room.state) return;
+      room.botTimer = undefined;
+      if (
+        room.status !== "ACTIVE" ||
+        !room.state ||
+        room.state.activeSeat !== expectedSeat ||
+        room.state.turnNumber !== expectedTurn
+      ) {
+        return;
+      }
       void this.executeRoomShot(room, activeSlot, {
         strikerSlideMicro: botShot.strikerSlideMicro,
         aimDirXMicro: botShot.aimDirXMicro,
@@ -1768,8 +1872,8 @@ export class AuthoritativeCarromHub {
       }
       room.state = this.createFairFirstTurnMatch(room.mode, room.playerCount, room.lastBreakerSeat);
       room.lastBreakerSeat = room.state.activeSeat;
+      this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
       this.broadcastMatchStarted(room);
-      this.startTurnTimer(room);
       this.scheduleBotTurnIfNeeded(room);
     }
   }

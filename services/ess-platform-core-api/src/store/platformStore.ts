@@ -25,6 +25,7 @@ export interface RegisteredGameRecord {
   status: "ACTIVE" | "QA" | "PLANNED" | "MAINTENANCE";
   isFlagshipUnity: boolean;
   podLocalUrl: string | null;
+  podProdUrl: string | null;
   webglLocalUrl: string | null;
   worldTheme: {
     name: string;
@@ -321,6 +322,38 @@ export class PlatformCoreStore {
   public readonly userMutes = new Map<string, UserMuteRecord>();
   public readonly globalBans = new Map<string, GlobalBanRecord>();
   public readonly auditLogs: AdminAuditRecord[] = [];
+  public readonly remoteConfigs = new Map<
+    string,
+    {
+      gameId: string;
+      maintenanceMode: boolean;
+      minSupportedVersionCode: number;
+      bannerInGameplayEnabled: boolean;
+      botFallbackDelayMs: number;
+      eventCoinMultiplier: number;
+      announcementBanner: string;
+      updatedBy: string;
+      updatedAt: string;
+    }
+  >();
+
+  public getOrInitRemoteConfig(gameId: string) {
+    const existing = this.remoteConfigs.get(gameId);
+    if (existing) return existing;
+    const def = {
+      gameId,
+      maintenanceMode: false,
+      minSupportedVersionCode: gameId === "carrom_clash_021" ? 5 : 1,
+      bannerInGameplayEnabled: false,
+      botFallbackDelayMs: 5000,
+      eventCoinMultiplier: 1.0,
+      announcementBanner: "",
+      updatedBy: "system",
+      updatedAt: new Date().toISOString(),
+    };
+    this.remoteConfigs.set(gameId, def);
+    return def;
+  }
 
   constructor(protected readonly env: PlatformEnv) {
     this.seedPortfolioAndFlagshipGames();
@@ -351,6 +384,7 @@ export class PlatformCoreStore {
             status: raw.status === "qa" ? "QA" : raw.status === "live_both" ? "ACTIVE" : "PLANNED",
             isFlagshipUnity: false,
             podLocalUrl: null,
+            podProdUrl: null,
             webglLocalUrl: null,
             worldTheme: {
               name: String(raw.designIdentity?.archetype || "Editorial Studio"),
@@ -404,6 +438,7 @@ export class PlatformCoreStore {
           status: "ACTIVE",
           isFlagshipUnity: true,
           podLocalUrl: (isProd && raw.podProdUrl) ? raw.podProdUrl : (raw.podLocalUrl ?? null),
+          podProdUrl: raw.podProdUrl ?? null,
           webglLocalUrl: raw.webglLocalUrl ?? null,
           worldTheme: raw.worldTheme,
           capabilities: raw.capabilities,

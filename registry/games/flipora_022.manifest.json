@@ -1,0 +1,176 @@
+{
+  "gameId": "flipora_022",
+  "registrySlot": "022",
+  "displayName": "Flipora",
+  "shortName": "Flipora",
+  "genre": "CARD_PARTY",
+  "engine": "unity6",
+  "externalRepoUrl": "https://github.com/aviralshukla2612-png/Flipora.git",
+  "podService": "flipora-pod",
+  "podProdUrl": "https://flipora.emperorsmartsolutions.com",
+  "podLocalUrl": "http://127.0.0.1:4202",
+  "webglLocalUrl": null,
+  "worldTheme": {
+    "name": "Royal Sapphire Card Lounge",
+    "bgPrimary": "#0A193C",
+    "bgSurface": "#16306B",
+    "accentPrimary": "#2EE66B",
+    "accentSecondary": "#FFD54F",
+    "accentDanger": "#F43F5E",
+    "textPrimary": "#FFFFFF"
+  },
+  "capabilities": [
+    "LIVE_TABLES",
+    "LIVE_GAME_BIBLE",
+    "ADMOB_POLICY",
+    "RETENTION_HOOKS",
+    "LIVE_CHAT",
+    "BOT_MATCHMAKING",
+    "ANTI_CHEAT"
+  ],
+  "defaultBible": {
+    "bibleVersion": 1,
+    "playModes": {
+      "offlinePassAndPlay1v1": false,
+      "offlinePassAndPlay2v2": false,
+      "offlineVsBot": true,
+      "online1v1": true,
+      "online2v2": true,
+      "onlinePrivateRoom": true
+    },
+    "currencies": ["coins", "gems", "stars"],
+    "progression": {
+      "baseXp": 100,
+      "exponent": 1.4,
+      "xpAwards": {
+        "online1v1Win": 100,
+        "online2v2Win": 120,
+        "onlineLoss": 30,
+        "bonusHighlight": 25,
+        "offlinePassPlay": 15,
+        "offlineVsBot": 20,
+        "offlinePassPlayDailyXpCap": 100,
+        "offlineVsBotDailyXpCap": 100
+      },
+      "levelMilestones": [
+        { "level": 2, "rewardCoins": 500, "rewardGems": 5, "unlock": "FLIPORA_CITY_TOUR" },
+        { "level": 4, "rewardCoins": 1200, "rewardGems": 10, "unlock": "ROYAL_SAPPHIRE_TABLE" },
+        { "level": 7, "rewardCoins": 2500, "rewardGems": 20, "unlock": "HIGH_ROLLER_ARENA" }
+      ]
+    },
+    "dailyHooks": {
+      "spinner": {
+        "freePerDay": 1,
+        "maxRewardedSpinsPerDay": 2,
+        "slices": [
+          { "id": "f0", "label": "100 Coins", "rewardType": "coins", "amount": 100, "weight": 30 },
+          { "id": "f1", "label": "250 Coins", "rewardType": "coins", "amount": 250, "weight": 25 },
+          { "id": "f2", "label": "500 Coins", "rewardType": "coins", "amount": 500, "weight": 20 },
+          { "id": "f3", "label": "5 Gems", "rewardType": "gems", "amount": 5, "weight": 15 },
+          { "id": "f4", "label": "1,500 Jackpot", "rewardType": "coins", "amount": 1500, "weight": 10 }
+        ]
+      },
+      "coinBucket": {
+        "refillMinutes": 240,
+        "baseCoins": 800,
+        "levelBonusPerLevel": 60,
+        "rewardedMultiplier": 2
+      },
+      "winChests": {
+        "slots": 4,
+        "winsPerGoldenKey": 3
+      }
+    },
+    "admob": {
+      "enabled": true,
+      "adFreeFirstNGames": 3,
+      "adFreeFirstHours": 0,
+      "interstitialCooldownSec": 180,
+      "interstitialEveryNMatches": 2,
+      "maxInterstitialsPerSession": 5,
+      "suppressInterstitialAfterRewardedSec": 120,
+      "rewardedWinMultiplier": 2,
+      "bannerInGameplay": false,
+      "bannerAllowedScreens": ["LOBBY", "SHOP"],
+      "appOpenCooldownHours": 4,
+      "skipAppOpenOnFirstLaunch": true,
+      "androidUnitIds": {
+        "rewarded": "ca-app-pub-3940256099942544/5224354917",
+        "interstitial": "ca-app-pub-3940256099942544/1033173712",
+        "banner": "ca-app-pub-3940256099942544/9214589741",
+        "appOpen": "ca-app-pub-3940256099942544/9257395921"
+      },
+      "iosUnitIds": {
+        "rewarded": "ca-app-pub-3940256099942544/1712485313",
+        "interstitial": "ca-app-pub-3940256099942544/4411468910",
+        "banner": "ca-app-pub-3940256099942544/2934735716",
+        "appOpen": "ca-app-pub-3940256099942544/5575463023"
+      },
+      "placements": [
+        {
+          "id": "lobby_banner",
+          "label": "Main Menu Adaptive Banner",
+          "enabled": true,
+          "format": "banner",
+          "dailyCap": 0,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "post_match_interstitial",
+          "label": "Post-Match Results Exit / Play Again",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 180,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "app_open_resume",
+          "label": "App Open Resume (Lobby Only)",
+          "enabled": false,
+          "format": "app_open",
+          "dailyCap": 3,
+          "cooldownSec": 14400,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_double_coins",
+          "label": "2X Match Win Coins",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 8,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_daily_spin",
+          "label": "Daily Bonus 2X / Extra Spin",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 3,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_free_refill",
+          "label": "Low-Balance Free Coin Refill",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 4,
+          "cooldownSec": 300,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        }
+      ],
+      "futureIapSkus": [
+        { "sku": "flipora_remove_forced_ads", "title": "Remove Forced Ads", "priceUsd": 2.99, "keepsRewarded": true }
+      ]
+    }
+  }
+}

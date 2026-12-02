@@ -73,7 +73,8 @@ namespace Emperor.CarromClash
 
         private void Awake()
         {
-            _uiSource = gameObject.GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+            _uiSource = gameObject.GetComponent<AudioSource>();
+            if (_uiSource == null) _uiSource = gameObject.AddComponent<AudioSource>();
             ConfigureSource(_uiSource);
 
             _foleySource = gameObject.AddComponent<AudioSource>();
@@ -205,11 +206,19 @@ namespace Emperor.CarromClash
             TriggerHaptic(2);
         }
 
-        public void PlayTimerHeartbeat(int secondsLeft)
+        public void PlayTimerHeartbeat(int secondsLeft, bool urgentSubTick = false)
         {
-            float pitch = secondsLeft <= 2 ? 1.28f : 1.04f;
-            PlayCue(_uiSource, CueAimTick, _aimTick ?? _uiWoodTap, 0.62f, pitch);
-            if (secondsLeft <= 3) TriggerHaptic(1);
+            // Unmistakable rhythmic "tick-tick-tick" shot-clock countdown (louder & higher pitch in final 3s!)
+            float basePitch = secondsLeft <= 2 ? 1.38f : secondsLeft <= 4 ? 1.20f : 1.04f;
+            float pitch = urgentSubTick ? basePitch * 1.12f : basePitch;
+            float vol = secondsLeft <= 3 ? 0.96f : 0.82f;
+            AudioClip primaryTick = _wheelTick ?? _uiWoodTap ?? _aimTick;
+            PlayCue(_uiSource, CueWheelTick, primaryTick, vol, pitch);
+            if (secondsLeft <= 3)
+            {
+                PlayCue(_foleySource, CueTap, _uiWoodTap ?? _aimTick, 0.55f, pitch * 0.92f);
+                TriggerHaptic(secondsLeft <= 2 ? 2 : 1);
+            }
         }
 
         public void SetInMatch(bool inMatch)

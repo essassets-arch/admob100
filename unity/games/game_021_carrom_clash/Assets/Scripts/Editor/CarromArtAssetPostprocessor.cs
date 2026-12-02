@@ -25,7 +25,8 @@ namespace Emperor.CarromClash.Editor
             ti.filterMode = FilterMode.Bilinear;
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
-            ti.maxTextureSize = norm.Contains("/Boards3D/") ? 1024 : 512;
+            ti.maxTextureSize = norm.Contains("/Backdrops/") ? 2048
+                : (norm.Contains("/Boards3D/") || norm.Contains("/Arenas/")) ? 1024 : 512;
 
             var settings = new TextureImporterSettings();
             ti.ReadTextureSettings(settings);

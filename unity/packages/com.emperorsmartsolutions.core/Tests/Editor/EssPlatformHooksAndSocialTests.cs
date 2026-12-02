@@ -1,5 +1,6 @@
 using System;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Emperor.Core.Tests
 {
@@ -139,6 +140,65 @@ namespace Emperor.Core.Tests
             social.RecordEntry("u2", "MutedRival", "Should be hidden", "chat");
             var report = social.BuildReportSnapshot("CAR-9K4P", "u2", "harassment");
             Assert.AreEqual(1, report.last15Messages.Count);
+        }
+
+        [Test]
+        public void AdMobManager_RemotePlacementMatrix_EnforcesKillSwitchCapsAndBannerLock()
+        {
+            var go = new GameObject("TestAdMobMatrix");
+            try
+            {
+                var mgr = go.AddComponent<AdMobManager>();
+                mgr.InitializeConsentAndPreload();
+
+                var policy = new EssRemoteAdMobPolicyDto
+                {
+                    enabled = true,
+                    adFreeFirstNGames = 3,
+                    interstitialCooldownSec = 180,
+                    interstitialEveryNMatches = 2,
+                    maxInterstitialsPerSession = 5,
+                    suppressInterstitialAfterRewardedSec = 120,
+                    bannerInGameplay = true, // Must be forcibly ignored and kept FALSE!
+                    bannerAllowedScreens = new[] { "LOBBY" },
+                    appOpenCooldownHours = 4,
+                    skipAppOpenOnFirstLaunch = true,
+                    placements = new[]
+                    {
+                        new EssRemoteAdPlacementDto { id = "lobby_banner", enabled = true, format = "banner" },
+                        new EssRemoteAdPlacementDto { id = "rewarded_double_coins", enabled = false, format = "rewarded", dailyCap = 2 },
+                        new EssRemoteAdPlacementDto { id = "rewarded_daily_spin", enabled = true, format = "rewarded", dailyCap = 1 }
+                    }
+                };
+                mgr.ApplyRemotePolicy(policy);
+
+                Assert.IsTrue(mgr.IsLobbyBannerVisible, "Lobby banner should show on LOBBY screen.");
+                mgr.SetScreenContext(EssAdScreen.Shop);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "SHOP is not in bannerAllowedScreens.");
+                mgr.SetScreenContext(EssAdScreen.Gameplay);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Gameplay banner MUST remain hard-locked false.");
+                mgr.SetScreenContext(EssAdScreen.Lobby);
+                Assert.IsTrue(mgr.IsLobbyBannerVisible);
+
+                // Per-placement ON/OFF & daily cap enforcement
+                Assert.IsFalse(mgr.IsPlacementEnabled("rewarded_double_coins"), "Disabled placement must stay off.");
+                Assert.IsTrue(mgr.IsPlacementEnabled("rewarded_daily_spin"));
+                bool rewardedEarned = false;
+                mgr.ShowRewardedPlacement("rewarded_daily_spin", "u1", ok => rewardedEarned = ok);
+                Assert.IsTrue(rewardedEarned, "Editor dev mode should simulate enabled rewarded placement.");
+                Assert.IsFalse(mgr.IsPlacementEnabled("rewarded_daily_spin"), "Daily cap of 1 must block second spin.");
+
+                // Master emergency kill-switch disables ALL placements & banners immediately
+                policy.enabled = false;
+                mgr.ApplyRemotePolicy(policy);
+                Assert.IsFalse(mgr.AdsEnabled);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible);
+                Assert.IsFalse(mgr.IsPlacementEnabled("lobby_banner"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
     }
 }

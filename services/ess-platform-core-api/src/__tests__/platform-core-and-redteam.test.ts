@@ -496,4 +496,64 @@ describe("ESS Platform Core API — 100-Game Super Admin, Live Bible, Daily Hook
     expect(balances.get("carrom_clash_021:11111111-1111-4111-8111-111111111111:coins")).toBe(550n);
     await prismaStore.close();
   });
+
+  it("registers external Hub-and-Spoke game flipora_022 with live per-placement AdMob matrix & pod heartbeat", async () => {
+    const boot1 = await srv.app.inject({ method: "GET", url: "/v1/public/games/flipora_022/bootstrap" });
+    expect(boot1.statusCode).toBe(200);
+    const b1 = boot1.json();
+    expect(b1.gameId).toBe("flipora_022");
+    expect(b1.podProdUrl).toBe("https://flipora.emperorsmartsolutions.com");
+    expect(b1.remoteConfig.minSupportedVersionCode).toBe(1);
+    expect(b1.admob.bannerInGameplay).toBe(false);
+    expect(Array.isArray(b1.admob.placements)).toBe(true);
+    expect(b1.admob.placements.length).toBeGreaterThanOrEqual(6);
+
+    // Toggle rewarded_double_coins OFF & app_open_resume ON via live AdMob policy update
+    const nextAdmob = structuredClone(b1.admob);
+    for (const pl of nextAdmob.placements) {
+      if (pl.id === "rewarded_double_coins") pl.enabled = false;
+      if (pl.id === "app_open_resume") pl.enabled = true;
+    }
+
+    const putRes = await srv.app.inject({
+      method: "PUT",
+      url: "/v1/admin/games/flipora_022/admob",
+      headers: { authorization: `Bearer ${superToken}` },
+      payload: nextAdmob,
+    });
+    expect(putRes.statusCode).toBe(200);
+
+    const boot2 = await srv.app.inject({ method: "GET", url: "/v1/public/games/flipora_022/bootstrap" });
+    expect(boot2.statusCode).toBe(200);
+    const b2 = boot2.json();
+    const dbl = b2.admob.placements.find((p: { id: string }) => p.id === "rewarded_double_coins");
+    const appOpen = b2.admob.placements.find((p: { id: string }) => p.id === "app_open_resume");
+    expect(dbl.enabled).toBe(false);
+    expect(appOpen.enabled).toBe(true);
+
+    // Reject illegal bannerInGameplay=true even when placements exist
+    const badRes = await srv.app.inject({
+      method: "PUT",
+      url: "/v1/admin/games/flipora_022/admob",
+      headers: { authorization: `Bearer ${superToken}` },
+      payload: { ...nextAdmob, bannerInGameplay: true },
+    });
+    expect(badRes.statusCode).toBe(400);
+
+    // Flipora Pod heartbeat updates /v1/admin/live-tables
+    const hb = await srv.app.inject({
+      method: "POST",
+      url: "/v1/internal/pods/heartbeat",
+      headers: { "x-ess-internal-key": srv.env.ESS_INTERNAL_SERVICE_KEY },
+      payload: {
+        gameId: "flipora_022",
+        ccu: 88,
+        activeTables: 22,
+        mode1v1Tables: 12,
+        mode2v2Tables: 8,
+        privateRooms: 2,
+      },
+    });
+    expect(hb.statusCode).toBe(200);
+  });
 });

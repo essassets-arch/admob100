@@ -9,6 +9,7 @@ export interface GameRecord {
   status: "ACTIVE" | "QA" | "PLANNED" | "MAINTENANCE";
   isFlagshipUnity: boolean;
   podLocalUrl: string | null;
+  podProdUrl?: string | null;
   webglLocalUrl: string | null;
   worldTheme: {
     name: string;
@@ -149,6 +150,16 @@ export interface ExecutableBible {
     skipAppOpenOnFirstLaunch: true;
     androidUnitIds: { rewarded: string; interstitial: string; banner: string; appOpen: string };
     iosUnitIds: { rewarded: string; interstitial: string; banner: string; appOpen: string };
+    placements?: Array<{
+      id: string;
+      label: string;
+      enabled: boolean;
+      format: "banner" | "interstitial" | "rewarded" | "app_open";
+      dailyCap: number;
+      cooldownSec: number;
+      unitIdOverrideAndroid: string;
+      unitIdOverrideIos: string;
+    }>;
     futureIapSkus: Array<{ sku: string; title: string; priceUsd: number; keepsRewarded: true }>;
   };
 }

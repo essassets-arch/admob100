@@ -80,6 +80,7 @@ locals {
     "ess-super-admin",
     "ess-platform-core-api",
     "carrom-aws-api",
+    "flipora-pod",
   ])
 }
 
@@ -321,7 +322,7 @@ resource "aws_instance" "ess_host" {
     ESS_INTERNAL_SERVICE_KEY=${random_password.internal_hmac.result}
     ADMIN_SUPER_EMAIL=founder@${var.root_domain}
     ADMIN_SUPER_PASSWORD=${random_password.super_admin_pass.result}
-    CORS_ALLOWED_ORIGINS=https://admin.${var.root_domain},https://carrom.${var.root_domain},https://${var.root_domain}
+    CORS_ALLOWED_ORIGINS=https://admin.${var.root_domain},https://carrom.${var.root_domain},https://flipora.${var.root_domain},https://${var.root_domain}
     PLATFORM_CORE_URL=http://platform_core:4250
     IMAGE_TAG=latest
     ENVEOF
@@ -354,6 +355,11 @@ resource "aws_instance" "ess_host" {
     carrom.${var.root_domain} {
       encode zstd gzip
       reverse_proxy carrom_api:4201
+    }
+
+    flipora.${var.root_domain} {
+      encode zstd gzip
+      reverse_proxy flipora_pod:4202
     }
 
     :80 {
@@ -459,6 +465,19 @@ resource "aws_instance" "ess_host" {
           FACEBOOK_APP_ID: $${FACEBOOK_APP_ID:-}
           FACEBOOK_APP_SECRET: $${FACEBOOK_APP_SECRET:-}
 
+      flipora_pod:
+        image: $${ECR_BASE}/flipora-pod:$${IMAGE_TAG}
+        restart: unless-stopped
+        logging: *default-logging
+        mem_limit: 256m
+        environment:
+          NODE_ENV: production
+          HOST: 0.0.0.0
+          PORT: 4202
+          GAME_ID: flipora_022
+          PLATFORM_CORE_URL: $${PLATFORM_CORE_URL}
+          ESS_INTERNAL_SERVICE_KEY: $${ESS_INTERNAL_SERVICE_KEY}
+
       super_admin:
         image: $${ECR_BASE}/ess-super-admin:$${IMAGE_TAG}
         restart: unless-stopped
@@ -479,6 +498,7 @@ resource "aws_instance" "ess_host" {
           - super_admin
           - platform_core
           - carrom_api
+          - flipora_pod
 
     volumes:
       pg_data:

@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Carrom Clash — Royal Arcade Tournament (Phase 0 Visual Showcase)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --royal-deep: #09173d;
+    --royal-mid: #13317c;
+    --card-top: rgba(29, 58, 126, 0.90);
+    --card-bot: rgba(14, 30, 74, 0.94);
+    --gold-hi: #ffe885;
+    --gold-mid: #f5b31a;
+    --gold-lip: #9b5a00;
+    --em-hi: #34ea84;
+    --em-mid: #0ea852;
+    --em-lip: #066931;
+    --sky-hi: #48c2ff;
+    --sky-mid: #1574e8;
+    --sky-lip: #0a4194;
+    --crim-hi: #ff6078;
+    --crim-mid: #dc264b;
+    --rarity-common: #22d37c;
+    --rarity-rare: #38a8ff;
+    --rarity-epic: #b565ff;
+    --rarity-legendary: #ffbe2e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: radial-gradient(circle at 50% 10%, #162e6b 0%, #071029 65%, #040814 100%);
+    color: #fff;
+    font-family: var(--font-body);
+    padding: 36px 28px 60px;
+    min-height: 100vh;
+  }
+  body.single-mode {
+    padding: 0;
+    margin: 0;
+    background: #060e24;
+    overflow: hidden;
+  }
+  body.single-mode .grid {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+  body.single-mode .screen-wrap {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+  body.single-mode .phone {
+    border-radius: 0;
+    box-shadow: none;
+    width: 390px;
+    height: 844px;
+  }
+  .board-header {
+    text-align: center;
+    margin-bottom: 34px;
+  }
+  .board-header h1 {
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 34px;
+    letter-spacing: 1.5px;
+    background: linear-gradient(180deg, #fff6c2 0%, #ffd24c 55%, #e5930a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-transform: uppercase;
+  }
+  .board-header p {
+    color: #9dc0ff;
+    font-size: 14px;
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 390px);
+    gap: 34px 28px;
+    justify-content: center;
+  }
+  .screen-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .screen-caption {
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 1.4px;
+    color: #ffd966;
+    text-transform: uppercase;
+    font-weight: 800;
+  }
+
+  /* 390x844 Phone Artboard */
+  .phone {
+    width: 390px;
+    height: 844px;
+    border-radius: 34px;
+    overflow: hidden;
+    position: relative;
+    background: #0b1b47;
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.68), 0 0 0 3px rgba(102, 162, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    display: flex;
+    flex-direction: column;
+  }
+  body.single-mode .phone {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .bg-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+  }
+  .bg-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(7, 17, 46, 0.42) 0%, rgba(10, 24, 62, 0.12) 45%, rgba(6, 15, 42, 0.72) 100%);
+    z-index: 1;
+  }
+  .content {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 14px 12px;
+  }
+
+  /* Reusable Glossy Arcade Cards & Buttons */
+  .glass-card {
+    background: linear-gradient(180deg, var(--card-top) 0%, var(--card-bot) 100%);
+    border: 1.5px solid rgba(110, 174, 255, 0.42);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.26), 0 5px 0 rgba(5, 13, 36, 0.65), 0 10px 22px rgba(3, 8, 26, 0.48);
+    border-radius: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .glass-card-gold {
+    background: linear-gradient(180deg, rgba(34, 64, 138, 0.94) 0%, rgba(13, 28, 72, 0.97) 100%);
+    border: 2px solid rgba(255, 212, 84, 0.78);
+    box-shadow: inset 0 1.5px 0 rgba(255, 245, 195, 0.42), 0 5px 0 rgba(6, 14, 38, 0.75), 0 0 26px rgba(255, 200, 55, 0.22);
+    border-radius: 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-3d {
+    position: relative;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .btn-3d::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 3px;
+    height: 44%;
+    border-radius: 14px 14px 40% 40%;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.04) 100%);
+    pointer-events: none;
+  }
+  .btn-emerald {
+    background: linear-gradient(180deg, var(--em-hi) 0%, var(--em-mid) 100%);
+    border: 2px solid #84ffba;
+    box-shadow: 0 6px 0 var(--em-lip), 0 12px 24px rgba(10, 140, 68, 0.45);
+    color: #fff;
+    text-shadow: 0 2px 3px rgba(3, 56, 26, 0.75);
+  }
+  .btn-sky {
+    background: linear-gradient(180deg, var(--sky-hi) 0%, var(--sky-mid) 100%);
+    border: 2px solid #96e0ff;
+    box-shadow: 0 5px 0 var(--sky-lip), 0 10px 20px rgba(13, 98, 220, 0.40);
+    color: #fff;
+    text-shadow: 0 2px 3px rgba(5, 40, 105, 0.75);
+  }
+  .btn-gold {
+    background: linear-gradient(180deg, var(--gold-hi) 0%, var(--gold-mid) 100%);
+    border: 2px solid #fff3b5;
+    box-shadow: 0 5px 0 var(--gold-lip), 0 10px 20px rgba(215, 132, 0, 0.40);
+    color: #311700;
+    text-shadow: 0 1px 0 rgba(255, 248, 200, 0.65);
+  }
+  .btn-navy {
+    background: linear-gradient(180deg, #274b9e 0%, #152b66 100%);
+    border: 1.5px solid #6ba6ff;
+    box-shadow: 0 4px 0 #091538;
+    color: #e9f2ff;
+  }
+  .btn-sub {
+    font-family: var(--font-body);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    text-transform: none;
+    opacity: 0.94;
+    display: block;
+    margin-top: 1px;
+  }
+
+  /* Header Bar */
+  .top-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .profile-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 5px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(25, 55, 126, 0.95) 0%, rgba(11, 26, 68, 0.96) 100%);
+    border: 1.5px solid rgba(118, 180, 255, 0.55);
+    box-shadow: 0 4px 0 rgba(5, 13, 38, 0.7);
+  }
+  .avatar-wrap {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+  .avatar-frame {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #3d7bff, #102561);
+    border: 2.5px solid #ffd557;
+    box-shadow: 0 0 10px rgba(255, 213, 87, 0.45);
+    overflow: hidden;
+  }
+  .avatar-frame img {
+    width: 112%;
+    height: 112%;
+    object-fit: cover;
+    object-position: top center;
+    margin: -2px 0 0 -2px;
+  }
+  .lv-badge {
+    position: absolute;
+    bottom: -4px;
+    left: -3px;
+    z-index: 3;
+    background: linear-gradient(180deg, #ffe26b, #f59e0b);
+    color: #2b1400;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 99px;
+    border: 1.5px solid #fff5c8;
+  }
+  .profile-meta .pname {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.1;
+  }
+  .profile-meta .pelo {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: #8ce3ff;
+    font-weight: 700;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .currency-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px 5px 6px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(24, 52, 120, 0.96), rgba(10, 24, 64, 0.96));
+    border: 1.5px solid rgba(255, 214, 92, 0.65);
+    box-shadow: 0 3px 0 rgba(5, 13, 38, 0.7);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #ffe273;
+  }
+  .currency-pill img { width: 22px; height: 22px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45)); }
+  .icon-btn-sq {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #2d58be, #163075);
+    border: 1.5px solid rgba(135, 194, 255, 0.65);
+    box-shadow: 0 3px 0 #09163c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+  }
+
+  /* Event Strip */
+  .event-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .event-tile {
+    padding: 7px 4px 6px;
+    border-radius: 15px;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(30, 62, 138, 0.92), rgba(13, 29, 74, 0.95));
+    border: 1.5px solid rgba(114, 180, 255, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 0 rgba(6, 15, 42, 0.72);
+    position: relative;
+  }
+  .event-tile img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45));
+  }
+  .event-tile .et-lbl {
+    font-family: var(--font-display);
+    font-size: 10px;
+    font-weight: 800;
+    color: #fff;
+    margin-top: 2px;
+    letter-spacing: 0.4px;
+  }
+  .event-tile .et-val {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #4ef297;
+  }
+  .event-tile .et-val.gold { color: #ffd95e; }
+  .notif-dot {
+    position: absolute;
+    top: -4px;
+    right: -3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff7088, #dc143c);
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(220, 20, 60, 0.7);
+  }
+  .mini-bar {
+    height: 5px;
+    margin: 3px 8px 0;
+    background: rgba(6, 15, 42, 0.85);
+    border-radius: 99px;
+    overflow: hidden;
+    border: 1px solid rgba(110, 175, 255, 0.3);
+  }
+  .mini-bar > span {
+    display: block;
+    height: 100%;
+    width: 72%;
+    background: linear-gradient(90deg, #2be47f, #92ffbc);
+    border-radius: 99px;
+  }
+
+  /* Lobby Hero Centerpiece */
+  .hero-title-wrap {
+    text-align: center;
+    margin-top: 12px;
+  }
+  .game-crest {
+    font-family: var(--font-display);
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 1.4px;
+    line-height: 1;
+    background: linear-gradient(180deg, #ffffff 0%, #ffe680 48%, #f59e0b 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 0 rgba(92, 42, 0, 0.85)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+  }
+  .arena-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: rgba(10, 24, 64, 0.72);
+    border: 1px solid rgba(255, 214, 92, 0.55);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #ffe37d;
+  }
+  .hero-board-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    margin: 4px 0;
+  }
+  .hero-halo {
+    position: absolute;
+    width: 264px;
+    height: 264px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 214, 88, 0.36) 0%, rgba(56, 168, 255, 0.16) 52%, transparent 74%);
+  }
+  .hero-board-img {
+    width: 222px;
+    height: 222px;
+    border-radius: 16px;
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 18px 34px rgba(3, 10, 32, 0.75), 0 0 0 2.5px rgba(255, 218, 102, 0.55);
+  }
+
+  /* Lobby Action Deck */
+  .action-deck {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    margin-bottom: 12px;
+  }
+  .hero-play-btn {
+    height: 76px;
+    padding: 0 20px;
+    justify-content: flex-start;
+    gap: 14px;
+  }
+  .hero-play-btn img {
+    width: 56px;
+    height: 56px;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
+  }
+  .hero-play-btn .btn-title { font-size: 23px; line-height: 1.05; }
+  .sub-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .sub-btn {
+    height: 62px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .sub-btn img {
+    width: 38px;
+    height: 38px;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+  }
+  .sub-btn .btn-title { font-size: 13.5px; line-height: 1.05; text-align: left; }
+  .sub-btn .btn-sub { font-size: 9.5px; text-align: left; }
+
+  /* Illuminated Bottom Nav */
+  .bottom-dock {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 7px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(20, 44, 104, 0.96), rgba(9, 20, 54, 0.98));
+    border: 1.5px solid rgba(110, 174, 255, 0.42);
+    box-shadow: 0 -4px 20px rgba(4, 10, 32, 0.55), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .dock-tab {
+    padding: 7px 4px 6px;
+    border-radius: 13px;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    color: #93b8ff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    position: relative;
+  }
+  .dock-tab.active {
+    background: linear-gradient(180deg, rgba(56, 134, 255, 0.42), rgba(22, 62, 152, 0.65));
+    border: 1.5px solid rgba(255, 215, 92, 0.75);
+    color: #ffe37d;
+    box-shadow: 0 0 14px rgba(255, 212, 84, 0.25);
+  }
+  .dock-tab svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.1; }
+
+  /* Screen 2: City Club Tour */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 5px;
+    border-radius: 15px;
+    background: rgba(9, 21, 56, 0.85);
+    border: 1.5px solid rgba(105, 168, 255, 0.35);
+    margin: 14px 0 16px;
+  }
+  .mode-tab {
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #9bbdff;
+  }
+  .mode-tab.active {
+    background: linear-gradient(180deg, #ffe26d, #f59e0b);
+    color: #2f1500;
+    box-shadow: 0 3px 0 #9b5800;
+  }
+  .arena-carousel {
+    display: flex;
+    gap: 12px;
+    align-items: stretch;
+    flex: 1;
+  }
+  .arena-card-main {
+    width: 318px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .arena-card-peek {
+    width: 58px;
+    flex-shrink: 0;
+    border-radius: 22px 0 0 22px;
+    overflow: hidden;
+    opacity: 0.78;
+    border: 1.5px solid rgba(112, 174, 255, 0.45);
+    border-right: none;
+    background: #122862;
+  }
+  .arena-card-peek img { width: 220px; height: 220px; object-fit: cover; }
+  .arena-banner {
+    height: 285px;
+    position: relative;
+    overflow: hidden;
+  }
+  .arena-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .arena-banner-grad {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(7, 17, 46, 0.45) 0%, transparent 45%, rgba(12, 26, 68, 0.96) 100%);
+  }
+  .arena-top-badges {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .badge-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 800;
+    background: rgba(8, 20, 56, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #d7e8ff;
+  }
+  .badge-pill.open {
+    background: linear-gradient(180deg, #2fe682, #0ea852);
+    color: #fff;
+    border-color: #93ffc4;
+  }
+  .arena-body {
+    padding: 0 16px 16px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    margin-top: -28px;
+    position: relative;
+    z-index: 2;
+  }
+  .arena-title-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  .arena-mini-board {
+    width: 78px;
+    height: 78px;
+    border-radius: 12px;
+    border: 2.5px solid #ffd866;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+    flex-shrink: 0;
+  }
+  .arena-name {
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.08;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  }
+  .arena-sub {
+    font-size: 11px;
+    color: #a8cbff;
+    font-weight: 600;
+    margin-top: 3px;
+  }
+  .prize-ribbon {
+    margin: 14px 0 16px;
+    padding: 12px 14px;
+    border-radius: 15px;
+    background: linear-gradient(180deg, rgba(11, 25, 64, 0.92), rgba(7, 17, 46, 0.95));
+    border: 1.5px solid rgba(255, 214, 92, 0.55);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    text-align: center;
+  }
+  .prize-col .pk { font-size: 9.5px; font-weight: 800; color: #8cb7ff; letter-spacing: 0.9px; }
+  .prize-col .pv {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 800;
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .prize-col .pv img { width: 20px; height: 20px; }
+  .dots-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 14px 0 12px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 99px; background: rgba(130, 178, 255, 0.35); }
+  .dot.active { width: 24px; background: #ffd44d; box-shadow: 0 0 10px rgba(255, 212, 77, 0.7); }
+
+  /* Screen 3: Gameplay Tabletop HUD */
+  .play-hud-top {
+    display: grid;
+    grid-template-columns: 1fr 78px 1fr;
+    gap: 6px;
+    align-items: start;
+  }
+  .player-card {
+    padding: 7px 8px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(22, 48, 114, 0.95), rgba(10, 22, 58, 0.96));
+    border: 2px solid rgba(110, 172, 255, 0.42);
+    box-shadow: 0 4px 0 rgba(5, 11, 32, 0.75);
+  }
+  .player-card.active-turn {
+    border-color: #36ee89;
+    box-shadow: 0 4px 0 #07592b, 0 0 18px rgba(46, 232, 132, 0.45);
+  }
+  .pc-row { display: flex; align-items: center; gap: 7px; }
+  .pc-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2.5px solid #36ee89;
+    overflow: hidden;
+    background: #142f78;
+    flex-shrink: 0;
+  }
+  .pc-avatar.rival { border-color: #ff6078; }
+  .pc-avatar img { width: 112%; height: 112%; object-fit: cover; object-position: top; }
+  .pc-name { font-family: var(--font-display); font-size: 11.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 2px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: rgba(54, 238, 137, 0.2);
+    border: 1px solid #36ee89;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 800;
+    color: #6effb0;
+  }
+  .clock-badge.urgent {
+    background: rgba(255, 70, 98, 0.28);
+    border-color: #ff5b76;
+    color: #ffd3da;
+  }
+  .puck-pips {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 6px;
+  }
+  .pip {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(155, 195, 255, 0.25);
+  }
+  .pip.lit-white {
+    background: radial-gradient(circle at 35% 30%, #ffffff, #e8d5a8);
+    border-color: #fff;
+    box-shadow: 0 0 6px rgba(255, 244, 200, 0.85);
+  }
+  .pip.lit-black {
+    background: radial-gradient(circle at 35% 30%, #64748b, #0f172a);
+    border-color: #94a3b8;
+  }
+  .pip.lit-queen {
+    background: radial-gradient(circle at 35% 30%, #ff7a92, #dc143c);
+    border-color: #ffb8c6;
+    box-shadow: 0 0 7px rgba(255, 75, 110, 0.9);
+  }
+  .pot-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .pot-tools { display: flex; gap: 5px; }
+  .mini-tool {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #2750b4, #142a68);
+    border: 1.5px solid rgba(130, 190, 255, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+  }
+  .pot-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe26b, #e8960c);
+    border: 1.5px solid #fff4bd;
+    box-shadow: 0 3px 0 #8a4d00;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 800;
+    color: #2f1400;
+  }
+  .pot-pill img { width: 16px; height: 16px; }
+  .gameplay-board-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .gameplay-board-img {
+    width: 356px;
+    height: 356px;
+    border-radius: 14px;
+    box-shadow: 0 22px 44px rgba(2, 8, 28, 0.78), 0 0 0 2px rgba(255, 214, 92, 0.35);
+  }
+  .urgent-toast-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+  .urgent-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(220, 38, 75, 0.92), rgba(145, 16, 46, 0.95));
+    border: 1.5px solid #ff97ab;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    box-shadow: 0 0 16px rgba(255, 65, 100, 0.5);
+  }
+  .chat-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #2750b4, #142a68);
+    border: 1.5px solid rgba(255, 216, 100, 0.65);
+    box-shadow: 0 3px 0 #091538;
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+  }
+  .chat-pill img { width: 20px; height: 20px; }
+  .striker-rail {
+    height: 54px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #1b3a84, #0c1d4c);
+    border: 2.5px solid #ffd55e;
+    box-shadow: inset 0 4px 10px rgba(3, 9, 28, 0.8), 0 5px 0 #060f2c, 0 0 18px rgba(255, 213, 94, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    position: relative;
+  }
+  .rail-track {
+    position: absolute;
+    left: 44px;
+    right: 44px;
+    height: 7px;
+    border-radius: 99px;
+    background: linear-gradient(90deg, rgba(64, 152, 255, 0.35), rgba(255, 218, 102, 0.85), rgba(64, 152, 255, 0.35));
+  }
+  .rail-knob {
+    width: 46px;
+    height: 46px;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+  }
+  .rail-arrow {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 900;
+    color: #ffe072;
+  }
+
+  /* Screen 4: Showcase Armory */
+  .armory-stage {
+    padding: 11px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .stage-pedestal {
+    width: 96px;
+    height: 96px;
+    border-radius: 18px;
+    background: radial-gradient(circle at 50% 42%, rgba(255, 200, 62, 0.42), rgba(20, 44, 108, 0.92) 72%);
+    border: 2px solid #ffbe2e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 24px rgba(255, 190, 46, 0.35);
+  }
+  .stage-pedestal img { width: 76px; height: 76px; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.6)); }
+  .rarity-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .rarity-tag.leg { background: rgba(255, 190, 46, 0.22); border: 1px solid #ffbe2e; color: #ffdf7a; }
+  .rarity-tag.epic { background: rgba(181, 101, 255, 0.22); border: 1px solid #b565ff; color: #deb8ff; }
+  .rarity-tag.rare { background: rgba(56, 168, 255, 0.22); border: 1px solid #38a8ff; color: #a8ddff; }
+  .rarity-tag.com { background: rgba(34, 211, 124, 0.22); border: 1px solid #22d37c; color: #8dffca; }
+
+  .armory-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+    flex: 1;
+    margin-bottom: 10px;
+  }
+  .armory-item {
+    border-radius: 16px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(28, 56, 124, 0.94), rgba(12, 26, 66, 0.97));
+    position: relative;
+  }
+  .armory-item.com { border: 2px solid var(--rarity-common); box-shadow: 0 4px 0 #07592f; }
+  .armory-item.rare { border: 2px solid var(--rarity-rare); box-shadow: 0 4px 0 #0d458a; }
+  .armory-item.epic { border: 2px solid var(--rarity-epic); box-shadow: 0 4px 0 #4d1a8a; }
+  .armory-item.leg { border: 2px solid var(--rarity-legendary); box-shadow: 0 4px 0 #8a5100; }
+  .armory-item img { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.55)); }
+  .ai-name { font-family: var(--font-display); font-size: 12.5px; font-weight: 800; color: #fff; text-align: center; margin-top: 4px; }
+  .ai-pill {
+    width: 100%;
+    text-align: center;
+    padding: 5px;
+    border-radius: 10px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    margin-top: 6px;
+  }
+  .ai-pill.equipped { background: linear-gradient(180deg, #2ce27e, #0ca650); color: #fff; }
+  .ai-pill.price { background: rgba(8, 19, 52, 0.9); border: 1px solid rgba(255, 212, 84, 0.55); color: #ffe06b; }
+
+  /* Screen 5: VS Showdown */
+  .vs-arena-card {
+    padding: 12px 16px;
+    text-align: center;
+    margin-top: 10px;
+  }
+  .vs-duel-zone {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    position: relative;
+  }
+  .vs-fighter {
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .vs-portrait {
+    width: 82px;
+    height: 82px;
+    border-radius: 20px;
+    border: 3px solid #38eb8b;
+    background: radial-gradient(circle at 50% 30%, #2d6bff, #0d2159);
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 0 22px rgba(56, 235, 139, 0.45);
+  }
+  .vs-portrait.rival { border-color: #ff5b76; box-shadow: 0 0 22px rgba(255, 91, 118, 0.45); }
+  .vs-portrait img { width: 108%; height: 108%; object-fit: cover; object-position: top; }
+  .vs-crest-mid {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: -18px 0;
+    position: relative;
+    z-index: 4;
+  }
+  .vs-crest-mid img {
+    width: 96px;
+    height: 96px;
+    filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 24px rgba(255, 200, 50, 0.6));
+  }
+
+  /* Screen 6: Victory Sunburst */
+  .vic-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .vic-trophy {
+    width: 132px;
+    height: 132px;
+    object-fit: contain;
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 32px rgba(255, 214, 80, 0.72));
+  }
+  .vic-title {
+    font-family: var(--font-display);
+    font-size: 38px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    background: linear-gradient(180deg, #ffffff 0%, #ffe680 48%, #f59e0b 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 0 #7a3c00) drop-shadow(0 10px 22px rgba(0,0,0,0.65));
+    margin-top: 2px;
+  }
+  .vic-score-card {
+    margin: 10px 0 12px;
+    padding: 14px;
+    text-align: center;
+  }
+  .vic-score-big {
+    font-family: var(--font-mono);
+    font-size: 38px;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 3px;
+  }
+  .vic-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .vic-stat {
+    padding: 10px;
+    border-radius: 14px;
+    background: rgba(8, 20, 56, 0.85);
+    border: 1.5px solid rgba(112, 174, 255, 0.35);
+  }
+</style>
+</head>
+<body>
+
+<div class="board-header" id="boardHeader">
+  <h1>Carrom Clash — Royal Arcade Tournament UI (Phase 0 Showcase)</h1>
+  <p>100% Real Processed 3D PNGs, 6 Illustrated City Landmark Postcards &amp; Glossy Arcade Shaders — Zero Emojis, Zero Flat Clipart</p>
+</div>
+
+<div class="grid" id="screenGrid">
+
+  <!-- ==================== 1. FLAGSHIP ARCADE LOBBY ==================== -->
+  <div class="screen-wrap" data-screen="lobby">
+    <div class="screen-caption">01 · Flagship Arcade Hero Lobby</div>
+    <div class="phone">
+      <img class="bg-img" src="royal_arcade/backdrops/bg_royal_lobby.png" alt="Royal Hall" />
+      <div class="bg-scrim"></div>
+      <div class="content">
+        <div class="top-header">
+          <div class="profile-pill">
+            <div class="avatar-wrap">
+              <div class="avatar-frame">
+                <img src="characters/char_01_arjun_striker.png" alt="Player" />
+              </div>
+              <span class="lv-badge">LV 4</span>
+            </div>
+            <div class="profile-meta">
+              <div class="pname">Striker_4C87</div>
+              <div class="pelo">1,240 ELO</div>
+            </div>
+          </div>
+          <div class="header-right">
+            <div class="currency-pill"><img src="icons_3d/icon_flame_streak.png" alt="Streak" />D3</div>
+            <div class="currency-pill"><img src="icons_3d/icon_coin_gold.png" alt="Coins" />1,450</div>
+            <div class="icon-btn-sq">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="event-strip">
+          <div class="event-tile">
+            <span class="notif-dot"></span>
+            <img src="icons_3d/icon_lucky_spinner.png" alt="Spin" />
+            <div class="et-lbl">SPIN</div>
+            <div class="et-val">FREE!</div>
+          </div>
+          <div class="event-tile">
+            <span class="notif-dot"></span>
+            <img src="icons_3d/icon_coin_bucket.png" alt="Bucket" />
+            <div class="et-lbl">BUCKET</div>
+            <div class="mini-bar"><span></span></div>
+          </div>
+          <div class="event-tile">
+            <img src="icons_3d/icon_star_gold_3d.png" alt="Quests" />
+            <div class="et-lbl">QUESTS</div>
+            <div class="et-val gold">2 / 3</div>
+          </div>
+          <div class="event-tile">
+            <img src="icons_3d/icon_chest_gold.png" alt="Chests" />
+            <div class="et-lbl">CHESTS</div>
+            <div class="et-val gold">7 / 10</div>
+          </div>
+        </div>
+
+        <div class="hero-title-wrap">
+          <div class="game-crest">CARROM CLASH</div>
+          <div class="arena-chip">MUMBAI GYMKHANA · CLASSIC</div>
+        </div>
+
+        <div class="hero-board-stage">
+          <div class="hero-halo"></div>
+          <img class="hero-board-img" src="royal_arcade/board_hero_real.png" alt="Hero Board" />
+        </div>
+
+        <div class="action-deck">
+          <div class="btn-3d btn-emerald hero-play-btn">
+            <img src="royal_arcade/icons_3d/icon_play_online_3d.png" alt="Play Online" />
+            <div>
+              <div class="btn-title">PLAY ONLINE</div>
+              <span class="btn-sub">1v1 · 2v2 Pairs · 6 City Arenas</span>
+            </div>
+          </div>
+          <div class="sub-actions">
+            <div class="btn-3d btn-sky sub-btn">
+              <img src="icons_3d/icon_offline_passplay.png" alt="Offline" />
+              <div>
+                <div class="btn-title">OFFLINE</div>
+                <span class="btn-sub">Bot · Pass &amp; Play</span>
+              </div>
+            </div>
+            <div class="btn-3d btn-gold sub-btn">
+              <img src="royal_arcade/icons_3d/icon_friends_club_3d.png" alt="Friends" />
+              <div>
+                <div class="btn-title">FRIENDS</div>
+                <span class="btn-sub">Private Room</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-dock">
+          <div class="dock-tab active">
+            <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>
+            HOME
+          </div>
+          <div class="dock-tab">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            TRICKS
+          </div>
+          <div class="dock-tab">
+            <svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.4 9.2-8 10-4.6-.8-8-5-8-10V6l8-4z"/></svg>
+            ARMORY
+          </div>
+          <div class="dock-tab">
+            <svg viewBox="0 0 24 24"><path d="M8 21V9M16 21V5M12 21V13M4 21h16"/></svg>
+            RANKS
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. ILLUSTRATED CITY CLUB TOUR ==================== -->
+  <div class="screen-wrap" data-screen="tour">
+    <div class="screen-caption">02 · Illustrated 6-City Club Tour</div>
+    <div class="phone">
+      <img class="bg-img" src="royal_arcade/backdrops/bg_royal_lobby.png" alt="Royal Hall" />
+      <div class="bg-scrim"></div>
+      <div class="content">
+        <div class="top-header">
+          <div class="icon-btn-sq">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:10px; font-weight:800; color:#ffe074; letter-spacing:1.2px;">SWIPE TO CHOOSE ARENA</div>
+            <div style="font-family:var(--font-display); font-size:21px; font-weight:900;">WORLD CLUB TOUR</div>
+          </div>
+          <div class="currency-pill"><img src="icons_3d/icon_coin_gold.png" alt="Coins" />1,450</div>
+        </div>
+
+        <div class="mode-tabs">
+          <div class="mode-tab active">Classic</div>
+          <div class="mode-tab">Disc Pool</div>
+          <div class="mode-tab">Freestyle</div>
+          <div class="mode-tab">2v2 Pairs</div>
+        </div>
+
+        <div class="arena-carousel">
+          <div class="glass-card-gold arena-card-main">
+            <div class="arena-banner">
+              <img src="royal_arcade/arenas/arena_mumbai.png" alt="Mumbai Gymkhana" />
+              <div class="arena-banner-grad"></div>
+              <div class="arena-top-badges">
+                <span class="badge-pill">ARENA 1 OF 6</span>
+                <span class="badge-pill open">OPEN</span>
+              </div>
+            </div>
+            <div class="arena-body">
+              <div class="arena-title-row">
+                <img class="arena-mini-board" src="royal_arcade/board_hero_real.png" alt="Board" />
+                <div>
+                  <div class="arena-name">MUMBAI GYMKHANA</div>
+                  <div class="arena-sub">English Birch &amp; Rosewood · Heritage Club</div>
+                </div>
+              </div>
+              <div class="prize-ribbon">
+                <div class="prize-col">
+                  <div class="pk">ENTRY FEE</div>
+                  <div class="pv" style="color:#fff;"><img src="icons_3d/icon_coin_gold.png" alt="" />100</div>
+                </div>
+                <div class="prize-col" style="border-left:1px solid rgba(114,175,255,0.28);">
+                  <div class="pk">WINNER PRIZE</div>
+                  <div class="pv" style="color:#ffe26d;"><img src="icons_3d/icon_coin_gold.png" alt="" />200</div>
+                </div>
+              </div>
+              <div class="btn-3d btn-emerald" style="height:60px; font-size:20px; margin-top:auto;">
+                PLAY MUMBAI
+              </div>
+            </div>
+          </div>
+          <div class="arena-card-peek">
+            <img src="royal_arcade/arenas/arena_jaipur.png" alt="Jaipur Peek" />
+          </div>
+        </div>
+
+        <div class="dots-row">
+          <div class="dot active"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+        </div>
+
+        <div class="btn-3d btn-gold" style="height:58px; padding:0 16px;">
+          <img src="royal_arcade/icons_3d/icon_friends_club_3d.png" style="width:36px; height:36px;" alt="" />
+          <div style="text-align:left;">
+            <div style="font-size:14px;">PRIVATE FRIEND TABLE · CAR-XXXX</div>
+            <span class="btn-sub" style="color:#522800;">Invite via WhatsApp · Snapchat · Facebook</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. LIVE GAMEPLAY TABLETOP & HUD ==================== -->
+  <div class="screen-wrap" data-screen="play">
+    <div class="screen-caption">03 · Illuminated Tabletop &amp; Arcade HUD</div>
+    <div class="phone">
+      <img class="bg-img" src="royal_arcade/backdrops/bg_tabletop_surround.png" alt="Tabletop" />
+      <div class="content" style="padding:14px 10px 14px;">
+        <div class="play-hud-top">
+          <div class="player-card active-turn">
+            <div class="pc-row">
+              <div class="pc-avatar"><img src="characters/char_01_arjun_striker.png" alt="P1" /></div>
+              <div style="min-width:0;">
+                <div class="pc-name">Striker_4C87</div>
+                <div class="clock-badge">00:19</div>
+              </div>
+            </div>
+            <div class="puck-pips">
+              <span class="pip lit-white"></span><span class="pip lit-white"></span><span class="pip lit-white"></span><span class="pip lit-white"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip lit-queen"></span>
+            </div>
+          </div>
+
+          <div class="pot-center">
+            <div class="pot-tools">
+              <div class="mini-tool">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4"/></svg>
+              </div>
+              <div class="mini-tool">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+              </div>
+            </div>
+            <div class="pot-pill"><img src="icons_3d/icon_coin_gold.png" alt="" />200</div>
+          </div>
+
+          <div class="player-card">
+            <div class="pc-row" style="flex-direction:row-reverse; text-align:right;">
+              <div class="pc-avatar rival"><img src="characters/char_02_meera_queen.png" alt="P2" /></div>
+              <div style="min-width:0;">
+                <div class="pc-name">Meera_Queen</div>
+                <div style="font-family:var(--font-mono); font-size:10px; color:#9ec1ff; font-weight:700; margin-top:2px;">3 / 9 PUCKS</div>
+              </div>
+            </div>
+            <div class="puck-pips" style="justify-content:flex-end;">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip lit-black"></span><span class="pip lit-black"></span><span class="pip lit-black"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="gameplay-board-center">
+          <img class="gameplay-board-img" src="royal_arcade/board_hero_real.png" alt="Live Carrom Board" />
+        </div>
+
+        <div class="urgent-toast-row">
+          <div class="urgent-pill">SHOOT NOW! · 00:03</div>
+          <div class="chat-pill"><img src="icons_3d/icon_social_chat_brass.png" alt="Chat" />CHAT</div>
+        </div>
+
+        <div class="striker-rail">
+          <span class="rail-arrow">&lsaquo;</span>
+          <div class="rail-track"></div>
+          <img class="rail-knob" src="pieces_3d/striker_cobalt_comet.png" alt="Striker Knob" />
+          <span class="rail-arrow">&rsaquo;</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. VISUAL SHOWCASE ARMORY ==================== -->
+  <div class="screen-wrap" data-screen="armory">
+    <div class="screen-caption">04 · Showcase Armory &amp; Rarity Grid</div>
+    <div class="phone">
+      <img class="bg-img" src="royal_arcade/backdrops/bg_royal_lobby.png" alt="Royal Hall" />
+      <div class="bg-scrim"></div>
+      <div class="content">
+        <div class="top-header">
+          <div>
+            <div style="font-family:var(--font-display); font-size:24px; font-weight:900; color:#fff;">ARMORY</div>
+            <div style="font-size:10px; font-weight:800; color:#4df299; letter-spacing:0.6px;">100% COSMETIC · EQUAL STRIKER PHYSICS</div>
+          </div>
+          <div class="currency-pill"><img src="icons_3d/icon_coin_gold.png" alt="Coins" />1,450</div>
+        </div>
+
+        <div class="mode-tabs" style="margin:12px 0;">
+          <div class="mode-tab active">Strikers</div>
+          <div class="mode-tab">Boards</div>
+          <div class="mode-tab">Pucks</div>
+          <div class="mode-tab">Trails</div>
+        </div>
+
+        <div class="glass-card-gold armory-stage">
+          <div class="stage-pedestal">
+            <img src="pieces_3d/striker_obsidian_crown.png" alt="Onyx Grandmaster" />
+          </div>
+          <div style="flex:1;">
+            <span class="rarity-tag leg">LEGENDARY</span>
+            <div style="font-family:var(--font-display); font-size:19px; font-weight:900; margin-top:4px;">Onyx Grandmaster</div>
+            <div style="font-size:10.5px; color:#a9cbff; margin-bottom:10px;">Unlock LV 8 · 2,500 Coins</div>
+            <div style="display:flex; gap:7px;">
+              <div class="btn-3d btn-gold" style="height:36px; flex:1; font-size:11px; border-radius:12px;">24H TRIAL</div>
+              <div class="btn-3d btn-emerald" style="height:36px; flex:1; font-size:11px; border-radius:12px;">UNLOCK</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="armory-grid">
+          <div class="armory-item com">
+            <span class="rarity-tag com">COMMON</span>
+            <img src="pieces_3d/striker_hinoki_brass.png" alt="Classic Ivory" />
+            <div class="ai-name">Classic Ivory</div>
+            <div class="ai-pill equipped">IN PLAY</div>
+          </div>
+          <div class="armory-item rare">
+            <span class="rarity-tag rare">RARE</span>
+            <img src="pieces_3d/striker_cobalt_comet.png" alt="Cobalt Comet" />
+            <div class="ai-name">Cobalt Comet</div>
+            <div class="ai-pill price">350 COINS</div>
+          </div>
+          <div class="armory-item epic">
+            <span class="rarity-tag epic">EPIC</span>
+            <img src="pieces_3d/striker_crimson_lotus.png" alt="Crimson Lotus" />
+            <div class="ai-name">Ruby Queen</div>
+            <div class="ai-pill price">600 COINS</div>
+          </div>
+          <div class="armory-item leg">
+            <span class="rarity-tag leg">LEGENDARY</span>
+            <img src="pieces_3d/striker_kintsugi_sovereign.png" alt="Kintsugi" />
+            <div class="ai-name">Royal Kintsugi</div>
+            <div class="ai-pill price">1,200 COINS</div>
+          </div>
+        </div>
+
+        <div class="bottom-dock">
+          <div class="dock-tab"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>HOME</div>
+          <div class="dock-tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>TRICKS</div>
+          <div class="dock-tab active"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.4 9.2-8 10-4.6-.8-8-5-8-10V6l8-4z"/></svg>ARMORY</div>
+          <div class="dock-tab"><svg viewBox="0 0 24 24"><path d="M8 21V9M16 21V5M12 21V13M4 21h16"/></svg>RANKS</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. ELECTRIFIED VS MATCHMAKING ==================== -->
+  <div class="screen-wrap" data-screen="vs">
+    <div class="screen-caption">05 · Electrified VS Showdown</div>
+    <div class="phone">
+      <img class="bg-img" src="royal_arcade/backdrops/bg_royal_lobby.png" alt="Royal Hall" />
+      <div class="bg-scrim"></div>
+      <div class="content">
+        <div class="glass-card-gold vs-arena-card">
+          <div style="font-size:10.5px; font-weight:800; color:#ffe274; letter-spacing:1.3px;">1v1 CLASSIC TOURNAMENT</div>
+          <div style="font-family:var(--font-display); font-size:23px; font-weight:900; margin-top:2px;">MUMBAI GYMKHANA</div>
+          <div style="display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:5px 14px; border-radius:99px; background:rgba(8,20,54,0.85); border:1.5px solid #ffd44d; font-family:var(--font-mono); font-size:14px; font-weight:800; color:#ffe066;">
+            <img src="icons_3d/icon_coin_gold.png" style="width:20px; height:20px;" alt="" /> PRIZE POT · 200
+          </div>
+        </div>
+
+        <div class="vs-duel-zone">
+          <div class="glass-card vs-fighter" style="border-color:#38eb8b;">
+            <div class="vs-portrait"><img src="characters/char_01_arjun_striker.png" alt="You" /></div>
+            <div>
+              <span class="rarity-tag com">YOU · SOUTH RAIL</span>
+              <div style="font-family:var(--font-display); font-size:22px; font-weight:900; margin-top:4px;">Striker_4C87</div>
+              <div style="font-family:var(--font-mono); font-size:12px; color:#8ce3ff; font-weight:700;">1,240 ELO · LV 4</div>
+            </div>
+          </div>
+
+          <div class="vs-crest-mid">
+            <img src="royal_arcade/icons_3d/icon_vs_clash_emblem.png" alt="VS Clash" />
+          </div>
+
+          <div class="glass-card vs-fighter" style="border-color:#ff6078; flex-direction:row-reverse; text-align:right;">
+            <div class="vs-portrait rival"><img src="characters/char_02_meera_queen.png" alt="Rival" /></div>
+            <div>
+              <span class="rarity-tag" style="background:rgba(255,96,120,0.22); border:1px solid #ff6078; color:#ffb4c0;">CHALLENGER · NORTH RAIL</span>
+              <div style="font-family:var(--font-display); font-size:22px; font-weight:900; margin-top:4px;">Meera_Queen</div>
+              <div style="font-family:var(--font-mono); font-size:12px; color:#ffd678; font-weight:700;">1,265 ELO · JAIPUR CLUB</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card" style="padding:14px; text-align:center; margin-bottom:10px; border-color:rgba(255,214,88,0.65);">
+          <div style="font-family:var(--font-display); font-size:14px; font-weight:900; color:#ffe06b; letter-spacing:1px;">MATCH LOCKED · STAKING PRIZE POT!</div>
+          <div style="font-family:var(--font-mono); font-size:11px; color:#9ec3ff; margin-top:4px;">FAIR 50/50 BREAK · SERVER AUTHORITATIVE</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. GOLDEN SUNBURST VICTORY PODIUM ==================== -->
+  <div class="screen-wrap" data-screen="victory">
+    <div class="screen-caption">06 · Golden Sunburst Victory Podium</div>
+    <div class="phone">
+      <img class="bg-img" src="royal_arcade/backdrops/bg_victory_sunburst.png" alt="Victory Sunburst" />
+      <div class="bg-scrim" style="background:linear-gradient(180deg, rgba(10,24,68,0.12) 0%, rgba(10,24,68,0.22) 45%, rgba(6,16,46,0.88) 100%);"></div>
+      <div class="content">
+        <div class="vic-hero">
+          <img class="vic-trophy" src="icons_3d/icon_trophy_arena.png" alt="Trophy" />
+          <div class="vic-title">VICTORY!</div>
+          <div class="arena-chip">MUMBAI GYMKHANA · CLEAN FINISH</div>
+        </div>
+
+        <div class="glass-card-gold vic-score-card">
+          <div class="vic-score-big">24 &nbsp;&mdash;&nbsp; 11</div>
+          <div style="font-size:11px; color:#9ad8ff; font-weight:700; margin-top:2px;">QUEEN COVERED · FAIR EQUAL WEIGHT</div>
+          <div class="vic-metrics">
+            <div class="vic-stat">
+              <div style="font-size:9.5px; color:#93bbff; font-weight:800; letter-spacing:0.8px;">CLUB RATING</div>
+              <div style="font-family:var(--font-mono); font-size:22px; font-weight:800; color:#43f295; margin-top:2px;">+24 ELO</div>
+            </div>
+            <div class="vic-stat">
+              <div style="font-size:9.5px; color:#93bbff; font-weight:800; letter-spacing:0.8px;">COINS WON</div>
+              <div style="font-family:var(--font-mono); font-size:22px; font-weight:800; color:#ffe066; margin-top:2px; display:flex; align-items:center; justify-content:center; gap:5px;">
+                <img src="icons_3d/icon_coin_gold.png" style="width:20px; height:20px;" alt="" />+200
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:auto; margin-bottom:8px;">
+          <div class="btn-3d btn-emerald" style="height:64px; flex-direction:column; gap:0;">
+            <span style="font-size:20px;">RE-RACK &amp; REMATCH</span>
+            <span class="btn-sub">Fresh Board · Alternate Break</span>
+          </div>
+          <div class="btn-3d btn-gold" style="height:56px; flex-direction:column; gap:0;">
+            <span style="font-size:17px;">2X CLUB COINS (+200)</span>
+            <span class="btn-sub" style="color:#522800;">Watch Short Video for Double Reward</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="btn-3d btn-sky" style="height:48px; font-size:13px;">SHARE CARD</div>
+            <div class="btn-3d btn-navy" style="height:48px; font-size:13px;">HOME CLUB</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const single = params.get('screen') || (window.location.hash ? window.location.hash.slice(1) : '');
+  if (single) {
+    document.body.classList.add('single-mode');
+    document.getElementById('boardHeader').style.display = 'none';
+    const grid = document.getElementById('screenGrid');
+    grid.style.display = 'block';
+    document.querySelectorAll('.screen-wrap').forEach(el => {
+      if (el.dataset.screen === single) {
+        el.querySelector('.screen-caption').style.display = 'none';
+      } else {
+        el.style.display = 'none';
+      }
+    });
+  }
+</script>
+</body>
+</html>

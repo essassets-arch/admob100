@@ -372,9 +372,9 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV105_VersionCode6_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV106_VersionCode7_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(6, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.5 release requires Android versionCode 6.");
+            Assert.AreEqual(7, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.6 release requires Android versionCode 7.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -420,6 +420,27 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(File.Exists(appPath));
             string src = File.ReadAllText(appPath);
             Assert.IsFalse(src.Contains("°"), "Static JetBrainsMono-Bold SDF lacks the degree symbol; use 'DEG' instead.");
+        }
+
+        [Test]
+        public void CarromBotBrain_ClutteredBaseline_AlwaysProducesAcceptedShotWithoutStalling()
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            st.ActiveSeat = 1; // North bot seat
+            // Deliberately clutter center of North baseline with a coin so slide clamping MUST engage
+            Vec2Micro northCenter = CarromEngine.GetStrikerBaselinePosition(1, 2, 0L);
+            st.Pieces[0].X = northCenter.X;
+            st.Pieces[0].Y = northCenter.Y;
+            st.Pieces[0].Pocketed = false;
+
+            ShotCommand cmd = CarromBotBrain.ComputeShot(st, CarromBotTier.ClubRegular);
+            Assert.AreEqual(1, cmd.Seat);
+            ShotOutcome outc = CarromEngine.ExecuteShot(st, cmd);
+            Assert.IsTrue(outc.Accepted, $"Bot shot on cluttered baseline must be accepted (got {outc.RejectReason}).");
+            if (!outc.ExtraTurnAwarded && !outc.MatchFinished)
+            {
+                Assert.AreEqual(0, st.ActiveSeat, "Non-scoring bot shot must hand turn strictly back to Seat 0.");
+            }
         }
     }
 }

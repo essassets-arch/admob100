@@ -1,11 +1,11 @@
 # Project Memory Map — ESS AdMob 100 Studio Platform (`d:\projects\admob100`)
 
 - **Project Type:** `MULTI_GAME_PORTFOLIO_AND_SUPER_ADMIN`
-- **Registered Live Game IDs:** `inkclash_001` (InkClash Nonogram), `carrom_clash_021` (Carrom Clash), `block_grid_011` (Block Grid Zen), + 97 portfolio manifests (`registry/apps/001..100`)
+- **Registered Live Game IDs:** `inkclash_001` (InkClash Nonogram), `carrom_clash_021` (Carrom Clash), `flipora_022` (Flipora — External Hub-and-Spoke Repo), `block_grid_011` (Block Grid Zen), + 97 portfolio manifests (`registry/apps/001..100`)
 - **Primary Stack:** Unity `6000.3.29f1` LTS (IL2CPP ARM64 + WebGL) + Fastify 5 / Prisma / PostgreSQL / Valkey (`ess-platform-core-api` + isolated WS pods) + React/Vite/Tailwind (`apps/ess-super-admin`) + AWS `ap-south-1` Terraform
 - **Hosting Target:** AWS Cloud `ap-south-1` (Mumbai) ECS Fargate + Multi-AZ Aurora PostgreSQL + ElastiCache Valkey + S3/CloudFront CDN + WAFv2
-- **Last Updated:** `2026-12-01`
-- **Active Carrom Clash Release:** `v1.0.5` (`versionCode = 6`, `com.emperorsmartsolutions.carromclash`) — Fortress Security, Server-Authoritative Economy/SSV, Live Clubs & Phase 5 Retention Loops
+- **Last Updated:** `2026-12-02`
+- **Active Carrom Clash Release:** `v1.0.6` (`versionCode = 7`, `com.emperorsmartsolutions.carromclash`) — Royal Arcade Tournament UI Redesign, Showcase Armory, Live Shot Clock & Authoritative Bot-Timeout Fortress
 - **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (ports `:3300`, `:4250`, `:4200`, `:4201`, `:4175`, `:4176`)
 
 ## 1. Authoritative Directory Ownership (Never Mix Layers!)
@@ -30,6 +30,7 @@
 - **Scoped Admin RBAC & Security Guards:** `services/ess-platform-core-api/src/modules/security/`
 - **Universal In-Match Social HUD:** `packages/game-social-hud/` + `unity/packages/com.emperorsmartsolutions.core/Runtime/UI/EssGameSocialHud.cs`
 - **Platform Core Store (Prisma ACID + RAM fallback):** `services/ess-platform-core-api/src/store/prismaPlatformStore.ts` & `platformStore.ts`
+- **External Hub-and-Spoke SDK Contract:** `docs/ESS_EXTERNAL_GAME_SDK_GUIDE.md` + `scripts/publish-unity-core-sdk.ps1` (`com.emperorsmartsolutions.core` v1.1.0 with universal `EssAdMobBridge.java`, `EssPlatformHub`, live AdMob Placement Matrix & `EssSdkComplianceValidator`)
 - **Infrastructure & Port Ledger:** `docs/ESS_INFRA_REGISTRY.md`
 - **Anti-Loophole Bug Fix Ledger:** `docs/04-DECISIONS-AND-FIX-LOG.md`
 
@@ -40,7 +41,7 @@
 - **Nonogram Pod (`:4200`, WebGL Proxy `:4175`):** `WS /v1/ws/duel` (`JOIN_QUEUE` 1v1/2v2, `CREATE_ROOM`, `JOIN_ROOM`, `CELL_MOVE`, `CHAT_SEND`, `REACTION_3D`, `AUDIO_MEME`, `GIFT_THROW`, `REPORT_CHAT`)
 
 ## 4. Non-Negotiable Local Invariants (NEVER Break!)
-1. **Zero Visual Sameness & Zero Emojis:** Carrom Clash (`#021`) = **Luxury Dark Walnut & Obsidian Club** (`#0B0D12` obsidian noir, frosted charcoal-espresso cards `#201E1F → #131213`, razor-thin brushed-champagne hairline borders `#D4AF63 @ 42%`, satin club emerald CTAs + 6 distinct 100% procedural code-generated City Carrom Boards + dual-lobe lacquered glossy 3D pieces, zero AI board PNGs); InkClash Nonogram (`#001`) = Sunlit Kyoto Washi Atelier (`#F5EFE2`). ZERO raw Unicode emojis; ZERO flat clipart SVGs.
+1. **Zero Visual Sameness & Zero Emojis:** Carrom Clash (`#021`) = **Royal Arcade Tournament** (`#09173D`–`#163880` illuminated Royal Sapphire/Cobalt stadium backdrops + candy-glass Emerald/Sky/Champion Gold 3D beveled CTAs + 6 illustrated City Arena banners `Assets/Resources/Art/Arenas/arena_*.png` + 3 full-bleed `Backdrops/bg_*.png` + 100% procedural code-generated City Carrom Boards + calm matte-satin resting 3D pieces with motion-only specular shine, zero AI board PNGs in `Boards3D/`); InkClash Nonogram (`#001`) = Sunlit Kyoto Washi Atelier (`#F5EFE2`). ZERO raw Unicode emojis; ZERO flat clipart SVGs.
 2. **Zero Gameplay Banners:** `admob.bannerInGameplay` MUST stay hard-locked `false` across Zod schemas, Platform Core API, Super Admin UI, and Unity clients.
 3. **Offline vs. Online Economy Split:** Offline `Pass & Play` (`1v1`/`2v2`) and `vs Bot` NEVER mint unlimited Online Coins, Gems, Trophies, or Win Chests (strictly daily capped Practice XP only).
 4. **Double-Entry Financial Integrity:** All coin/gem mutations use integer `BIGINT` minor units inside ACID transactions with ordered locks and unique `idempotencyKey`.

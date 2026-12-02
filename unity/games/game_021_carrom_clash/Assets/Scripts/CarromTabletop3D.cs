@@ -256,16 +256,17 @@ namespace Emperor.CarromClash
 
             RenderSettings.ambientLight = new Color(0.36f, 0.42f, 0.54f, 1f);
 
-            // 1. Palette A Cool Royal Sapphire Stadium Backdrop (Complementary contrast to Warm Honey-Maple!)
+            // 1. Royal Arcade Illuminated Championship Tabletop Surround (Sapphire Baize + Warm Spotlight + Filigree)
             var bgMat = new Material(_unlitTexMatBase);
-            bgMat.mainTexture = ProceduralCarromPieces3D.GetRoyalSapphireBackdropTexture();
+            Texture2D royalSurroundTex = Resources.Load<Texture2D>("Art/Backdrops/bg_tabletop_surround");
+            bgMat.mainTexture = royalSurroundTex != null ? royalSurroundTex : ProceduralCarromPieces3D.GetRoyalSapphireBackdropTexture();
             bgMat.color = Color.white;
             if (bgMat.HasProperty("_BaseColor")) bgMat.SetColor("_BaseColor", Color.white);
             bgMat.renderQueue = 1990;
             var bgGo = CreateMeshObject("RoyalSapphireSurround", _quadMesh, bgMat, _worldRoot.transform);
             bgGo.transform.position = new Vector3(0f, -0.46f, 0f);
             bgGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            bgGo.transform.localScale = new Vector3(36f, 64f, 1f);
+            bgGo.transform.localScale = royalSurroundTex != null ? new Vector3(26f, 26f, 1f) : new Vector3(36f, 64f, 1f);
             _loungeBgRenderer = bgGo.GetComponent<MeshRenderer>();
 
             // 2. Soft Feathered Board Contact Shadow (Zero ugly harsh black rectangle!)
@@ -404,6 +405,7 @@ namespace Emperor.CarromClash
             pGo.transform.SetParent(_worldRoot.transform, false);
             pGo.transform.position = new Vector3(0f, 0.12f, 0f);
             _powderParticles = pGo.GetComponent<ParticleSystem>();
+            _powderParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             var main = _powderParticles.main;
             main.playOnAwake = false;
@@ -436,6 +438,29 @@ namespace Emperor.CarromClash
             if (_powderParticles == null || !_isVisible) return;
             _powderParticles.transform.position = new Vector3(worldPos.x, 0.10f, worldPos.z);
             _powderParticles.Emit(Mathf.Clamp(count, 3, 16));
+        }
+
+        private void EmitPocketSparkBurst(Vector3 pocketCenter, PieceKind kind)
+        {
+            if (_powderParticles == null || !_isVisible) return;
+            Color32 sparkCol = kind == PieceKind.Queen
+                ? new Color32(255, 92, 128, 255)
+                : new Color32(255, 222, 92, 255);
+            int burst = kind == PieceKind.Queen ? 22 : 14;
+            for (int i = 0; i < burst; i++)
+            {
+                float ang = (i / (float)burst) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.18f, 0.18f);
+                float spd = UnityEngine.Random.Range(1.2f, kind == PieceKind.Queen ? 3.2f : 2.3f);
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = new Vector3(pocketCenter.x, 0.18f, pocketCenter.z),
+                    velocity = new Vector3(Mathf.Cos(ang) * spd, UnityEngine.Random.Range(0.7f, 1.5f), Mathf.Sin(ang) * spd),
+                    startColor = sparkCol,
+                    startSize = UnityEngine.Random.Range(0.08f, 0.16f),
+                    startLifetime = UnityEngine.Random.Range(0.28f, 0.52f)
+                };
+                _powderParticles.Emit(ep, 1);
+            }
         }
 
         private void Build3DAimOverlay()
@@ -563,7 +588,7 @@ namespace Emperor.CarromClash
             _cam.nearClipPlane = 1.0f;
             _cam.farClipPlane = 200f;
             _cam.clearFlags = CameraClearFlags.SolidColor;
-            _cam.backgroundColor = new Color(0.043f, 0.051f, 0.071f, 1f); // #0B0D12 Luxury Obsidian Club Surround
+            _cam.backgroundColor = new Color(0.043f, 0.106f, 0.278f, 1f); // #0B1B47 Royal Arcade Deep Cobalt Surround
 
             float aspect = Mathf.Clamp((float)Mathf.Max(1, w) / Mathf.Max(1, h), 0.38f, 1.4f);
             float halfVFov = _cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
@@ -856,16 +881,28 @@ namespace Emperor.CarromClash
 
         public void SetCanShoot(bool canShoot)
         {
+            bool wasCanShoot = _canShoot;
             _canShoot = canShoot;
             if (!canShoot)
             {
                 _isDraggingAim = false;
                 HideAimOverlay();
             }
-            else if (_boundState != null && !_isAnimating && _boundState.ActiveSeat == _localSeat)
+            else if (!wasCanShoot && _boundState != null && !_isAnimating && _boundState.ActiveSeat == _localSeat)
             {
                 RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
             }
+        }
+
+        public void CancelLiveAnimationForSync()
+        {
+            _isAnimating = false;
+            _liveSim.Active = false;
+            _isDraggingAim = false;
+            _isStrikerTurnGliding = false;
+            _hasOpponentPreview = false;
+            if (_strikerTrail != null) _strikerTrail.emitting = false;
+            HideAimOverlay();
         }
 
         public static long ComputeSlideMicroFromPosition(Vec2Micro pos, int seat, int playerCount)
@@ -898,6 +935,7 @@ namespace Emperor.CarromClash
         public void RestoreStrikerToPreferredBaseline(bool usePreferredSeatCorner = true)
         {
             if (_boundState == null || _boundState.Pieces.Count == 0) return;
+            _isStrikerTurnGliding = false;
             int seat = _boundState.ActiveSeat;
             long desired = usePreferredSeatCorner ? _lastPreferredSlideMicro[seat & 3] : 0L;
             long safeSlide = CarromEngine.FindNearestValidStrikerSlide(_boundState, seat, desired);
@@ -911,7 +949,7 @@ namespace Emperor.CarromClash
             striker.X = pos.X;
             striker.Y = pos.Y;
             striker.Pocketed = false;
-            SyncVisualPositionsFromState();
+            SyncVisualPositionsFromState(animateStrikerGlide: false);
             OnStrikerClearanceChanged?.Invoke(true);
             OnStrikerSlideSynced?.Invoke(CurrentSlideNormalized);
         }
@@ -954,6 +992,7 @@ namespace Emperor.CarromClash
         public void SetStrikerSlideNormalized(float slideMinus1ToPlus1)
         {
             if (_boundState == null || _isAnimating || !_canShoot) return;
+            _isStrikerTurnGliding = false;
             _sound?.UnlockAudio();
             long desired = CarromFixedMath.ToMicro(Mathf.Clamp(slideMinus1ToPlus1, -1f, 1f));
             long nextSlide = CarromEngine.FindNearestValidStrikerSlide(_boundState, _boundState.ActiveSeat, desired);
@@ -970,7 +1009,7 @@ namespace Emperor.CarromClash
             PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
             striker.X = pos.X;
             striker.Y = pos.Y;
-            SyncVisualPositionsFromState();
+            SyncVisualPositionsFromState(animateStrikerGlide: false);
             SetPieceMotionShine(99, 0.55f);
             OnStrikerSlideSynced?.Invoke(CurrentSlideNormalized);
             if (Time.unscaledTime - _lastAimEmitTime >= 0.095f)
@@ -1242,12 +1281,14 @@ namespace Emperor.CarromClash
                     {
                         _sound?.PlayQueenChime();
                         _shakeIntensity = Mathf.Max(_shakeIntensity, 0.065f);
+                        EmitPocketSparkBurst(pocketCenter, PieceKind.Queen);
                         OnQueenPocketedLive?.Invoke();
                         OnPiecePocketedLive?.Invoke(pe.Kind, pocketCenter);
                     }
                     else
                     {
                         _sound?.PlayPocket();
+                        EmitPocketSparkBurst(pocketCenter, pe.Kind);
                         OnPiecePocketedLive?.Invoke(pe.Kind, pocketCenter);
                     }
                 }
@@ -1551,35 +1592,21 @@ namespace Emperor.CarromClash
         private void UpdateActiveStrikerAndBaselineHalo()
         {
             if (_strikerHaloQuad == null || _activeBaselineQuad == null) return;
-            bool showHalo = _canShoot && !_isAnimating && _boundState != null && !_boundState.IsFinished;
-            if (!showHalo)
+            // Keep resting striker clean with ZERO floating dashed ring around it (aim compass appears strictly while pulling back!).
+            if (_strikerHaloQuad.gameObject.activeSelf) _strikerHaloQuad.gameObject.SetActive(false);
+
+            bool showBaseline = _canShoot && !_isAnimating && _boundState != null && !_boundState.IsFinished;
+            if (!showBaseline)
             {
-                if (_strikerHaloQuad.gameObject.activeSelf) _strikerHaloQuad.gameObject.SetActive(false);
                 if (_activeBaselineQuad.gameObject.activeSelf) _activeBaselineQuad.gameObject.SetActive(false);
                 return;
             }
 
-            PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
-            Vector3 sWorld = MicroToWorld(striker.X, striker.Y);
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.5f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.8f);
             bool isTeam0 = (_boundState.ActiveSeat % 2) == 0;
             Color seatCol = isTeam0
-                ? new Color(1.0f, 0.92f, 0.52f, Mathf.Lerp(0.45f, 0.88f, pulse))
-                : new Color(0.99f, 0.78f, 0.25f, Mathf.Lerp(0.45f, 0.88f, pulse));
-
-            if (!_isDraggingAim)
-            {
-                if (!_strikerHaloQuad.gameObject.activeSelf) _strikerHaloQuad.gameObject.SetActive(true);
-                float diam = Mathf.Lerp(0.74f, 0.88f, pulse);
-                _strikerHaloQuad.position = new Vector3(sWorld.x, 0.17f, sWorld.z);
-                _strikerHaloQuad.localScale = new Vector3(diam, diam, 1f);
-                _mpb.SetColor("_Color", seatCol);
-                _strikerHaloMr.SetPropertyBlock(_mpb);
-            }
-            else if (_strikerHaloQuad.gameObject.activeSelf)
-            {
-                _strikerHaloQuad.gameObject.SetActive(false);
-            }
+                ? new Color(1.0f, 0.92f, 0.52f, Mathf.Lerp(0.11f, 0.20f, pulse))
+                : new Color(0.99f, 0.78f, 0.25f, Mathf.Lerp(0.11f, 0.20f, pulse));
 
             // Subtle warm gold tint strictly INSIDE the active player's double baseline rails!
             CarromBaselineSpec b = CarromWorldGeometry.GetBaselineForSeat(_boundState.ActiveSeat, _boundState.PlayerCount);
@@ -1598,7 +1625,7 @@ namespace Emperor.CarromClash
                 _activeBaselineQuad.position = new Vector3(mid.x, 0.008f, mid.z);
                 _activeBaselineQuad.localScale = new Vector3(railThick, spanW, 1f);
             }
-            _mpb.SetColor("_Color", new Color(seatCol.r, seatCol.g, seatCol.b, 0.16f));
+            _mpb.SetColor("_Color", seatCol);
             _activeBaselineMr.SetPropertyBlock(_mpb);
         }
 
@@ -1681,6 +1708,11 @@ namespace Emperor.CarromClash
             if (!TryScreenToBoardWorld(screenPos, out Vector3 hit)) return;
             if (Mathf.Abs(hit.x) > 5.4f || Mathf.Abs(hit.z) > 5.4f) return;
 
+            if (_isStrikerTurnGliding)
+            {
+                _isStrikerTurnGliding = false;
+                SyncVisualPositionsFromState(animateStrikerGlide: false);
+            }
             _sound?.UnlockAudio();
             _isDraggingAim = true;
             _activePointerId = pointerId;
@@ -1741,6 +1773,13 @@ namespace Emperor.CarromClash
             if (_dragPower01 < 0.08f || _boundState == null) return;
 
             PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
+            // Re-validate slide against live piece coordinates right before commit so server NEVER rejects a valid pull!
+            long safeSlide = CarromEngine.FindNearestValidStrikerSlide(_boundState, _boundState.ActiveSeat, _currentSlideMicro);
+            _currentSlideMicro = safeSlide;
+            Vec2Micro safePos = CarromEngine.GetStrikerBaselinePosition(_boundState.ActiveSeat, _boundState.PlayerCount, safeSlide);
+            striker.X = safePos.X;
+            striker.Y = safePos.Y;
+
             EmitPowderBurst(MicroToWorld(striker.X, striker.Y), _armedPowerShot ? 16 : Mathf.RoundToInt(Mathf.Lerp(5f, 12f, _dragPower01)));
             if (_armedPowerShot) _sound?.PlayPowerShotLaunch();
             else _sound?.PlayStrikerFlick(_dragPower01);
@@ -1748,7 +1787,7 @@ namespace Emperor.CarromClash
             var cmd = new ShotCommand
             {
                 Seat = _boundState.ActiveSeat,
-                StrikerSlideMicro = _currentSlideMicro,
+                StrikerSlideMicro = safeSlide,
                 AimDirXMicro = CarromFixedMath.ToMicro(_dragAimDir.x),
                 AimDirYMicro = CarromFixedMath.ToMicro(_dragAimDir.y),
                 PowerMicro = CarromFixedMath.ToMicro(_dragPower01),
@@ -1939,6 +1978,10 @@ namespace Emperor.CarromClash
         public void SyncVisualPositionsFromState(bool animateStrikerGlide = false)
         {
             if (_boundState == null) return;
+            if (!animateStrikerGlide)
+            {
+                _isStrikerTurnGliding = false;
+            }
             Vector3 prevStrikerPos = Vector3.zero;
             bool hadPrevStriker = false;
             if (animateStrikerGlide && _pieceVisuals.TryGetValue(99, out PieceVisual3D prevSv) && prevSv.Root != null && prevSv.Root.activeSelf)
@@ -1957,6 +2000,10 @@ namespace Emperor.CarromClash
                     vis.Root.transform.localScale = Vector3.one;
                     Vector3 wp = MicroToWorld(p.X, p.Y);
                     vis.Root.transform.position = wp;
+                    if (vis.ShadowTransform != null)
+                    {
+                        vis.ShadowTransform.localPosition = new Vector3(0.055f, 0.005f, -0.065f);
+                    }
                     vis.PrevWorldPos = wp;
                     vis.CurrWorldPos = wp;
                     vis.LastPos = wp;

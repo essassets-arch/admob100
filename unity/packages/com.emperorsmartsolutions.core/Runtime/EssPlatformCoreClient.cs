@@ -19,13 +19,57 @@ namespace Emperor.Core
     }
 
     [Serializable]
+    public class EssRemoteAdUnitIdsDto
+    {
+        public string rewarded = "";
+        public string interstitial = "";
+        public string banner = "";
+        public string appOpen = "";
+    }
+
+    [Serializable]
+    public class EssRemoteAdPlacementDto
+    {
+        public string id = "";
+        public string label = "";
+        public bool enabled = true;
+        public string format = "rewarded";
+        public int dailyCap = 0;
+        public int cooldownSec = 0;
+        public string unitIdOverrideAndroid = "";
+        public string unitIdOverrideIos = "";
+    }
+
+    [Serializable]
     public class EssRemoteAdMobPolicyDto
     {
+        public bool enabled = true;
+        public int adFreeFirstNGames = 3;
+        public int adFreeFirstHours = 0;
+        public int interstitialCooldownSec = 180;
+        public int interstitialEveryNMatches = 2;
+        public int maxInterstitialsPerSession = 5;
+        public int suppressInterstitialAfterRewardedSec = 120;
+        public float rewardedWinMultiplier = 2f;
         public bool bannerInGameplay = false;
-        public int interstitialCooldownSec = 150;
-        public int interstitialDailyCap = 6;
-        public int rewardedDailyCap = 8;
-        public int honeymoonGames = 4;
+        public string[] bannerAllowedScreens;
+        public int appOpenCooldownHours = 4;
+        public bool skipAppOpenOnFirstLaunch = true;
+        public EssRemoteAdUnitIdsDto androidUnitIds;
+        public EssRemoteAdUnitIdsDto iosUnitIds;
+        public EssRemoteAdPlacementDto[] placements;
+    }
+
+    [Serializable]
+    public class EssRemoteConfigDto
+    {
+        public string gameId = "";
+        public bool maintenanceMode = false;
+        public int minSupportedVersionCode = 1;
+        public bool bannerInGameplayEnabled = false;
+        public int botFallbackDelayMs = 5000;
+        public float eventCoinMultiplier = 1f;
+        public string announcementBanner = "";
     }
 
     [Serializable]
@@ -42,8 +86,11 @@ namespace Emperor.Core
         public string gameId;
         public string displayName;
         public string status;
-        public string worldTheme;
+        public string podUrl;
+        public string podProdUrl;
         public int bibleVersion = 1;
+        public EssRemoteAdMobPolicyDto admob;
+        public EssRemoteConfigDto remoteConfig;
         public EssRemoteAudioClipDto[] approvedAudioPack;
     }
 

@@ -31,6 +31,21 @@ export const IapSkuSchema = z
   })
   .strict();
 
+export const AdPlacementRuleSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9_]{3,48}$/),
+    label: z.string().min(2).max(64).default(""),
+    enabled: z.boolean(),
+    format: z.enum(["banner", "interstitial", "rewarded", "app_open"]),
+    dailyCap: z.number().int().min(0).max(50).default(0),
+    cooldownSec: z.number().int().min(0).max(86_400).default(0),
+    unitIdOverrideAndroid: z.string().max(128).default(""),
+    unitIdOverrideIos: z.string().max(128).default(""),
+  })
+  .strict();
+
+export type AdPlacementRule = z.infer<typeof AdPlacementRuleSchema>;
+
 export const AdMobPolicySchema = z
   .object({
     enabled: z.boolean(),
@@ -61,6 +76,7 @@ export const AdMobPolicySchema = z
         appOpen: z.string().max(128),
       })
       .strict(),
+    placements: z.array(AdPlacementRuleSchema).max(32).default([]),
     futureIapSkus: z.array(IapSkuSchema).max(20).default([]),
   })
   .strict();
