@@ -118,6 +118,10 @@ namespace Emperor.CarromClash
         private float _dragPower01 = 0f;
         private int _lastPowerBand = 0;
         private float _lastAimEmitTime = -10f;
+        private long _lastEmittedSlideMicro = long.MinValue;
+        private long _lastEmittedAimXMicro = long.MinValue;
+        private long _lastEmittedAimYMicro = long.MinValue;
+        private long _lastEmittedPowerMicro = long.MinValue;
 
         // Cross-Board Turn-Pass Striker Glide & Live Opponent Aim Preview State
         private int _lastVisualActiveSeat = -1;
@@ -901,8 +905,42 @@ namespace Emperor.CarromClash
             _isDraggingAim = false;
             _isStrikerTurnGliding = false;
             _hasOpponentPreview = false;
+            ResetAimPreviewEmitCache();
             if (_strikerTrail != null) _strikerTrail.emitting = false;
             HideAimOverlay();
+        }
+
+        private void ResetAimPreviewEmitCache()
+        {
+            _lastEmittedSlideMicro = long.MinValue;
+            _lastEmittedAimXMicro = long.MinValue;
+            _lastEmittedAimYMicro = long.MinValue;
+            _lastEmittedPowerMicro = long.MinValue;
+        }
+
+        private void TryEmitAimPreview(long slideMicro, long aimXMicro, long aimYMicro, long powerMicro, float minIntervalSec)
+        {
+            float now = Time.unscaledTime;
+            if (now - _lastAimEmitTime < minIntervalSec) return;
+
+            if (_lastEmittedSlideMicro != long.MinValue)
+            {
+                long dSlide = Math.Abs(slideMicro - _lastEmittedSlideMicro);
+                long dAimX = Math.Abs(aimXMicro - _lastEmittedAimXMicro);
+                long dAimY = Math.Abs(aimYMicro - _lastEmittedAimYMicro);
+                long dPow = Math.Abs(powerMicro - _lastEmittedPowerMicro);
+                if (dSlide < 12_000L && dAimX < 18_000L && dAimY < 18_000L && dPow < 25_000L)
+                {
+                    return;
+                }
+            }
+
+            _lastAimEmitTime = now;
+            _lastEmittedSlideMicro = slideMicro;
+            _lastEmittedAimXMicro = aimXMicro;
+            _lastEmittedAimYMicro = aimYMicro;
+            _lastEmittedPowerMicro = powerMicro;
+            OnAimPreviewChanged?.Invoke(slideMicro, aimXMicro, aimYMicro, powerMicro);
         }
 
         public static long ComputeSlideMicroFromPosition(Vec2Micro pos, int seat, int playerCount)
@@ -1012,11 +1050,7 @@ namespace Emperor.CarromClash
             SyncVisualPositionsFromState(animateStrikerGlide: false);
             SetPieceMotionShine(99, 0.55f);
             OnStrikerSlideSynced?.Invoke(CurrentSlideNormalized);
-            if (Time.unscaledTime - _lastAimEmitTime >= 0.095f)
-            {
-                _lastAimEmitTime = Time.unscaledTime;
-                OnAimPreviewChanged?.Invoke(_currentSlideMicro, 0L, 0L, 0L);
-            }
+            TryEmitAimPreview(_currentSlideMicro, 0L, 0L, 0L, 0.16f);
         }
 
         /// <summary>
@@ -1716,6 +1750,7 @@ namespace Emperor.CarromClash
             _sound?.UnlockAudio();
             _isDraggingAim = true;
             _activePointerId = pointerId;
+            ResetAimPreviewEmitCache();
             OnBeginAim?.Invoke();
             UpdateBoardAimFromScreen(screenPos);
         }
@@ -1753,21 +1788,19 @@ namespace Emperor.CarromClash
             _dragPower01 = nextPower;
             RenderProCompassAim3D(strikerWorld, _dragAimDir, _dragPower01);
 
-            if (Time.unscaledTime - _lastAimEmitTime >= 0.066f)
-            {
-                _lastAimEmitTime = Time.unscaledTime;
-                OnAimPreviewChanged?.Invoke(
-                    _currentSlideMicro,
-                    CarromFixedMath.ToMicro(_dragAimDir.x),
-                    CarromFixedMath.ToMicro(_dragAimDir.y),
-                    CarromFixedMath.ToMicro(_dragPower01));
-            }
+            TryEmitAimPreview(
+                _currentSlideMicro,
+                CarromFixedMath.ToMicro(_dragAimDir.x),
+                CarromFixedMath.ToMicro(_dragAimDir.y),
+                CarromFixedMath.ToMicro(_dragPower01),
+                0.15f);
         }
 
         private void ReleaseBoardAim()
         {
             _isDraggingAim = false;
             _activePointerId = -99;
+            ResetAimPreviewEmitCache();
             HideAimOverlay();
 
             if (_dragPower01 < 0.08f || _boundState == null) return;

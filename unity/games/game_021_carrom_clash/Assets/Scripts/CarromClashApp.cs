@@ -49,10 +49,10 @@ namespace Emperor.CarromClash
     [Serializable]
     public class WsShotCmdDto
     {
-        public int strikerSlideMicro;
-        public int aimDirXMicro;
-        public int aimDirYMicro;
-        public int powerMicro;
+        public long strikerSlideMicro;
+        public long aimDirXMicro;
+        public long aimDirYMicro;
+        public long powerMicro;
         public bool useBoricPowder;
         public bool usePowerShot;
         public bool useProSight;
@@ -80,13 +80,13 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
-    public class WsShotResultDto { public int seat; public int turnDurationMs; public int turnRemainingMs; public WsShotCmdDto cmd; public WsStateDto state; }
+    public class WsShotResultDto { public int seat; public int clientShotSeq; public int turnDurationMs; public int turnRemainingMs; public WsShotCmdDto cmd; public WsStateDto state; }
 
     [Serializable]
     public class WsRoomStateSyncDto { public string roomId; public string roomCode; public string clubId; public string mode; public int playerCount; public string status; public int turnDurationMs; public int turnRemainingMs; public WsSeatDto[] seats; public WsStateDto state; }
 
     [Serializable]
-    public class WsErrorDto { public string code; public string message; public string rejectReason; }
+    public class WsErrorDto { public string code; public string message; public string rejectReason; public int clientShotSeq; public int turnDurationMs; public int turnRemainingMs; public WsStateDto state; }
 
     [Serializable]
     public class WsTurnTimeoutDto { public string roomId; public int timedOutSeat; public int nextSeat; public int timeoutsCount; public int turnDurationMs; public int turnRemainingMs; public WsStateDto state; }
@@ -357,10 +357,17 @@ namespace Emperor.CarromClash
         private readonly TMP_Text[] _podiumNames = new TMP_Text[3];
         private readonly TMP_Text[] _podiumElos = new TMP_Text[3];
 
-        // Real-Time Zero-Hang Prediction & FIFO Remote Shot Queue
+        // Real-Time Zero-Hang Prediction, Shot-Ack Sequence & FIFO Remote Shot Queue
         private readonly Queue<WsShotResultDto> _pendingRemoteShots = new Queue<WsShotResultDto>();
         private WsStateDto _pendingAuthoritativeState = null;
+        private int _pendingTurnDurationMs = 0;
+        private int _pendingTurnRemainingMs = 0;
+        private float _pendingTurnTimingReceivedAt = 0f;
         private bool _localShotInFlight = false;
+        private int _clientShotSeq = 0;
+        private int _inFlightShotSeq = 0;
+        private float _localShotSentAt = 0f;
+        private const float LocalShotAckTimeoutSec = 4.5f;
 
         // Live 3D Tabletop HUD Refs (Option 3A Hybrid Pass & Play + Option 5A Bigger Board + Auto Queen Banner)
         private RectTransform _hudP1CardRect;
@@ -927,7 +934,8 @@ namespace Emperor.CarromClash
                 bool p1Active = _matchState.ActiveSeat == _localSeat;
                 bool coachPaused = !_isOnlineMatch && _firstBreakCoachCard != null && _firstBreakCoachCard.activeSelf;
                 bool botTelegraphPaused = !_isOnlineMatch && !p1Active && _isOfflineBotTelegraphing;
-                bool clockEnforced = !_isPassAndPlay && _matchState.Mode != CarromMode.TrickShot && !coachPaused && !botTelegraphPaused;
+                bool awaitingShotAck = _isOnlineMatch && _localShotInFlight;
+                bool clockEnforced = !_isPassAndPlay && _matchState.Mode != CarromMode.TrickShot && !coachPaused && !botTelegraphPaused && !awaitingShotAck;
 
                 if (clockEnforced)
                 {
@@ -1010,6 +1018,18 @@ namespace Emperor.CarromClash
                         Color borderC = p1Active ? ColEmeraldBright : ColBorderBrass;
                         _hudClockPillSurface?.Configure(ColCardTop, ColCardBot, borderC, ColBgDeep, 0.48f, 0.012f, 0.04f, 0.16f, 0f);
                     }
+                }
+
+                // Online shot-ack packet-loss watchdog: if a local shot finished animating and server ACK never arrived
+                // within 4.5s (e.g., catastrophic mobile packet drop), re-sync cleanly without hanging the table!
+                if (_isOnlineMatch && _localShotInFlight && (Time.unscaledTime - _localShotSentAt) >= LocalShotAckTimeoutSec)
+                {
+                    _localShotInFlight = false;
+                    _pendingAuthoritativeState = null;
+                    _pendingTurnDurationMs = 0;
+                    _pendingTurnRemainingMs = 0;
+                    if (_hudToastText != null) { _hudToastText.text = "RE-SYNCING TABLE..."; _hudToastText.color = ColGold; }
+                    _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
                 }
 
                 // Offline vs Bot turn timer auto-pass (strict single-seat alternation; cancels any stale bot coroutine!)
@@ -1266,6 +1286,8 @@ namespace Emperor.CarromClash
 
         private void HandleWsMessage(string type, string rawJson)
         {
+            if (type == "PONG") return;
+
             if (type == "ROOM_CREATED")
             {
                 var dto = JsonUtility.FromJson<WsRoomCreatedDto>(rawJson);
@@ -1281,7 +1303,10 @@ namespace Emperor.CarromClash
                 _activeRoomCode = dto.roomCode ?? "";
                 _pendingRemoteShots.Clear();
                 _pendingAuthoritativeState = null;
+                _pendingTurnDurationMs = 0;
+                _pendingTurnRemainingMs = 0;
                 _localShotInFlight = false;
+                _inFlightShotSeq = 0;
                 if (_privateRoomModal != null) _privateRoomModal.SetActive(false);
 
                 CarromMode m = dto.mode == "disc_pool" ? CarromMode.DiscPool : dto.mode == "freestyle" ? CarromMode.Freestyle : CarromMode.ClassicQueen;
@@ -1327,15 +1352,54 @@ namespace Emperor.CarromClash
                 var dto = JsonUtility.FromJson<WsShotResultDto>(rawJson);
                 if (_matchState == null || dto == null || dto.cmd == null) return;
 
-                // Own shot echo while Frame-0 local prediction is already rolling -> store authoritative snapshot only!
-                if (dto.seat == _localSeat && _localShotInFlight)
+                // Early opponent/bot shot arriving during the 0.95s VS match-lock animation -> queue safely until StartGameplayView binds the board!
+                if (_vsMatchLocked)
+                {
+                    _pendingRemoteShots.Enqueue(dto);
+                    return;
+                }
+
+                // Own shot ACK while Frame-0 local prediction is rolling (or just finished fast tap roll) -> reconcile authoritatively!
+                bool matchesInFlight = dto.seat == _localSeat && _localShotInFlight
+                    && (dto.clientShotSeq == 0 || dto.clientShotSeq == _inFlightShotSeq);
+                if (matchesInFlight)
                 {
                     _localShotInFlight = false;
-                    _pendingAuthoritativeState = dto.state;
-                    if (!_tabletop3D.IsAnimating && _pendingAuthoritativeState != null)
+                    _pendingAuthoritativeState = HasValidPieces(dto.state) ? dto.state : null;
+                    _pendingTurnDurationMs = dto.turnDurationMs;
+                    _pendingTurnRemainingMs = dto.turnRemainingMs;
+                    _pendingTurnTimingReceivedAt = Time.unscaledTime;
+                    if (!_tabletop3D.IsAnimating)
                     {
-                        ApplyAuthoritativeServerState(_pendingAuthoritativeState);
-                        _pendingAuthoritativeState = null;
+                        if (_pendingAuthoritativeState != null)
+                        {
+                            WsStateDto syncState = _pendingAuthoritativeState;
+                            _pendingAuthoritativeState = null;
+                            ApplyAuthoritativeServerState(syncState);
+                        }
+                        ApplyPendingTurnTimingIfPresent(fallbackMidTurn: true);
+                        if (_pendingRemoteShots.Count > 0)
+                        {
+                            StartQueuedRemoteShot(_pendingRemoteShots.Dequeue());
+                        }
+                    }
+                    return;
+                }
+
+                // Stale/duplicate echo of our own already-applied shot -> reconcile state safely, NEVER replay own shot twice!
+                if (dto.seat == _localSeat && !_localShotInFlight && HasValidPieces(dto.state) && dto.state.shotCount <= _matchState.ShotCount)
+                {
+                    if (!_tabletop3D.IsAnimating)
+                    {
+                        ApplyAuthoritativeServerState(dto.state);
+                        SyncClockFromServerTiming(dto.turnDurationMs, dto.turnRemainingMs, isMidTurnSync: true);
+                    }
+                    else
+                    {
+                        _pendingAuthoritativeState = dto.state;
+                        _pendingTurnDurationMs = dto.turnDurationMs;
+                        _pendingTurnRemainingMs = dto.turnRemainingMs;
+                        _pendingTurnTimingReceivedAt = Time.unscaledTime;
                     }
                     return;
                 }
@@ -1352,8 +1416,9 @@ namespace Emperor.CarromClash
             else if (type == "ROOM_STATE_SYNC")
             {
                 var dto = JsonUtility.FromJson<WsRoomStateSyncDto>(rawJson);
-                if (dto != null && dto.state != null)
+                if (dto != null && HasValidPieces(dto.state))
                 {
+                    _localShotInFlight = false;
                     if (_matchState == null && !string.IsNullOrEmpty(dto.mode))
                     {
                         CarromMode m = dto.mode == "disc_pool" ? CarromMode.DiscPool : dto.mode == "freestyle" ? CarromMode.Freestyle : CarromMode.ClassicQueen;
@@ -1375,10 +1440,33 @@ namespace Emperor.CarromClash
                         }
                         StartGameplayView(_save.displayName, _localSeat == 0 ? p2 : p1, CityClubs[_selectedClubIndex].BoardId);
                     }
-                    if (_matchState != null && !_tabletop3D.IsAnimating)
+                    if (_vsMatchLocked)
                     {
-                        ApplyAuthoritativeServerState(dto.state);
-                        SyncClockFromServerTiming(dto.turnDurationMs, dto.turnRemainingMs, isMidTurnSync: true);
+                        _pendingAuthoritativeState = dto.state;
+                        _pendingTurnDurationMs = dto.turnDurationMs;
+                        _pendingTurnRemainingMs = dto.turnRemainingMs;
+                        _pendingTurnTimingReceivedAt = Time.unscaledTime;
+                        return;
+                    }
+                    if (_matchState != null)
+                    {
+                        if (_tabletop3D.IsAnimating && dto.state.turnNumber > _matchState.TurnNumber)
+                        {
+                            _tabletop3D.CancelLiveAnimationForSync();
+                        }
+                        if (!_tabletop3D.IsAnimating)
+                        {
+                            _pendingAuthoritativeState = null;
+                            ApplyAuthoritativeServerState(dto.state);
+                            SyncClockFromServerTiming(dto.turnDurationMs, dto.turnRemainingMs, isMidTurnSync: true);
+                        }
+                        else
+                        {
+                            _pendingAuthoritativeState = dto.state;
+                            _pendingTurnDurationMs = dto.turnDurationMs;
+                            _pendingTurnRemainingMs = dto.turnRemainingMs;
+                            _pendingTurnTimingReceivedAt = Time.unscaledTime;
+                        }
                     }
                 }
             }
@@ -1420,10 +1508,10 @@ namespace Emperor.CarromClash
             }
             else if (type == "SHOT_REJECTED" || type == "ERROR")
             {
-                _localShotInFlight = false;
                 var err = JsonUtility.FromJson<WsErrorDto>(rawJson);
                 if (err != null && (err.code == "CLUB_LEVEL_LOCKED" || err.code == "INSUFFICIENT_COINS" || err.code == "RATE_LIMITED"))
                 {
+                    _localShotInFlight = false;
                     _vsIsPublicSearch = false;
                     if (_vsScreen != null && _vsScreen.activeSelf) ShowScreen("tour");
                     string msg = !string.IsNullOrEmpty(err.message) ? err.message.ToUpperInvariant() : err.code;
@@ -1431,14 +1519,48 @@ namespace Emperor.CarromClash
                     if (_hudToastText != null) _hudToastText.text = msg;
                     return;
                 }
-                if (_matchState != null && !_tabletop3D.IsAnimating)
+
+                bool isShotFailure = type == "SHOT_REJECTED"
+                    || (err != null && (err.code == "NOT_YOUR_TURN" || err.code == "SHOT_RATE_LIMIT" || err.code == "WS_RATE_LIMITED"));
+
+                if (isShotFailure && _matchState != null)
                 {
-                    _tabletop3D.SetCanShoot(_matchState.ActiveSeat == _localSeat);
-                    _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
+                    bool wasInFlight = _localShotInFlight;
+                    _localShotInFlight = false;
+                    _pendingAuthoritativeState = null;
+                    _pendingTurnDurationMs = 0;
+                    _pendingTurnRemainingMs = 0;
+
+                    if (wasInFlight || _tabletop3D.IsAnimating)
+                    {
+                        _tabletop3D?.CancelLiveAnimationForSync();
+                    }
+
+                    if (err != null && HasValidPieces(err.state))
+                    {
+                        ApplyAuthoritativeServerState(err.state);
+                        SyncClockFromServerTiming(err.turnDurationMs, err.turnRemainingMs, isMidTurnSync: true);
+                    }
+                    else
+                    {
+                        _tabletop3D?.SetCanShoot(_matchState.ActiveSeat == _localSeat);
+                        _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
+                    }
+
+                    if (_hudToastText != null)
+                    {
+                        _hudToastText.text = "RE-SYNCING TABLE...";
+                        _hudToastText.color = ColGold;
+                    }
                 }
-                if (_hudToastText != null && err != null && !string.IsNullOrEmpty(err.rejectReason))
+                else if (_localShotInFlight)
                 {
-                    _hudToastText.text = $"SYNCING TURN ({err.rejectReason})";
+                    _localShotInFlight = false;
+                    if (_matchState != null && !_tabletop3D.IsAnimating)
+                    {
+                        _tabletop3D.SetCanShoot(_matchState.ActiveSeat == _localSeat);
+                        _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
+                    }
                 }
             }
             else if (type == "EMOTE")
@@ -1526,10 +1648,31 @@ namespace Emperor.CarromClash
             }
         }
 
+        private static bool HasValidPieces(WsStateDto state)
+        {
+            return state != null && state.pieces != null && state.pieces.Length > 0;
+        }
+
+        private void ApplyPendingTurnTimingIfPresent(bool fallbackMidTurn)
+        {
+            if (_pendingTurnDurationMs <= 0 && _pendingTurnRemainingMs <= 0) return;
+            int durMs = _pendingTurnDurationMs;
+            int remMs = _pendingTurnRemainingMs;
+            float elapsedMs = Mathf.Max(0f, (Time.unscaledTime - _pendingTurnTimingReceivedAt) * 1000f);
+            _pendingTurnDurationMs = 0;
+            _pendingTurnRemainingMs = 0;
+
+            int adjustedRemMs = remMs > 0 ? Mathf.Max(1000, remMs - Mathf.RoundToInt(elapsedMs)) : 0;
+            SyncClockFromServerTiming(durMs, adjustedRemMs, isMidTurnSync: fallbackMidTurn && adjustedRemMs > 0);
+        }
+
         private void StartQueuedRemoteShot(WsShotResultDto dto)
         {
             if (_matchState == null || dto == null || dto.cmd == null) return;
-            _pendingAuthoritativeState = dto.state;
+            _pendingAuthoritativeState = HasValidPieces(dto.state) ? dto.state : null;
+            _pendingTurnDurationMs = dto.turnDurationMs;
+            _pendingTurnRemainingMs = dto.turnRemainingMs;
+            _pendingTurnTimingReceivedAt = Time.unscaledTime;
             var cmd = new ShotCommand
             {
                 Seat = dto.seat,
@@ -1547,6 +1690,7 @@ namespace Emperor.CarromClash
                 // Fallback direct state reconciliation so match can NEVER freeze!
                 ApplyAuthoritativeServerState(_pendingAuthoritativeState);
                 _pendingAuthoritativeState = null;
+                ApplyPendingTurnTimingIfPresent(fallbackMidTurn: true);
             }
         }
 
@@ -1610,8 +1754,8 @@ namespace Emperor.CarromClash
             _tabletop3D.SetCanShoot(myTurn);
             if (prevTurn != s.turnNumber || prevSeat != s.activeSeat)
             {
-                _turnClockSec = 25f;
-                _lastDisplayedClockSec = 25;
+                _turnClockSec = _serverTurnDurationSec;
+                _lastDisplayedClockSec = Mathf.CeilToInt(_serverTurnDurationSec);
                 _lastUrgentHalfTick = -1;
             }
             UpdateGameplayHud();
@@ -1638,6 +1782,17 @@ namespace Emperor.CarromClash
             _vsIsPublicSearch = false;
             _vsMatchLocked = false;
             StartGameplayView(p1, p2, boardId);
+            if (_isOnlineMatch && _pendingAuthoritativeState != null)
+            {
+                WsStateDto syncState = _pendingAuthoritativeState;
+                _pendingAuthoritativeState = null;
+                ApplyAuthoritativeServerState(syncState);
+                ApplyPendingTurnTimingIfPresent(fallbackMidTurn: true);
+            }
+            if (_isOnlineMatch && _pendingRemoteShots.Count > 0 && !_tabletop3D.IsAnimating)
+            {
+                StartQueuedRemoteShot(_pendingRemoteShots.Dequeue());
+            }
         }
 
         // ==================== MODE & CITY CLUB LAUNCHERS ====================
@@ -2049,8 +2204,10 @@ namespace Emperor.CarromClash
         private void HandleLocalAimPreviewChanged(long slideMicro, long dirXMicro, long dirYMicro, long powerMicro)
         {
             if (!_isOnlineMatch || _ws == null || !_ws.IsConnected || _matchState == null || _matchState.IsFinished) return;
-            if (_matchState.ActiveSeat != _localSeat) return;
-            _ws.SendJson($"{{\"type\":\"AIM_PREVIEW\",\"strikerSlideMicro\":{slideMicro},\"aimDirXMicro\":{dirXMicro},\"aimDirYMicro\":{dirYMicro},\"powerMicro\":{powerMicro}}}");
+            if (_localShotInFlight || _matchState.ActiveSeat != _localSeat) return;
+            _ws.SendJson(
+                $"{{\"type\":\"AIM_PREVIEW\",\"strikerSlideMicro\":{slideMicro},\"aimDirXMicro\":{dirXMicro},\"aimDirYMicro\":{dirYMicro},\"powerMicro\":{powerMicro}}}",
+                isCoalescedPreview: true);
         }
 
         private void HandleStrikerClearanceChanged(bool clear)
@@ -2093,12 +2250,16 @@ namespace Emperor.CarromClash
                     if (_hudToastText != null) _hudToastText.text = $"ADJUST STRIKER POSITION ({localRej})";
                     return;
                 }
+                _clientShotSeq++;
+                _inFlightShotSeq = _clientShotSeq;
                 _localShotInFlight = true;
+                _localShotSentAt = Time.unscaledTime;
                 string bPow = cmd.UseBoricPowder ? "true" : "false";
                 string bPwr = cmd.UsePowerShot ? "true" : "false";
                 string bSgh = cmd.UseProSight ? "true" : "false";
                 _ws.SendJson(
-                    $"{{\"type\":\"SUBMIT_SHOT\",\"strikerSlideMicro\":{cmd.StrikerSlideMicro},\"aimDirXMicro\":{cmd.AimDirXMicro},\"aimDirYMicro\":{cmd.AimDirYMicro},\"powerMicro\":{cmd.PowerMicro},\"useBoricPowder\":{bPow},\"usePowerShot\":{bPwr},\"useProSight\":{bSgh}}}");
+                    $"{{\"type\":\"SUBMIT_SHOT\",\"strikerSlideMicro\":{cmd.StrikerSlideMicro},\"aimDirXMicro\":{cmd.AimDirXMicro},\"aimDirYMicro\":{cmd.AimDirYMicro},\"powerMicro\":{cmd.PowerMicro},\"useBoricPowder\":{bPow},\"usePowerShot\":{bPwr},\"useProSight\":{bSgh},\"clientShotSeq\":{_inFlightShotSeq}}}",
+                    isCoalescedPreview: false);
                 RefreshTacticalDock();
                 return;
             }
@@ -2127,10 +2288,26 @@ namespace Emperor.CarromClash
                 return;
             }
 
-            _turnClockSec = 25f;
-            _lastDisplayedClockSec = 25;
-            _lastUrgentHalfTick = -1;
-            if (_hudClockText != null) _hudClockText.text = "00:25";
+            // Fast-tap protection: if a short local shot finished animating before AWS RTT delivered SHOT_RESULT,
+            // keep striker locked until SHOT_RESULT arrives (<150ms) so Shot #2 can NEVER collide with Shot #1!
+            if (_isOnlineMatch && _localShotInFlight)
+            {
+                _tabletop3D.SetCanShoot(false);
+                UpdateGameplayHud();
+                return;
+            }
+
+            if (_isOnlineMatch && (_pendingTurnDurationMs > 0 || _pendingTurnRemainingMs > 0))
+            {
+                ApplyPendingTurnTimingIfPresent(fallbackMidTurn: true);
+            }
+            else
+            {
+                _turnClockSec = _serverTurnDurationSec;
+                _lastDisplayedClockSec = Mathf.CeilToInt(_serverTurnDurationSec);
+                _lastUrgentHalfTick = -1;
+                if (_hudClockText != null) _hudClockText.text = $"00:{_lastDisplayedClockSec:00}";
+            }
             if (_hudToastText != null && (_hudToastText.text.StartsWith("HURRY", StringComparison.Ordinal) || _hudToastText.text.StartsWith("SHOOT NOW", StringComparison.Ordinal)))
             {
                 _hudToastText.text = "";

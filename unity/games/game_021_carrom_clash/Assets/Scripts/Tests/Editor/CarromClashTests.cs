@@ -372,9 +372,9 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV106_VersionCode7_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV107_VersionCode8_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(7, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.6 release requires Android versionCode 7.");
+            Assert.AreEqual(8, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.7 release requires Android versionCode 8.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -441,6 +441,29 @@ namespace Emperor.CarromClash.Tests
             {
                 Assert.AreEqual(0, st.ActiveSeat, "Non-scoring bot shot must hand turn strictly back to Seat 0.");
             }
+        }
+
+        [Test]
+        public void CarromWsOutbox_PrioritizesCriticalShotsAndCoalescesAimPreviews()
+        {
+            var outbox = new CarromWsOutbox();
+            for (int i = 0; i < 30; i++)
+            {
+                outbox.Enqueue($"{{\"type\":\"AIM_PREVIEW\",\"seq\":{i}}}", isCoalescedPreview: true);
+            }
+            outbox.Enqueue("{\"type\":\"SUBMIT_SHOT\",\"clientShotSeq\":1}", isCoalescedPreview: false);
+            outbox.Enqueue("{\"type\":\"PING\"}", isCoalescedPreview: false);
+
+            Assert.IsTrue(outbox.TryDequeue(out string first));
+            Assert.AreEqual("{\"type\":\"SUBMIT_SHOT\",\"clientShotSeq\":1}", first, "Critical SUBMIT_SHOT must ALWAYS dequeue ahead of coalesced AIM_PREVIEW frames.");
+
+            Assert.IsTrue(outbox.TryDequeue(out string second));
+            Assert.AreEqual("{\"type\":\"PING\"}", second, "Critical frames must preserve strict FIFO order.");
+
+            Assert.IsTrue(outbox.TryDequeue(out string third));
+            Assert.AreEqual("{\"type\":\"AIM_PREVIEW\",\"seq\":29}", third, "Rapid AIM_PREVIEW frames must coalesce to strictly the latest frame.");
+
+            Assert.IsFalse(outbox.TryDequeue(out _), "No stale AIM_PREVIEW backlog should remain after dequeuing the single latest frame.");
         }
     }
 }

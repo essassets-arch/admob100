@@ -2,7 +2,7 @@
 
 > **SECURITY LAW:** NEVER commit passwords, API tokens, SSH keys, `.env` secrets, or credentialed `DATABASE_URL` strings here. Record ONLY host aliases, secret vault paths, env var names, and port allocations.
 
-- **Last Updated:** `2026-12-02`
+- **Last Updated:** `2026-12-03`
 - **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (starts `:4250`, `:3300`, `:4200`, `:4201`, `:4175`, `:4176`; Flipora Pod runs independently on `:4202`; intentionally excludes retired `apps/inkclash-admin` `:4300`)
 - **Unified AWS IaC Directory:** `infrastructure/ess-aws-terraform/` (consolidating legacy `infrastructure/aws-terraform/` and `infrastructure/carrom-terraform/`)
 

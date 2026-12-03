@@ -109,6 +109,7 @@ const SubmitShotMsg = z
     useBoricPowder: z.boolean().optional().default(false),
     usePowerShot: z.boolean().optional().default(false),
     useProSight: z.boolean().optional().default(false),
+    clientShotSeq: z.coerce.number().int().min(0).max(1_000_000).optional(),
   })
   .strict();
 
@@ -189,6 +190,7 @@ interface ConnectedClient {
   roomId: string | null;
   lastShotAtMs: number;
   lastAimPreviewAtMs: number;
+  rawFrameTimestamps: number[];
   wsMsgTimestamps: number[];
   chatTimestamps: number[];
   lastAudioAtMs: number;
@@ -503,6 +505,7 @@ export class AuthoritativeCarromHub {
       roomId: null,
       lastShotAtMs: 0,
       lastAimPreviewAtMs: 0,
+      rawFrameTimestamps: [],
       wsMsgTimestamps: [],
       chatTimestamps: [],
       lastAudioAtMs: 0,
@@ -582,10 +585,11 @@ export class AuthoritativeCarromHub {
       return;
     }
 
-    // Global per-socket token bucket (max 45 frames / 5s -> blocks WS flood DoS)
+    // 1. High-ceiling raw-frame flood guard (300 frames / 5s = 60 Hz sustained) to stop extreme DoS floods
+    //    without EVER starving normal AIM_PREVIEW + SUBMIT_SHOT gameplay traffic.
     const now = Date.now();
-    client.wsMsgTimestamps = client.wsMsgTimestamps.filter((t) => now - t < 5000);
-    if (client.wsMsgTimestamps.length >= 45) {
+    client.rawFrameTimestamps = client.rawFrameTimestamps.filter((t) => now - t < 5000);
+    if (client.rawFrameTimestamps.length >= 300) {
       this.send(client.socket, {
         type: "ERROR",
         code: "WS_RATE_LIMITED",
@@ -593,18 +597,22 @@ export class AuthoritativeCarromHub {
       });
       return;
     }
-    client.wsMsgTimestamps.push(now);
+    client.rawFrameTimestamps.push(now);
 
     let parsedJson: unknown;
     try {
       parsedJson = JSON.parse(raw);
     } catch {
+      client.wsMsgTimestamps = client.wsMsgTimestamps.filter((t) => now - t < 5000);
+      client.wsMsgTimestamps.push(now);
       this.send(client.socket, { type: "ERROR", code: "INVALID_JSON", message: "Malformed JSON frame." });
       return;
     }
 
     const parsed = ClientMessageSchema.safeParse(parsedJson);
     if (!parsed.success) {
+      client.wsMsgTimestamps = client.wsMsgTimestamps.filter((t) => now - t < 5000);
+      client.wsMsgTimestamps.push(now);
       this.send(client.socket, {
         type: "ERROR",
         code: "INVALID_PAYLOAD",
@@ -614,11 +622,31 @@ export class AuthoritativeCarromHub {
     }
 
     const msg = parsed.data;
-    switch (msg.type) {
-      case "PING":
-        this.send(client.socket, { type: "PONG", serverTimeMs: Date.now() });
-        return;
 
+    // 2. Keepalive & cosmetic AIM_PREVIEW bypass the critical gameplay bucket so prolonged aiming
+    //    NEVER exhausts rate-limit tokens and NEVER drops a subsequent SUBMIT_SHOT!
+    if (msg.type === "PING") {
+      this.send(client.socket, { type: "PONG", serverTimeMs: now });
+      return;
+    }
+    if (msg.type === "AIM_PREVIEW") {
+      this.handleAimPreview(client, msg);
+      return;
+    }
+
+    // 3. Per-socket critical gameplay command bucket (60 commands / 5s)
+    client.wsMsgTimestamps = client.wsMsgTimestamps.filter((t) => now - t < 5000);
+    if (client.wsMsgTimestamps.length >= 60) {
+      this.send(client.socket, {
+        type: "ERROR",
+        code: "WS_RATE_LIMITED",
+        message: "Too many messages sent. Please slow down.",
+      });
+      return;
+    }
+    client.wsMsgTimestamps.push(now);
+
+    switch (msg.type) {
       case "JOIN_QUEUE":
         await this.enqueueClient(client, msg.mode, msg.playerCount, msg.allowBotFallback, msg.clubId);
         return;
@@ -650,10 +678,6 @@ export class AuthoritativeCarromHub {
 
       case "SUBMIT_SHOT":
         await this.handleSubmitShot(client, msg);
-        return;
-
-      case "AIM_PREVIEW":
-        this.handleAimPreview(client, msg);
         return;
 
       case "EMOTE":
@@ -1256,16 +1280,30 @@ export class AuthoritativeCarromHub {
 
     const now = Date.now();
     if (now - client.lastShotAtMs < 200) {
-      this.send(client.socket, { type: "ERROR", code: "SHOT_RATE_LIMIT", message: "Too many shots submitted." });
+      this.send(client.socket, {
+        type: "ERROR",
+        code: "SHOT_RATE_LIMIT",
+        message: "Too many shots submitted.",
+        ...(typeof msg.clientShotSeq === "number" ? { clientShotSeq: msg.clientShotSeq } : {}),
+        ...this.getTurnTimingFields(room),
+        state: serializeState(room.state),
+      });
       return;
     }
-    client.lastShotAtMs = now;
 
     const slot = room.seats.find((s) => s?.userId === client.userId);
     if (!slot || slot.seat !== room.state.activeSeat) {
-      this.send(client.socket, { type: "ERROR", code: "NOT_YOUR_TURN", message: "Wait for your turn." });
+      this.send(client.socket, {
+        type: "ERROR",
+        code: "NOT_YOUR_TURN",
+        message: "Wait for your turn.",
+        ...(typeof msg.clientShotSeq === "number" ? { clientShotSeq: msg.clientShotSeq } : {}),
+        ...this.getTurnTimingFields(room),
+        state: serializeState(room.state),
+      });
       return;
     }
+    client.lastShotAtMs = now;
 
     await this.executeRoomShot(room, slot, {
       strikerSlideMicro: BigInt(msg.strikerSlideMicro),
@@ -1275,6 +1313,7 @@ export class AuthoritativeCarromHub {
       useBoricPowder: msg.useBoricPowder,
       usePowerShot: msg.usePowerShot,
       useProSight: msg.useProSight,
+      clientShotSeq: msg.clientShotSeq,
     });
   }
 
@@ -1289,6 +1328,7 @@ export class AuthoritativeCarromHub {
       useBoricPowder?: boolean;
       usePowerShot?: boolean;
       useProSight?: boolean;
+      clientShotSeq?: number;
     }
   ) {
     if (!room.state || room.status !== "ACTIVE") return;
@@ -1344,14 +1384,28 @@ export class AuthoritativeCarromHub {
 
     if (!outcome.accepted) {
       if (!slot.isBot) {
+        console.warn(
+          JSON.stringify({
+            event: "carrom_shot_rejected",
+            roomId: room.id,
+            seat: slot.seat,
+            activeSeat: room.state.activeSeat,
+            turnNumber: room.state.turnNumber,
+            rejectReason: outcome.rejectReason,
+            clientShotSeq: activeShot.clientShotSeq,
+          })
+        );
+        this.startTurnTimer(room);
         const c = this.clients.get(slot.userId);
         if (c) {
           this.send(c.socket, {
             type: "SHOT_REJECTED",
             rejectReason: outcome.rejectReason,
+            ...(typeof activeShot.clientShotSeq === "number" ? { clientShotSeq: activeShot.clientShotSeq } : {}),
+            ...this.getTurnTimingFields(room),
+            state: serializeState(room.state),
           });
         }
-        this.startTurnTimer(room);
       } else {
         // Hard safety net: never let a rejected bot shot freeze the room — pass turn cleanly to next seat.
         const nextSeat = (slot.seat + 1) % room.playerCount;
@@ -1393,6 +1447,7 @@ export class AuthoritativeCarromHub {
       type: "SHOT_RESULT",
       roomId: room.id,
       seat: slot.seat,
+      ...(typeof activeShot.clientShotSeq === "number" ? { clientShotSeq: activeShot.clientShotSeq } : {}),
       cmd: {
         strikerSlideMicro: Number(activeShot.strikerSlideMicro),
         aimDirXMicro: Number(activeShot.aimDirXMicro),
@@ -1495,7 +1550,7 @@ export class AuthoritativeCarromHub {
   private handleAimPreview(client: ConnectedClient, msg: z.infer<typeof AimPreviewMsg>) {
     if (!client.roomId) return;
     const now = Date.now();
-    if (now - client.lastAimPreviewAtMs < 60) return; // 16 Hz throttle
+    if (now - client.lastAimPreviewAtMs < 80) return; // Silent 12.5 Hz cap — excess frames never error
     client.lastAimPreviewAtMs = now;
 
     const room = this.rooms.get(client.roomId);

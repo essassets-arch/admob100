@@ -18,8 +18,61 @@ namespace Emperor.CarromClash
     }
 
     /// <summary>
+    /// Priority WebSocket outbox: critical gameplay frames (SUBMIT_SHOT, JOIN_QUEUE, SYNC_ROOM_STATE, PING, etc.)
+    /// are strictly FIFO-ordered and ALWAYS sent ahead of cosmetic AIM_PREVIEW updates, which are coalesced to
+    /// strictly the single latest frame so rapid aiming never piles up or collides with SUBMIT_SHOT.
+    /// </summary>
+    public sealed class CarromWsOutbox
+    {
+        private readonly ConcurrentQueue<string> _critical = new ConcurrentQueue<string>();
+        private readonly object _previewLock = new object();
+        private string _latestPreview;
+
+        public void Enqueue(string json, bool isCoalescedPreview = false)
+        {
+            if (string.IsNullOrEmpty(json)) return;
+            if (isCoalescedPreview)
+            {
+                lock (_previewLock)
+                {
+                    _latestPreview = json;
+                }
+                return;
+            }
+            _critical.Enqueue(json);
+        }
+
+        public bool TryDequeue(out string json)
+        {
+            if (_critical.TryDequeue(out json)) return true;
+            lock (_previewLock)
+            {
+                if (!string.IsNullOrEmpty(_latestPreview))
+                {
+                    json = _latestPreview;
+                    _latestPreview = null;
+                    return true;
+                }
+            }
+            json = null;
+            return false;
+        }
+
+        public void Clear()
+        {
+            while (_critical.TryDequeue(out _)) { }
+            lock (_previewLock)
+            {
+                _latestPreview = null;
+            }
+        }
+    }
+
+    /// <summary>
     /// Cross-Platform Authoritative Live PvP WebSocket Transport for Carrom Clash (Unity 6.3 LTS).
-    /// - Exponential auto-reconnect (1s -> 2s -> 4s -> 8s -> 15s) with fresh JWT URL provider & REJOIN_ROOM support.
+    /// - Serialized single-consumer SendLoopAsync with priority critical outbox + coalesced AIM_PREVIEW slot
+    ///   (prevents .NET/IL2CPP ClientWebSocket concurrent SendAsync drops on mobile networks).
+    /// - 12s PING keepalive + 28s dead-socket watchdog + exponential auto-reconnect (1s -> 2s -> 4s -> 8s -> 15s).
     /// - Native browser WebSocket via `CarromWebBridge.jslib` on WebGL/iPhone Safari,
     ///   and zero-dependency `ClientWebSocket` on Android IL2CPP / iOS / Editor.
     /// </summary>
@@ -33,10 +86,16 @@ namespace Emperor.CarromClash
 #else
         private ClientWebSocket _ws;
         private CancellationTokenSource _cts;
+        private readonly CarromWsOutbox _outbox = new CarromWsOutbox();
+        private readonly SemaphoreSlim _sendSignal = new SemaphoreSlim(0, int.MaxValue);
+        private int _activeSessionId = 0;
+        private int _signaledDropSessionId = 0;
 #endif
 
         private readonly ConcurrentQueue<string> _incoming = new ConcurrentQueue<string>();
         private static readonly float[] ReconnectBackoffSec = { 1f, 2f, 4f, 8f, 15f, 15f };
+        private const float PingIntervalSec = 12f;
+        private const float KeepaliveTimeoutSec = 28f;
 
         private Func<string> _urlProvider;
         private string _lastUrl = string.Empty;
@@ -44,6 +103,9 @@ namespace Emperor.CarromClash
         private bool _reconnectPending = false;
         private float _reconnectAtUnscaledTime = 0f;
         private int _reconnectAttempt = 0;
+        private bool _sessionEstablished = false;
+        private float _lastRxUnscaledTime = 0f;
+        private float _lastPingSentUnscaledTime = 0f;
 
         public bool AutoReconnectEnabled { get; set; } = true;
 
@@ -74,6 +136,7 @@ namespace Emperor.CarromClash
             if (string.IsNullOrEmpty(wsUrl)) return;
             _manualDisconnect = false;
             _reconnectPending = false;
+            _sessionEstablished = false;
             _lastUrl = wsUrl;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
@@ -83,13 +146,17 @@ namespace Emperor.CarromClash
 #endif
         }
 
-        public void SendJson(string json)
+        public void SendJson(string json, bool isCoalescedPreview = false)
         {
             if (string.IsNullOrEmpty(json) || !IsConnected) return;
 #if UNITY_WEBGL && !UNITY_EDITOR
             CarromWsSend(json);
 #else
-            SendNativeAsync(json);
+            _outbox.Enqueue(json, isCoalescedPreview);
+            if (_sendSignal.CurrentCount < 2)
+            {
+                try { _sendSignal.Release(); } catch { }
+            }
 #endif
         }
 
@@ -105,11 +172,13 @@ namespace Emperor.CarromClash
         {
             _manualDisconnect = true;
             _reconnectPending = false;
+            _sessionEstablished = false;
             _reconnectAttempt = 0;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
             CarromWsClose();
 #else
+            _outbox.Clear();
             DisconnectNativeAsync();
 #endif
         }
@@ -119,6 +188,9 @@ namespace Emperor.CarromClash
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = true;
 #endif
+            _sessionEstablished = true;
+            _lastRxUnscaledTime = Time.unscaledTime;
+            _lastPingSentUnscaledTime = Time.unscaledTime;
             _reconnectAttempt = 0;
             _reconnectPending = false;
             OnConnected?.Invoke();
@@ -134,6 +206,7 @@ namespace Emperor.CarromClash
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
 #endif
+            _sessionEstablished = false;
             HandleDrop(error, fatalClose: false);
         }
 
@@ -142,6 +215,7 @@ namespace Emperor.CarromClash
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
 #endif
+            _sessionEstablished = false;
             HandleDrop(reason, fatalClose: IsFatalCloseReason(reason));
         }
 
@@ -157,8 +231,10 @@ namespace Emperor.CarromClash
 
         private void HandleDrop(string reason, bool fatalClose)
         {
+            _sessionEstablished = false;
             OnDisconnected?.Invoke(reason);
             if (_manualDisconnect || !AutoReconnectEnabled || fatalClose) return;
+            if (_reconnectPending) return;
             if (_reconnectAttempt >= ReconnectBackoffSec.Length) return;
 
             float delay = ReconnectBackoffSec[_reconnectAttempt++];
@@ -173,6 +249,9 @@ namespace Emperor.CarromClash
             {
                 if (raw == "__CONNECTED__")
                 {
+                    _sessionEstablished = true;
+                    _lastRxUnscaledTime = Time.unscaledTime;
+                    _lastPingSentUnscaledTime = Time.unscaledTime;
                     _reconnectAttempt = 0;
                     _reconnectPending = false;
                     OnConnected?.Invoke();
@@ -192,6 +271,28 @@ namespace Emperor.CarromClash
                 DispatchRawMessage(raw);
             }
 
+            // Periodic keepalive PING & silent half-open mobile TCP drop watchdog
+            if (_sessionEstablished && IsConnected && !_manualDisconnect)
+            {
+                float now = Time.unscaledTime;
+                if (now - _lastRxUnscaledTime >= KeepaliveTimeoutSec)
+                {
+                    _sessionEstablished = false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    _jsConnected = false;
+                    CarromWsClose();
+                    HandleDrop("Keepalive timeout", fatalClose: false);
+#else
+                    ForceKeepaliveDropAsync();
+#endif
+                }
+                else if (now - _lastPingSentUnscaledTime >= PingIntervalSec)
+                {
+                    _lastPingSentUnscaledTime = now;
+                    SendJson("{\"type\":\"PING\"}", isCoalescedPreview: false);
+                }
+            }
+
             if (_reconnectPending && !_manualDisconnect && !IsConnected && Time.unscaledTime >= _reconnectAtUnscaledTime)
             {
                 _reconnectPending = false;
@@ -205,6 +306,7 @@ namespace Emperor.CarromClash
 
         private void DispatchRawMessage(string rawJson)
         {
+            _lastRxUnscaledTime = Time.unscaledTime;
             string msgType = "UNKNOWN";
             try
             {
@@ -219,35 +321,70 @@ namespace Emperor.CarromClash
         }
 
 #if !UNITY_WEBGL || UNITY_EDITOR
+        private void EnqueueDropOnce(int sessionId, string reason, bool fatal)
+        {
+            if (Interlocked.Exchange(ref _signaledDropSessionId, sessionId) == sessionId) return;
+            string prefix = fatal ? "__DISCONNECTED_FATAL__:" : "__DISCONNECTED__:";
+            _incoming.Enqueue(prefix + reason);
+        }
+
         private async void ConnectNativeAsync(string wsUrl)
         {
             await DisconnectInternalAsync();
-            _cts = new CancellationTokenSource();
-            _ws = new ClientWebSocket();
+            int sessionId = Interlocked.Increment(ref _activeSessionId);
+            _outbox.Clear();
+            while (_sendSignal.Wait(0)) { }
+
+            var cts = new CancellationTokenSource();
+            var ws = new ClientWebSocket();
+            _cts = cts;
+            _ws = ws;
             try
             {
-                await _ws.ConnectAsync(new Uri(wsUrl), _cts.Token);
+                await ws.ConnectAsync(new Uri(wsUrl), cts.Token);
                 _incoming.Enqueue("__CONNECTED__");
-                _ = Task.Run(() => ReceiveLoopAsync(_ws, _cts.Token));
+                _ = Task.Run(() => ReceiveLoopAsync(ws, sessionId, cts.Token));
+                _ = Task.Run(() => SendLoopAsync(ws, sessionId, cts.Token));
             }
             catch (Exception ex)
             {
-                _incoming.Enqueue("__DISCONNECTED__:" + ex.Message);
+                if (!cts.IsCancellationRequested)
+                {
+                    EnqueueDropOnce(sessionId, ex.Message, fatal: false);
+                }
             }
         }
 
-        private async void SendNativeAsync(string json)
+        private async Task SendLoopAsync(ClientWebSocket socket, int sessionId, CancellationToken token)
         {
-            if (_ws == null || _ws.State != WebSocketState.Open || _cts == null) return;
             try
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(json);
-                await _ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, _cts.Token);
+                while (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
+                {
+                    await _sendSignal.WaitAsync(token);
+                    while (socket.State == WebSocketState.Open && !token.IsCancellationRequested && _outbox.TryDequeue(out string payload))
+                    {
+                        byte[] bytes = Encoding.UTF8.GetBytes(payload);
+                        await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, token);
+                    }
+                }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[CarromWS] Send warning: {ex.Message}");
+                if (!token.IsCancellationRequested)
+                {
+                    Debug.LogWarning($"[CarromWS] Send warning: {ex.Message}");
+                    EnqueueDropOnce(sessionId, ex.Message, fatal: false);
+                }
             }
+        }
+
+        private async void ForceKeepaliveDropAsync()
+        {
+            int sessionId = _activeSessionId;
+            await DisconnectInternalAsync();
+            EnqueueDropOnce(sessionId, "Keepalive timeout", fatal: false);
         }
 
         private async void DisconnectNativeAsync()
@@ -255,7 +392,7 @@ namespace Emperor.CarromClash
             await DisconnectInternalAsync();
         }
 
-        private async Task ReceiveLoopAsync(ClientWebSocket socket, CancellationToken token)
+        private async Task ReceiveLoopAsync(ClientWebSocket socket, int sessionId, CancellationToken token)
         {
             var buf = new byte[16 * 1024];
             var sb = new StringBuilder();
@@ -272,8 +409,7 @@ namespace Emperor.CarromClash
                         {
                             int code = (int)(res.CloseStatus ?? WebSocketCloseStatus.NormalClosure);
                             bool fatal = code == 4001 || code == 4002 || code == 4003;
-                            string prefix = fatal ? "__DISCONNECTED_FATAL__:" : "__DISCONNECTED__:";
-                            _incoming.Enqueue($"{prefix}Closed ({code}) {res.CloseStatusDescription}");
+                            EnqueueDropOnce(sessionId, $"Closed ({code}) {res.CloseStatusDescription}", fatal);
                             return;
                         }
                         sb.Append(Encoding.UTF8.GetString(buf, 0, res.Count));
@@ -284,27 +420,33 @@ namespace Emperor.CarromClash
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                _incoming.Enqueue("__DISCONNECTED__:" + ex.Message);
+                if (!token.IsCancellationRequested)
+                {
+                    EnqueueDropOnce(sessionId, ex.Message, fatal: false);
+                }
             }
         }
 
         private async Task DisconnectInternalAsync()
         {
+            _outbox.Clear();
+            var oldCts = _cts;
+            var oldWs = _ws;
+            _cts = null;
+            _ws = null;
             try
             {
-                _cts?.Cancel();
-                if (_ws != null && _ws.State == WebSocketState.Open)
+                oldCts?.Cancel();
+                if (oldWs != null && oldWs.State == WebSocketState.Open)
                 {
-                    await _ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "Client closed", CancellationToken.None);
+                    await oldWs.CloseAsync(WebSocketCloseStatus.NormalClosure, "Client closed", CancellationToken.None);
                 }
             }
             catch { }
             finally
             {
-                _ws?.Dispose();
-                _ws = null;
-                _cts?.Dispose();
-                _cts = null;
+                oldWs?.Dispose();
+                oldCts?.Dispose();
             }
         }
 #endif

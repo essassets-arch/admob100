@@ -7,6 +7,7 @@ import {
   POCKETS,
   PieceKind,
   QueenState,
+  ShotRejectReason,
   createStandardMatch,
   executeShot,
   getStrikerBaselinePosition,
@@ -546,6 +547,114 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
     } finally {
       server.hub.setTurnTimeoutMsForTest(25_000);
       client.close();
+    }
+  });
+
+  it("isolates AIM_PREVIEW flood from SUBMIT_SHOT bucket, echoes clientShotSeq, and attaches state on rejections", async () => {
+    const u1 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-aim-flood-p1", displayName: "AimFloodP1", countryCode: "IN" },
+      })
+    ).json();
+    const u2 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-aim-flood-p2", displayName: "AimFloodP2", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, u1.accessToken);
+    const c2 = await openWs(baseWs, u2.accessToken);
+    try {
+      c1.send({ type: "JOIN_QUEUE", mode: "classic_queen", playerCount: 2, clubId: "mumbai", allowBotFallback: false });
+      c2.send({ type: "JOIN_QUEUE", mode: "classic_queen", playerCount: 2, clubId: "mumbai", allowBotFallback: false });
+      const [m1, m2] = await Promise.all([c1.nextOfType("MATCH_STARTED", 3000), c2.nextOfType("MATCH_STARTED", 3000)]);
+      expect(m1.roomId).toBe(m2.roomId);
+
+      const activeSeat = (m1.state as { activeSeat: number }).activeSeat;
+      const seats = m1.seats as Array<{ seat: number; userId: string }>;
+      const activeUserId = seats.find((s) => s.seat === activeSeat)!.userId;
+      const activeClient = activeUserId === u1.player.userId ? c1 : c2;
+      const passiveClient = activeClient === c1 ? c2 : c1;
+      const aimForwardY = activeSeat === 0 ? 990_000 : -990_000;
+
+      // 1. Wrong-turn rejection MUST return inline authoritative state + turn timing + echoed clientShotSeq
+      passiveClient.send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 0,
+        aimDirYMicro: -aimForwardY,
+        powerMicro: 650_000,
+        clientShotSeq: 11,
+      });
+      const notYourTurnErr = await passiveClient.nextOfType("ERROR", 2000);
+      expect(notYourTurnErr.code).toBe("NOT_YOUR_TURN");
+      expect(notYourTurnErr.clientShotSeq).toBe(11);
+      expect(notYourTurnErr.turnDurationMs).toBeGreaterThan(0);
+      expect(notYourTurnErr.turnRemainingMs).toBeGreaterThanOrEqual(0);
+      expect((notYourTurnErr.state as { activeSeat: number }).activeSeat).toBe(activeSeat);
+
+      // 2. Engine-rejected shot (zero aim vector) MUST return SHOT_REJECTED with inline state + timing + clientShotSeq
+      activeClient.send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 0,
+        aimDirYMicro: 0,
+        powerMicro: 500_000,
+        clientShotSeq: 12,
+      });
+      const rejected = await activeClient.nextOfType("SHOT_REJECTED", 2000);
+      expect(rejected.rejectReason).toBe(ShotRejectReason.ZeroAimVector);
+      expect(rejected.clientShotSeq).toBe(12);
+      expect(rejected.turnDurationMs).toBeGreaterThan(0);
+      expect((rejected.state as { activeSeat: number }).activeSeat).toBe(activeSeat);
+
+      // Wait >200ms past shot anti-spam window before firing valid shot
+      await new Promise((r) => setTimeout(r, 230));
+
+      // 3. Blast 80 rapid AIM_PREVIEW frames + PING (previously guaranteed WS_RATE_LIMITED at frame 45!)
+      for (let i = 0; i < 80; i++) {
+        activeClient.send({
+          type: "AIM_PREVIEW",
+          strikerSlideMicro: ((i % 10) - 5) * 40_000,
+          aimDirXMicro: (i % 5) * 20_000,
+          aimDirYMicro: aimForwardY,
+          powerMicro: 700_000,
+        });
+      }
+      activeClient.send({ type: "PING" });
+      await activeClient.nextOfType("PONG", 2000);
+
+      // 4. Immediately fire SUBMIT_SHOT with clientShotSeq: 7 -> MUST succeed with zero WS_RATE_LIMITED!
+      activeClient.send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 0,
+        aimDirYMicro: aimForwardY,
+        powerMicro: 880_000,
+        clientShotSeq: 7,
+      });
+
+      const [res1, res2] = await Promise.all([
+        activeClient.nextOfType("SHOT_RESULT", 3000),
+        passiveClient.nextOfType("SHOT_RESULT", 3000),
+      ]);
+      expect(res1.clientShotSeq).toBe(7);
+      expect(res2.clientShotSeq).toBe(7);
+      expect(res1.seat).toBe(activeSeat);
+      expect((res1.state as { shotCount: number }).shotCount).toBe(1);
+      expect(res1.turnDurationMs).toBeGreaterThan(0);
+
+      const rateLimitErrors = activeClient.queue.filter(
+        (m) => m.type === "ERROR" && m.code === "WS_RATE_LIMITED"
+      );
+      expect(rateLimitErrors.length).toBe(0);
+    } finally {
+      c1.close();
+      c2.close();
     }
   });
 });
