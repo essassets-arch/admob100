@@ -85,7 +85,6 @@ jobs:
 
     env:
       BUNDLE_ID: com.emperorsmartsolutions.carromclash
-      XCODE_DIR: ${{ runner.temp }}/xcode_ios
 
     steps:
       - name: Select Xcode 16
@@ -116,6 +115,7 @@ jobs:
       - name: Extract & Validate Exported Xcode Project
         run: |
           set -euo pipefail
+          XCODE_DIR="$RUNNER_TEMP/xcode_ios"
           mkdir -p "$XCODE_DIR"
           tar -xzf "$RUNNER_TEMP/carrom-ios-xcode.tar.gz" -C "$XCODE_DIR"
           if [ -d "$XCODE_DIR/iOS" ]; then
