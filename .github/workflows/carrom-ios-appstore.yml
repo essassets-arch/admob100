@@ -77,23 +77,24 @@ jobs:
           retention-days: 3
 
   sign-and-upload-ios:
-    name: CocoaPods, Xcode Archive & TestFlight Upload (macos-15)
+    name: CocoaPods, Xcode 26 Archive & TestFlight Upload (macos-26)
     needs: [export-xcode-cloud]
     if: ${{ always() && (needs.export-xcode-cloud.result == 'success' || needs.export-xcode-cloud.result == 'skipped') }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
       BUNDLE_ID: com.emperorsmartsolutions.carromclash
 
     steps:
-      - name: Select Xcode 16
+      - name: Select Xcode 26 (iOS 26 SDK)
         run: |
-          XCODE_APP=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$XCODE_APP" ]; then
             sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           fi
           xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos
 
       - name: Download Exported Xcode Project (Cloud Unity Artifact)
         if: ${{ github.event.inputs.build_mode == 'cloud_unity_export' }}
