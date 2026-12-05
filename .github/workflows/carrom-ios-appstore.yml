@@ -196,10 +196,15 @@ jobs:
           EXPORT_DIR="$RUNNER_TEMP/ExportIpa"
           EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
 
-          # Patch signing ONLY on Unity-iPhone (prevents Xcode 16 error: "UnityFramework / Pods does not support provisioning profiles")
+          # Patch signing on Unity-iPhone (Manual + App Store profile) and UnityFramework (Manual + cert, no profile)
           ruby -rxcodeproj -e '
             proj = Xcodeproj::Project.open("Unity-iPhone.xcodeproj")
+            attrs = (proj.root_object.attributes["TargetAttributes"] ||= {})
             proj.targets.each do |t|
+              if t.name == "Unity-iPhone" || t.name == "UnityFramework"
+                (attrs[t.uuid] ||= {})["ProvisioningStyle"] = "Manual"
+                attrs[t.uuid]["DevelopmentTeam"] = ENV["APPLE_TEAM_ID"]
+              end
               t.build_configurations.each do |cfg|
                 cfg.build_settings["DEVELOPMENT_TEAM"] = ENV["APPLE_TEAM_ID"]
                 if t.name == "Unity-iPhone"
@@ -209,15 +214,16 @@ jobs:
                   cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV["PROFILE_NAME"]
                   cfg.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["BUNDLE_ID"]
                 elsif t.name == "UnityFramework"
-                  cfg.build_settings["CODE_SIGN_STYLE"] = "Automatic"
+                  cfg.build_settings["CODE_SIGN_STYLE"] = "Manual"
                   cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ""
+                  cfg.build_settings["PROVISIONING_PROFILE"] = ""
                   cfg.build_settings["CODE_SIGN_IDENTITY"] = ENV["SIGN_IDENTITY"]
                   cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = ENV["SIGN_IDENTITY"]
                 end
               end
             end
             proj.save
-            puts "Patched Unity-iPhone.xcodeproj signing cleanly for team #{ENV["APPLE_TEAM_ID"]} identity #{ENV["SIGN_IDENTITY"]}"
+            puts "Patched Unity-iPhone & UnityFramework Manual signing cleanly for team #{ENV["APPLE_TEAM_ID"]} identity #{ENV["SIGN_IDENTITY"]}"
           '
 
           cat > "$EXPORT_PLIST" <<EOF
