@@ -136,6 +136,54 @@ jobs:
 
           # Ensure CFBundleVersion matches requested build_number
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.event.inputs.build_number }}" "$IOS_ROOT/Info.plist"
+
+          # Normalize app & UnityFramework PrivacyInfo.xcprivacy per Apple TN3181 (prevents ITMS-91064)
+          python3 - "$IOS_ROOT/PrivacyInfo.xcprivacy" "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy" <<'PYEOF'
+          import os, plistlib, sys
+
+          for path in sys.argv[1:]:
+              if not os.path.exists(path):
+                  continue
+              with open(path, "rb") as f:
+                  data = plistlib.load(f)
+              # App / UnityFramework code does not perform cross-app tracking (GoogleMobileAds ships its own SDK manifest)
+              data["NSPrivacyTracking"] = False
+              data.pop("NSPrivacyTrackingDomains", None)
+              for item in data.get("NSPrivacyCollectedDataTypes", []):
+                  if isinstance(item, dict):
+                      item["NSPrivacyCollectedDataTypeTracking"] = False
+                      purposes = item.get("NSPrivacyCollectedDataTypePurposes", [])
+                      if isinstance(purposes, list):
+                          item["NSPrivacyCollectedDataTypePurposes"] = [
+                              p for p in purposes if p != "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"
+                          ]
+              # Deduplicate NSPrivacyAccessedAPITypes categories while preserving all reason codes
+              dedup = {}
+              for api in data.get("NSPrivacyAccessedAPITypes", []):
+                  cat = api.get("NSPrivacyAccessedAPIType")
+                  if not cat:
+                      continue
+                  reasons = dedup.setdefault(cat, [])
+                  for r in api.get("NSPrivacyAccessedAPITypeReasons", []):
+                      if r not in reasons:
+                          reasons.append(r)
+              if dedup:
+                  data["NSPrivacyAccessedAPITypes"] = [
+                      {"NSPrivacyAccessedAPIType": k, "NSPrivacyAccessedAPITypeReasons": v}
+                      for k, v in dedup.items()
+                  ]
+              with open(path, "wb") as f:
+                  plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
+              # Hard TN3181 assertions
+              assert data.get("NSPrivacyTracking") is False, f"{path}: NSPrivacyTracking must be False"
+              assert "NSPrivacyTrackingDomains" not in data, f"{path}: NSPrivacyTrackingDomains must be omitted"
+              print(f"Normalized & validated {path} (API categories: {len(data.get('NSPrivacyAccessedAPITypes', []))})")
+          PYEOF
+
+          plutil -lint "$IOS_ROOT/PrivacyInfo.xcprivacy"
+          if [ -f "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy" ]; then
+            plutil -lint "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy"
+          fi
           echo "Validated Xcode project at $IOS_ROOT (CFBundleVersion=${{ github.event.inputs.build_number }})"
 
       - name: Install CocoaPods Dependencies (Google Mobile Ads + UMP)
@@ -271,6 +319,34 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$ARCHIVE_PATH" \
             archive
+
+          # Post-archive TN3181 / ITMS-91064 audit across EVERY PrivacyInfo.xcprivacy inside CarromClash.app
+          python3 - "$ARCHIVE_PATH/Products/Applications" <<'PYEOF'
+          import os, plistlib, sys
+          root = sys.argv[1]
+          found = 0
+          for dirpath, _, filenames in os.walk(root):
+              for fn in filenames:
+                  if fn != "PrivacyInfo.xcprivacy":
+                      continue
+                  full = os.path.join(dirpath, fn)
+                  found += 1
+                  with open(full, "rb") as f:
+                      d = plistlib.load(f)
+                  tracking = d.get("NSPrivacyTracking")
+                  domains = d.get("NSPrivacyTrackingDomains")
+                  rel = os.path.relpath(full, root)
+                  print(f"ARCHIVE_PRIVACY_AUDIT: {rel} -> NSPrivacyTracking={tracking} domains={domains}")
+                  if domains is not None:
+                      if len(domains) > 0 and tracking is not True:
+                          raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: non-empty domains with tracking={tracking}")
+                      if len(domains) == 0 and tracking is True:
+                          raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with empty domains")
+                  elif tracking is True:
+                      raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with missing domains")
+          assert found >= 2, f"Expected >=2 PrivacyInfo.xcprivacy manifests in archive, found {found}"
+          print(f"POST-ARCHIVE PRIVACY AUDIT PASSED ({found} manifests verified)")
+          PYEOF
 
           xcodebuild -exportArchive \
             -archivePath "$ARCHIVE_PATH" \
