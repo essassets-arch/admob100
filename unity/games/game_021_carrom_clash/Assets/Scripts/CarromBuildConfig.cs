@@ -18,6 +18,7 @@ namespace Emperor.CarromClash
     public class CarromBuildConfig : ScriptableObject
     {
         public const int CurrentAndroidVersionCode = 10;
+        public const int CurrentIosBuildNumber = 1;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
@@ -33,12 +34,19 @@ namespace Emperor.CarromClash
         public string androidInterstitialUnitId = "ca-app-pub-9661048212416719/1395869265";
         public string androidRewardedUnitId = "ca-app-pub-9661048212416719/9463603533";
 
+        // Verified Google AdMob iOS Production IDs (Test-ID guard active in Editor & Debug builds!)
+        public string iosAdMobAppId = "ca-app-pub-9661048212416719~2671138514";
+        public string iosBannerUnitId = "ca-app-pub-9661048212416719/9052714038";
+        public string iosInterstitialUnitId = "ca-app-pub-9661048212416719/6426550697";
+        public string iosRewardedUnitId = "ca-app-pub-9661048212416719/7540321819";
+        public string iosAppOpenUnitId = "ca-app-pub-9661048212416719/1050275948";
+
         // Public Google OAuth 2.0 Web Server Client ID (used by Android Credential Manager as serverClientId)
         public string googleWebClientId = "186676048596-cjr8b1a61ggrdtn7fhi0511a2lteaelj.apps.googleusercontent.com";
 
         public string ResolveBaseApiUrl(string webAbsoluteUrl = null)
         {
-#if UNITY_ANDROID && !UNITY_EDITOR && !DEVELOPMENT_BUILD
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR && !DEVELOPMENT_BUILD
             if (!string.IsNullOrWhiteSpace(prodApiUrl))
             {
                 return TrimTrailingSlash(prodApiUrl);

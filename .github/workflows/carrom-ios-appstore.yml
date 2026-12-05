@@ -1,0 +1,290 @@
+name: Carrom Clash iOS App Store Build & TestFlight Upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "Build mode: preexported_release (uses Xcode zip attached to GitHub Release, zero Unity CI license) OR cloud_unity_export (runs Unity 6000.3.29f1 on Ubuntu)"
+        required: true
+        type: choice
+        default: preexported_release
+        options:
+          - preexported_release
+          - cloud_unity_export
+      xcode_release_tag:
+        description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
+        required: false
+        default: "ios-xcode-v1.0.9-b1"
+      build_number:
+        description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
+        required: true
+        default: "1"
+      upload_to_testflight:
+        description: "Upload signed .ipa directly to App Store Connect / TestFlight"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  export-xcode-cloud:
+    name: Export iOS Xcode Project (Ubuntu + Unity 6000.3.29f1)
+    if: ${{ github.event.inputs.build_mode == 'cloud_unity_export' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      UNITY_PROJECT_PATH: unity/games/game_021_carrom_clash
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity iOS Library
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.UNITY_PROJECT_PATH }}/Library
+          key: unity-ios-carrom-6000.3.29f1-${{ hashFiles('unity/games/game_021_carrom_clash/Packages/manifest.json', 'unity/games/game_021_carrom_clash/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            unity-ios-carrom-6000.3.29f1-
+
+      - name: Export iOS Xcode Project via Unity 6000.3.29f1
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          IOS_BUILD_NUMBER: ${{ github.event.inputs.build_number }}
+        with:
+          unityVersion: 6000.3.29f1
+          targetPlatform: iOS
+          projectPath: ${{ env.UNITY_PROJECT_PATH }}
+          buildMethod: Emperor.CarromClash.Editor.CarromIosBuilder.BuildIosXcodeProject
+
+      - name: Archive Xcode Project for macOS Signing Job
+        run: |
+          tar -czf "$RUNNER_TEMP/carrom-ios-xcode.tar.gz" -C "${{ env.UNITY_PROJECT_PATH }}/Builds" iOS
+
+      - name: Upload Xcode Project Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrom-ios-xcode
+          path: ${{ runner.temp }}/carrom-ios-xcode.tar.gz
+          retention-days: 3
+
+  sign-and-upload-ios:
+    name: CocoaPods, Xcode Archive & TestFlight Upload (macos-15)
+    needs: [export-xcode-cloud]
+    if: ${{ always() && (needs.export-xcode-cloud.result == 'success' || needs.export-xcode-cloud.result == 'skipped') }}
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    env:
+      BUNDLE_ID: com.emperorsmartsolutions.carromclash
+      XCODE_DIR: ${{ runner.temp }}/xcode_ios
+
+    steps:
+      - name: Select Xcode 16
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Download Exported Xcode Project (Cloud Unity Artifact)
+        if: ${{ github.event.inputs.build_mode == 'cloud_unity_export' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: carrom-ios-xcode
+          path: ${{ runner.temp }}
+
+      - name: Download Exported Xcode Project (Private GitHub Release Asset)
+        if: ${{ github.event.inputs.build_mode == 'preexported_release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.xcode_release_tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "carrom-ios-xcode.tar.gz" --dir "$RUNNER_TEMP"
+          ls -lh "$RUNNER_TEMP/carrom-ios-xcode.tar.gz"
+
+      - name: Extract & Validate Exported Xcode Project
+        run: |
+          set -euo pipefail
+          mkdir -p "$XCODE_DIR"
+          tar -xzf "$RUNNER_TEMP/carrom-ios-xcode.tar.gz" -C "$XCODE_DIR"
+          if [ -d "$XCODE_DIR/iOS" ]; then
+            IOS_ROOT="$XCODE_DIR/iOS"
+          else
+            IOS_ROOT="$XCODE_DIR"
+          fi
+          echo "IOS_ROOT=$IOS_ROOT" >> "$GITHUB_ENV"
+
+          # Hard compliance assertions before spending archive time
+          test -f "$IOS_ROOT/Info.plist"
+          test -f "$IOS_ROOT/Podfile"
+          test -f "$IOS_ROOT/PrivacyInfo.xcprivacy"
+          grep -q "ca-app-pub-9661048212416719~2671138514" "$IOS_ROOT/Info.plist"
+          grep -q "NSUserTrackingUsageDescription" "$IOS_ROOT/Info.plist"
+          ! grep -q "3940256099942544" "$IOS_ROOT/Info.plist"
+
+          # Ensure CFBundleVersion matches requested build_number
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.event.inputs.build_number }}" "$IOS_ROOT/Info.plist"
+          echo "Validated Xcode project at $IOS_ROOT (CFBundleVersion=${{ github.event.inputs.build_number }})"
+
+      - name: Install CocoaPods Dependencies (Google Mobile Ads + UMP)
+        working-directory: ${{ env.IOS_ROOT }}
+        run: |
+          set -euo pipefail
+          pod --version
+          pod install --repo-update
+          ls -la Unity-iPhone.xcworkspace
+
+      - name: Configure Ephemeral Apple Distribution Keychain & Provisioning Profile
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_PROVISION_PROFILE_BASE64: ${{ secrets.APPLE_PROVISION_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          CERT_PATH="$RUNNER_TEMP/apple_dist.p12"
+          PROFILE_PATH="$RUNNER_TEMP/carrom_appstore.mobileprovision"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 16)"
+
+          echo -n "$APPLE_CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          echo -n "$APPLE_PROVISION_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          echo "Installed provisioning profile: $PROFILE_NAME ($PROFILE_UUID)"
+
+      - name: Patch Unity-iPhone Target Signing & Archive Signed IPA (App Store Connect)
+        working-directory: ${{ env.IOS_ROOT }}
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          ARCHIVE_PATH="$RUNNER_TEMP/CarromClash.xcarchive"
+          EXPORT_DIR="$RUNNER_TEMP/ExportIpa"
+          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
+
+          # Patch signing ONLY on Unity-iPhone (prevents Xcode 16 error: "UnityFramework / Pods does not support provisioning profiles")
+          ruby -rxcodeproj -e '
+            proj = Xcodeproj::Project.open("Unity-iPhone.xcodeproj")
+            proj.targets.each do |t|
+              t.build_configurations.each do |cfg|
+                cfg.build_settings["DEVELOPMENT_TEAM"] = ENV["APPLE_TEAM_ID"]
+                if t.name == "Unity-iPhone"
+                  cfg.build_settings["CODE_SIGN_STYLE"] = "Manual"
+                  cfg.build_settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+                  cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV["PROFILE_NAME"]
+                  cfg.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["BUNDLE_ID"]
+                elsif t.name == "UnityFramework"
+                  cfg.build_settings["CODE_SIGN_STYLE"] = "Automatic"
+                  cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ""
+                  cfg.build_settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+                end
+              end
+            end
+            proj.save
+            puts "Patched Unity-iPhone.xcodeproj signing cleanly for team #{ENV["APPLE_TEAM_ID"]}"
+          '
+
+          cat > "$EXPORT_PLIST" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild \
+            -workspace Unity-iPhone.xcworkspace \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            archive
+
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist "$EXPORT_PLIST"
+
+          IPA_FILE=$(find "$EXPORT_DIR" -name "*.ipa" | head -n 1)
+          echo "IPA_FILE=$IPA_FILE" >> "$GITHUB_ENV"
+          ls -lh "$IPA_FILE"
+
+      - name: Upload Signed IPA to App Store Connect / TestFlight
+        if: ${{ github.event.inputs.upload_to_testflight == 'true' }}
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_API_KEY_ID}.p8"
+          echo -n "$ASC_API_KEY_P8_BASE64" | base64 --decode > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+          xcrun altool --upload-app \
+            -f "$IPA_FILE" \
+            -t ios \
+            --apiKey "$ASC_API_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID"
+
+          rm -f "$KEY_PATH"
+
+      - name: Upload Signed IPA Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarromClash-iOS-v1.0.9-b${{ github.event.inputs.build_number }}
+          path: ${{ env.IPA_FILE }}
+          retention-days: 14
+
+      - name: Cleanup Ephemeral Keychain & Signing Secrets
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+          rm -f "$RUNNER_TEMP/apple_dist.p12" "$RUNNER_TEMP/carrom_appstore.mobileprovision"
+          rm -rf "$HOME/.appstoreconnect/private_keys"

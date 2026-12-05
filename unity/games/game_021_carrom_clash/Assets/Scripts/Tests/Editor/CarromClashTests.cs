@@ -656,5 +656,111 @@ namespace Emperor.CarromClash.Tests
             Assert.AreEqual("normal", restored.aimSensitivity, "Legacy saves must default cleanly to 'normal' aim sensitivity.");
             Assert.AreEqual(CarromAimSensitivity.Normal, CarromTabletop3D.ParseAimSensitivity(restored.aimSensitivity));
         }
+
+        [Test]
+        public void CarromIosCompliance_NativeBridgesAndPrivacyManifestExistWithRequiredAppleApis()
+        {
+            string privacyPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "PrivacyInfo.xcprivacy"));
+            Assert.IsTrue(File.Exists(privacyPath), $"Missing mandatory Apple PrivacyInfo.xcprivacy at {privacyPath}");
+            string privacyXml = File.ReadAllText(privacyPath);
+            Assert.IsTrue(privacyXml.Contains("CA92.1"), "PrivacyInfo.xcprivacy must declare UserDefaults reason CA92.1.");
+            Assert.IsTrue(privacyXml.Contains("C617.1"), "PrivacyInfo.xcprivacy must declare FileTimestamp reason C617.1.");
+            Assert.IsTrue(privacyXml.Contains("35F9.1"), "PrivacyInfo.xcprivacy must declare SystemBootTime reason 35F9.1.");
+            Assert.IsTrue(privacyXml.Contains("E174.1"), "PrivacyInfo.xcprivacy must declare DiskSpace reason E174.1.");
+
+            string authBridgePath = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "CarromIosAuthBridge.mm"));
+            Assert.IsTrue(File.Exists(authBridgePath), $"Missing CarromIosAuthBridge.mm at {authBridgePath}");
+            string authSrc = File.ReadAllText(authBridgePath);
+            Assert.IsTrue(authSrc.Contains("CarromIos_StartSignInWithApple"), "Auth bridge must export Sign in with Apple.");
+            Assert.IsTrue(authSrc.Contains("CarromIos_StartWebOAuth"), "Auth bridge must export ASWebAuthenticationSession.");
+            Assert.IsTrue(authSrc.Contains("CarromIos_ShareText"), "Auth bridge must export native UIActivityViewController share.");
+
+            string adBridgePath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins", "iOS", "EssAdMobBridge.mm"));
+            Assert.IsTrue(File.Exists(adBridgePath), $"Missing EssAdMobBridge.mm at {adBridgePath}");
+            string adSrc = File.ReadAllText(adBridgePath);
+            string[] expectedSymbols =
+            {
+                "EssIosAdMob_Initialize",
+                "EssIosAdMob_SetBannerVisible",
+                "EssIosAdMob_IsInterstitialReady",
+                "EssIosAdMob_ShowInterstitial",
+                "EssIosAdMob_IsRewardedReady",
+                "EssIosAdMob_ShowRewardedWithSsv",
+                "EssIosAdMob_IsAppOpenReady",
+                "EssIosAdMob_ShowAppOpen",
+                "EssIosAdMob_IsPrivacyOptionsRequired",
+                "EssIosAdMob_OpenPrivacyOptionsForm"
+            };
+            foreach (string sym in expectedSymbols)
+            {
+                Assert.IsTrue(adSrc.Contains(sym), $"EssAdMobBridge.mm missing P/Invoke export {sym}.");
+            }
+            Assert.IsTrue(adSrc.Contains("ATTrackingManager"), "AdMob iOS bridge must request ATT after UMP.");
+            Assert.IsTrue(adSrc.Contains("GADServerSideVerificationOptions"), "AdMob iOS bridge must wire Rewarded SSV.");
+        }
+
+        [Test]
+        public void CarromIosCompliance_Opaque1024IconAndSix67InchScreenshotsExist()
+        {
+            string iconPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Art", "AppIcon", "carrom_ios_icon_1024.png"));
+            Assert.IsTrue(File.Exists(iconPath), $"Missing opaque iOS App Store icon at {iconPath}");
+            byte[] iconBytes = File.ReadAllBytes(iconPath);
+            Assert.Greater(iconBytes.Length, 32, "PNG header truncated.");
+            // PNG IHDR big-endian width (16..19), height (20..23), colorType (25: 2 = RGB opaque, 6 = RGBA)
+            int w = (iconBytes[16] << 24) | (iconBytes[17] << 16) | (iconBytes[18] << 8) | iconBytes[19];
+            int h = (iconBytes[20] << 24) | (iconBytes[21] << 16) | (iconBytes[22] << 8) | iconBytes[23];
+            byte colorType = iconBytes[25];
+            Assert.AreEqual(1024, w, "App Store icon width must be 1024px.");
+            Assert.AreEqual(1024, h, "App Store icon height must be 1024px.");
+            Assert.AreEqual(2, colorType, "App Store icon must be opaque 24-bit RGB (PNG colorType=2, zero alpha channel).");
+
+            string shotsDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "AppStoreReady", "screenshots_ios_6_7"));
+            Assert.IsTrue(Directory.Exists(shotsDir), $"Missing iOS 6.7-inch screenshot folder at {shotsDir}");
+            string[] pngs = Directory.GetFiles(shotsDir, "*.png");
+            Assert.GreaterOrEqual(pngs.Length, 6, "Expected at least 6 App Store 1290x2796 screenshots.");
+            foreach (string png in pngs)
+            {
+                byte[] b = File.ReadAllBytes(png);
+                int sw = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+                int sh = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+                Assert.AreEqual(1290, sw, $"Screenshot width mismatch in {Path.GetFileName(png)}");
+                Assert.AreEqual(2796, sh, $"Screenshot height mismatch in {Path.GetFileName(png)}");
+                Assert.AreEqual(2, b[25], $"Screenshot must be opaque RGB (no alpha) in {Path.GetFileName(png)}");
+            }
+        }
+
+        [Test]
+        public void CarromIosCompliance_BuildConfigAndCiWorkflowEnforceAppStoreRules()
+        {
+            Assert.GreaterOrEqual(CarromBuildConfig.CurrentIosBuildNumber, 1);
+
+            var liveCfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
+            Assert.IsNotNull(liveCfg, "Resources/CarromBuildConfig.asset must exist.");
+            Assert.AreEqual("ca-app-pub-9661048212416719~2671138514", liveCfg.iosAdMobAppId, "Serialized iOS AdMob App ID must match real production Carrom Clash (iOS) app.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/9052714038", liveCfg.iosBannerUnitId, "Serialized iOS Banner Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/6426550697", liveCfg.iosInterstitialUnitId, "Serialized iOS Interstitial Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/7540321819", liveCfg.iosRewardedUnitId, "Serialized iOS Rewarded Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/1050275948", liveCfg.iosAppOpenUnitId, "Serialized iOS App Open Unit ID mismatch.");
+            Assert.IsFalse(liveCfg.iosAdMobAppId.Contains("3940256099942544"), "Google Test AdMob ID forbidden in production iOS config.");
+
+            string buildCfgSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromBuildConfig.cs")));
+            Assert.IsTrue(buildCfgSrc.Contains("UNITY_ANDROID || UNITY_IOS"), "Release iOS builds must lock API URL to Production.");
+
+            string appSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs")));
+            Assert.IsTrue(appSrc.Contains("CarromIos_StartSignInWithApple"), "CarromClashApp must wire native Sign in with Apple.");
+            Assert.IsTrue(appSrc.Contains("CarromIos_StartWebOAuth"), "CarromClashApp must wire ASWebAuthenticationSession on iOS.");
+            Assert.IsTrue(appSrc.Contains("CarromIos_ShareText"), "CarromClashApp must wire native iOS Share Sheet.");
+            Assert.IsTrue(appSrc.Contains("UPDATE ON APP STORE"), "Force-update modal must reference App Store on iOS.");
+
+            string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+            Assert.IsTrue(File.Exists(Path.Combine(repoRoot, ".github", "workflows", "carrom-ios-appstore.yml")), "Missing macOS GitHub Actions workflow.");
+            Assert.IsTrue(File.Exists(Path.Combine(repoRoot, "scripts", "ios", "GenerateAppleCsrAndSecretsHelper.ps1")), "Missing Windows Apple CSR/Secrets helper.");
+
+            string manifestPath = Path.Combine(repoRoot, "registry", "games", "carrom_clash_021.manifest.json");
+            Assert.IsTrue(File.Exists(manifestPath), $"Missing Carrom manifest at {manifestPath}");
+            string manifestJson = File.ReadAllText(manifestPath);
+            Assert.IsFalse(manifestJson.Contains("3940256099942544"), "Carrom manifest must contain ZERO Google test AdMob unit IDs.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/7540321819"), "Carrom manifest must include real iOS Rewarded unit ID.");
+        }
     }
 }

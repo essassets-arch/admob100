@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace Emperor.Core
@@ -26,6 +27,24 @@ namespace Emperor.Core
         public const string AndroidTestInterstitialId = "ca-app-pub-3940256099942544/1033173712";
         public const string AndroidTestRewardedId = "ca-app-pub-3940256099942544/5224354917";
         public const string AndroidTestAppOpenId = "ca-app-pub-3940256099942544/9257395921";
+
+        public const string IosTestBannerId = "ca-app-pub-3940256099942544/2435281174";
+        public const string IosTestInterstitialId = "ca-app-pub-3940256099942544/4411468910";
+        public const string IosTestRewardedId = "ca-app-pub-3940256099942544/1712485313";
+        public const string IosTestAppOpenId = "ca-app-pub-3940256099942544/5575463023";
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern void EssIosAdMob_Initialize(string unityObj, string bannerId, string interId, string rewardId, string appOpenId);
+        [DllImport("__Internal")] private static extern void EssIosAdMob_SetBannerVisible(bool visible);
+        [DllImport("__Internal")] private static extern bool EssIosAdMob_IsInterstitialReady();
+        [DllImport("__Internal")] private static extern void EssIosAdMob_ShowInterstitial();
+        [DllImport("__Internal")] private static extern bool EssIosAdMob_IsRewardedReady();
+        [DllImport("__Internal")] private static extern void EssIosAdMob_ShowRewardedWithSsv(string ssvUserId, string ssvCustomData);
+        [DllImport("__Internal")] private static extern bool EssIosAdMob_IsAppOpenReady();
+        [DllImport("__Internal")] private static extern void EssIosAdMob_ShowAppOpen();
+        [DllImport("__Internal")] private static extern bool EssIosAdMob_IsPrivacyOptionsRequired();
+        [DllImport("__Internal")] private static extern void EssIosAdMob_OpenPrivacyOptionsForm();
+#endif
 
         private const string UniversalBridgeClass = "com.emperorsmartsolutions.core.EssAdMobBridge";
         private const string LegacyCarromBridgeClass = "com.emperorsmartsolutions.carromclash.CarromAdMobBridge";
@@ -343,6 +362,9 @@ namespace Emperor.Core
             {
                 Debug.LogWarning($"[Emperor.AdMobManager] Native banner toggle warning: {ex.Message}");
             }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try { EssIosAdMob_SetBannerVisible(showBanner); }
+            catch (Exception ex) { Debug.LogWarning($"[Emperor.AdMobManager] iOS banner toggle warning: {ex.Message}"); }
 #endif
             if (!showBanner && CurrentBannerHeightPx > 0)
             {
@@ -369,6 +391,10 @@ namespace Emperor.Core
                 }
             }
             catch { }
+            return ready && (now - _lastInterstitialShownAt >= floor);
+#elif UNITY_IOS && !UNITY_EDITOR
+            bool ready = _isInterstitialPreloaded;
+            try { ready = EssIosAdMob_IsInterstitialReady(); } catch { }
             return ready && (now - _lastInterstitialShownAt >= floor);
 #else
             return _isInterstitialPreloaded && (now - _lastInterstitialShownAt >= floor);
@@ -412,6 +438,21 @@ namespace Emperor.Core
             catch (Exception ex)
             {
                 Debug.LogWarning($"[Emperor.AdMobManager] Native Android init warning: {ex.Message}");
+            }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                string safeBanner = ResolveSafeUnitId(_prodBannerUnitId, IosTestBannerId);
+                string safeInter = ResolveSafeUnitId(_prodInterstitialUnitId, IosTestInterstitialId);
+                string safeReward = ResolveSafeUnitId(_prodRewardedUnitId, IosTestRewardedId);
+                string safeAppOpen = string.IsNullOrEmpty(_prodAppOpenUnitId)
+                    ? ""
+                    : ResolveSafeUnitId(_prodAppOpenUnitId, IosTestAppOpenId);
+                EssIosAdMob_Initialize(gameObject.name, safeBanner, safeInter, safeReward, safeAppOpen);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native iOS init warning: {ex.Message}");
             }
 #endif
             UpdateNativeBannerVisibility();
@@ -468,6 +509,8 @@ namespace Emperor.Core
                 }
             }
             catch { return false; }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try { return EssIosAdMob_IsPrivacyOptionsRequired(); } catch { return false; }
 #else
             return true;
 #endif
@@ -484,6 +527,8 @@ namespace Emperor.Core
                 }
             }
             catch { }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try { EssIosAdMob_OpenPrivacyOptionsForm(); } catch { }
 #endif
             Debug.Log("[Emperor.AdMobManager] Opening UMP GDPR/CCPA Privacy Options Form.");
             onClosed?.Invoke();
@@ -531,6 +576,8 @@ namespace Emperor.Core
                 }
             }
             catch { }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try { EssIosAdMob_ShowInterstitial(); } catch { }
 #endif
             OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placementId);
             return true;
@@ -553,6 +600,16 @@ namespace Emperor.Core
                     bridge.CallStatic("showAppOpen");
                     return true;
                 }
+            }
+            catch { return false; }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                if (!EssIosAdMob_IsAppOpenReady()) return false;
+                _lastAppOpenShownAt = Time.realtimeSinceStartup;
+                RecordPlacementUse(placementId);
+                EssIosAdMob_ShowAppOpen();
+                return true;
             }
             catch { return false; }
 #else
@@ -609,6 +666,21 @@ namespace Emperor.Core
             catch (Exception ex)
             {
                 Debug.LogWarning($"[Emperor.AdMobManager] Native rewarded show warning: {ex.Message}");
+            }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                if (EssIosAdMob_IsRewardedReady())
+                {
+                    _pendingRewardedPlacementId = placement;
+                    _pendingRewardedCallback = onComplete;
+                    EssIosAdMob_ShowRewardedWithSsv(ssvUserId ?? string.Empty, ssvCustomData ?? placement);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native iOS rewarded show warning: {ex.Message}");
             }
 #endif
             if (_isRewardedPreloaded)

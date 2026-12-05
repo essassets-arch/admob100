@@ -36,6 +36,9 @@ build/
 .cxx/
 android/
 ios/
+!**/Plugins/Android/
+!**/Plugins/iOS/
+!scripts/ios/
 *.aab
 *.apk
 *.ipa

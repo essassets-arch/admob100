@@ -146,20 +146,29 @@ export async function buildCarromApp(
       1,
       Number(coreCfg?.minSupportedVersionCode ?? process.env.CARROM_MIN_VERSION_CODE ?? "5") || 5
     );
+    const minSupportedIosBuildNumber = Math.max(
+      1,
+      Number(process.env.CARROM_MIN_IOS_BUILD_NUMBER ?? "1") || 1
+    );
     const latestVersionName =
-      coreCfg?.latestVersionName || process.env.CARROM_LATEST_VERSION_NAME || "1.0.5";
+      coreCfg?.latestVersionName || process.env.CARROM_LATEST_VERSION_NAME || "1.0.9";
     const playStoreUrl =
       coreCfg?.playStoreUrl ||
       process.env.CARROM_PLAY_STORE_URL ||
       "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
+    const appStoreUrl =
+      process.env.CARROM_APP_STORE_URL ||
+      "https://carrom.emperorsmartsolutions.com";
     const message =
       coreCfg?.message ||
       process.env.CARROM_FORCE_UPDATE_MSG ||
-      "A mandatory Carrom Clash update is live with critical online fixes. Please update on Google Play to continue.";
+      "A mandatory Carrom Clash update is live with critical online fixes. Please update to continue.";
     return reply.code(200).send({
       minSupportedVersionCode,
+      minSupportedIosBuildNumber,
       latestVersionName,
       playStoreUrl,
+      appStoreUrl,
       forceUpdate: coreCfg?.forceUpdate ?? true,
       message,
       bannerInGameplayEnabled: coreCfg?.bannerInGameplayEnabled ?? false,

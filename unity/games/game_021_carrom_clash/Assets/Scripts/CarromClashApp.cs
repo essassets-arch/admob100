@@ -129,8 +129,10 @@ namespace Emperor.CarromClash
     public class ForceUpdateConfigDto
     {
         public int minSupportedVersionCode;
+        public int minSupportedIosBuildNumber;
         public string latestVersionName;
         public string playStoreUrl;
+        public string appStoreUrl;
         public bool forceUpdate;
         public string message;
     }
@@ -160,6 +162,10 @@ namespace Emperor.CarromClash
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern void CarromCopyText(string text);
+#elif UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern void CarromIos_StartSignInWithApple(string unityObj);
+        [DllImport("__Internal")] private static extern void CarromIos_StartWebOAuth(string unityObj, string authUrl, string callbackScheme);
+        [DllImport("__Internal")] private static extern void CarromIos_ShareText(string shareText);
 #endif
 
         private struct CityClubDef
@@ -474,7 +480,11 @@ namespace Emperor.CarromClash
         private string _hudRivalDisplayName = "Rival";
         private GameObject _forceUpdateModal;
         private TMP_Text _forceUpdateBodyText;
+#if UNITY_IOS
+        private string _forceUpdateStoreUrl = "https://carrom.emperorsmartsolutions.com";
+#else
         private string _forceUpdateStoreUrl = "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
+#endif
 
         // Dynamic Scroll Lists
         private Transform _tricksListRoot;
@@ -569,10 +579,18 @@ namespace Emperor.CarromClash
                 _adMob = gameObject.AddComponent<AdMobManager>();
             }
             CarromBuildConfig buildCfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
+#if UNITY_IOS && !UNITY_EDITOR
+            string bannerId = buildCfg != null ? buildCfg.iosBannerUnitId : "";
+            string interId = buildCfg != null ? buildCfg.iosInterstitialUnitId : "";
+            string rewardId = buildCfg != null ? buildCfg.iosRewardedUnitId : "";
+            string appOpenId = buildCfg != null ? buildCfg.iosAppOpenUnitId : "";
+            _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId);
+#else
             string bannerId = buildCfg != null ? buildCfg.androidBannerUnitId : "ca-app-pub-9661048212416719/3281338563";
             string interId = buildCfg != null ? buildCfg.androidInterstitialUnitId : "ca-app-pub-9661048212416719/1395869265";
             string rewardId = buildCfg != null ? buildCfg.androidRewardedUnitId : "ca-app-pub-9661048212416719/9463603533";
             _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId);
+#endif
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.OnBannerHeightPxChanged += HandleBannerHeightPxChanged;
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
@@ -4499,11 +4517,16 @@ namespace Emperor.CarromClash
 
             _socialConnectStatusText = CreateText("SocSub", card.transform, "LINK CLOUD TO SYNC ACROSS DEVICES (+500 COINS)", _fontDisplay, 18, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.655f), new Vector2(0.95f, 0.715f));
 
-            CreateTactileButton("LinkGoogleBtn", card.transform, "CONTINUE WITH GOOGLE", "SYNC CLOUD PROFILE & GOOGLE PLAY", new Vector2(0.07f, 0.535f), new Vector2(0.93f, 0.635f), new Color(0.97f, 0.96f, 0.94f), new Color(0.86f, 0.84f, 0.80f), new Color(0.26f, 0.52f, 0.96f), new Color(0.11f, 0.11f, 0.14f), 25, 0.09f, 0f, () => LinkSocialProviderAction("google"));
+#if UNITY_IOS
+            string googleSub = "SYNC CLOUD PROFILE ACROSS DEVICES";
+#else
+            string googleSub = "SYNC CLOUD PROFILE & GOOGLE PLAY";
+#endif
+            CreateTactileButton("LinkGoogleBtn", card.transform, "CONTINUE WITH GOOGLE", googleSub, new Vector2(0.07f, 0.535f), new Vector2(0.93f, 0.635f), new Color(0.97f, 0.96f, 0.94f), new Color(0.86f, 0.84f, 0.80f), new Color(0.26f, 0.52f, 0.96f), new Color(0.11f, 0.11f, 0.14f), 25, 0.09f, 0f, () => LinkSocialProviderAction("google"));
             CreateTactileButton("LinkFacebookBtn", card.transform, "CONTINUE WITH FACEBOOK", "CHALLENGE FACEBOOK FRIENDS LIVE", new Vector2(0.07f, 0.420f), new Vector2(0.93f, 0.520f), new Color(0.12f, 0.50f, 0.98f), new Color(0.07f, 0.36f, 0.78f), new Color(0.05f, 0.24f, 0.56f), Color.white, 25, 0.09f, 0f, () => LinkSocialProviderAction("facebook"));
             CreateTactileButton("LinkSnapchatBtn", card.transform, "CONTINUE WITH SNAPCHAT", "BITMOJI AVATAR & STORY INVITES", new Vector2(0.07f, 0.305f), new Vector2(0.93f, 0.405f), new Color(1.00f, 0.98f, 0.12f), new Color(0.92f, 0.84f, 0.02f), new Color(0.68f, 0.58f, 0.00f), new Color(0.09f, 0.08f, 0.05f), 25, 0.09f, 0f, () => LinkSocialProviderAction("snapchat"));
 #if UNITY_IOS || UNITY_EDITOR
-            CreateTactileButton("LinkAppleBtn", card.transform, "SIGN IN WITH APPLE", "PRIVATE RELAY · iPHONE & iPAD SYNC", new Vector2(0.07f, 0.190f), new Vector2(0.93f, 0.290f), new Color(0.18f, 0.18f, 0.20f), new Color(0.08f, 0.08f, 0.10f), ColBorderBrass, Color.white, 25, 0.09f, 0f, () => LinkSocialProviderAction("apple"));
+            CreateTactileButton("LinkAppleBtn", card.transform, "SIGN IN WITH APPLE", "PRIVATE RELAY · iPHONE CLOUD SYNC", new Vector2(0.07f, 0.190f), new Vector2(0.93f, 0.290f), new Color(0.18f, 0.18f, 0.20f), new Color(0.08f, 0.08f, 0.10f), ColBorderBrass, Color.white, 25, 0.09f, 0f, () => LinkSocialProviderAction("apple"));
 #endif
 
             CreateTactileButton("CloseSocialBtn", card.transform, "CLOSE PROFILE", "", new Vector2(0.18f, 0.065f), new Vector2(0.82f, 0.155f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 24, 0.06f, 0f, () => SetModalVisible(_socialConnectModal, false));
@@ -4517,9 +4540,16 @@ namespace Emperor.CarromClash
             var card = CreateStudioCard("ForceUpdateCard", _forceUpdateModal.transform, new Vector2(0.06f, 0.25f), new Vector2(0.94f, 0.75f), ColCardTop, ColCardBot, ColGold, 0.12f);
             CreateArtImage("ForceUpdCrest", card.transform, "Icons3D/icon_club_crest", new Vector2(0.36f, 0.72f), new Vector2(0.64f, 0.94f));
             CreateText("ForceUpdTitle", card.transform, "UPDATE REQUIRED", _fontDisplay, 40, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.56f), new Vector2(0.95f, 0.72f));
-            _forceUpdateBodyText = CreateText("ForceUpdBody", card.transform, "A mandatory Carrom Clash update is live with critical online fixes. Please update on Google Play to continue.", _fontDisplay, 22, ColInk, TextAlignmentOptions.Center, new Vector2(0.07f, 0.30f), new Vector2(0.93f, 0.56f));
+#if UNITY_IOS
+            string defaultForceBody = "A mandatory Carrom Clash update is live with critical online fixes. Please update on the App Store to continue.";
+            string forceBtnLabel = "UPDATE ON APP STORE";
+#else
+            string defaultForceBody = "A mandatory Carrom Clash update is live with critical online fixes. Please update on Google Play to continue.";
+            string forceBtnLabel = "UPDATE ON GOOGLE PLAY";
+#endif
+            _forceUpdateBodyText = CreateText("ForceUpdBody", card.transform, defaultForceBody, _fontDisplay, 22, ColInk, TextAlignmentOptions.Center, new Vector2(0.07f, 0.30f), new Vector2(0.93f, 0.56f));
             _forceUpdateBodyText.textWrappingMode = TextWrappingModes.Normal;
-            CreateTactileButton("ForceUpdPlayBtn", card.transform, "UPDATE ON GOOGLE PLAY", "REQUIRED TO CONTINUE PLAYING", new Vector2(0.07f, 0.09f), new Vector2(0.93f, 0.27f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 28, 0.10f, 0.65f, () =>
+            CreateTactileButton("ForceUpdPlayBtn", card.transform, forceBtnLabel, "REQUIRED TO CONTINUE PLAYING", new Vector2(0.07f, 0.09f), new Vector2(0.93f, 0.27f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 28, 0.10f, 0.65f, () =>
             {
                 _sound?.PlayTap();
                 Application.OpenURL(_forceUpdateStoreUrl);
@@ -4539,8 +4569,14 @@ namespace Emperor.CarromClash
                 if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) yield break;
                 var dto = JsonUtility.FromJson<ForceUpdateConfigDto>(req.downloadHandler.text);
                 if (dto == null) yield break;
+#if UNITY_IOS
+                if (!string.IsNullOrEmpty(dto.appStoreUrl)) _forceUpdateStoreUrl = dto.appStoreUrl;
+                bool requiresUpdate = dto.minSupportedIosBuildNumber > CarromBuildConfig.CurrentIosBuildNumber;
+#else
                 if (!string.IsNullOrEmpty(dto.playStoreUrl)) _forceUpdateStoreUrl = dto.playStoreUrl;
-                if (dto.minSupportedVersionCode > CarromBuildConfig.CurrentAndroidVersionCode)
+                bool requiresUpdate = dto.minSupportedVersionCode > CarromBuildConfig.CurrentAndroidVersionCode;
+#endif
+                if (requiresUpdate)
                 {
                     if (_forceUpdateBodyText != null && !string.IsNullOrEmpty(dto.message))
                     {
@@ -4680,6 +4716,40 @@ namespace Emperor.CarromClash
             StartBrowserOAuthFlow("google");
         }
 
+        // Invoked from CarromIosAuthBridge.mm via UnitySendMessage (Sign in with Apple)
+        public void OnNativeAppleSignInToken(string idToken)
+        {
+            if (string.IsNullOrWhiteSpace(idToken) || _aws == null || !_aws.IsOnlineAuthenticated) return;
+            _aws.LinkSocialProvider("apple", idToken, res =>
+            {
+                if (res != null && !string.IsNullOrEmpty(res.accessToken)) _save.accessToken = res.accessToken;
+                FinalizeVerifiedSocialLink("apple", res?.player);
+            }, err =>
+            {
+                RefreshSocialConnectUi();
+                ShowLobbyToast("APPLE VERIFICATION FAILED · TRY AGAIN");
+            });
+        }
+
+        // Invoked from CarromIosAuthBridge.mm via UnitySendMessage
+        public void OnNativeAppleSignInError(string reason)
+        {
+            RefreshSocialConnectUi();
+            ShowLobbyToast("APPLE SIGN-IN CANCELLED");
+        }
+
+        // Invoked from CarromIosAuthBridge.mm (ASWebAuthenticationSession callback)
+        public void OnNativeWebOAuthCallback(string callbackUrl)
+        {
+            if (string.IsNullOrWhiteSpace(callbackUrl) || callbackUrl.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+            {
+                RefreshSocialConnectUi();
+                ShowLobbyToast("SIGN-IN CANCELLED");
+                return;
+            }
+            HandleDeepLinkActivated(callbackUrl);
+        }
+
         private void StartBrowserOAuthFlow(string cleanProv)
         {
             if (_aws == null || !_aws.IsOnlineAuthenticated)
@@ -4705,10 +4775,14 @@ namespace Emperor.CarromClash
                     _pendingOAuthSessionId = tk.sessionId;
                     if (_socialConnectStatusText != null)
                     {
-                        _socialConnectStatusText.text = $"COMPLETING {cleanProv.ToUpperInvariant()} SIGN-IN IN BROWSER...";
+                        _socialConnectStatusText.text = $"COMPLETING {cleanProv.ToUpperInvariant()} SIGN-IN...";
                         _socialConnectStatusText.color = ColGold;
                     }
+#if UNITY_IOS && !UNITY_EDITOR
+                    CarromIos_StartWebOAuth(gameObject.name, tk.startUrl, "carromclash");
+#else
                     Application.OpenURL(tk.startUrl);
+#endif
                 }
                 else
                 {
@@ -4819,7 +4893,20 @@ namespace Emperor.CarromClash
                     return;
                 }
 #endif
-                if (cleanProv == "google")
+                if (cleanProv == "apple")
+                {
+#if UNITY_IOS && !UNITY_EDITOR
+                    if (_socialConnectStatusText != null)
+                    {
+                        _socialConnectStatusText.text = "SIGNING IN WITH APPLE...";
+                        _socialConnectStatusText.color = ColGold;
+                    }
+                    CarromIos_StartSignInWithApple(gameObject.name);
+#else
+                    StartBrowserOAuthFlow(cleanProv);
+#endif
+                }
+                else if (cleanProv == "google")
                 {
                     TryStartNativeAndroidGoogleSignIn(autoLaunch: false);
                 }
@@ -5154,9 +5241,19 @@ namespace Emperor.CarromClash
                 {
                     _sound?.PlayTap();
                     string code = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
+#if UNITY_IOS
+                    string inviteMsg = $"Join my Carrom Clash table! Code: {code} - https://carrom.emperorsmartsolutions.com/?room={code}";
+                    GUIUtility.systemCopyBuffer = inviteMsg;
+#if !UNITY_EDITOR
+                    CarromIos_ShareText(inviteMsg);
+#else
+                    ShowLobbyToast($"COPIED INVITE FOR {code}!");
+#endif
+#else
                     string inviteMsg = $"Join my Carrom Clash table! Code: {code} — https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
                     GUIUtility.systemCopyBuffer = inviteMsg;
                     Application.OpenURL($"https://wa.me/?text={Uri.EscapeDataString(inviteMsg)}");
+#endif
                 });
 
             CreateText("JoinKicker", card.transform, "OR JOIN A FRIEND'S TABLE (ENTER 4-CHAR CODE)", _fontBody, 18, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.05f, 0.34f), new Vector2(0.95f, 0.42f));
