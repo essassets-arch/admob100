@@ -593,7 +593,32 @@ namespace Emperor.NonogramDuel
         private void Start()
         {
             _adMob = FindFirstObjectByType<AdMobManager>();
+            if (_adMob == null)
+            {
+                var adGo = new GameObject("AdMobManager");
+                _adMob = adGo.AddComponent<AdMobManager>();
+            }
             _adPolicy = FindFirstObjectByType<InkClashAdPolicyController>();
+            _adMob.ConfigureProductionUnitIds(
+                InkClashBuildConfig.AndroidBannerUnitId,
+                InkClashBuildConfig.AndroidInterstitialUnitId,
+                InkClashBuildConfig.AndroidRewardedUnitId,
+                InkClashBuildConfig.AndroidAppOpenUnitId);
+            _adMob.SetAllowBottomBannerInGameplay(false);
+            _adMob.SetMasterAdsEnabled(InkClashBuildConfig.AdsEnabledInRelease);
+            _adMob.OnAdTelemetryEvent += (evType, fmt) =>
+            {
+                _coreClient?.TrackTelemetryEvent(InkClashBuildConfig.PlatformGameId, evType, SystemInfo.deviceUniqueIdentifier, "IN", $"{{\"format\":\"{fmt}\"}}");
+            };
+            if (!InkClashBuildConfig.AdsEnabledInRelease)
+            {
+                if (dailyDoubleClaimButton != null) dailyDoubleClaimButton.gameObject.SetActive(false);
+            }
+            else
+            {
+                _adMob.InitializeConsentAndPreload();
+                MountAdPrivacyButtonInProfile();
+            }
             _aws = FindFirstObjectByType<AwsLiveClient>();
             _ota = FindFirstObjectByType<OtaLiveOpsManager>();
             _shareRenderer = FindFirstObjectByType<ViralShareCardRenderer>();
@@ -647,10 +672,24 @@ namespace Emperor.NonogramDuel
                 DailyOfflineXpCap = 240
             };
             MountWashiDailyModalsAndSocialHud();
-            _coreClient?.FetchGameBootstrap("inkclash_001", (_, slots) =>
+            _coreClient?.FetchGameBootstrap(InkClashBuildConfig.PlatformGameId, (boot, slots) =>
             {
                 _socialHud?.ApplyRemoteAudioCatalog(slots, globalKillSwitch: false);
+                if (boot != null && boot.admob != null)
+                {
+                    _adMob?.ApplyRemotePolicy(boot.admob);
+                    _adPolicy?.ApplyRemotePolicy(new RemoteAdMobPolicy
+                    {
+                        adFreeFirstNGames = boot.admob.adFreeFirstNGames,
+                        interstitialCooldownSec = boot.admob.interstitialCooldownSec,
+                        maxInterstitialsPerSession = boot.admob.maxInterstitialsPerSession,
+                        bannerInGameplay = false,
+                        rewardedCoinMultiplier = boot.admob.rewardedWinMultiplier <= 0f ? 2f : boot.admob.rewardedWinMultiplier
+                    });
+                    RefreshProfileModalUi();
+                }
             });
+            _coreClient?.TrackTelemetryEvent(InkClashBuildConfig.PlatformGameId, "SESSION_START", SystemInfo.deviceUniqueIdentifier, "IN");
             ApplyAudioSettingsToStudio();
             SyncChestDockState();
             _activeRoomCode = "";
@@ -1046,7 +1085,8 @@ namespace Emperor.NonogramDuel
             BindButton(authAppleButton, () => LinkSocialAccount("apple"));
             BindButton(authFacebookButton, () => LinkSocialAccount("facebook"));
             BindButton(authSnapchatButton, () => LinkSocialAccount("snapchat"));
-            BindButton(authTestChimeButton, PlaySignatureBrandChimeDemo);
+            BindButton(authTestChimeButton, OnDeleteAccountButtonClicked);
+            ConfigurePlatformAuthAndAccountDeletionUi();
             BindButton(audioMuteToggleButton, ToggleAudioMute);
             BindButton(audioVolumeCycleButton, CycleMasterVolume);
             BindButton(musicVolumeCycleButton, CycleMusicVolume);
@@ -1140,6 +1180,71 @@ namespace Emperor.NonogramDuel
                 int sec = Mathf.CeilToInt(_matchTimeLeft);
                 hudTimerText.text = $"{sec / 60:00}:{sec % 60:00}";
             }
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (!pauseStatus && InkClashBuildConfig.AdsEnabledInRelease)
+            {
+                bool inActiveMatch = gameplayScreen != null && gameplayScreen.activeSelf;
+                bool anyModal = (dailyModalOverlay != null && dailyModalOverlay.activeSelf) ||
+                                (profileAuthOverlay != null && profileAuthOverlay.activeSelf) ||
+                                (victoryOverlay != null && victoryOverlay.activeSelf) ||
+                                (_spinnerModal != null && _spinnerModal.activeSelf) ||
+                                (_bucketModal != null && _bucketModal.activeSelf);
+                if (!inActiveMatch && !anyModal && (_adPolicy == null || !_adPolicy.IsInAdFreeHoneymoon))
+                {
+                    _adMob?.TryShowAppOpen("app_open_resume");
+                }
+            }
+        }
+
+        private void MountAdPrivacyButtonInProfile()
+        {
+            if (authCloseButton == null || authCloseButton.transform.parent == null) return;
+            Transform parent = authCloseButton.transform.parent;
+            if (parent.Find("AdPrivacyBtn") != null) return;
+
+            var closeRt = authCloseButton.GetComponent<RectTransform>();
+            if (closeRt != null)
+            {
+                closeRt.anchorMin = new Vector2(0.54f, 0.025f);
+                closeRt.anchorMax = new Vector2(0.94f, 0.112f);
+                closeRt.offsetMin = Vector2.zero;
+                closeRt.offsetMax = Vector2.zero;
+            }
+
+            CreateRuntimeBtn(
+                parent,
+                "AdPrivacyBtn",
+                "AD PRIVACY",
+                new Color(0.90f, 0.94f, 0.99f),
+                new Color(0.82f, 0.88f, 0.96f),
+                new Color(0.55f, 0.67f, 0.84f),
+                new Color(0.08f, 0.16f, 0.32f),
+                20,
+                new Vector2(0.06f, 0.025f),
+                new Vector2(0.50f, 0.112f),
+                () =>
+                {
+                    NonogramSoundStudio.Instance?.PlayEmotePop();
+                    _adMob?.OpenPrivacyOptionsForm();
+                });
+        }
+
+        private void RunOptInRewardedGate(string placementId, Action onEarned)
+        {
+            if (!InkClashBuildConfig.AdsEnabledInRelease || _adMob == null || !_adMob.AdsEnabled)
+            {
+                onEarned?.Invoke();
+                return;
+            }
+            string ssvUid = SystemInfo.deviceUniqueIdentifier;
+            _adMob.ShowRewardedPlacement(placementId, ssvUid, granted =>
+            {
+                if (granted) onEarned?.Invoke();
+                else ShowLobbyToast("REWARDED VIDEO NOT READY — TRY AGAIN SHORTLY!");
+            });
         }
 
         private void SetGameplayAdState(bool activeGameplay)
@@ -2060,6 +2165,22 @@ namespace Emperor.NonogramDuel
 
         private void ClaimDailyReward(bool doubled)
         {
+            if (doubled && InkClashBuildConfig.AdsEnabledInRelease)
+            {
+                if (!_daily.CanClaimToday(DateTime.UtcNow))
+                {
+                    NonogramSoundStudio.Instance?.PlayMistakeKnock();
+                    if (dailyStatusText != null) dailyStatusText.text = "Today's reward already claimed!";
+                    return;
+                }
+                RunOptInRewardedGate("daily_2x_claim", () => ExecuteClaimDailyReward(true));
+                return;
+            }
+            ExecuteClaimDailyReward(doubled);
+        }
+
+        private void ExecuteClaimDailyReward(bool doubled)
+        {
             var res = _daily.ClaimToday(DateTime.UtcNow, doubled);
             if (!res.Claimed)
             {
@@ -2111,7 +2232,7 @@ namespace Emperor.NonogramDuel
                 if (friendRoomStatusText != null) friendRoomStatusText.text = "Tap CREATE LIVE ROOM first to generate a live room code!";
                 return;
             }
-            string link = $"Join my InkClash Live First-to-Solve Duel! Room Code: {_activeRoomCode} -> https://play.inkclash.app/r/{_activeRoomCode}";
+            string link = $"Join my InkClash Live First-to-Solve Duel! Room Code: {_activeRoomCode} -> {InkClashBuildConfig.ProductionApiHost}/r/{_activeRoomCode}";
 #if UNITY_WEBGL && !UNITY_EDITOR
             InkClashCopyText(link);
 #else
@@ -2236,6 +2357,104 @@ namespace Emperor.NonogramDuel
             NonogramSoundStudio.Instance?.PlayBrandChime();
             PooledUiParticleSystem.Instance?.PlayMilestoneConfetti(22);
             if (profileStatusText != null) profileStatusText.text = "Played Signature InkClash Brand Sonic Chime!";
+        }
+
+        // ==================== GOOGLE PLAY IN-APP ACCOUNT DELETION ====================
+        private const float DeleteConfirmWindowSec = 6f;
+        private float _deleteAccountArmedUntil = -1f;
+        private bool _deleteAccountInFlight;
+        private TMP_Text _deleteAccountButtonLabel;
+
+        private void ConfigurePlatformAuthAndAccountDeletionUi()
+        {
+#if !(UNITY_IOS || UNITY_EDITOR)
+            // Sign in with Apple is iOS-only: never show a non-functional Apple button on Android.
+            if (authAppleButton != null)
+            {
+                authAppleButton.gameObject.SetActive(false);
+                if (authGoogleButton != null)
+                {
+                    var googleRt = authGoogleButton.GetComponent<RectTransform>();
+                    var appleRt = authAppleButton.GetComponent<RectTransform>();
+                    if (googleRt != null && appleRt != null)
+                    {
+                        googleRt.anchorMax = new Vector2(appleRt.anchorMax.x, googleRt.anchorMax.y);
+                    }
+                }
+            }
+#endif
+            if (authTestChimeButton != null)
+            {
+                _deleteAccountButtonLabel = authTestChimeButton.GetComponentInChildren<TMP_Text>();
+                ResetDeleteAccountButtonLabel();
+            }
+        }
+
+        private void ResetDeleteAccountButtonLabel()
+        {
+            _deleteAccountArmedUntil = -1f;
+            if (_deleteAccountButtonLabel != null) _deleteAccountButtonLabel.text = "DELETE ACCOUNT & DATA";
+        }
+
+        private void OnDeleteAccountButtonClicked()
+        {
+            if (_deleteAccountInFlight) return;
+            NonogramSoundStudio.Instance?.PlayUiPop(0.92f);
+
+            // Step 1: arm a clear, time-limited confirmation so a single accidental tap never erases progress.
+            if (Time.unscaledTime > _deleteAccountArmedUntil)
+            {
+                _deleteAccountArmedUntil = Time.unscaledTime + DeleteConfirmWindowSec;
+                if (_deleteAccountButtonLabel != null) _deleteAccountButtonLabel.text = "TAP AGAIN TO CONFIRM DELETE";
+                if (profileStatusText != null)
+                    profileStatusText.text = "This permanently deletes your account, coins, characters, saga stars and chat history. Tap again within 6 seconds to confirm.";
+                StartCoroutine(ResetDeleteArmAfterWindowRoutine());
+                return;
+            }
+
+            // Step 2: confirmed -> erase server account then wipe local save.
+            _deleteAccountInFlight = true;
+            _deleteAccountArmedUntil = -1f;
+            if (_deleteAccountButtonLabel != null) _deleteAccountButtonLabel.text = "DELETING...";
+            if (profileStatusText != null) profileStatusText.text = "Deleting your account and data...";
+
+            if (_aws == null)
+            {
+                CompleteLocalAccountWipe(true, "Local data erased.");
+                return;
+            }
+            _aws.DeleteAccount(CompleteLocalAccountWipe);
+        }
+
+        private IEnumerator ResetDeleteArmAfterWindowRoutine()
+        {
+            yield return new WaitForSecondsRealtime(DeleteConfirmWindowSec + 0.05f);
+            if (!_deleteAccountInFlight && _deleteAccountArmedUntil > 0f && Time.unscaledTime > _deleteAccountArmedUntil)
+            {
+                ResetDeleteAccountButtonLabel();
+                if (profileStatusText != null) profileStatusText.text = "Account deletion cancelled.";
+            }
+        }
+
+        private void CompleteLocalAccountWipe(bool ok, string message)
+        {
+            _deleteAccountInFlight = false;
+            if (!ok)
+            {
+                ResetDeleteAccountButtonLabel();
+                if (profileStatusText != null) profileStatusText.text = message;
+                return;
+            }
+
+            _ws?.Disconnect();
+            _aws?.ClearLocalSession();
+            _save = InkClashSaveStore.CreateDefault();
+            InkClashSaveStore.Save(_save);
+            LoadLocalPersistentState();
+            ResetDeleteAccountButtonLabel();
+            RefreshLobbyHud();
+            RefreshProfileModalUi();
+            if (profileStatusText != null) profileStatusText.text = message;
         }
 
         private void TriggerViralScoreShare()
@@ -3351,6 +3570,7 @@ namespace Emperor.NonogramDuel
 
         private void OnVictoryPrimaryActionClicked()
         {
+            TryShowPostMatchInterstitialAfterAck();
             if (!_isDuelMode)
             {
                 int nextStage = _lastMatchWon ? Math.Min(1050, _activeSagaLevel + 1) : _activeSagaLevel;
@@ -3363,12 +3583,22 @@ namespace Emperor.NonogramDuel
 
         private void OnVictorySecondaryActionClicked()
         {
+            TryShowPostMatchInterstitialAfterAck();
             if (!_isDuelMode)
             {
                 ShowSagaMapScreen();
                 return;
             }
             ShowLobby();
+        }
+
+        private void TryShowPostMatchInterstitialAfterAck()
+        {
+            if (!InkClashBuildConfig.AdsEnabledInRelease || _adMob == null) return;
+            _adMob.SetGameplayActive(false);
+            _adMob.SetModalOverlayOpen(false);
+            if (_adPolicy != null && _adPolicy.IsInAdFreeHoneymoon) return;
+            _adMob.OnMatchResultAcknowledged("post_match_interstitial");
         }
 
         private void ShowVictoryPodium(bool won, bool leveledUp, int eloDelta, int coinsGain, BrainSpeedReport bsi, float solveSec)
@@ -5051,27 +5281,54 @@ namespace Emperor.NonogramDuel
 
             var card = CreateRuntimeWashiCard(root.transform, "SpinnerCard", new Vector2(0.06f, 0.17f), new Vector2(0.94f, 0.83f), washiTop, washiBot, hinoki, 0.08f);
             CreateRuntimeText(card.transform, "Title", "KYOTO LUCKY SPINNER", 38, _fontDisplay, sumi, TextAlignmentOptions.Center, new Vector2(0.05f, 0.87f), new Vector2(0.95f, 0.95f));
-            _spinnerStatusText = CreateRuntimeText(card.transform, "Status", "1 FREE DAILY SPIN + 2 OPT-IN AD SPINS", 17, _fontMono, new Color(0.118f, 0.251f, 0.686f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.87f));
+            string spinnerSub = InkClashBuildConfig.AdsEnabledInRelease
+                ? "1 FREE DAILY SPIN + 2 OPT-IN AD SPINS"
+                : "1 FREE DAILY STUDIO SPIN";
+            _spinnerStatusText = CreateRuntimeText(card.transform, "Status", spinnerSub, 17, _fontMono, new Color(0.118f, 0.251f, 0.686f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.87f));
 
             var wheelImg = CreateRuntimeIcon(card.transform, "SpinWheel3D", "Art/Icons/icon_lucky_spinner_kyoto", new Vector2(0.18f, 0.34f), new Vector2(0.82f, 0.78f));
             _spinnerWheelRect = wheelImg.rectTransform;
 
             CreateRuntimeBtn(card.transform, "FreeSpinBtn", "FREE DAILY SPIN!", new Color(0.180f, 0.390f, 0.860f), new Color(0.118f, 0.251f, 0.686f), hinoki, Color.white, 26, new Vector2(0.06f, 0.21f), new Vector2(0.94f, 0.315f), () => TriggerWashiSpin(false));
-            CreateRuntimeBtn(card.transform, "AdSpinBtn", "BONUS SPIN (OPT-IN AD)", new Color(0.839f, 0.200f, 0.267f), new Color(0.620f, 0.110f, 0.170f), hinoki, Color.white, 20, new Vector2(0.06f, 0.095f), new Vector2(0.65f, 0.192f), () => TriggerWashiSpin(true));
-            CreateRuntimeBtn(card.transform, "CloseSpinBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.68f, 0.095f), new Vector2(0.94f, 0.192f), () => SetActiveSafe(_spinnerModal, false));
+            if (InkClashBuildConfig.AdsEnabledInRelease)
+            {
+                CreateRuntimeBtn(card.transform, "AdSpinBtn", "BONUS SPIN (OPT-IN AD)", new Color(0.839f, 0.200f, 0.267f), new Color(0.620f, 0.110f, 0.170f), hinoki, Color.white, 20, new Vector2(0.06f, 0.095f), new Vector2(0.65f, 0.192f), () => TriggerWashiSpin(true));
+                CreateRuntimeBtn(card.transform, "CloseSpinBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.68f, 0.095f), new Vector2(0.94f, 0.192f), () => SetActiveSafe(_spinnerModal, false));
+            }
+            else
+            {
+                CreateRuntimeBtn(card.transform, "CloseSpinBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 22, new Vector2(0.06f, 0.095f), new Vector2(0.94f, 0.192f), () => SetActiveSafe(_spinnerModal, false));
+            }
             root.SetActive(false);
         }
 
         private void TriggerWashiSpin(bool viaAd)
         {
             if (_isSpinnerSpinning || _dailyHooks == null) return;
+            if (viaAd && InkClashBuildConfig.AdsEnabledInRelease)
+            {
+                if (_dailyHooks.RemainingRewardedSpinsToday(DateTime.UtcNow) <= 0)
+                {
+                    NonogramSoundStudio.Instance?.PlayMistakeKnock();
+                    if (_spinnerStatusText != null) _spinnerStatusText.text = "DAILY BONUS SPINS CLAIMED · RETURN TOMORROW!";
+                    return;
+                }
+                RunOptInRewardedGate("lucky_spinner_bonus", () => ExecuteWashiSpin(true));
+                return;
+            }
+            ExecuteWashiSpin(viaAd);
+        }
+
+        private void ExecuteWashiSpin(bool viaAd)
+        {
+            if (_isSpinnerSpinning || _dailyHooks == null) return;
             var outcome = _dailyHooks.SpinLuckyWheel(DateTime.UtcNow, viaAd);
             if (!outcome.Spun)
             {
                 NonogramSoundStudio.Instance?.PlayMistakeKnock();
-                if (_spinnerStatusText != null) _spinnerStatusText.text = outcome.RejectReason == "FREE_SPIN_ALREADY_USED_TODAY"
+                if (_spinnerStatusText != null) _spinnerStatusText.text = outcome.RejectReason == "FREE_SPIN_ALREADY_USED_TODAY" && InkClashBuildConfig.AdsEnabledInRelease
                     ? "FREE SPIN CLAIMED · TRY OPT-IN BONUS SPIN!"
-                    : "ALL DAILY SPINS CLAIMED · RETURN TOMORROW!";
+                    : "DAILY SPIN CLAIMED · RETURN TOMORROW!";
                 return;
             }
             StartCoroutine(AnimateWashiSpinRoutine(outcome));
@@ -5102,7 +5359,12 @@ namespace Emperor.NonogramDuel
             RefreshLobbyHud();
             int freeLeft = _dailyHooks.CanSpinFreeToday(DateTime.UtcNow) ? 1 : 0;
             int adLeft = _dailyHooks.RemainingRewardedSpinsToday(DateTime.UtcNow);
-            if (_spinnerStatusText != null) _spinnerStatusText.text = $"WON {outcome.SegmentLabel}! ({freeLeft} FREE · {adLeft} AD LEFT)";
+            if (_spinnerStatusText != null)
+            {
+                _spinnerStatusText.text = InkClashBuildConfig.AdsEnabledInRelease
+                    ? $"WON {outcome.SegmentLabel}! ({freeLeft} FREE · {adLeft} AD LEFT)"
+                    : $"WON {outcome.SegmentLabel}! RETURN TOMORROW!";
+            }
             ShowLobbyToast($"LUCKY SPINNER: {outcome.SegmentLabel}!");
         }
 
@@ -5135,12 +5397,36 @@ namespace Emperor.NonogramDuel
             _bucketStatusText = CreateRuntimeText(card.transform, "Status", "273 / 420 COINS · 3.5H CYCLE", 18, _fontMono, new Color(0.45f, 0.30f, 0.14f), TextAlignmentOptions.Center, new Vector2(0.04f, 0.305f), new Vector2(0.96f, 0.365f));
 
             CreateRuntimeBtn(card.transform, "CollectBtn", "COLLECT COINS", new Color(0.180f, 0.390f, 0.860f), new Color(0.118f, 0.251f, 0.686f), hinoki, Color.white, 26, new Vector2(0.06f, 0.185f), new Vector2(0.94f, 0.290f), () => ClaimWashiBucket(false));
-            CreateRuntimeBtn(card.transform, "DoubleBtn", "2X BOOST (OPT-IN AD)", new Color(0.839f, 0.200f, 0.267f), new Color(0.620f, 0.110f, 0.170f), hinoki, Color.white, 20, new Vector2(0.06f, 0.075f), new Vector2(0.65f, 0.168f), () => ClaimWashiBucket(true));
-            CreateRuntimeBtn(card.transform, "CloseBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.68f, 0.075f), new Vector2(0.94f, 0.168f), () => SetActiveSafe(_bucketModal, false));
+            if (InkClashBuildConfig.AdsEnabledInRelease)
+            {
+                CreateRuntimeBtn(card.transform, "DoubleBtn", "2X BOOST (OPT-IN AD)", new Color(0.839f, 0.200f, 0.267f), new Color(0.620f, 0.110f, 0.170f), hinoki, Color.white, 20, new Vector2(0.06f, 0.075f), new Vector2(0.65f, 0.168f), () => ClaimWashiBucket(true));
+                CreateRuntimeBtn(card.transform, "CloseBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.68f, 0.075f), new Vector2(0.94f, 0.168f), () => SetActiveSafe(_bucketModal, false));
+            }
+            else
+            {
+                CreateRuntimeBtn(card.transform, "CloseBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 22, new Vector2(0.06f, 0.075f), new Vector2(0.94f, 0.168f), () => SetActiveSafe(_bucketModal, false));
+            }
             root.SetActive(false);
         }
 
         private void ClaimWashiBucket(bool doubled)
+        {
+            if (_dailyHooks == null) return;
+            if (doubled && InkClashBuildConfig.AdsEnabledInRelease)
+            {
+                if (_dailyHooks.GetCoinBucketSnapshot(DateTime.UtcNow).AccumulatedCoins <= 0)
+                {
+                    NonogramSoundStudio.Instance?.PlayMistakeKnock();
+                    if (_bucketStatusText != null) _bucketStatusText.text = "BUCKET FILLING · CHECK BACK SHORTLY!";
+                    return;
+                }
+                RunOptInRewardedGate("coin_bucket_2x", () => ExecuteClaimWashiBucket(true));
+                return;
+            }
+            ExecuteClaimWashiBucket(doubled);
+        }
+
+        private void ExecuteClaimWashiBucket(bool doubled)
         {
             if (_dailyHooks == null) return;
             var res = _dailyHooks.ClaimCoinBucket(DateTime.UtcNow, doubled);

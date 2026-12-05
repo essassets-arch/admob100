@@ -13,7 +13,9 @@ const EnvSchema = z.object({
   ADMIN_BOOTSTRAP_KEY: z.string().min(8).default("dev-only-inkclash-founder-admin-2026"),
   CORS_ALLOWED_ORIGINS: z
     .string()
-    .default("http://127.0.0.1:4175,http://localhost:4175,http://127.0.0.1:4300,http://localhost:4300,https://play.inkclash.app,https://admin.inkclash.app"),
+    .default(
+      "http://127.0.0.1:4175,http://localhost:4175,http://127.0.0.1:4300,http://localhost:4300,https://nonogram.emperorsmartsolutions.com,https://admin.emperorsmartsolutions.com,https://play.inkclash.app,https://admin.inkclash.app"
+    ),
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
   ALLOW_DEV_OAUTH_TOKENS: z

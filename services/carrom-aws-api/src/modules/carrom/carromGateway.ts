@@ -300,6 +300,8 @@ export class AuthoritativeCarromHub {
   private readonly userActiveRoom = new Map<string, string>(); // userId -> active roomId (survives brief WS drops)
   private readonly queues = new Map<string, QueueTicket[]>();
   private readonly botFallbackDelayMs: number;
+  /** Client-side faded 3-2-1 stopwatch countdown length shown before the opening break. */
+  private readonly matchIntroCountdownMs: number;
   private turnTimeoutMs: number;
   private disconnectGraceMs: number;
   private readonly reaperTimer: NodeJS.Timeout;
@@ -311,6 +313,7 @@ export class AuthoritativeCarromHub {
     private readonly env?: AppEnv
   ) {
     this.botFallbackDelayMs = isTestEnv ? 400 : 5000;
+    this.matchIntroCountdownMs = isTestEnv ? 0 : 3000;
     this.turnTimeoutMs = 25_000;
     this.disconnectGraceMs = 30_000;
     this.reaperTimer = setInterval(() => this.reapIdleRooms(), 60_000);
@@ -922,9 +925,7 @@ export class AuthoritativeCarromHub {
     };
 
     this.rooms.set(roomId, room);
-    this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
-    this.broadcastMatchStarted(room);
-    this.scheduleBotTurnIfNeeded(room);
+    this.startMatchWithIntroCountdown(room);
   }
 
   private createFairFirstTurnMatch(
@@ -1096,9 +1097,7 @@ export class AuthoritativeCarromHub {
       for (const s of room.seats) {
         if (s && !s.isBot) this.userActiveRoom.set(s.userId, room.id);
       }
-      this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
-      this.broadcastMatchStarted(room);
-      this.scheduleBotTurnIfNeeded(room);
+      this.startMatchWithIntroCountdown(room);
     }
   }
 
@@ -1151,9 +1150,7 @@ export class AuthoritativeCarromHub {
     for (const s of room.seats) {
       if (s && !s.isBot) this.userActiveRoom.set(s.userId, room.id);
     }
-    this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
-    this.broadcastMatchStarted(room);
-    this.scheduleBotTurnIfNeeded(room);
+    this.startMatchWithIntroCountdown(room);
   }
 
   private serializeSeats(room: CarromRoom) {
@@ -1176,6 +1173,18 @@ export class AuthoritativeCarromHub {
     );
   }
 
+  /**
+   * Starts Turn 1 only after the client's faded 3-2-1 stopwatch countdown (+ 0.95s VS lock + RTT jitter):
+   * the human turn clock gets the full intro as grace and a breaking bot never shoots during the countdown.
+   */
+  private startMatchWithIntroCountdown(room: CarromRoom) {
+    const turnGraceMs = this.isTestEnv ? 0 : this.matchIntroCountdownMs + 1400;
+    const botIntroMs = this.isTestEnv ? 0 : this.matchIntroCountdownMs + 1100;
+    this.startTurnTimer(room, turnGraceMs);
+    this.broadcastMatchStarted(room);
+    this.scheduleBotTurnIfNeeded(room, 0, botIntroMs);
+  }
+
   private broadcastMatchStarted(room: CarromRoom) {
     if (!room.state) return;
     this.broadcastRoom(room, {
@@ -1189,6 +1198,7 @@ export class AuthoritativeCarromHub {
       playerCount: room.playerCount,
       firstTurnSeat: room.state.activeSeat,
       turnTimeoutSec: Math.round(this.turnTimeoutMs / 1000),
+      introCountdownMs: this.matchIntroCountdownMs,
       ...this.getTurnTimingFields(room),
       matchSeed: room.matchSeed,
       seats: this.serializeSeats(room),
@@ -1483,7 +1493,7 @@ export class AuthoritativeCarromHub {
     }
   }
 
-  private scheduleBotTurnIfNeeded(room: CarromRoom, lastShotSubsteps = 0) {
+  private scheduleBotTurnIfNeeded(room: CarromRoom, lastShotSubsteps = 0, extraIntroMs = 0) {
     this.clearBotTimers(room);
     if (room.status !== "ACTIVE" || !room.state) return;
     const activeSlot = room.seats[room.state.activeSeat];
@@ -1502,11 +1512,13 @@ export class AuthoritativeCarromHub {
       this.botFallbackDelayMs < 1000 || lastShotSubsteps <= 0
         ? 0
         : Math.min(14_000, Math.ceil((lastShotSubsteps / 240) * 1000) + 650);
-    const delay = thinkDelay + rollDurationMs;
+    const baseDelay = thinkDelay + rollDurationMs;
+    const introMs = Math.max(0, extraIntroMs);
+    const delay = baseDelay + introMs;
     const tier = resolveBotTierFromElo(activeSlot.eloRating, 5);
     const botShot = computeSmartBotShot(room.state, tier);
 
-    if (this.botFallbackDelayMs >= 1000 && delay > 900) {
+    if (this.botFallbackDelayMs >= 1000 && baseDelay > 900) {
       room.botAimTimer = setTimeout(() => {
         room.botAimTimer = undefined;
         if (
@@ -1525,7 +1537,7 @@ export class AuthoritativeCarromHub {
           aimDirYMicro: Number(botShot.aimDirYMicro),
           powerMicro: Number(botShot.powerMicro),
         });
-      }, Math.max(300, Math.round(delay * 0.55)));
+      }, introMs + Math.max(300, Math.round(baseDelay * 0.55)));
     }
 
     room.botTimer = setTimeout(() => {
@@ -1927,9 +1939,7 @@ export class AuthoritativeCarromHub {
       }
       room.state = this.createFairFirstTurnMatch(room.mode, room.playerCount, room.lastBreakerSeat);
       room.lastBreakerSeat = room.state.activeSeat;
-      this.startTurnTimer(room, this.isTestEnv ? 0 : 2200);
-      this.broadcastMatchStarted(room);
-      this.scheduleBotTurnIfNeeded(room);
+      this.startMatchWithIntroCountdown(room);
     }
   }
 

@@ -146,6 +146,36 @@ export async function buildApp(
   registerChatRoutes(app, store, tokens, hub, liveOps, chat);
   registerAdminRoutes(app, env, store, tokens, hub, liveOps, chat);
 
+  // Google Play Store & AdMob mandatory public compliance endpoints
+  app.get("/app-ads.txt", async (_req, reply) => {
+    reply
+      .header("Content-Type", "text/plain; charset=utf-8")
+      .header("Cache-Control", "public, max-age=3600")
+      .send("google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0\n");
+  });
+
+  app.get("/privacy", async (_req, reply) => {
+    reply
+      .header("Content-Type", "text/html; charset=utf-8")
+      .header("Cache-Control", "public, max-age=3600")
+      .send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>InkClash: Nonogram Duel Privacy Policy — Emperor Smart Solutions</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6;color:#161b26;background:#f5efe2}h1,h2{color:#1e40af}code{background:#e8ddc9;padding:2px 6px;border-radius:4px}</style></head><body><h1>InkClash: Nonogram Duel — Privacy Policy</h1><p><strong>Operator:</strong> Emperor Smart Solutions (<code>emperorsmartsolutions.com</code>)<br><strong>Contact:</strong> emperorsmartsolutions@gmail.com<br><strong>Effective:</strong> 2026</p><h2>1. Data We Collect</h2><ul><li>Account &amp; optional sign-in identifiers (guest device identifier, optional Google/Facebook/Snapchat account link) and chosen display name.</li><li>Gameplay data: puzzle saga progress, duel ELO/Brain Speed Index, virtual coin balance, character unlocks, and moderated chat reports.</li></ul><h2>2. Virtual Currencies Only</h2><p>InkClash uses virtual in-game coins and hints only. They have zero real-world monetary value and cannot be exchanged for cash.</p><h2>3. Account Deletion &amp; Data Rights</h2><p>You can permanently delete your account and personal data at any time inside the app (<strong>Profile &rarr; Delete Account &amp; Data</strong>) or via <a href="/account-deletion">/account-deletion</a>.</p></body></html>`);
+  });
+
+  app.get("/account-deletion", async (_req, reply) => {
+    reply
+      .header("Content-Type", "text/html; charset=utf-8")
+      .header("Cache-Control", "public, max-age=3600")
+      .send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account Deletion — InkClash: Nonogram Duel</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6;color:#161b26;background:#f5efe2}h1{color:#1e40af}.box{background:#fff;border:1px solid #d5c8b0;border-radius:12px;padding:20px}</style></head><body><h1>InkClash: Nonogram Duel — Account &amp; Data Deletion</h1><div class="box"><p><strong>Instant In-App Deletion:</strong> Open InkClash &rarr; Profile &rarr; tap <em>Delete Account &amp; Data</em> twice to confirm. This immediately calls <code>DELETE /v1/auth/account</code>, revokes active sessions, unlinks social identities, and permanently erases your profile and local save.</p><p><strong>Email Deletion Request:</strong> Email <strong>emperorsmartsolutions@gmail.com</strong> with subject <code>Delete InkClash Account</code> and your in-game Display Name. Requests are completed within 7 days.</p></div></body></html>`);
+  });
+
+  app.get("/r/:code", async (req, reply) => {
+    const rawCode = String((req.params as { code?: string }).code ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12);
+    const safeCode = rawCode || "INK-ROOM";
+    reply
+      .header("Content-Type", "text/html; charset=utf-8")
+      .send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join InkClash Room ${safeCode}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:48px auto;padding:0 20px;text-align:center;color:#161b26;background:#f5efe2}.btn{display:inline-block;margin-top:20px;padding:14px 28px;background:#1e40af;color:#fff;text-decoration:none;border-radius:12px;font-weight:700}</style></head><body><h1>InkClash Live Duel Invite</h1><p>Room Code: <strong>${safeCode}</strong></p><a class="btn" href="inkclash://room/${safeCode}">Open in InkClash App</a><p style="margin-top:24px;font-size:14px"><a href="https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.nonogramduelstudio">Get InkClash on Google Play</a></p></body></html>`);
+  });
+
   app.addHook("onClose", async () => {
     stopHeartbeat();
     await hub.drainAndClose();

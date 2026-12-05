@@ -657,7 +657,7 @@ namespace Emperor.NonogramDuel.Tests
 
             string once = InkClashAndroidPostProcess.InjectDeepLinkIntentFilters(sampleManifest);
             Assert.IsTrue(once.Contains("android:autoVerify=\"true\""), "Android App Links autoVerify must be injected");
-            Assert.IsTrue(once.Contains("android:host=\"play.inkclash.app\""), "Android App Links host play.inkclash.app must be injected");
+            Assert.IsTrue(once.Contains("android:host=\"nonogram.emperorsmartsolutions.com\""), "Android App Links host nonogram.emperorsmartsolutions.com must be injected");
             Assert.IsTrue(once.Contains("android:pathPrefix=\"/r\""), "Android App Links /r prefix must be injected");
             Assert.IsTrue(once.Contains("android:scheme=\"inkclash\""), "Android custom scheme inkclash:// must be injected");
 
@@ -688,6 +688,37 @@ namespace Emperor.NonogramDuel.Tests
             {
                 UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        [Test]
+        public void AndroidReleaseV220_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
+        {
+            Assert.AreEqual("2.2.0", InkClashBuildConfig.AndroidVersionName);
+            Assert.AreEqual(5, InkClashBuildConfig.CurrentAndroidVersionCode);
+            Assert.AreEqual("inkclash_001", InkClashBuildConfig.PlatformGameId);
+            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.0 ships with UX-safe production AdMob enabled.");
+            Assert.AreEqual("https://nonogram.emperorsmartsolutions.com", InkClashBuildConfig.ProductionApiHost);
+            Assert.IsFalse(InkClashBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
+            Assert.IsFalse(InkClashBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));
+            Assert.IsFalse(InkClashBuildConfig.AndroidRewardedUnitId.Contains("3940256099942544"));
+            Assert.IsFalse(InkClashBuildConfig.AndroidAppOpenUnitId.Contains("3940256099942544"));
+
+            // Pre-build hard guards must pass cleanly
+            NonogramAndroidBuilder.ValidateAndroidManifestOrThrow();
+            NonogramAndroidBuilder.ValidateShadersNotUrpLockedOrThrow();
+
+            string manifestPath = Path.Combine(Application.dataPath, "Plugins", "Android", "AndroidManifest.xml");
+            string xml = File.ReadAllText(manifestPath);
+            Assert.IsTrue(xml.Contains("android:theme=\"@style/BaseUnityGameActivityTheme\""), "Unity 6 GameActivity theme required");
+            Assert.IsTrue(xml.Contains("android:value=\"game\""), "Unity 6 lib_name=game required");
+            Assert.IsTrue(xml.Contains(InkClashBuildConfig.AndroidAdMobAppId), "Production AdMob APPLICATION_ID required");
+            Assert.IsTrue(xml.Contains("com.google.android.gms.permission.AD_ID"), "AD_ID permission required for AdMob");
+            Assert.IsFalse(xml.Contains("tools:node=\"remove\""), "v2.2.0 with Ads ON must not strip AD_ID or MobileAdsInitProvider");
+            Assert.IsFalse(xml.Contains("ca-app-pub-3940256099942544"), "Google Test AdMob ID must never appear in AndroidManifest.xml");
+
+            Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_launcher_icon_512.png")));
+            Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_adaptive_bg_432.png")));
+            Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_adaptive_fg_432.png")));
         }
     }
 }

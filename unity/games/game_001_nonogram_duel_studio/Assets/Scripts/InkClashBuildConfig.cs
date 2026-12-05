@@ -18,16 +18,33 @@ namespace Emperor.NonogramDuel
     [CreateAssetMenu(fileName = "InkClashBuildConfig", menuName = "Emperor/InkClash Build Config")]
     public class InkClashBuildConfig : ScriptableObject
     {
+        public const string ProductionApiHost = "https://nonogram.emperorsmartsolutions.com";
+        public const string PlatformGameId = "inkclash_001";
+        public const string AndroidVersionName = "2.2.0";
+        public const int CurrentAndroidVersionCode = 5;
+
+        /// <summary>
+        /// v2.2.0 ships with UX-Safe Google AdMob (pub-9661048212416719) + UMP EEA/UK GDPR Consent
+        /// + Live ESS AWS Master Super Admin policy control. Zero banners during active gameplay.
+        /// </summary>
+        public const bool AdsEnabledInRelease = true;
+
+        public const string AndroidAdMobAppId = "ca-app-pub-9661048212416719~6979501885";
+        public const string AndroidBannerUnitId = "ca-app-pub-9661048212416719/8364735740";
+        public const string AndroidInterstitialUnitId = "ca-app-pub-9661048212416719/6711908577";
+        public const string AndroidRewardedUnitId = "ca-app-pub-9661048212416719/2628147151";
+        public const string AndroidAppOpenUnitId = "ca-app-pub-9661048212416719/6375820473";
+
         [Header("Active Environment (Auto-Promoted to Prod on Release Native Builds)")]
         public InkClashEnvironment activeEnvironment = InkClashEnvironment.Dev;
 
         [Header("API Endpoints")]
         public string devApiUrl = "http://127.0.0.1:4200";
-        public string stagingApiUrl = "https://api-staging.inkclash.app";
-        public string prodApiUrl = "https://api.inkclash.app";
+        public string stagingApiUrl = ProductionApiHost;
+        public string prodApiUrl = ProductionApiHost;
 
         [Header("Deep Link & WebGL Local Proxy Rules")]
-        public string deepLinkBaseUrl = "https://play.inkclash.app";
+        public string deepLinkBaseUrl = ProductionApiHost;
         public bool allowSameOriginPort4175InWebGl = true;
 
         public static InkClashBuildConfig LoadFromResourcesOrDefault()
@@ -45,7 +62,7 @@ namespace Emperor.NonogramDuel
                 InkClashEnvironment.Prod => prodApiUrl,
                 _ => devApiUrl
             };
-            return NormalizeBaseUrl(raw, "https://api.inkclash.app");
+            return NormalizeBaseUrl(raw, ProductionApiHost);
         }
 
         /// <summary>
@@ -55,7 +72,7 @@ namespace Emperor.NonogramDuel
         /// </summary>
         public string ResolveEffectiveApiUrl(bool isReleaseBuild, bool isWebGl, string pageUrl = "")
         {
-            string prodFallback = NormalizeBaseUrl(prodApiUrl, "https://api.inkclash.app");
+            string prodFallback = NormalizeBaseUrl(prodApiUrl, ProductionApiHost);
             string configured = GetConfiguredUrlForEnvironment(activeEnvironment);
 
             if (isWebGl)

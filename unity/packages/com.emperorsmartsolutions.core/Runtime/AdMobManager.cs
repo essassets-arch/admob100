@@ -152,6 +152,26 @@ namespace Emperor.Core
             return _allowedBannerScreens.Contains(key);
         }
 
+        public void SetMasterAdsEnabled(bool enabled)
+        {
+            _masterAdsEnabled = enabled;
+            if (!enabled)
+            {
+                _isInterstitialPreloaded = false;
+                _isRewardedPreloaded = false;
+                _isAppOpenPreloaded = false;
+                if (CurrentBannerHeightPx > 0)
+                {
+                    CurrentBannerHeightPx = 0;
+                    OnBannerHeightPxChanged?.Invoke(0);
+                }
+            }
+            else
+            {
+                UpdateNativeBannerVisibility();
+            }
+        }
+
         public void ConfigureProductionUnitIds(string bannerUnitId, string interstitialUnitId, string rewardedUnitId, string appOpenUnitId = "")
         {
             _prodBannerUnitId = bannerUnitId ?? string.Empty;
@@ -207,7 +227,22 @@ namespace Emperor.Core
 #endif
             if (units != null)
             {
-                ConfigureProductionUnitIds(units.banner, units.interstitial, units.rewarded, units.appOpen);
+                string PickProdUnit(string incoming, string existing)
+                {
+                    if (string.IsNullOrWhiteSpace(incoming) ||
+                        incoming.Contains("3940256099942544", StringComparison.Ordinal) ||
+                        incoming.Contains("PLACEHOLDER", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return existing;
+                    }
+                    return incoming.Trim();
+                }
+
+                ConfigureProductionUnitIds(
+                    PickProdUnit(units.banner, _prodBannerUnitId),
+                    PickProdUnit(units.interstitial, _prodInterstitialUnitId),
+                    PickProdUnit(units.rewarded, _prodRewardedUnitId),
+                    PickProdUnit(units.appOpen, _prodAppOpenUnitId));
             }
 
             UpdateNativeBannerVisibility();
@@ -286,6 +321,15 @@ namespace Emperor.Core
 
         private void UpdateNativeBannerVisibility()
         {
+            if (!_masterAdsEnabled)
+            {
+                if (CurrentBannerHeightPx > 0)
+                {
+                    CurrentBannerHeightPx = 0;
+                    OnBannerHeightPxChanged?.Invoke(0);
+                }
+                return;
+            }
             bool showBanner = IsLobbyBannerVisible;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
@@ -337,6 +381,11 @@ namespace Emperor.Core
             _isInterstitialPreloaded = false;
             _isRewardedPreloaded = false;
             _isAppOpenPreloaded = false;
+            if (!_masterAdsEnabled)
+            {
+                onReady?.Invoke();
+                return;
+            }
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {

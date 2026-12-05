@@ -53,14 +53,18 @@ namespace Emperor.NonogramDuel
             };
         }
 
+        private bool IsAdsDisabled => _adMob != null && !_adMob.AdsEnabled;
+
         public bool ShouldAllowLobbyBanner()
         {
+            if (IsAdsDisabled) return false;
             if (IsInAdFreeHoneymoon) return false;
             return _adMob == null || _adMob.IsLobbyBannerVisible;
         }
 
         public bool CanShowPostMatchInterstitial(bool isRematchFlow = false)
         {
+            if (IsAdsDisabled) return false;
             if (isRematchFlow) return false;
             if (IsInAdFreeHoneymoon) return false;
             return _adMob != null && _adMob.CanShowInterstitialNow();
@@ -68,13 +72,17 @@ namespace Emperor.NonogramDuel
 
         public void SetGameplayActive(bool active)
         {
-            // During active gameplay OR during New-User Honeymoon, banner is strictly hidden!
-            bool hideBanner = active || IsInAdFreeHoneymoon;
+            // During active gameplay, Ads-Off release, OR New-User Honeymoon, banner is strictly hidden!
+            bool hideBanner = active || IsAdsDisabled || IsInAdFreeHoneymoon;
             _adMob?.SetGameplayActive(hideBanner);
         }
 
         public string GetHoneymoonStatusBadge()
         {
+            if (IsAdsDisabled)
+            {
+                return "AD-FREE EDITION · ZERO ADS";
+            }
             if (IsInAdFreeHoneymoon)
             {
                 return $"AD-FREE HONEYMOON ({_gamesCompleted}/{_policy.adFreeFirstNGames} GAMES)";

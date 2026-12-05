@@ -956,27 +956,29 @@ export function executeShot(
     state.team0Score = (9 - whiteLeft) + qBonus0;
     state.team1Score = (9 - blackLeft) + qBonus1;
 
-    // Board clear check: clearing last puck of EITHER color while Queen is STILL OnBoard forfeits board for activeTeam!
-    if (whiteLeft === 0 || blackLeft === 0) {
+    // Covered Queen counts as 1 of the 9: a team holding the covered Queen wins with 8 own coins (1 left on board).
+    const team0HasQueen = state.queenState === QueenState.CoveredTeam0;
+    const team1HasQueen = state.queenState === QueenState.CoveredTeam1;
+    const team0MetTarget = whiteLeft <= (team0HasQueen ? 1 : 0);
+    const team1MetTarget = blackLeft <= (team1HasQueen ? 1 : 0);
+
+    if (team0MetTarget || team1MetTarget) {
       if (state.queenState === QueenState.OnBoard) {
         // Illegal clear before Queen is pocketed: active striker's team loses the board!
         state.isFinished = true;
         state.winnerTeam = 1 - activeTeam;
-      } else if (
-        state.queenState === QueenState.CoveredTeam0 ||
-        state.queenState === QueenState.CoveredTeam1
-      ) {
+      } else if (team0HasQueen || team1HasQueen) {
         state.isFinished = true;
-        if (whiteLeft === 0 && blackLeft === 0) {
+        if (team0MetTarget && team1MetTarget) {
           state.winnerTeam = activeTeam;
         } else {
-          state.winnerTeam = whiteLeft === 0 ? 0 : 1;
+          state.winnerTeam = team0MetTarget ? 0 : 1;
         }
         // Final authentic ICF-style board score bonus: remaining opponent pucks + Queen bonus
         if (state.winnerTeam === 0) {
-          state.team0Score = 9 + blackLeft + (state.queenState === QueenState.CoveredTeam0 ? 3 : 0);
+          state.team0Score = 9 + blackLeft + (team0HasQueen ? 3 : 0);
         } else {
-          state.team1Score = 9 + whiteLeft + (state.queenState === QueenState.CoveredTeam1 ? 3 : 0);
+          state.team1Score = 9 + whiteLeft + (team1HasQueen ? 3 : 0);
         }
       } else {
         // Pending cover while a color was already cleared without covering -> return Queen and active team loses

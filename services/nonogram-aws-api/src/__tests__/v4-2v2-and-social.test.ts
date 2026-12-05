@@ -182,5 +182,22 @@ describe("InkClash Nonogram v4 — 4-Player 2v2 Team Logic Relay, Universal @ess
     const dep = await srv.app.inject({ method: "GET", url: "/v1/admin/overview" });
     expect(dep.headers["deprecation"]).toBe("true");
     expect(dep.headers["x-ess-superseded-by"]).toBe("http://127.0.0.1:3300");
+
+    // Play Store & AdMob mandatory compliance routes
+    const appAds = await srv.app.inject({ method: "GET", url: "/app-ads.txt" });
+    expect(appAds.statusCode).toBe(200);
+    expect(appAds.body).toContain("pub-9661048212416719");
+
+    const privacy = await srv.app.inject({ method: "GET", url: "/privacy" });
+    expect(privacy.statusCode).toBe(200);
+    expect(privacy.body).toContain("InkClash");
+
+    const del = await srv.app.inject({ method: "GET", url: "/account-deletion" });
+    expect(del.statusCode).toBe(200);
+    expect(del.body).toContain("DELETE /v1/auth/account");
+
+    const roomPage = await srv.app.inject({ method: "GET", url: "/r/INK-7K9P" });
+    expect(roomPage.statusCode).toBe(200);
+    expect(roomPage.body).toContain("inkclash://room/INK-7K9P");
   });
 });

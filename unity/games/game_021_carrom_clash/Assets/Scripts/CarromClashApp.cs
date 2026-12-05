@@ -7,10 +7,20 @@ using Emperor.Core;
 using Emperor.Core.UI;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Emperor.CarromClash
 {
+    /// <summary>
+    /// Fires immediately on PointerDown (frame 0) so a second-thumb tap on CANCEL SHOT
+    /// aborts the active aim immediately without waiting for tap release.
+    /// </summary>
+    public class CarromPointerDownTrigger : MonoBehaviour, IPointerDownHandler
+    {
+        public Action OnDown;
+        public void OnPointerDown(PointerEventData eventData) => OnDown?.Invoke();
+    }
     [Serializable]
     public class CosmeticsCatalogFile
     {
@@ -38,7 +48,7 @@ namespace Emperor.CarromClash
     public class WsRoomCreatedDto { public string roomId; public string roomCode; public string mode; public int playerCount; }
 
     [Serializable]
-    public class WsMatchStartedDto { public string roomId; public string roomCode; public string mode; public int playerCount; public int firstTurnSeat; public int turnDurationMs; public int turnRemainingMs; public string matchSeed; public WsSeatDto[] seats; public WsStateDto state; }
+    public class WsMatchStartedDto { public string roomId; public string roomCode; public string mode; public int playerCount; public int firstTurnSeat; public int turnDurationMs; public int turnRemainingMs; public int introCountdownMs; public string matchSeed; public WsSeatDto[] seats; public WsStateDto state; }
 
     [Serializable]
     public class WsAimPreviewDto { public int seat; public long strikerSlideMicro; public long aimDirXMicro; public long aimDirYMicro; public long powerMicro; }
@@ -267,13 +277,15 @@ namespace Emperor.CarromClash
         private GameObject _hudClockPillGo;
         private Image _lobbyHeroBoardImg;
 
-        // Settings Modal Refs (3 Independent Toggles: Sound SFX / Club Music / Vibration)
+        // Settings Modal Refs (3 Independent Toggles + Aim Sensitivity Selector)
         private Image _setSfxIcon;
         private TMP_Text _setSfxState;
         private Image _setMusicIcon;
         private TMP_Text _setMusicState;
         private Image _setVibIcon;
         private TMP_Text _setVibState;
+        private Image _setAimSensIcon;
+        private TMP_Text _setAimSensState;
         private GameObject _setLeaveMatchBtnGo;
         private TMP_Text _leaveConfirmBodyText;
 
@@ -336,6 +348,9 @@ namespace Emperor.CarromClash
         private Image _vsP2ReelImg;
         private Sprite _radialGlowSprite;
         private TMP_InputField _joinCodeInput;
+        private RectTransform _privateModalCardRect;
+        private TMP_Text _privateModalStatusText;
+        private bool _qaForcePrivateKeyboardLift = false;
         private bool _vsIsPublicSearch = false;
         private bool _vsMatchLocked = false;
         private float _vsSearchElapsed = 0f;
@@ -369,6 +384,23 @@ namespace Emperor.CarromClash
         private float _localShotSentAt = 0f;
         private const float LocalShotAckTimeoutSec = 4.5f;
 
+        // Faded 3-2-1 Stopwatch Match Intro + Smooth "BOARD CLEARED!" Finish Transition
+        private GameObject _matchCountdownRoot;
+        private CanvasGroup _countdownGroup;
+        private Image _countdownRingFillImg;
+        private TMP_Text _countdownDigitText;
+        private TMP_Text _countdownSubText;
+        private RectTransform _countdownDigitRect;
+        private Coroutine _matchCountdownCo;
+        private bool _isMatchIntroCountdownActive = false;
+        private const float MatchIntroBeatSec = 1.0f;
+        private WsMatchFinishedDto _pendingMatchFinishedDto;
+        private bool _pendingFinishWon;
+        private int _pendingFinishCoins;
+        private int _pendingFinishElo;
+        private Coroutine _matchFinishTransitionCo;
+        private const float BoardClearedHoldSec = 0.9f;
+
         // Live 3D Tabletop HUD Refs (Option 3A Hybrid Pass & Play + Option 5A Bigger Board + Auto Queen Banner)
         private RectTransform _hudP1CardRect;
         private RectTransform _hudP2CardRect;
@@ -388,6 +420,11 @@ namespace Emperor.CarromClash
         private TMP_Text _hudToastText;
         private GameObject _bottomBaselineRailCard;
         private GameObject _topBaselineRailCard;
+        private GameObject _cancelShotButtonGo;
+        private RectTransform _cancelShotButtonRect;
+        private StudioCardSurface _cancelShotButtonSurface;
+        private TMP_Text _cancelShotButtonLabel;
+        private bool _isAimCancelHudActive = false;
         private TMP_Text _hudRailClearanceText;
         private TMP_Text _hudTopRailClearanceText;
         private Image _hudRailGlowImg;
@@ -561,6 +598,7 @@ namespace Emperor.CarromClash
 
             // Initialize True 3D Beveled Tabletop World Camera
             _tabletop3D.Initialize(Camera.main, _sound);
+            _tabletop3D.SetAimSensitivity(CarromTabletop3D.ParseAimSensitivity(_save.aimSensitivity));
             _tabletop3D.OnLocalShotCommitted += HandleLocalShotCommitted;
             _tabletop3D.OnAimPreviewChanged += HandleLocalAimPreviewChanged;
             _tabletop3D.OnShotAnimationCompleted += HandleShotAnimationCompleted;
@@ -569,6 +607,8 @@ namespace Emperor.CarromClash
             _tabletop3D.OnQueenPocketedLive += HandleQueenPocketedLive;
             _tabletop3D.OnPiecePocketedLive += HandlePiecePocketedLive;
             _tabletop3D.OnBeginAim += HandleFirstBreakAimStarted;
+            _tabletop3D.OnAimInteractionChanged += HandleAimInteractionChanged;
+            _tabletop3D.OnAimCanceled += HandleAimCanceled;
 
             if (_aws != null)
             {
@@ -695,11 +735,17 @@ namespace Emperor.CarromClash
             yield return CaptureFrame(outDir, "04_live_vs_pulse.png");
             _vsIsPublicSearch = false;
 
-            // 5. Dedicated Private Friend Table Modal
+            // 5. Dedicated Private Friend Table Modal (resting + keyboard-lifted clearance QA)
             ShowScreen("lobby");
             _activeRoomCode = "CAR-7K9P";
             OpenPrivateRoomModal();
+            if (_joinCodeInput != null) _joinCodeInput.SetTextWithoutNotify("7K9P");
             yield return CaptureFrame(outDir, "05_private_friend_modal.png");
+            _qaForcePrivateKeyboardLift = true;
+            UpdatePrivateModalKeyboardLift(instant: true);
+            yield return CaptureFrame(outDir, "05b_private_modal_keyboard_lifted.png");
+            _qaForcePrivateKeyboardLift = false;
+            UpdatePrivateModalKeyboardLift(instant: true);
             SetModalVisible(_privateRoomModal, false);
 
             // 6. Live 3D Gameplay HUD (Glossy Lacquered Pieces, ZERO Banner during Gameplay!)
@@ -714,9 +760,15 @@ namespace Emperor.CarromClash
             yield return new WaitForSecondsRealtime(0.25f);
             yield return CaptureFrame(outDir, "06_gameplay_3d_hud.png");
 
-            // 7. High-Contrast Dual-Layer Aiming Overlay Pulled Back on 3D Board!
+            // 7. High-Contrast Dual-Layer Aiming Overlay + Live CANCEL SHOT Button!
             _tabletop3D.PreviewHighContrastAimForQa(0.76f, new Vector2(0.24f, 0.97f));
             yield return CaptureFrame(outDir, "07_gameplay_high_contrast_aim.png");
+
+            // 7-Cancel. Hovering Cancel Zone -> Crimson Dial + RELEASE TO CANCEL feedback!
+            _tabletop3D.PreviewCancelHoverForQa();
+            yield return CaptureFrame(outDir, "25_aim_cancel_hover.png");
+            _tabletop3D.HideAimOverlay();
+            HandleAimInteractionChanged(false, false);
 
             // 7-Coach. Phase 5: 3-Step First-Break Tabletop Coach Overlay (Non-Blocking!)
             ShowFirstBreakCoachStep(1);
@@ -741,6 +793,31 @@ namespace Emperor.CarromClash
             yield return CaptureFrame(outDir, "17_foul_and_queen_banner.png");
             _tabletop3D.ClearOpponentAimPreview();
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
+
+            // 7b-2. Faded 3-2-1 Stopwatch Match Intro over the live 3D board (v1.0.8)
+            _matchState.ActiveSeat = 0;
+            BeginMatchIntroCountdown("YOU BREAK FIRST", null);
+            yield return new WaitForSecondsRealtime(0.40f);
+            yield return CaptureFrame(outDir, "23_match_start_countdown.png");
+            StopMatchIntroCountdown();
+
+            // 7b-3. Classic Queen covered -> "7/8 + Q" HUD progress (Queen counts as 1 of 9)
+            int whitesToPocket = 7;
+            int blacksToPocket = 3;
+            for (int i = 0; i < _matchState.Pieces.Count; i++)
+            {
+                PieceState qp = _matchState.Pieces[i];
+                if (qp.Kind == PieceKind.Queen) qp.Pocketed = true;
+                else if (qp.Kind == PieceKind.White && whitesToPocket > 0) { qp.Pocketed = true; whitesToPocket--; }
+                else if (qp.Kind == PieceKind.Black && blacksToPocket > 0) { qp.Pocketed = true; blacksToPocket--; }
+            }
+            _matchState.QueenState = QueenState.CoveredTeam0;
+            if (_hudToastText != null) _hudToastText.text = "";
+            _tabletop3D.SyncVisualPositionsFromState();
+            UpdateGameplayHud();
+            yield return new WaitForSecondsRealtime(0.15f);
+            yield return CaptureFrame(outDir, "24_hud_queen_8_progress.png");
+            if (_hudToastText != null) _hudToastText.text = "";
 
             // 7c. Dubai Majlis Board Contrast + Right-Corner Striker & 1:1 Slider Sync Verification!
             _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
@@ -803,10 +880,15 @@ namespace Emperor.CarromClash
         private void OnDestroy()
         {
             Application.deepLinkActivated -= HandleDeepLinkActivated;
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
         }
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            if (hasFocus)
+            {
+                UpdateScreenWakeLock();
+            }
             if (hasFocus && !string.IsNullOrEmpty(_pendingOAuthSessionId) && !_isPollingOAuth)
             {
                 StartCoroutine(PollPendingOAuthSessionCoroutine());
@@ -935,7 +1017,7 @@ namespace Emperor.CarromClash
                 bool coachPaused = !_isOnlineMatch && _firstBreakCoachCard != null && _firstBreakCoachCard.activeSelf;
                 bool botTelegraphPaused = !_isOnlineMatch && !p1Active && _isOfflineBotTelegraphing;
                 bool awaitingShotAck = _isOnlineMatch && _localShotInFlight;
-                bool clockEnforced = !_isPassAndPlay && _matchState.Mode != CarromMode.TrickShot && !coachPaused && !botTelegraphPaused && !awaitingShotAck;
+                bool clockEnforced = !_isPassAndPlay && _matchState.Mode != CarromMode.TrickShot && !coachPaused && !botTelegraphPaused && !awaitingShotAck && !_isMatchIntroCountdownActive;
 
                 if (clockEnforced)
                 {
@@ -998,7 +1080,7 @@ namespace Emperor.CarromClash
                 {
                     _hudClockPillGo.SetActive(showClockPill);
                 }
-                if (showClockPill && _hudClockText != null)
+                if (showClockPill && _hudClockText != null && !_isMatchIntroCountdownActive)
                 {
                     _hudClockText.text = $"{(p1Active ? "YOUR TURN" : "RIVAL")}  00:{dispSec:00}";
                     if (dispSec <= 3 && clockEnforced)
@@ -1105,6 +1187,11 @@ namespace Emperor.CarromClash
                     _bucketUiTickTimer = 0f;
                     RefreshDailyHooksUi();
                 }
+            }
+
+            if (_privateRoomModal != null && _privateRoomModal.activeSelf)
+            {
+                UpdatePrivateModalKeyboardLift(instant: false);
             }
         }
 
@@ -1293,8 +1380,13 @@ namespace Emperor.CarromClash
                 var dto = JsonUtility.FromJson<WsRoomCreatedDto>(rawJson);
                 _activeRoomCode = dto.roomCode;
                 if (_vsRoomCodeText != null) _vsRoomCodeText.text = dto.roomCode;
-                if (_vsStatusText != null) _vsStatusText.text = $"SHARE TABLE CODE {dto.roomCode} · WAITING FOR FRIEND";
-                if (_privateRoomModal != null) _privateRoomModal.SetActive(true);
+                string waitMsg = $"TABLE {dto.roomCode} READY · WAITING FOR FRIEND";
+                if (_vsStatusText != null) _vsStatusText.text = waitMsg;
+                SetPrivateModalStatus(waitMsg, isError: false);
+                if (_privateRoomModal != null)
+                {
+                    SetModalVisible(_privateRoomModal, true);
+                }
             }
             else if (type == "MATCH_STARTED")
             {
@@ -1307,6 +1399,8 @@ namespace Emperor.CarromClash
                 _pendingTurnRemainingMs = 0;
                 _localShotInFlight = false;
                 _inFlightShotSeq = 0;
+                _pendingMatchFinishedDto = null;
+                if (_matchFinishTransitionCo != null) { StopCoroutine(_matchFinishTransitionCo); _matchFinishTransitionCo = null; }
                 if (_privateRoomModal != null) _privateRoomModal.SetActive(false);
 
                 CarromMode m = dto.mode == "disc_pool" ? CarromMode.DiscPool : dto.mode == "freestyle" ? CarromMode.Freestyle : CarromMode.ClassicQueen;
@@ -1342,7 +1436,7 @@ namespace Emperor.CarromClash
             else if (type == "AIM_PREVIEW")
             {
                 var dto = JsonUtility.FromJson<WsAimPreviewDto>(rawJson);
-                if (dto != null && dto.seat != _localSeat && _tabletop3D != null && !_tabletop3D.IsAnimating)
+                if (dto != null && dto.seat != _localSeat && _tabletop3D != null && !_tabletop3D.IsAnimating && !_isMatchIntroCountdownActive)
                 {
                     _tabletop3D.ShowOpponentAimPreview(dto.seat, dto.strikerSlideMicro, dto.aimDirXMicro, dto.aimDirYMicro, dto.powerMicro);
                 }
@@ -1352,8 +1446,8 @@ namespace Emperor.CarromClash
                 var dto = JsonUtility.FromJson<WsShotResultDto>(rawJson);
                 if (_matchState == null || dto == null || dto.cmd == null) return;
 
-                // Early opponent/bot shot arriving during the 0.95s VS match-lock animation -> queue safely until StartGameplayView binds the board!
-                if (_vsMatchLocked)
+                // Early opponent/bot shot arriving during the 0.95s VS match-lock or the 3-2-1 intro countdown -> queue safely until BREAK!
+                if (_vsMatchLocked || _isMatchIntroCountdownActive)
                 {
                     _pendingRemoteShots.Enqueue(dto);
                     return;
@@ -1438,7 +1532,7 @@ namespace Emperor.CarromClash
                                 if (dto.seats[i].seat == 1 && !string.IsNullOrEmpty(dto.seats[i].displayName)) p2 = dto.seats[i].displayName;
                             }
                         }
-                        StartGameplayView(_save.displayName, _localSeat == 0 ? p2 : p1, CityClubs[_selectedClubIndex].BoardId);
+                        StartGameplayView(_save.displayName, _localSeat == 0 ? p2 : p1, CityClubs[_selectedClubIndex].BoardId, runIntroCountdown: false);
                     }
                     if (_vsMatchLocked)
                     {
@@ -1509,6 +1603,14 @@ namespace Emperor.CarromClash
             else if (type == "SHOT_REJECTED" || type == "ERROR")
             {
                 var err = JsonUtility.FromJson<WsErrorDto>(rawJson);
+                if (err != null && _privateRoomModal != null && _privateRoomModal.activeSelf &&
+                    (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED"))
+                {
+                    string pMsg = !string.IsNullOrEmpty(err.message) ? err.message.ToUpperInvariant() : err.code;
+                    SetPrivateModalStatus(pMsg, isError: true);
+                    _sound?.PlayFoul();
+                    return;
+                }
                 if (err != null && (err.code == "CLUB_LEVEL_LOCKED" || err.code == "INSUFFICIENT_COINS" || err.code == "RATE_LIMITED"))
                 {
                     _localShotInFlight = false;
@@ -1620,7 +1722,18 @@ namespace Emperor.CarromClash
                     int serverElo = dto.eloDelta != 0
                         ? dto.eloDelta
                         : (dto.antiFarmSuppressed || !dto.isRanked ? 0 : (won ? 24 : -18));
-                    ShowVictoryPodium(won, dto.team0Score, dto.team1Score, serverElo, serverCoins);
+
+                    // Never rip the player away mid-shot: let the winning coin drop, settle the tail briskly, then celebrate.
+                    if (_tabletop3D != null && (_tabletop3D.IsAnimating || _pendingRemoteShots.Count > 0))
+                    {
+                        _pendingMatchFinishedDto = dto;
+                        _pendingFinishWon = won;
+                        _pendingFinishCoins = serverCoins;
+                        _pendingFinishElo = serverElo;
+                        _tabletop3D.AccelerateTailForConfirmedFinish();
+                        return;
+                    }
+                    BeginOnlineFinishTransition(dto, won, serverCoins, serverElo);
                 }
             }
             else if (type == "REMATCH_INVITE")
@@ -1685,6 +1798,10 @@ namespace Emperor.CarromClash
                 UseProSight = dto.cmd.useProSight
             };
             ShotRejectReason rej = _tabletop3D.StartLiveShot(_matchState, cmd);
+            if (rej == ShotRejectReason.None && _pendingMatchFinishedDto != null)
+            {
+                _tabletop3D.AccelerateTailForConfirmedFinish();
+            }
             if (rej != ShotRejectReason.None && _pendingAuthoritativeState != null)
             {
                 // Fallback direct state reconciliation so match can NEVER freeze!
@@ -1725,6 +1842,7 @@ namespace Emperor.CarromClash
                             // Preserve the player's current striker slide when syncing the SAME local turn (prevents unexpected auto-jump!)
                             if (wasMySameTurn && _matchState.Pieces[j].Kind == PieceKind.Striker)
                             {
+                                _matchState.Pieces[j].Pocketed = false;
                                 break;
                             }
                             _matchState.Pieces[j].X = sp.x;
@@ -1751,7 +1869,7 @@ namespace Emperor.CarromClash
             {
                 _tabletop3D.SyncVisualPositionsFromState(animateStrikerGlide: true);
             }
-            _tabletop3D.SetCanShoot(myTurn);
+            _tabletop3D.SetCanShoot(myTurn && !_isMatchIntroCountdownActive);
             if (prevTurn != s.turnNumber || prevSeat != s.activeSeat)
             {
                 _turnClockSec = _serverTurnDurationSec;
@@ -1789,7 +1907,7 @@ namespace Emperor.CarromClash
                 ApplyAuthoritativeServerState(syncState);
                 ApplyPendingTurnTimingIfPresent(fallbackMidTurn: true);
             }
-            if (_isOnlineMatch && _pendingRemoteShots.Count > 0 && !_tabletop3D.IsAnimating)
+            if (_isOnlineMatch && _pendingRemoteShots.Count > 0 && !_tabletop3D.IsAnimating && !_isMatchIntroCountdownActive)
             {
                 StartQueuedRemoteShot(_pendingRemoteShots.Dequeue());
             }
@@ -1897,7 +2015,6 @@ namespace Emperor.CarromClash
             string p2 = _selectedPlayerCount == 4 ? "Team B (E/W)" : "Player 2 (N)";
             StartGameplayView(p1, p2, club.BoardId);
             if (_hudToastText != null) _hudToastText.text = "";
-            ShowMatchCalloutBanner($"PLAYER {firstSeat + 1} BREAKS FIRST", "FAIR 50/50 COIN TOSS", CalloutStyle.ObsidianGold, 2.2f);
         }
 
         private void StartOfflineVsBot()
@@ -1917,16 +2034,114 @@ namespace Emperor.CarromClash
             StartGameplayView(_save.displayName, bot.DisplayName, club.BoardId);
             RefreshMatchAvatars(_save.avatarUrl, "", _save.displayName, bot.DisplayName, bot.Index);
             if (_hudToastText != null) _hudToastText.text = $"VS {bot.DisplayName.ToUpperInvariant()} · {bot.CityClub.ToUpperInvariant()}";
-            bool iBreak = firstSeat == _localSeat;
-            ShowMatchCalloutBanner(
-                iBreak ? "YOU BREAK FIRST" : $"{bot.DisplayName.ToUpperInvariant()} BREAKS FIRST",
-                "FAIR 50/50 COIN TOSS",
-                CalloutStyle.ObsidianGold,
-                2.2f);
-            if (!iBreak)
+            // Coin-toss result is announced inside the 3-2-1 countdown; a bot breaking first only moves AFTER "BREAK!".
+        }
+
+        public static string ExtractPrivateCodeSuffix(string rawInput)
+        {
+            if (string.IsNullOrWhiteSpace(rawInput)) return "";
+            string upper = rawInput.Trim().ToUpperInvariant();
+
+            // 1. Handle pasted full code or WhatsApp invite message containing "CAR-XXXX"
+            int carDashIdx = upper.IndexOf("CAR-", StringComparison.Ordinal);
+            if (carDashIdx >= 0)
             {
-                ScheduleOfflineBotTurn(1.05f);
+                var sbDash = new System.Text.StringBuilder(4);
+                for (int i = carDashIdx + 4; i < upper.Length && sbDash.Length < 4; i++)
+                {
+                    char c = upper[i];
+                    if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) sbDash.Append(c);
+                    else if (sbDash.Length > 0) break;
+                }
+                return sbDash.ToString();
             }
+
+            // 2. Strip non-alphanumeric chars for pasted "CAR7K9P" or typed "7K9P"
+            var sbClean = new System.Text.StringBuilder(upper.Length);
+            for (int i = 0; i < upper.Length; i++)
+            {
+                char c = upper[i];
+                if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) sbClean.Append(c);
+            }
+            string clean = sbClean.ToString();
+            if (clean.Length >= 7 && clean.StartsWith("CAR", StringComparison.Ordinal))
+            {
+                clean = clean.Substring(3);
+            }
+            return clean.Length > 4 ? clean.Substring(0, 4) : clean;
+        }
+
+        public static string BuildCanonicalPrivateRoomCode(string rawInput)
+        {
+            string suffix = ExtractPrivateCodeSuffix(rawInput);
+            return suffix.Length == 4 ? $"CAR-{suffix}" : "";
+        }
+
+        public static void ComputePrivateModalVerticalAnchors(bool keyboardActive, float keyboardHeightNormalized, out float yMin, out float yMax)
+        {
+            if (!keyboardActive)
+            {
+                yMin = 0.18f;
+                yMax = 0.82f;
+                return;
+            }
+            // Guarantee JoinInputCard & JOIN button stay safely above Android soft keyboards even when GameActivity reports area=0
+            float kbNorm = keyboardHeightNormalized > 0.05f
+                ? Mathf.Clamp(keyboardHeightNormalized, 0.38f, 0.56f)
+                : 0.48f;
+            yMin = Mathf.Clamp(kbNorm - 0.04f, 0.40f, 0.46f);
+            yMax = Mathf.Min(0.985f, yMin + 0.54f);
+        }
+
+        public static int ComputeDesiredSleepTimeout(string activeScreenId, bool privateRoomModalOpen)
+        {
+            bool keepAwake = activeScreenId == "play" || activeScreenId == "vs" || privateRoomModalOpen;
+            return keepAwake ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
+        }
+
+        private void UpdateScreenWakeLock()
+        {
+            bool privateOpen = _privateRoomModal != null && _privateRoomModal.activeSelf;
+            Screen.sleepTimeout = ComputeDesiredSleepTimeout(_activeScreenId, privateOpen);
+        }
+
+        private void SetPrivateModalStatus(string message, bool isError)
+        {
+            if (_privateModalStatusText != null)
+            {
+                _privateModalStatusText.text = message ?? "";
+                _privateModalStatusText.color = isError ? ColCrimsonSoftText : ColEmeraldBright;
+            }
+            if (_vsStatusText != null && !string.IsNullOrEmpty(message))
+            {
+                _vsStatusText.text = message;
+            }
+        }
+
+        private void UpdatePrivateModalKeyboardLift(bool instant)
+        {
+            if (_privateModalCardRect == null) return;
+            bool kbActive = _qaForcePrivateKeyboardLift ||
+                            (_joinCodeInput != null && _joinCodeInput.isFocused) ||
+                            TouchScreenKeyboard.visible;
+            float kbNorm = 0f;
+            if (TouchScreenKeyboard.visible && Screen.height > 0 && TouchScreenKeyboard.area.height > 1f)
+            {
+                kbNorm = TouchScreenKeyboard.area.height / Screen.height;
+            }
+            ComputePrivateModalVerticalAnchors(kbActive, kbNorm, out float targetYMin, out float targetYMax);
+
+            Vector2 curMin = _privateModalCardRect.anchorMin;
+            Vector2 curMax = _privateModalCardRect.anchorMax;
+            if (instant)
+            {
+                _privateModalCardRect.anchorMin = new Vector2(curMin.x, targetYMin);
+                _privateModalCardRect.anchorMax = new Vector2(curMax.x, targetYMax);
+                return;
+            }
+            float t = 1f - Mathf.Exp(-15f * Mathf.Clamp(Time.unscaledDeltaTime, 0.004f, 0.05f));
+            _privateModalCardRect.anchorMin = new Vector2(curMin.x, Mathf.Lerp(curMin.y, targetYMin, t));
+            _privateModalCardRect.anchorMax = new Vector2(curMax.x, Mathf.Lerp(curMax.y, targetYMax, t));
         }
 
         private void OpenPrivateRoomModal()
@@ -1934,7 +2149,8 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             _vsIsPublicSearch = false;
             if (_vsRoomCodeText != null) _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
-            if (_vsStatusText != null) _vsStatusText.text = "HOST OR ENTER FRIEND CODE · ANDROID / iOS / WEB CROSS-PLAY";
+            SetPrivateModalStatus("TYPE 4-CHAR CODE AFTER CAR- OR TAP HOST TABLE", isError: false);
+            UpdatePrivateModalKeyboardLift(instant: true);
             SetModalVisible(_privateRoomModal, true);
         }
 
@@ -1943,10 +2159,11 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             if (_ws == null || !_ws.IsConnected)
             {
-                _vsStatusText.text = "CONNECTING TO CLUB LOUNGE... TRY AGAIN IN 1S";
+                SetPrivateModalStatus("CONNECTING TO CLUB LOUNGE... TRY AGAIN IN 1S", isError: true);
                 AuthenticateSilently();
                 return;
             }
+            SetPrivateModalStatus("CREATING PRIVATE TABLE...", isError: false);
             string modeWire = _selectedMode == CarromMode.DiscPool ? "disc_pool" : _selectedMode == CarromMode.Freestyle ? "freestyle" : "classic_queen";
             _ws.SendJson($"{{\"type\":\"CREATE_ROOM\",\"mode\":\"{modeWire}\",\"playerCount\":{_selectedPlayerCount}}}");
         }
@@ -1954,17 +2171,21 @@ namespace Emperor.CarromClash
         private void JoinPrivateRoomAction()
         {
             _sound?.PlayTap();
-            string code = _joinCodeInput != null ? _joinCodeInput.text.Trim().ToUpperInvariant() : "";
-            if (code.Length != 8 || !code.StartsWith("CAR-"))
+            string raw = _joinCodeInput != null ? _joinCodeInput.text : "";
+            string code = BuildCanonicalPrivateRoomCode(raw);
+            if (string.IsNullOrEmpty(code))
             {
-                _vsStatusText.text = "ENTER VALID TABLE CODE (E.G. CAR-7K9P)";
+                SetPrivateModalStatus("ENTER 4 CHARACTERS AFTER CAR- (E.G. 7K9P)", isError: true);
+                _sound?.PlayFoul();
                 return;
             }
             if (_ws == null || !_ws.IsConnected)
             {
-                _vsStatusText.text = "OFFLINE — CANNOT JOIN REMOTE TABLE";
+                SetPrivateModalStatus("OFFLINE — CANNOT JOIN REMOTE TABLE", isError: true);
+                AuthenticateSilently();
                 return;
             }
+            SetPrivateModalStatus($"JOINING {code}...", isError: false);
             _ws.SendJson($"{{\"type\":\"JOIN_ROOM\",\"roomCode\":\"{code}\"}}");
         }
 
@@ -1980,9 +2201,12 @@ namespace Emperor.CarromClash
             StartGameplayView(_save.displayName, $"PAR {def.ParShots} · BOARD {def.Id}", trickBoard);
         }
 
-        private void StartGameplayView(string p1Name, string p2Name, string boardOverrideId)
+        private void StartGameplayView(string p1Name, string p2Name, string boardOverrideId, bool runIntroCountdown = true)
         {
             ShowScreen("play");
+            StopMatchIntroCountdown();
+            if (_matchFinishTransitionCo != null) { StopCoroutine(_matchFinishTransitionCo); _matchFinishTransitionCo = null; }
+            _pendingMatchFinishedDto = null;
             _opponentLeftVictory = false;
             if (_rematchInviteModal != null) _rematchInviteModal.SetActive(false);
             if (_vicRematchBtnTitle != null) _vicRematchBtnTitle.text = "RE-RACK & REMATCH";
@@ -2027,13 +2251,24 @@ namespace Emperor.CarromClash
             _tabletop3D.SetBoardCameraYaw(initialYaw, instant: true);
 
             bool myTurn = _matchState.ActiveSeat == _localSeat;
-            _tabletop3D.BindMatchState(_matchState, _localSeat, myTurn, _save.equippedStrikerId);
+            bool useIntroCountdown = runIntroCountdown && !_isQaCaptureActive && _matchState != null && _matchState.Mode != CarromMode.TrickShot;
+            _tabletop3D.BindMatchState(_matchState, _localSeat, myTurn && !useIntroCountdown, _save.equippedStrikerId);
             HandleStrikerSlideSynced(_tabletop3D.CurrentSlideNormalized);
             _socialHud?.ConfigureMatchContext(string.IsNullOrEmpty(_activeRoomCode) ? "carrom_table" : _activeRoomCode, _save.displayName, _hudRivalDisplayName, _save.isUnder13QuickChatOnly);
             if (_passPlayModeToggleGo != null) _passPlayModeToggleGo.SetActive(_isPassAndPlay);
             if (_hudClockText != null) _hudClockText.gameObject.SetActive(!_isPassAndPlay);
             RefreshPassAndPlayRails();
             UpdateGameplayHud();
+
+            if (useIntroCountdown)
+            {
+                if (_firstBreakCoachCard != null) _firstBreakCoachCard.SetActive(false);
+                string breakerSub = _isPassAndPlay
+                    ? $"PLAYER {_matchState.ActiveSeat + 1} BREAKS FIRST"
+                    : (myTurn ? "YOU BREAK FIRST" : $"{_hudRivalDisplayName.ToUpperInvariant()} BREAKS FIRST");
+                BeginMatchIntroCountdown(breakerSub, OnMatchIntroCountdownFinished);
+                return;
+            }
 
             if (!_save.completedFirstBreak && !_isQaCaptureActive && _matchState != null && _matchState.Mode != CarromMode.TrickShot)
             {
@@ -2043,15 +2278,255 @@ namespace Emperor.CarromClash
             {
                 _firstBreakCoachCard.SetActive(false);
             }
+        }
 
-            if (_isOnlineMatch && _matchState != null && _matchState.Mode != CarromMode.TrickShot)
+        private void OnMatchIntroCountdownFinished()
+        {
+            if (_matchState == null || _matchState.IsFinished || _playScreen == null || !_playScreen.activeSelf) return;
+            if (_isOnlineMatch && _pendingAuthoritativeState != null)
             {
-                ShowMatchCalloutBanner(
-                    myTurn ? "YOU BREAK FIRST" : $"{_hudRivalDisplayName.ToUpperInvariant()} BREAKS FIRST",
-                    "FAIR 50/50 COIN TOSS",
-                    CalloutStyle.ObsidianGold,
-                    2.2f);
+                WsStateDto syncState = _pendingAuthoritativeState;
+                _pendingAuthoritativeState = null;
+                ApplyAuthoritativeServerState(syncState);
             }
+            bool myTurnNow = _matchState.ActiveSeat == _localSeat;
+            _turnClockSec = _serverTurnDurationSec;
+            _lastDisplayedClockSec = Mathf.CeilToInt(_turnClockSec);
+            _lastUrgentHalfTick = -1;
+            _tabletop3D.SetCanShoot(_isPassAndPlay || myTurnNow);
+            HandleStrikerSlideSynced(_tabletop3D.CurrentSlideNormalized);
+
+            if (!_save.completedFirstBreak && _matchState.Mode != CarromMode.TrickShot && (_isPassAndPlay || myTurnNow))
+            {
+                ShowFirstBreakCoachStep(0);
+            }
+
+            if (_isOnlineMatch && _pendingRemoteShots.Count > 0 && !_tabletop3D.IsAnimating)
+            {
+                StartQueuedRemoteShot(_pendingRemoteShots.Dequeue());
+            }
+            else if (!_isOnlineMatch && _isVsBotOffline && !myTurnNow)
+            {
+                ScheduleOfflineBotTurn(0.55f);
+            }
+        }
+
+        private void BeginMatchIntroCountdown(string breakerSubtitle, Action onComplete)
+        {
+            StopMatchIntroCountdown();
+            if (_matchCountdownRoot == null)
+            {
+                onComplete?.Invoke();
+                return;
+            }
+            _matchCountdownCo = StartCoroutine(MatchIntroCountdownRoutine(breakerSubtitle, onComplete));
+        }
+
+        private void StopMatchIntroCountdown()
+        {
+            if (_matchCountdownCo != null)
+            {
+                StopCoroutine(_matchCountdownCo);
+                _matchCountdownCo = null;
+            }
+            _isMatchIntroCountdownActive = false;
+            if (_matchCountdownRoot != null) _matchCountdownRoot.SetActive(false);
+        }
+
+        /// <summary>
+        /// Faded translucent stopwatch over the live 3D board: 3 -> 2 -> 1 -> BREAK! with a sweeping gold-to-emerald ring.
+        /// Shooting, the striker slider and the turn clock stay locked until BREAK! fades out.
+        /// </summary>
+        private IEnumerator MatchIntroCountdownRoutine(string breakerSubtitle, Action onComplete)
+        {
+            _isMatchIntroCountdownActive = true;
+            _tabletop3D?.SetCanShoot(false);
+            _matchCountdownRoot.SetActive(true);
+            _matchCountdownRoot.transform.SetAsLastSibling();
+            if (_countdownSubText != null) _countdownSubText.text = breakerSubtitle ?? "";
+            if (_countdownGroup != null) _countdownGroup.alpha = 0f;
+
+            const float totalSec = MatchIntroBeatSec * 3f;
+            for (int n = 3; n >= 1; n--)
+            {
+                if (_countdownDigitText != null) _countdownDigitText.text = n.ToString();
+                if (_hudClockText != null) _hudClockText.text = $"STARTING  00:0{n}";
+                _sound?.PlayTimerHeartbeat(n, urgentSubTick: false);
+                float t = 0f;
+                while (t < MatchIntroBeatSec)
+                {
+                    t += Time.unscaledDeltaTime;
+                    float u = Mathf.Clamp01(t / MatchIntroBeatSec);
+                    float elapsedTotal = (3 - n) * MatchIntroBeatSec + t;
+                    float progress = Mathf.Clamp01(elapsedTotal / totalSec);
+                    if (_countdownGroup != null) _countdownGroup.alpha = Mathf.Min(1f, elapsedTotal / 0.22f);
+                    if (_countdownDigitRect != null)
+                    {
+                        float pop = Mathf.Lerp(1.18f, 0.96f, 1f - Mathf.Pow(1f - u, 3f));
+                        _countdownDigitRect.localScale = new Vector3(pop, pop, 1f);
+                    }
+                    if (_countdownDigitText != null)
+                    {
+                        Color dc = ColInk;
+                        dc.a = Mathf.Lerp(0.88f, 0.34f, u);
+                        _countdownDigitText.color = dc;
+                    }
+                    if (_countdownRingFillImg != null)
+                    {
+                        _countdownRingFillImg.fillAmount = 1f - progress;
+                        Color rc = Color.Lerp(ColGold, ColEmeraldBright, progress);
+                        rc.a = 0.78f;
+                        _countdownRingFillImg.color = rc;
+                    }
+                    yield return null;
+                }
+            }
+
+            if (_countdownDigitText != null)
+            {
+                _countdownDigitText.text = "BREAK!";
+                _countdownDigitText.color = ColGold;
+            }
+            if (_countdownRingFillImg != null) _countdownRingFillImg.fillAmount = 0f;
+            _sound?.PlayMatchLocked();
+            float f = 0f;
+            const float breakFadeSec = 0.45f;
+            while (f < breakFadeSec)
+            {
+                f += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(f / breakFadeSec);
+                if (_countdownGroup != null) _countdownGroup.alpha = 1f - u * u;
+                if (_countdownDigitRect != null)
+                {
+                    float s = Mathf.Lerp(0.92f, 1.14f, u);
+                    _countdownDigitRect.localScale = new Vector3(s, s, 1f);
+                }
+                yield return null;
+            }
+
+            _matchCountdownRoot.SetActive(false);
+            if (_countdownDigitRect != null) _countdownDigitRect.localScale = Vector3.one;
+            _isMatchIntroCountdownActive = false;
+            _matchCountdownCo = null;
+            onComplete?.Invoke();
+        }
+
+        private void BeginOnlineFinishTransition(WsMatchFinishedDto dto, bool won, int serverCoins, int serverElo)
+        {
+            bool boardCleared = _matchState != null && _matchState.IsFinished;
+            string title = boardCleared ? "BOARD CLEARED!" : (won ? "RIVAL LEFT THE TABLE" : "MATCH OVER");
+            string sub = won ? "VICTORY!" : "BETTER LUCK NEXT RACK";
+            BeginBoardClearedTransition(won, title, sub, () => ShowVictoryPodium(won, dto.team0Score, dto.team1Score, serverElo, serverCoins));
+        }
+
+        private void BeginBoardClearedTransition(bool won, string title, string sub, Action showPodium)
+        {
+            StopMatchIntroCountdown();
+            CancelOfflineBotTurn();
+            _tabletop3D?.SetCanShoot(false);
+            if (_firstBreakCoachCard != null) _firstBreakCoachCard.SetActive(false);
+            UpdateGameplayHud();
+            if (_hudToastText != null) _hudToastText.text = "";
+            ShowMatchCalloutBanner(title, sub, won ? CalloutStyle.EmeraldSuccess : CalloutStyle.CrimsonFoul, BoardClearedHoldSec + 0.4f);
+            if (_matchFinishTransitionCo != null) StopCoroutine(_matchFinishTransitionCo);
+            _matchFinishTransitionCo = StartCoroutine(BoardClearedHoldRoutine(showPodium));
+        }
+
+        private IEnumerator BoardClearedHoldRoutine(Action showPodium)
+        {
+            yield return new WaitForSecondsRealtime(BoardClearedHoldSec);
+            _matchFinishTransitionCo = null;
+            if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
+            showPodium?.Invoke();
+        }
+
+        private static Sprite _countdownRingSprite;
+
+        private static Sprite GetCountdownRingSprite()
+        {
+            if (_countdownRingSprite != null) return _countdownRingSprite;
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var cols = new Color32[size * size];
+            float half = (size - 1) * 0.5f;
+            const float inner = 0.905f;
+            const float edge = 0.022f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float aOuter = Mathf.Clamp01((1f - r) / edge);
+                    float aInner = Mathf.Clamp01((r - inner) / edge);
+                    byte a = (byte)Mathf.RoundToInt(255f * Mathf.Min(aOuter, aInner));
+                    cols[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(cols);
+            tex.Apply(false, true);
+            _countdownRingSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            return _countdownRingSprite;
+        }
+
+        private void BuildMatchIntroCountdownOverlay(Transform root)
+        {
+            _matchCountdownRoot = new GameObject("MatchIntroCountdown", typeof(RectTransform), typeof(CanvasGroup));
+            _matchCountdownRoot.transform.SetParent(root, false);
+            var rt = _matchCountdownRoot.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.14f, 0.305f);
+            rt.anchorMax = new Vector2(0.86f, 0.665f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            _countdownGroup = _matchCountdownRoot.GetComponent<CanvasGroup>();
+            _countdownGroup.blocksRaycasts = false;
+            _countdownGroup.interactable = false;
+
+            Image MakeLayer(string name, Sprite sprite, Color color, Vector2 aMin, Vector2 aMax)
+            {
+                var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+                go.transform.SetParent(_matchCountdownRoot.transform, false);
+                var lrt = go.GetComponent<RectTransform>();
+                lrt.anchorMin = aMin; lrt.anchorMax = aMax;
+                lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+                var img = go.GetComponent<Image>();
+                img.sprite = sprite;
+                img.color = color;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                return img;
+            }
+
+            // Center dial squarely over the board center (y = 0.50 in screen space)
+            Vector2 dialMin = new Vector2(0.10f, 0.22f);
+            Vector2 dialMax = new Vector2(0.90f, 0.92f);
+            MakeLayer("CountdownDialFaded", _circleSprite, new Color(0.032f, 0.075f, 0.205f, 0.48f), dialMin, dialMax);
+            Sprite ring = GetCountdownRingSprite();
+            MakeLayer("CountdownRingTrack", ring, new Color(1f, 1f, 1f, 0.20f), dialMin, dialMax);
+            _countdownRingFillImg = MakeLayer("CountdownRingFill", ring, new Color(ColGold.r, ColGold.g, ColGold.b, 0.78f), dialMin, dialMax);
+            _countdownRingFillImg.type = Image.Type.Filled;
+            _countdownRingFillImg.fillMethod = Image.FillMethod.Radial360;
+            _countdownRingFillImg.fillOrigin = (int)Image.Origin360.Top;
+            _countdownRingFillImg.fillClockwise = false;
+            _countdownRingFillImg.fillAmount = 1f;
+
+            _countdownDigitText = CreateText("CountdownDigit", _matchCountdownRoot.transform, "3", _fontDisplay, 148, ColInk, TextAlignmentOptions.Center, new Vector2(0.14f, 0.27f), new Vector2(0.86f, 0.87f));
+            _countdownDigitText.enableAutoSizing = true;
+            _countdownDigitText.fontSizeMin = 48f;
+            _countdownDigitText.fontSizeMax = 148f;
+            _countdownDigitText.raycastTarget = false;
+            _countdownDigitRect = _countdownDigitText.rectTransform;
+
+            var subPill = CreateStudioCard("CountdownSubPill", _matchCountdownRoot.transform, new Vector2(0.12f, 0.02f), new Vector2(0.88f, 0.145f), ColCardTop, ColCardBot, ColBorderBrass, 0.48f);
+            subPill.GetComponent<Image>().raycastTarget = false;
+            _countdownSubText = CreateText("CountdownSub", subPill.transform, "YOU BREAK FIRST", _fontDisplay, 19, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f));
+            _countdownSubText.enableAutoSizing = true;
+            _countdownSubText.fontSizeMin = 13f;
+            _countdownSubText.fontSizeMax = 19f;
+            _countdownSubText.raycastTarget = false;
+
+            _matchCountdownRoot.SetActive(false);
         }
 
         private void TogglePassPlayCameraMode()
@@ -2087,8 +2562,55 @@ namespace Emperor.CarromClash
                 ((_matchState.PlayerCount == 2 && _matchState.ActiveSeat == 1) ||
                  (_matchState.PlayerCount == 4 && _matchState.ActiveSeat == 2));
 
-            _bottomBaselineRailCard.SetActive(!faceToFaceTopTurn);
-            _topBaselineRailCard.SetActive(faceToFaceTopTurn);
+            _bottomBaselineRailCard.SetActive(!faceToFaceTopTurn && !_isAimCancelHudActive);
+            _topBaselineRailCard.SetActive(faceToFaceTopTurn && !_isAimCancelHudActive);
+
+            if (_cancelShotButtonRect != null)
+            {
+                if (faceToFaceTopTurn)
+                {
+                    _cancelShotButtonRect.anchorMin = new Vector2(0.24f, 0.806f);
+                    _cancelShotButtonRect.anchorMax = new Vector2(0.76f, 0.884f);
+                    _cancelShotButtonRect.localRotation = Quaternion.Euler(0f, 0f, 180f);
+                }
+                else
+                {
+                    _cancelShotButtonRect.anchorMin = new Vector2(0.24f, 0.038f);
+                    _cancelShotButtonRect.anchorMax = new Vector2(0.76f, 0.116f);
+                    _cancelShotButtonRect.localRotation = Quaternion.identity;
+                }
+            }
+        }
+
+        private void HandleAimInteractionChanged(bool isAiming, bool hoveringCancel)
+        {
+            _isAimCancelHudActive = isAiming;
+            if (_cancelShotButtonGo != null)
+            {
+                _cancelShotButtonGo.SetActive(isAiming);
+            }
+            if (isAiming && _cancelShotButtonLabel != null)
+            {
+                _cancelShotButtonLabel.text = hoveringCancel ? "RELEASE TO CANCEL" : "CANCEL SHOT";
+            }
+            if (isAiming && _cancelShotButtonSurface != null)
+            {
+                Color top = hoveringCancel ? new Color(1.00f, 0.24f, 0.38f, 1f) : ColCrimson;
+                Color bot = hoveringCancel ? new Color(0.72f, 0.08f, 0.18f, 1f) : new Color(0.50f, 0.06f, 0.14f, 1f);
+                Color rim = hoveringCancel ? ColGold : ColCrimsonSoftText;
+                _cancelShotButtonSurface.Configure(top, bot, rim, new Color(0.28f, 0.03f, 0.08f, 1f), 0.36f, 0.015f, 0.08f, 0.20f, 0f);
+            }
+            RefreshPassAndPlayRails();
+        }
+
+        private void HandleAimCanceled()
+        {
+            _sound?.PlayTap();
+            if (_hudToastText != null)
+            {
+                _hudToastText.text = "SHOT CANCELED · MOVE STRIKER TO RE-AIM";
+                _hudToastText.color = ColGold;
+            }
         }
 
         private enum CalloutStyle
@@ -2288,6 +2810,16 @@ namespace Emperor.CarromClash
                 return;
             }
 
+            // Server already confirmed the match result while the winning shot was still rolling -> celebrate now.
+            if (_isOnlineMatch && _pendingMatchFinishedDto != null)
+            {
+                WsMatchFinishedDto fin = _pendingMatchFinishedDto;
+                _pendingMatchFinishedDto = null;
+                _localShotInFlight = false;
+                BeginOnlineFinishTransition(fin, _pendingFinishWon, _pendingFinishCoins, _pendingFinishElo);
+                return;
+            }
+
             // Fast-tap protection: if a short local shot finished animating before AWS RTT delivered SHOT_RESULT,
             // keep striker locked until SHOT_RESULT arrives (<150ms) so Shot #2 can NEVER collide with Shot #1!
             if (_isOnlineMatch && _localShotInFlight)
@@ -2345,9 +2877,18 @@ namespace Emperor.CarromClash
                     {
                         _aws.SyncOfflinePracticeXp(_isPassAndPlay ? "pass_and_play" : "vs_bot", 1);
                     }
-                    ShowVictoryPodium(won, _matchState.Team0Score, _matchState.Team1Score, 0, 0);
-                    if (_vicQueenBadgeText != null)
-                        _vicQueenBadgeText.text = $"OFFLINE PRACTICE · +{practice.AwardedXp} XP ({practice.DailyUsedXp}/{practice.DailyCapXp} TODAY · COINS ONLINE)";
+                    string offlineBadge = $"OFFLINE PRACTICE · +{practice.AwardedXp} XP ({practice.DailyUsedXp}/{practice.DailyCapXp} TODAY · COINS ONLINE)";
+                    int finalScore0 = _matchState.Team0Score;
+                    int finalScore1 = _matchState.Team1Score;
+                    string winnerLabel = _matchState.PlayerCount == 4
+                        ? (_matchState.WinnerTeam == 0 ? "TEAM A" : "TEAM B")
+                        : (_matchState.WinnerTeam == 0 ? "PLAYER 1" : "PLAYER 2");
+                    string finishSub = _isPassAndPlay ? $"{winnerLabel} WINS THE BOARD" : (won ? "VICTORY!" : "BETTER LUCK NEXT RACK");
+                    BeginBoardClearedTransition(won || _isPassAndPlay, "BOARD CLEARED!", finishSub, () =>
+                    {
+                        ShowVictoryPodium(won, finalScore0, finalScore1, 0, 0);
+                        if (_vicQueenBadgeText != null) _vicQueenBadgeText.text = offlineBadge;
+                    });
                 }
                 return;
             }
@@ -2540,6 +3081,15 @@ namespace Emperor.CarromClash
             int myPocketed = localTeam == 0 ? whitePocketed : blackPocketed;
             int rivalPocketed = localTeam == 0 ? blackPocketed : whitePocketed;
 
+            // Classic Queen: a covered Queen counts as 1 of 9 -> that side only needs 8 own coins ("X/8 + Q").
+            bool isClassicQueen = _matchState.Mode == CarromMode.ClassicQueen;
+            bool myCoveredQueen = isClassicQueen && ((localTeam == 0 && _matchState.QueenState == QueenState.CoveredTeam0)
+                || (localTeam == 1 && _matchState.QueenState == QueenState.CoveredTeam1));
+            bool rivalCoveredQueen = isClassicQueen && ((localTeam == 0 && _matchState.QueenState == QueenState.CoveredTeam1)
+                || (localTeam == 1 && _matchState.QueenState == QueenState.CoveredTeam0));
+            string myProgress = myCoveredQueen ? $"{Math.Min(myPocketed, 8)}/8 + Q" : $"{myPocketed}/9";
+            string rivalProgress = rivalCoveredQueen ? $"{Math.Min(rivalPocketed, 8)}/8 + Q" : $"{rivalPocketed}/9";
+
             if (_hudP1CoinTypeImg != null)
             {
                 bool showCoinBadge = _matchState.Mode != CarromMode.TrickShot;
@@ -2565,7 +3115,7 @@ namespace Emperor.CarromClash
                 if (baseN.Length > 12) baseN = baseN.Substring(0, 12);
                 _hudP1Name.text = _matchState.Mode == CarromMode.TrickShot
                     ? $"{baseN} · {_matchState.Team0Score}"
-                    : $"{baseN}  {myPocketed}/9";
+                    : $"{baseN}  {myProgress}";
             }
             if (_hudP2Name != null)
             {
@@ -2577,7 +3127,7 @@ namespace Emperor.CarromClash
                 {
                     string rivN = string.IsNullOrEmpty(_hudRivalDisplayName) ? "Rival" : _hudRivalDisplayName.Trim();
                     if (rivN.Length > 12) rivN = rivN.Substring(0, 12);
-                    _hudP2Name.text = $"{rivN}  {rivalPocketed}/9";
+                    _hudP2Name.text = $"{rivN}  {rivalProgress}";
                 }
             }
 
@@ -2588,12 +3138,19 @@ namespace Emperor.CarromClash
             {
                 if (_hudP1Pips[i] != null)
                 {
-                    _hudP1Pips[i].color = i < myPocketed ? myPipOn : pipOff;
+                    // With a covered Queen the 9th slot is satisfied by the Queen medallion -> fade it out entirely.
+                    _hudP1Pips[i].color = (myCoveredQueen && i == 8) ? new Color(1f, 1f, 1f, 0f) : (i < myPocketed ? myPipOn : pipOff);
                 }
                 if (_hudP2Pips[i] != null)
                 {
-                    _hudP2Pips[i].color = i < rivalPocketed ? rivalPipOn : pipOff;
+                    _hudP2Pips[i].color = (rivalCoveredQueen && i == 8) ? new Color(1f, 1f, 1f, 0f) : (i < rivalPocketed ? rivalPipOn : pipOff);
                 }
+            }
+
+            if (myCoveredQueen && myPocketed == 7 && !_matchState.IsFinished && _hudToastText != null && string.IsNullOrEmpty(_hudToastText.text))
+            {
+                _hudToastText.text = "LAST COIN TO WIN!";
+                _hudToastText.color = ColGold;
             }
 
             // Dedicated 10th Red Queen Medallion Pip State (OnBoard -> subtle ruby, PendingCover -> gold glow, Covered -> vibrant ruby)
@@ -2646,14 +3203,15 @@ namespace Emperor.CarromClash
 
             if (_hudQueenPillText != null)
             {
-                _hudQueenPillText.text = _matchState.QueenState switch
-                {
-                    QueenState.PendingCoverTeam0 => "COVER THE QUEEN (+3)",
-                    QueenState.PendingCoverTeam1 => "RIVAL TO COVER QUEEN",
-                    QueenState.CoveredTeam0 => "QUEEN COVERED (+3)",
-                    QueenState.CoveredTeam1 => "RIVAL COVERED QUEEN",
-                    _ => ""
-                };
+                bool myPendingQueen = (localTeam == 0 && _matchState.QueenState == QueenState.PendingCoverTeam0)
+                    || (localTeam == 1 && _matchState.QueenState == QueenState.PendingCoverTeam1);
+                bool rivalPendingQueen = (localTeam == 0 && _matchState.QueenState == QueenState.PendingCoverTeam1)
+                    || (localTeam == 1 && _matchState.QueenState == QueenState.PendingCoverTeam0);
+                _hudQueenPillText.text = myPendingQueen ? "COVER THE QUEEN (+3)"
+                    : rivalPendingQueen ? "RIVAL TO COVER QUEEN"
+                    : myCoveredQueen ? "QUEEN COVERED · 8 COINS WIN"
+                    : rivalCoveredQueen ? "RIVAL COVERED QUEEN"
+                    : "";
             }
 
             RefreshTacticalDock();
@@ -2784,6 +3342,7 @@ namespace Emperor.CarromClash
 
         private void ShowVictoryPodium(bool won, int score0, int score1, int eloDelta, int coinsWon)
         {
+            StopMatchIntroCountdown();
             _doubleCoinsClaimed = false;
             _lastMatchCoinsWon = coinsWon;
             _lastMatchEloDelta = eloDelta;
@@ -2909,6 +3468,7 @@ namespace Emperor.CarromClash
                 }
             }
             SyncBannerVisibilityForCurrentView();
+            UpdateScreenWakeLock();
         }
 
         private IEnumerator AnimateModalPopInRoutine(GameObject modal, CanvasGroup cg, Transform cardTr)
@@ -2949,6 +3509,13 @@ namespace Emperor.CarromClash
             if (!isPlay)
             {
                 CancelOfflineBotTurn();
+                StopMatchIntroCountdown();
+                if (_matchFinishTransitionCo != null)
+                {
+                    StopCoroutine(_matchFinishTransitionCo);
+                    _matchFinishTransitionCo = null;
+                }
+                _pendingMatchFinishedDto = null;
             }
             _lobbyScreen.SetActive(id == "lobby");
             _tourScreen.SetActive(id == "tour");
@@ -2997,6 +3564,7 @@ namespace Emperor.CarromClash
 
             _adMob?.SetGameplayActive(isPlay);
             SyncBannerVisibilityForCurrentView();
+            UpdateScreenWakeLock();
 
             bool showTabBar = id == "lobby" || id == "tricks" || id == "kitbag" || id == "ranks";
             _tabBar.SetActive(showTabBar);
@@ -4553,18 +5121,19 @@ namespace Emperor.CarromClash
         {
             Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
             _privateRoomModal = CreateStudioCard("PrivateRoomModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.02f, 0.025f, 0.90f), new Color(0.01f, 0.01f, 0.015f, 0.96f), Color.clear, 0f);
-            var card = CreateStudioCard("PrivateCard", _privateRoomModal.transform, new Vector2(0.06f, 0.20f), new Vector2(0.94f, 0.82f), ColCardTop, ColCardBot, ColBorderBrass, 0.08f);
+            var card = CreateStudioCard("PrivateCard", _privateRoomModal.transform, new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.82f), ColCardTop, ColCardBot, ColBorderBrass, 0.08f);
+            _privateModalCardRect = card.GetComponent<RectTransform>();
 
-            CreateText("PrivTitle", card.transform, "PRIVATE FRIEND TABLE", _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.86f), new Vector2(0.86f, 0.95f));
+            CreateText("PrivTitle", card.transform, "PRIVATE FRIEND TABLE", _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.87f), new Vector2(0.86f, 0.96f));
             CreateModalCloseButton("PrivCloseBtn", card.transform, () => SetModalVisible(_privateRoomModal, false));
 
-            var codeBox = CreateStudioCard("PrivCodeBox", card.transform, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.82f), ColCardBot, ColBgDeep, ColBorderBrass, 0.16f);
+            var codeBox = CreateStudioCard("PrivCodeBox", card.transform, new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.83f), ColCardBot, ColBgDeep, ColBorderBrass, 0.16f);
             CreateText("PrivCodeKicker", codeBox.transform, "SHAREABLE TABLE CODE", _fontBody, 19, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.68f), new Vector2(0.95f, 0.92f));
-            _vsRoomCodeText = CreateText("CodeValue", codeBox.transform, "CAR-XXXX", _fontMono, 48, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.22f), new Vector2(0.95f, 0.70f));
+            _vsRoomCodeText = CreateText("CodeValue", codeBox.transform, "CAR-XXXX", _fontMono, 48, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.18f), new Vector2(0.95f, 0.68f));
 
-            CreateTactileButton("CreateRoomBtn", card.transform, "HOST TABLE", "", new Vector2(0.06f, 0.42f), new Vector2(0.49f, 0.53f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, CreatePrivateRoomAction);
+            CreateTactileButton("CreateRoomBtn", card.transform, "HOST TABLE", "", new Vector2(0.06f, 0.45f), new Vector2(0.49f, 0.56f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, CreatePrivateRoomAction);
 
-            CreateIconTactileButton("CopyCodeBtn", card.transform, "COPY", "", new Vector2(0.51f, 0.42f), new Vector2(0.73f, 0.53f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 20, 0.09f, 0f,
+            CreateIconTactileButton("CopyCodeBtn", card.transform, "COPY", "", new Vector2(0.51f, 0.45f), new Vector2(0.73f, 0.56f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 20, 0.09f, 0f,
                 CarromUtilityIconKind.Copy, ColDarkText, () =>
                 {
                     _sound?.PlayTap();
@@ -4576,10 +5145,11 @@ namespace Emperor.CarromClash
                         GUIUtility.systemCopyBuffer = _activeRoomCode;
 #endif
                         ShowLobbyToast($"COPIED {_activeRoomCode}!");
+                        SetPrivateModalStatus($"COPIED {_activeRoomCode} TO CLIPBOARD", isError: false);
                     }
                 });
 
-            CreateIconTactileButton("ShareCodeBtn", card.transform, "INVITE", "", new Vector2(0.75f, 0.42f), new Vector2(0.94f, 0.53f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 19, 0.09f, 0f,
+            CreateIconTactileButton("ShareCodeBtn", card.transform, "INVITE", "", new Vector2(0.75f, 0.45f), new Vector2(0.94f, 0.56f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 19, 0.09f, 0f,
                 CarromUtilityIconKind.Share, Color.white, () =>
                 {
                     _sound?.PlayTap();
@@ -4589,12 +5159,39 @@ namespace Emperor.CarromClash
                     Application.OpenURL($"https://wa.me/?text={Uri.EscapeDataString(inviteMsg)}");
                 });
 
-            CreateText("JoinKicker", card.transform, "OR JOIN A FRIEND'S TABLE", _fontBody, 19, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.06f, 0.30f), new Vector2(0.94f, 0.38f));
-            var joinCard = CreateStudioCard("JoinInputCard", card.transform, new Vector2(0.06f, 0.16f), new Vector2(0.62f, 0.28f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
-            _joinCodeInput = CreateInputField("JoinCodeInput", joinCard.transform, "CAR-XXXX");
-            CreateTactileButton("JoinCodeBtn", card.transform, "JOIN", "", new Vector2(0.65f, 0.16f), new Vector2(0.94f, 0.28f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, JoinPrivateRoomAction);
+            CreateText("JoinKicker", card.transform, "OR JOIN A FRIEND'S TABLE (ENTER 4-CHAR CODE)", _fontBody, 18, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.05f, 0.34f), new Vector2(0.95f, 0.42f));
 
-            CreateText("PrivFoot", card.transform, "ANDROID · iOS · WEB CROSS-PLAY · EQUAL STRIKER PHYSICS", _fontMono, 15, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.13f));
+            // Unified Join Code Field: Fixed locked "CAR-" Prefix Badge + 4-Char Code Input (auto-strips pasted CAR-XXXX!)
+            var joinCard = CreateStudioCard("JoinInputCard", card.transform, new Vector2(0.06f, 0.21f), new Vector2(0.64f, 0.33f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
+            var prefixBadge = CreateStudioCard("CarPrefixBadge", joinCard.transform, new Vector2(0.02f, 0.10f), new Vector2(0.41f, 0.90f), ColCardWarmTop, ColCardTop, ColBorderBrass, 0.22f);
+            prefixBadge.GetComponent<Image>().raycastTarget = false;
+            CreateText("CarPrefixText", prefixBadge.transform, "CAR-", _fontMono, 30, ColGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+
+            var inputHost = CreateRect("JoinCodeSuffixHost", joinCard.transform, new Vector2(0.43f, 0.04f), new Vector2(0.98f, 0.96f), Vector2.zero, Vector2.zero);
+            _joinCodeInput = CreateInputField("JoinCodeInput", inputHost, "7K9P");
+            _joinCodeInput.characterLimit = 0; // Allow full pasted invite/CAR-XXXX before smart sanitizer trims to 4 chars
+            _joinCodeInput.keyboardType = TouchScreenKeyboardType.ASCIICapable;
+            _joinCodeInput.shouldHideMobileInput = true;
+            _joinCodeInput.onValueChanged.AddListener(val =>
+            {
+                string clean = ExtractPrivateCodeSuffix(val);
+                if (!string.Equals(clean, val, StringComparison.Ordinal))
+                {
+                    _joinCodeInput.SetTextWithoutNotify(clean);
+                    _joinCodeInput.caretPosition = clean.Length;
+                }
+            });
+            _joinCodeInput.onSubmit.AddListener(_ => JoinPrivateRoomAction());
+
+            CreateTactileButton("JoinCodeBtn", card.transform, "JOIN", "", new Vector2(0.66f, 0.21f), new Vector2(0.94f, 0.33f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, JoinPrivateRoomAction);
+
+            // Dedicated Visible Inline Status / Error Feedback (never hidden on _vsScreen!)
+            _privateModalStatusText = CreateText("PrivStatusTxt", card.transform, "TYPE 4-CHAR CODE AFTER CAR- OR TAP HOST TABLE", _fontBody, 17, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.11f), new Vector2(0.95f, 0.19f));
+            _privateModalStatusText.enableAutoSizing = true;
+            _privateModalStatusText.fontSizeMin = 13f;
+            _privateModalStatusText.fontSizeMax = 17f;
+
+            CreateText("PrivFoot", card.transform, "ANDROID · iOS · WEB CROSS-PLAY · EQUAL STRIKER PHYSICS", _fontMono, 14, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.10f));
             _privateRoomModal.SetActive(false);
         }
 
@@ -4602,14 +5199,14 @@ namespace Emperor.CarromClash
         {
             Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
             _settingsModal = CreateStudioCard("SettingsModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.02f, 0.025f, 0.90f), new Color(0.01f, 0.01f, 0.015f, 0.96f), Color.clear, 0f);
-            var card = CreateStudioCard("SettingsCard", _settingsModal.transform, new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.84f), ColCardTop, ColCardBot, ColBorderBrass, 0.08f);
+            var card = CreateStudioCard("SettingsCard", _settingsModal.transform, new Vector2(0.06f, 0.11f), new Vector2(0.94f, 0.89f), ColCardTop, ColCardBot, ColBorderBrass, 0.08f);
 
-            CreateUtilityIconImage("SetTitleGear", card.transform, CarromUtilityIconKind.Gear, ColGold, new Vector2(0.06f, 0.875f), new Vector2(0.145f, 0.955f));
-            CreateText("SetTitle", card.transform, "CLUB SETTINGS", _fontDisplay, 36, ColGold, TextAlignmentOptions.Left, new Vector2(0.165f, 0.87f), new Vector2(0.82f, 0.96f));
+            CreateUtilityIconImage("SetTitleGear", card.transform, CarromUtilityIconKind.Gear, ColGold, new Vector2(0.06f, 0.900f), new Vector2(0.145f, 0.966f));
+            CreateText("SetTitle", card.transform, "CLUB SETTINGS", _fontDisplay, 34, ColGold, TextAlignmentOptions.Left, new Vector2(0.165f, 0.896f), new Vector2(0.82f, 0.968f));
             CreateModalCloseButton("SetCloseBtn", card.transform, () => SetModalVisible(_settingsModal, false));
 
             // 1. Sound Effects (SFX) Toggle Row
-            BuildSettingsToggleRow(card.transform, "RowSfx", "SOUND EFFECTS", "Striker clacks, pockets & voices", 0.69f, 0.82f, CarromUtilityIconKind.SoundOn, out _setSfxIcon, out _setSfxState, () =>
+            BuildSettingsToggleRow(card.transform, "RowSfx", "SOUND EFFECTS", "Striker clacks, pockets & voices", 0.768f, 0.874f, CarromUtilityIconKind.SoundOn, out _setSfxIcon, out _setSfxState, () =>
             {
                 _save.soundMuted = !_save.soundMuted;
                 _sound?.SetAudioSettings(_save.soundMuted, _save.musicMuted, _save.vibrationMuted);
@@ -4619,7 +5216,7 @@ namespace Emperor.CarromClash
             });
 
             // 2. Club Music (BGM) Toggle Row
-            BuildSettingsToggleRow(card.transform, "RowMusic", "CLUB MUSIC", "Warm lounge background ambience", 0.53f, 0.66f, CarromUtilityIconKind.MusicOn, out _setMusicIcon, out _setMusicState, () =>
+            BuildSettingsToggleRow(card.transform, "RowMusic", "CLUB MUSIC", "Warm lounge background ambience", 0.646f, 0.752f, CarromUtilityIconKind.MusicOn, out _setMusicIcon, out _setMusicState, () =>
             {
                 _save.musicMuted = !_save.musicMuted;
                 _sound?.SetAudioSettings(_save.soundMuted, _save.musicMuted, _save.vibrationMuted);
@@ -4629,7 +5226,7 @@ namespace Emperor.CarromClash
             });
 
             // 3. Vibration / Haptics Toggle Row
-            BuildSettingsToggleRow(card.transform, "RowVib", "VIBRATION", "Tactile pulse on strikes & fouls", 0.37f, 0.50f, CarromUtilityIconKind.VibrateOn, out _setVibIcon, out _setVibState, () =>
+            BuildSettingsToggleRow(card.transform, "RowVib", "VIBRATION", "Tactile pulse on strikes & fouls", 0.524f, 0.630f, CarromUtilityIconKind.VibrateOn, out _setVibIcon, out _setVibState, () =>
             {
                 _save.vibrationMuted = !_save.vibrationMuted;
                 _sound?.SetAudioSettings(_save.soundMuted, _save.musicMuted, _save.vibrationMuted);
@@ -4639,28 +5236,42 @@ namespace Emperor.CarromClash
                 RefreshSettingsModalUi();
             });
 
+            // 4. Striker Aim Sensitivity Selector (LOW / NORMAL / HIGH)
+            BuildSettingsToggleRow(card.transform, "RowAimSens", "AIM SENSITIVITY", "Fine-tune striker pull & angle control", 0.402f, 0.508f, CarromUtilityIconKind.TargetCrosshair, out _setAimSensIcon, out _setAimSensState, () =>
+            {
+                CarromAimSensitivity cur = CarromTabletop3D.ParseAimSensitivity(_save.aimSensitivity);
+                CarromAimSensitivity next = cur == CarromAimSensitivity.Normal
+                    ? CarromAimSensitivity.Low
+                    : (cur == CarromAimSensitivity.Low ? CarromAimSensitivity.High : CarromAimSensitivity.Normal);
+                _save.aimSensitivity = CarromTabletop3D.AimSensitivityToWire(next);
+                _tabletop3D?.SetAimSensitivity(next);
+                CarromSaveStore.Save(_save);
+                _sound?.PlayTap();
+                RefreshSettingsModalUi();
+            });
+
             // Account, UMP Ad Privacy & In-App Account Deletion Controls
-            CreateTactileButton("SetAccountBtn", card.transform, "GOOGLE & SOCIAL ACCOUNT", "", new Vector2(0.06f, 0.255f), new Vector2(0.94f, 0.340f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 21, 0.08f, 0f, () =>
+            CreateTactileButton("SetAccountBtn", card.transform, "GOOGLE & SOCIAL ACCOUNT", "", new Vector2(0.06f, 0.302f), new Vector2(0.94f, 0.382f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 21, 0.08f, 0f, () =>
             {
                 SetModalVisible(_settingsModal, false);
                 OpenSocialConnectModal();
             });
 
-            CreateTactileButton("SetPrivacyBtn", card.transform, "PRIVACY POLICY", "", new Vector2(0.06f, 0.172f), new Vector2(0.485f, 0.238f), ColCardBot, ColBgDeep, ColBorderWarm, ColInkSub, 16, 0.04f, 0f, () => Application.OpenURL("https://carrom.emperorsmartsolutions.com/privacy"));
-            CreateTactileButton("SetAdPrivacyBtn", card.transform, "AD PRIVACY", "", new Vector2(0.515f, 0.172f), new Vector2(0.94f, 0.238f), ColCardBot, ColBgDeep, ColBorderWarm, ColGold, 16, 0.04f, 0f, () =>
+            CreateTactileButton("SetPrivacyBtn", card.transform, "PRIVACY POLICY", "", new Vector2(0.06f, 0.222f), new Vector2(0.485f, 0.286f), ColCardBot, ColBgDeep, ColBorderWarm, ColInkSub, 16, 0.04f, 0f, () => Application.OpenURL("https://carrom.emperorsmartsolutions.com/privacy"));
+            CreateTactileButton("SetAdPrivacyBtn", card.transform, "AD PRIVACY", "", new Vector2(0.515f, 0.222f), new Vector2(0.94f, 0.286f), ColCardBot, ColBgDeep, ColBorderWarm, ColGold, 16, 0.04f, 0f, () =>
             {
                 _sound?.PlayTap();
                 _adMob?.OpenPrivacyOptionsForm(() => ShowLobbyToast("AD PRIVACY PREFERENCES UPDATED"));
             });
 
-            CreateTactileButton("SetDeleteBtn", card.transform, "DELETE ACCOUNT & DATA", "", new Vector2(0.06f, 0.098f), new Vector2(0.94f, 0.158f), ColCrimsonTint, ColBgDeep, ColCrimson, ColCrimsonSoftText, 16, 0.04f, 0f, () =>
+            CreateTactileButton("SetDeleteBtn", card.transform, "DELETE ACCOUNT & DATA", "", new Vector2(0.06f, 0.146f), new Vector2(0.94f, 0.206f), ColCrimsonTint, ColBgDeep, ColCrimson, ColCrimsonSoftText, 16, 0.04f, 0f, () =>
             {
                 SetModalVisible(_settingsModal, false);
                 OpenDeleteAccountModal();
             });
 
             // Contextual In-Match Leave Button (shown only when opened during active match!)
-            var leaveBtn = CreateIconTactileButton("SetLeaveMatchBtn", card.transform, "LEAVE MATCH", "", new Vector2(0.06f, 0.022f), new Vector2(0.94f, 0.088f), ColCrimson, new Color(0.52f, 0.06f, 0.16f, 1f), ColBorderBrass, Color.white, 21, 0.07f, 0f,
+            var leaveBtn = CreateIconTactileButton("SetLeaveMatchBtn", card.transform, "LEAVE MATCH", "", new Vector2(0.06f, 0.032f), new Vector2(0.94f, 0.116f), ColCrimson, new Color(0.52f, 0.06f, 0.16f, 1f), ColBorderBrass, Color.white, 21, 0.07f, 0f,
                 CarromUtilityIconKind.ExitDoor, Color.white, () =>
                 {
                     SetModalVisible(_settingsModal, false);
@@ -4717,6 +5328,20 @@ namespace Emperor.CarromClash
                 _setVibIcon.color = _save.vibrationMuted ? ColCrimsonSoftText : ColEmeraldBright;
             }
             if (_setVibState != null) { _setVibState.text = _save.vibrationMuted ? "OFF" : "ON"; _setVibState.color = _save.vibrationMuted ? ColCrimsonSoftText : ColEmeraldBright; }
+
+            CarromAimSensitivity sens = CarromTabletop3D.ParseAimSensitivity(_save.aimSensitivity);
+            if (_setAimSensIcon != null)
+            {
+                _setAimSensIcon.color = sens == CarromAimSensitivity.Low ? ColEmeraldBright : (sens == CarromAimSensitivity.High ? ColSaffronTop : ColGold);
+            }
+            if (_setAimSensState != null)
+            {
+                _setAimSensState.enableAutoSizing = true;
+                _setAimSensState.fontSizeMin = 15f;
+                _setAimSensState.fontSizeMax = 21f;
+                _setAimSensState.text = sens == CarromAimSensitivity.Low ? "LOW" : (sens == CarromAimSensitivity.High ? "HIGH" : "NORMAL");
+                _setAimSensState.color = sens == CarromAimSensitivity.Low ? ColEmeraldBright : (sens == CarromAimSensitivity.High ? ColSaffronTop : ColGold);
+            }
         }
 
         // ==================== PHASE 5: DELETE ACCOUNT, 7-DAY STREAK, DAILY MISSIONS & FIRST-BREAK COACH ====================
@@ -5375,6 +6000,27 @@ namespace Emperor.CarromClash
             _baselineSlider = CreateBaselineSlider(_bottomBaselineRailCard.transform, out _hudRailGlowImg, out _sliderStrikerKnob);
             _baselineSlider.onValueChanged.AddListener(v => _tabletop3D.SetStrikerSlideNormalized(v));
 
+            // Live CANCEL SHOT Button (replaces idle striker slider during aim: tap with 2nd thumb OR drag finger onto button!)
+            var cancelCard = CreateStudioCard("CancelShotBtn", root, new Vector2(0.24f, 0.038f), new Vector2(0.76f, 0.116f), ColCrimson, new Color(0.50f, 0.06f, 0.14f, 1f), ColCrimsonSoftText, 0.36f, 0.08f);
+            _cancelShotButtonGo = cancelCard;
+            _cancelShotButtonRect = cancelCard.GetComponent<RectTransform>();
+            _cancelShotButtonSurface = cancelCard.GetComponent<StudioCardSurface>();
+            CreateUtilityIconImage("CancelShotIco", cancelCard.transform, CarromUtilityIconKind.CloseX, Color.white, new Vector2(0.08f, 0.22f), new Vector2(0.22f, 0.78f));
+            _cancelShotButtonLabel = CreateText("CancelShotLbl", cancelCard.transform, "CANCEL SHOT", _fontDisplay, 24, Color.white, TextAlignmentOptions.Center, new Vector2(0.22f, 0.10f), new Vector2(0.92f, 0.90f));
+            _cancelShotButtonLabel.enableAutoSizing = true;
+            _cancelShotButtonLabel.fontSizeMin = 17f;
+            _cancelShotButtonLabel.fontSizeMax = 24f;
+            var cancelDownTrigger = cancelCard.AddComponent<CarromPointerDownTrigger>();
+            cancelDownTrigger.OnDown = () => _tabletop3D?.CancelCurrentAim();
+            var cancelBtn = cancelCard.AddComponent<Button>();
+            cancelBtn.targetGraphic = cancelCard.GetComponent<Image>();
+            cancelBtn.onClick.AddListener(() => _tabletop3D?.CancelCurrentAim());
+            cancelCard.SetActive(false);
+
+            Canvas rootCanvas = GetComponentInParent<Canvas>();
+            Camera uiCam = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? rootCanvas.worldCamera : null;
+            _tabletop3D?.SetCancelShotHitRect(_cancelShotButtonRect, uiCam);
+
             // Pure Carrom Pool Clean Tabletop: POWDER / POWER / SIGHT booster buttons removed!
             _tacPowderBtn = null;
             _tacPowerShotBtn = null;
@@ -5392,6 +6038,9 @@ namespace Emperor.CarromClash
             _queenCelebrationTitleText = CreateText("CalloutTitle", _queenCelebrationBanner.transform, "QUEEN POCKETED · NEED COVER!", _fontDisplay, 24, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.42f), new Vector2(0.96f, 0.94f));
             _queenCelebrationSubText = CreateText("CalloutSub", _queenCelebrationBanner.transform, "POCKET YOUR OWN COIN NEXT SHOT (+3)", _fontBody, 15, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.44f));
             _queenCelebrationBanner.SetActive(false);
+
+            // Faded 3-2-1 Stopwatch Match Intro centered over the live 3D board (non-blocking, input locked via SetCanShoot)
+            BuildMatchIntroCountdownOverlay(root);
 
             // Royal Arcade Navy & Gold Social Soundboard & Chat HUD
             var socialGo = new GameObject("CarromSocialHudOverlay", typeof(RectTransform), typeof(EssGameSocialHud));

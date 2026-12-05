@@ -145,6 +145,8 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
         p.pocketed = false; p.x = 335_000n; p.y = 335_000n; // White immediately behind Queen -> double drop!
       } else if (p.id === 3) {
         p.pocketed = false; p.x = -250_000n; p.y = 0n; // Keep 1 White on board so game doesn't end yet
+      } else if (p.id === 5) {
+        p.pocketed = false; p.x = -380_000n; p.y = 250_000n; // 2nd spare White: 7 own + Covered Queen must NOT win yet
       } else if (p.id === 2) {
         p.pocketed = false; p.x = -250_000n; p.y = 180_000n; // Keep 1 Black on board
       } else {
@@ -176,6 +178,8 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
         p.pocketed = false; p.x = -310_000n; p.y = 310_000n; // White toward TL
       } else if (p.id === 3) {
         p.pocketed = false; p.x = 0n; p.y = 120_000n; // Extra White
+      } else if (p.id === 5) {
+        p.pocketed = false; p.x = -420_000n; p.y = -250_000n; // 2nd spare White: 7 own + Covered Queen must NOT win yet
       } else if (p.id === 2) {
         p.pocketed = false; p.x = -120_000n; p.y = -50_000n; // Extra Black
       } else {
@@ -369,6 +373,39 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
       );
     }
     reports.push({ name: "stress_fuzz_50_shots_2v2", initialHash, shots, finalHash: computeStateHash(st) });
+  }
+
+  // 10. Classic Queen: Covered Queen + 8 own coins = instant win (9th own coin stays on board)
+  {
+    const st = createStandardMatch(CarromMode.ClassicQueen, 2);
+    for (const p of st.pieces) {
+      if (p.kind === PieceKind.Striker) continue;
+      if (p.id === 0) {
+        p.pocketed = true; p.x = 456_000n; p.y = 456_000n; // Queen already pocketed & covered by Team 0
+      } else if (p.id === 1) {
+        p.pocketed = false; p.x = 335_000n; p.y = 335_000n; // Team 0's 8th White sitting at TR pocket mouth
+      } else if (p.id === 3) {
+        p.pocketed = false; p.x = -250_000n; p.y = 0n; // Team 0's 9th White (stays on board after win)
+      } else if (p.id === 2) {
+        p.pocketed = false; p.x = -250_000n; p.y = 180_000n; // Black still on board
+      } else if (p.id === 4) {
+        p.pocketed = false; p.x = 120_000n; p.y = -60_000n; // 2nd Black still on board
+      } else {
+        p.pocketed = true; p.x = 456_000n; p.y = 456_000n;
+      }
+    }
+    st.queenState = QueenState.CoveredTeam0;
+    const initialHash = computeStateHash(st);
+    const shots = [
+      runRecordedShot(st, 0, {
+        seat: 0,
+        strikerSlideMicro: -1_000_000n,
+        aimDirXMicro: 581_109n,
+        aimDirYMicro: 641_109n,
+        powerMicro: 340_000n,
+      }),
+    ];
+    reports.push({ name: "classic_queen_8_coins_plus_queen_instant_win", initialHash, shots, finalHash: computeStateHash(st) });
   }
 
   return reports;

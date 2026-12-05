@@ -305,7 +305,7 @@ namespace Emperor.NonogramDuel
     public class AwsLiveClient : MonoBehaviour
     {
         [Header("AWS Production / Local Endpoint")]
-        [SerializeField] private string apiBaseUrl = "https://api.inkclash.app";
+        [SerializeField] private string apiBaseUrl = InkClashBuildConfig.ProductionApiHost;
         [SerializeField] private InkClashBuildConfig buildConfig;
         public bool IsOnlineConnected { get; private set; }
         public string AuthProvider { get; private set; } = "guest";
@@ -505,6 +505,51 @@ namespace Emperor.NonogramDuel
             string q = $"/v1/leaderboards?tab={Uri.EscapeDataString(tab)}&limit={Mathf.Clamp(limit, 1, 50)}";
             if (tab == "country" && !string.IsNullOrEmpty(country)) q += $"&country={Uri.EscapeDataString(country)}";
             StartCoroutine(GetPublicCoroutine(q, onDone));
+        }
+
+        /// <summary>
+        /// Google Play in-app account deletion: permanently erases the server-side account (DELETE /v1/auth/account),
+        /// revokes refresh tokens, and clears the local session on success.
+        /// </summary>
+        public void DeleteAccount(Action<bool, string> onDone)
+        {
+            StartCoroutine(DeleteAccountCoroutine(onDone));
+        }
+
+        public void ClearLocalSession()
+        {
+            AccessToken = string.Empty;
+            RefreshToken = string.Empty;
+            UserId = string.Empty;
+            AuthProvider = "guest";
+            PlayerDisplayName = "Master Player";
+        }
+
+        private IEnumerator DeleteAccountCoroutine(Action<bool, string> onDone)
+        {
+            if (string.IsNullOrEmpty(AccessToken))
+            {
+                // No cloud account exists for this device: only local data needs wiping.
+                onDone?.Invoke(true, "Local data erased.");
+                yield break;
+            }
+            using (var req = new UnityWebRequest($"{apiBaseUrl}/v1/auth/account", "DELETE"))
+            {
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.SetRequestHeader("Authorization", $"Bearer {AccessToken}");
+                req.timeout = 8;
+                yield return req.SendWebRequest();
+                if (req.result == UnityWebRequest.Result.Success || req.responseCode == 404)
+                {
+                    ClearLocalSession();
+                    onDone?.Invoke(true, "Your account and data were permanently deleted.");
+                }
+                else
+                {
+                    string err = ExtractServerError(req.downloadHandler?.text, "Could not reach the server. Check your connection and try again.");
+                    onDone?.Invoke(false, err);
+                }
+            }
         }
 
         private IEnumerator PostGuestAuthCoroutine(string deviceId, string displayName, string countryCode, Action<bool, AwsAuthResponseDto> onDone)

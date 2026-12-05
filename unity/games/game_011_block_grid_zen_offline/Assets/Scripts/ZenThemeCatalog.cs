@@ -104,7 +104,49 @@ namespace Emperor.BlockGridZen
                 BlockPressLip = new Color(0.059f, 0.090f, 0.165f),     // #0F172A
                 PrimaryCobaltCta = RoyalCobaltBot,
                 AccentGold = new Color(0.961f, 0.620f, 0.043f)
+            },
+            new ZenThemeSpec
+            {
+                Id = "sakura_porcelain",
+                DisplayName = "Sakura Porcelain",
+                Subtitle = "Blush-ivory Kyoto ceramic tiles with soft rose-gold glaze sheen",
+                SfxProfile = "Sakura Chime",
+                CostCoins = 420,
+                CanvasBg = new Color(0.985f, 0.955f, 0.962f),
+                CardSurface = CeramicSurface,
+                BoardRecessedTray = new Color(0.925f, 0.875f, 0.890f),
+                BlockTop = new Color(0.988f, 0.906f, 0.925f),
+                BlockBottom = new Color(0.953f, 0.776f, 0.827f),
+                BlockPressLip = new Color(0.761f, 0.451f, 0.545f),
+                PrimaryCobaltCta = RoyalCobaltBot,
+                AccentGold = new Color(0.925f, 0.431f, 0.569f)
+            },
+            new ZenThemeSpec
+            {
+                Id = "walnut_brass",
+                DisplayName = "Walnut & Brass",
+                Subtitle = "Hand-rubbed espresso walnut hardwood framed in inlaid antique brass",
+                SfxProfile = "Warm Bass Wood",
+                CostCoins = 640,
+                CanvasBg = new Color(0.955f, 0.935f, 0.905f),
+                CardSurface = CeramicSurface,
+                BoardRecessedTray = new Color(0.840f, 0.790f, 0.725f),
+                BlockTop = new Color(0.357f, 0.227f, 0.141f),
+                BlockBottom = new Color(0.227f, 0.133f, 0.078f),
+                BlockPressLip = new Color(0.145f, 0.082f, 0.043f),
+                PrimaryCobaltCta = RoyalCobaltBot,
+                AccentGold = new Color(0.831f, 0.627f, 0.251f)
             }
         };
+
+        public static ZenThemeSpec FindById(string themeId)
+        {
+            for (int i = 0; i < Themes.Length; i++)
+            {
+                if (string.Equals(Themes[i].Id, themeId, StringComparison.OrdinalIgnoreCase))
+                    return Themes[i];
+            }
+            return Themes[0];
+        }
     }
 }

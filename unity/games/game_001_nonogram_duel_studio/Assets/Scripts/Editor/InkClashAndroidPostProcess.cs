@@ -15,6 +15,7 @@ namespace Emperor.NonogramDuel.Editor
     public sealed class InkClashAndroidPostProcess : IPostGenerateGradleAndroidProject
     {
         private const string AndroidNs = "http://schemas.android.com/apk/res/android";
+        private const string DeepLinkHost = "nonogram.emperorsmartsolutions.com";
 
         public int callbackOrder => 50;
 
@@ -32,7 +33,7 @@ namespace Emperor.NonogramDuel.Editor
             if (!string.Equals(xml, updated, StringComparison.Ordinal))
             {
                 File.WriteAllText(manifestPath, updated);
-                Debug.Log($"[InkClash Android] Injected App Links (https://play.inkclash.app/r/) & inkclash:// deep-link intent-filters into {manifestPath}");
+                Debug.Log($"[InkClash Android] Injected App Links (https://{DeepLinkHost}/r/) & inkclash:// deep-link intent-filters into {manifestPath}");
             }
         }
 
@@ -54,7 +55,7 @@ namespace Emperor.NonogramDuel.Editor
             if (activityNode == null) return manifestXml;
 
             bool hasAppLinks = activityNode.SelectSingleNode(
-                "intent-filter/data[@android:host='play.inkclash.app']", nsMgr) != null;
+                "intent-filter/data[@android:host='" + DeepLinkHost + "']", nsMgr) != null;
             if (!hasAppLinks)
             {
                 var filter = doc.CreateElement("intent-filter");
@@ -65,13 +66,13 @@ namespace Emperor.NonogramDuel.Editor
 
                 var dataR = doc.CreateElement("data");
                 SetAndroidAttr(doc, dataR, "scheme", "https");
-                SetAndroidAttr(doc, dataR, "host", "play.inkclash.app");
+                SetAndroidAttr(doc, dataR, "host", DeepLinkHost);
                 SetAndroidAttr(doc, dataR, "pathPrefix", "/r");
                 filter.AppendChild(dataR);
 
                 var dataRoom = doc.CreateElement("data");
                 SetAndroidAttr(doc, dataRoom, "scheme", "https");
-                SetAndroidAttr(doc, dataRoom, "host", "play.inkclash.app");
+                SetAndroidAttr(doc, dataRoom, "host", DeepLinkHost);
                 SetAndroidAttr(doc, dataRoom, "pathPrefix", "/room");
                 filter.AppendChild(dataRoom);
 

@@ -573,6 +573,9 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
       c2.send({ type: "JOIN_QUEUE", mode: "classic_queen", playerCount: 2, clubId: "mumbai", allowBotFallback: false });
       const [m1, m2] = await Promise.all([c1.nextOfType("MATCH_STARTED", 3000), c2.nextOfType("MATCH_STARTED", 3000)]);
       expect(m1.roomId).toBe(m2.roomId);
+      // Intro countdown contract is always present (0ms in test env, 3000ms live)
+      expect(m1.introCountdownMs).toBe(0);
+      expect(m2.introCountdownMs).toBe(0);
 
       const activeSeat = (m1.state as { activeSeat: number }).activeSeat;
       const seats = m1.seats as Array<{ seat: number; userId: string }>;

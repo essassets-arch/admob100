@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emperor.NonogramDuel::Emperor.NonogramDuel.InkClashBuildConfig
   activeEnvironment: 0
   devApiUrl: http://127.0.0.1:4200
-  stagingApiUrl: https://api-staging.inkclash.app
-  prodApiUrl: https://api.inkclash.app
-  deepLinkBaseUrl: https://play.inkclash.app
+  stagingApiUrl: https://nonogram.emperorsmartsolutions.com
+  prodApiUrl: https://nonogram.emperorsmartsolutions.com
+  deepLinkBaseUrl: https://nonogram.emperorsmartsolutions.com
   allowSameOriginPort4175InWebGl: 1

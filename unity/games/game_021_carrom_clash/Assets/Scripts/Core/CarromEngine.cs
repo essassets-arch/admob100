@@ -1167,25 +1167,31 @@ namespace Emperor.CarromClash.Core
                 state.Team0Score = (9 - whiteLeft) + qBonus0;
                 state.Team1Score = (9 - blackLeft) + qBonus1;
 
-                if (whiteLeft == 0 || blackLeft == 0)
+                // Covered Queen counts as 1 of the 9: a team holding the covered Queen wins with 8 own coins (1 left on board).
+                bool team0HasQueen = state.QueenState == QueenState.CoveredTeam0;
+                bool team1HasQueen = state.QueenState == QueenState.CoveredTeam1;
+                bool team0MetTarget = whiteLeft <= (team0HasQueen ? 1 : 0);
+                bool team1MetTarget = blackLeft <= (team1HasQueen ? 1 : 0);
+
+                if (team0MetTarget || team1MetTarget)
                 {
                     if (state.QueenState == QueenState.OnBoard)
                     {
                         state.IsFinished = true;
                         state.WinnerTeam = 1 - activeTeam;
                     }
-                    else if (state.QueenState == QueenState.CoveredTeam0 || state.QueenState == QueenState.CoveredTeam1)
+                    else if (team0HasQueen || team1HasQueen)
                     {
                         state.IsFinished = true;
-                        if (whiteLeft == 0 && blackLeft == 0)
+                        if (team0MetTarget && team1MetTarget)
                             state.WinnerTeam = activeTeam;
                         else
-                            state.WinnerTeam = whiteLeft == 0 ? 0 : 1;
+                            state.WinnerTeam = team0MetTarget ? 0 : 1;
 
                         if (state.WinnerTeam == 0)
-                            state.Team0Score = 9 + blackLeft + (state.QueenState == QueenState.CoveredTeam0 ? 3 : 0);
+                            state.Team0Score = 9 + blackLeft + (team0HasQueen ? 3 : 0);
                         else
-                            state.Team1Score = 9 + whiteLeft + (state.QueenState == QueenState.CoveredTeam1 ? 3 : 0);
+                            state.Team1Score = 9 + whiteLeft + (team1HasQueen ? 3 : 0);
                     }
                     else
                     {

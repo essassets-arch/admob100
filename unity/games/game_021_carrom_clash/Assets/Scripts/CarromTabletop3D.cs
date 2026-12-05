@@ -6,6 +6,31 @@ using UnityEngine.EventSystems;
 
 namespace Emperor.CarromClash
 {
+    public enum CarromAimSensitivity
+    {
+        Low = 0,
+        Normal = 1,
+        High = 2
+    }
+
+    public struct CarromAimTuning
+    {
+        public float MaxPullWorld;
+        public float CancelDeadzoneWorld;
+        public float PowerExponent;
+        public float FineAngleResponsiveness;
+        public float FastAngleResponsiveness;
+        public float FineDeltaScale;
+    }
+
+    public struct AimStabilitySample
+    {
+        public float Timestamp;
+        public Vector2 Dir;
+        public float Power01;
+        public bool Valid;
+    }
+
     /// <summary>
     /// Carrom Clash v4.0 — True 3D Procedural Mathematical Carrom Tabletop & Zero-Lag Real-Time Engine.
     /// - 100% From-Scratch Procedural 6-City Carrom Boards (`ProceduralCarromBoardBuilder`) + Sculpted
@@ -111,9 +136,14 @@ namespace Emperor.CarromClash
         public event Action<float> OnStrikerSlideSynced;
         public float CurrentSlideNormalized => Mathf.Clamp((float)_currentSlideMicro / CarromFixedMath.SCALE, -1f, 1f);
 
-        // Touch / Pointer Drag State
+        // Touch / Pointer Drag State (Calibrated Precision Filter + Dual-Path Cancel Shot)
+        private CarromAimSensitivity _aimSensitivity = CarromAimSensitivity.Normal;
         private bool _isDraggingAim = false;
+        private bool _isHoveringCancelZone = false;
+        private bool _hasSmoothedAimAngle = false;
+        private float _smoothedAimAngleDeg = 0f;
         private int _activePointerId = -99;
+        private int _suppressedPointerId = -99;
         private Vector2 _dragAimDir = Vector2.up;
         private float _dragPower01 = 0f;
         private int _lastPowerBand = 0;
@@ -122,6 +152,11 @@ namespace Emperor.CarromClash
         private long _lastEmittedAimXMicro = long.MinValue;
         private long _lastEmittedAimYMicro = long.MinValue;
         private long _lastEmittedPowerMicro = long.MinValue;
+        private readonly AimStabilitySample[] _aimStabilityRing = new AimStabilitySample[6];
+        private int _aimStabilityHead = 0;
+        private int _aimStabilityCount = 0;
+        private RectTransform _cancelShotHitRect;
+        private Camera _cancelShotUiCam;
 
         // Cross-Board Turn-Pass Striker Glide & Live Opponent Aim Preview State
         private int _lastVisualActiveSeat = -1;
@@ -146,6 +181,7 @@ namespace Emperor.CarromClash
         private float _powderWakeTimer = 0f;
         private readonly List<PocketDropAnim3D> _pocketDrops = new List<PocketDropAnim3D>(8);
         private readonly HashSet<int> _pocketedDuringShot = new HashSet<int>();
+        private float _tailSpeedMultiplier = 1f;
 
         // Camera Framing, Micro Recoil & Smooth Pass-and-Play Orbit (0° South, 180° North, 90°/270° 2v2)
         private Vector3 _camBasePos = new Vector3(0f, 17.5f, -2.1f);
@@ -167,8 +203,147 @@ namespace Emperor.CarromClash
         public event Action<ShotOutcome> OnShotAnimationCompleted;
         public event Action<bool> OnStrikerClearanceChanged;
         public event Action OnBeginAim;
+        public event Action<bool, bool> OnAimInteractionChanged;
+        public event Action OnAimCanceled;
         public event Action OnQueenPocketedLive;
         public event Action<PieceKind, Vector3> OnPiecePocketedLive;
+
+        public CarromAimSensitivity CurrentAimSensitivity => _aimSensitivity;
+
+        public static CarromAimSensitivity ParseAimSensitivity(string wire)
+        {
+            if (string.Equals(wire, "low", StringComparison.OrdinalIgnoreCase)) return CarromAimSensitivity.Low;
+            if (string.Equals(wire, "high", StringComparison.OrdinalIgnoreCase)) return CarromAimSensitivity.High;
+            return CarromAimSensitivity.Normal;
+        }
+
+        public static string AimSensitivityToWire(CarromAimSensitivity sensitivity) => sensitivity switch
+        {
+            CarromAimSensitivity.Low => "low",
+            CarromAimSensitivity.High => "high",
+            _ => "normal"
+        };
+
+        public static CarromAimTuning GetAimTuning(CarromAimSensitivity sensitivity) => sensitivity switch
+        {
+            CarromAimSensitivity.Low => new CarromAimTuning
+            {
+                MaxPullWorld = 4.40f,
+                CancelDeadzoneWorld = 0.38f,
+                PowerExponent = 1.35f,
+                FineAngleResponsiveness = 5.5f,
+                FastAngleResponsiveness = 16.0f,
+                FineDeltaScale = 0.62f
+            },
+            CarromAimSensitivity.High => new CarromAimTuning
+            {
+                MaxPullWorld = 3.15f,
+                CancelDeadzoneWorld = 0.28f,
+                PowerExponent = 1.10f,
+                FineAngleResponsiveness = 14.0f,
+                FastAngleResponsiveness = 30.0f,
+                FineDeltaScale = 1.00f
+            },
+            _ => new CarromAimTuning
+            {
+                MaxPullWorld = 3.80f,
+                CancelDeadzoneWorld = 0.34f,
+                PowerExponent = 1.25f,
+                FineAngleResponsiveness = 8.5f,
+                FastAngleResponsiveness = 22.0f,
+                FineDeltaScale = 0.78f
+            }
+        };
+
+        public static float EvaluateNormalizedPower(float pullMagnitude, CarromAimTuning tuning)
+        {
+            if (pullMagnitude <= tuning.CancelDeadzoneWorld) return 0f;
+            float span = Mathf.Max(0.25f, tuning.MaxPullWorld - tuning.CancelDeadzoneWorld);
+            float linear = Mathf.Clamp01((pullMagnitude - tuning.CancelDeadzoneWorld) / span);
+            return Mathf.Pow(linear, Mathf.Max(0.5f, tuning.PowerExponent));
+        }
+
+        public static float StepSmoothedAimAngleDeg(float currentDeg, float targetDeg, float dt, CarromAimTuning tuning)
+        {
+            float delta = Mathf.DeltaAngle(currentDeg, targetDeg);
+            float absDelta = Mathf.Abs(delta);
+            if (absDelta < 0.001f) return currentDeg;
+
+            // Calm micro-adjustments near pocket angles while tracking wide board sweeps briskly
+            float sweepBlend = Mathf.Clamp01((absDelta - 4.0f) / 12.0f);
+            float speed = Mathf.Lerp(tuning.FineAngleResponsiveness, tuning.FastAngleResponsiveness, sweepBlend);
+            float scale = Mathf.Lerp(tuning.FineDeltaScale, 1.0f, sweepBlend);
+            float stepFrac = 1f - Mathf.Exp(-speed * Mathf.Clamp(dt, 0.001f, 0.05f));
+            return currentDeg + delta * scale * stepFrac;
+        }
+
+        public static bool TrySelectStabilizedReleaseSample(
+            AimStabilitySample[] ring,
+            int count,
+            float nowTime,
+            out Vector2 dir,
+            out float power01)
+        {
+            dir = Vector2.up;
+            power01 = 0f;
+            if (ring == null || count <= 0) return false;
+
+            int cap = Mathf.Min(count, ring.Length);
+            int bestIdx = -1;
+            float bestDiff = float.MaxValue;
+            const float targetLookbackSec = 0.048f;
+
+            for (int i = 0; i < cap; i++)
+            {
+                AimStabilitySample s = ring[i];
+                if (!s.Valid || s.Power01 < 0.06f) continue;
+                float age = nowTime - s.Timestamp;
+                if (age < 0f || age > 0.14f) continue;
+                float diff = Mathf.Abs(age - targetLookbackSec);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestIdx = i;
+                }
+            }
+
+            if (bestIdx >= 0)
+            {
+                dir = ring[bestIdx].Dir;
+                power01 = ring[bestIdx].Power01;
+                return true;
+            }
+            return false;
+        }
+
+        public void SetAimSensitivity(CarromAimSensitivity sensitivity)
+        {
+            _aimSensitivity = sensitivity;
+        }
+
+        public void SetCancelShotHitRect(RectTransform rect, Camera uiCam)
+        {
+            _cancelShotHitRect = rect;
+            _cancelShotUiCam = uiCam;
+        }
+
+        public void CancelCurrentAim(bool silent = false)
+        {
+            if (!_isDraggingAim) return;
+            _suppressedPointerId = _activePointerId;
+            _isDraggingAim = false;
+            _isHoveringCancelZone = false;
+            _hasSmoothedAimAngle = false;
+            _activePointerId = -99;
+            _dragPower01 = 0f;
+            _lastPowerBand = 0;
+            _aimStabilityCount = 0;
+            _aimStabilityHead = 0;
+            ResetAimPreviewEmitCache();
+            HideAimOverlay();
+            OnAimInteractionChanged?.Invoke(false, false);
+            if (!silent) OnAimCanceled?.Invoke();
+        }
 
         public void Initialize(Camera mainCam, CarromSoundStudio sound)
         {
@@ -188,8 +363,15 @@ namespace Emperor.CarromClash
             if (_worldRoot != null) _worldRoot.SetActive(visible);
             if (!visible)
             {
+                bool wasAiming = _isDraggingAim;
                 _isDraggingAim = false;
+                _isHoveringCancelZone = false;
+                _hasSmoothedAimAngle = false;
+                _activePointerId = -99;
+                _suppressedPointerId = -99;
+                _aimStabilityCount = 0;
                 HideAimOverlay();
+                if (wasAiming) OnAimInteractionChanged?.Invoke(false, false);
                 if (_strikerHaloQuad != null) _strikerHaloQuad.gameObject.SetActive(false);
                 if (_activeBaselineQuad != null) _activeBaselineQuad.gameObject.SetActive(false);
             }
@@ -576,6 +758,16 @@ namespace Emperor.CarromClash
             PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
             Vector3 sPos = MicroToWorld(striker.X, striker.Y);
             RenderProCompassAim3D(sPos, dir.normalized, Mathf.Clamp01(power01));
+            OnAimInteractionChanged?.Invoke(true, false);
+        }
+
+        public void PreviewCancelHoverForQa()
+        {
+            if (_boundState == null || _boundState.Pieces == null || _boundState.Pieces.Count == 0) return;
+            PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
+            Vector3 sPos = MicroToWorld(striker.X, striker.Y);
+            RenderCancelZoneDial3D(sPos);
+            OnAimInteractionChanged?.Invoke(true, true);
         }
 
         private void ConfigureClubCamera(bool force)
@@ -756,11 +948,18 @@ namespace Emperor.CarromClash
             }
             _pocketDrops.Clear();
             _pocketedDuringShot.Clear();
+            bool wasAiming = _isDraggingAim;
             _isDraggingAim = false;
+            _isHoveringCancelZone = false;
+            _hasSmoothedAimAngle = false;
+            _activePointerId = -99;
+            _suppressedPointerId = -99;
+            _aimStabilityCount = 0;
             _isStrikerTurnGliding = false;
             _hasOpponentPreview = false;
             _lastVisualActiveSeat = state.ActiveSeat;
             HideAimOverlay();
+            if (wasAiming) OnAimInteractionChanged?.Invoke(false, false);
             Array.Clear(_lastPreferredSlideMicro, 0, _lastPreferredSlideMicro.Length);
             _currentSlideMicro = CarromEngine.FindNearestValidStrikerSlide(state, state.ActiveSeat, 0L);
             if (state.Pieces.Count > 0)
@@ -889,8 +1088,15 @@ namespace Emperor.CarromClash
             _canShoot = canShoot;
             if (!canShoot)
             {
+                bool wasAiming = _isDraggingAim;
                 _isDraggingAim = false;
+                _isHoveringCancelZone = false;
+                _hasSmoothedAimAngle = false;
+                _activePointerId = -99;
+                _suppressedPointerId = -99;
+                _aimStabilityCount = 0;
                 HideAimOverlay();
+                if (wasAiming) OnAimInteractionChanged?.Invoke(false, false);
             }
             else if (!wasCanShoot && _boundState != null && !_isAnimating && _boundState.ActiveSeat == _localSeat)
             {
@@ -902,12 +1108,79 @@ namespace Emperor.CarromClash
         {
             _isAnimating = false;
             _liveSim.Active = false;
+            _tailSpeedMultiplier = 1f;
+            bool wasAiming = _isDraggingAim;
             _isDraggingAim = false;
+            _isHoveringCancelZone = false;
+            _hasSmoothedAimAngle = false;
+            _activePointerId = -99;
+            _suppressedPointerId = -99;
+            _aimStabilityCount = 0;
             _isStrikerTurnGliding = false;
             _hasOpponentPreview = false;
             ResetAimPreviewEmitCache();
+            PrunePocketDropsForActivePieces();
             if (_strikerTrail != null) _strikerTrail.emitting = false;
             HideAimOverlay();
+            if (wasAiming) OnAimInteractionChanged?.Invoke(false, false);
+        }
+
+        /// <summary>
+        /// True when a running pocket-drop animation belongs to a piece that is no longer pocketed in the
+        /// authoritative state (fouled striker returned to baseline, penalty coin or uncovered Queen returned to center).
+        /// Such animations must be cancelled, otherwise they drag the returned piece back into the pocket and hide it.
+        /// </summary>
+        public static bool IsPocketDropStale(CarromMatchState state, int pieceId)
+        {
+            if (state == null) return false;
+            for (int i = 0; i < state.Pieces.Count; i++)
+            {
+                if (state.Pieces[i].Id == pieceId) return !state.Pieces[i].Pocketed;
+            }
+            return true;
+        }
+
+        public bool HasActivePocketDrop(int pieceId)
+        {
+            for (int i = 0; i < _pocketDrops.Count; i++)
+            {
+                if (_pocketDrops[i].PieceId == pieceId) return true;
+            }
+            return false;
+        }
+
+        private void PrunePocketDropsForActivePieces()
+        {
+            if (_pocketDrops.Count == 0 || _boundState == null) return;
+            for (int i = _pocketDrops.Count - 1; i >= 0; i--)
+            {
+                int pieceId = _pocketDrops[i].PieceId;
+                if (!IsPocketDropStale(_boundState, pieceId)) continue;
+                RestorePieceVisualAfterCancelledDrop(pieceId);
+                _pocketDrops.RemoveAt(i);
+            }
+        }
+
+        private void RestorePieceVisualAfterCancelledDrop(int pieceId)
+        {
+            if (!_pieceVisuals.TryGetValue(pieceId, out PieceVisual3D vis) || vis.Root == null) return;
+            vis.Root.transform.localScale = Vector3.one;
+            if (vis.TopRenderer != null && vis.TopRenderer.sharedMaterial != null)
+            {
+                Color c = vis.TopRenderer.sharedMaterial.color;
+                c.a = 1f;
+                vis.TopRenderer.sharedMaterial.color = c;
+            }
+            if (!vis.Root.activeSelf) vis.Root.SetActive(true);
+        }
+
+        /// <summary>
+        /// Once the match result is already confirmed, plays the remaining exact 240Hz substeps at 3x visual speed
+        /// so stray coins settle briskly instead of dragging the Victory transition out for several seconds.
+        /// </summary>
+        public void AccelerateTailForConfirmedFinish()
+        {
+            if (_isAnimating) _tailSpeedMultiplier = 3f;
         }
 
         private void ResetAimPreviewEmitCache()
@@ -974,6 +1247,7 @@ namespace Emperor.CarromClash
         {
             if (_boundState == null || _boundState.Pieces.Count == 0) return;
             _isStrikerTurnGliding = false;
+            PrunePocketDropsForActivePieces();
             int seat = _boundState.ActiveSeat;
             long desired = usePreferredSeatCorner ? _lastPreferredSlideMicro[seat & 3] : 0L;
             long safeSlide = CarromEngine.FindNearestValidStrikerSlide(_boundState, seat, desired);
@@ -1203,6 +1477,7 @@ namespace Emperor.CarromClash
             UpdatePowderVisualTarget();
 
             _isAnimating = true;
+            _tailSpeedMultiplier = 1f;
             if (_strikerTrail != null)
             {
                 _strikerTrail.Clear();
@@ -1257,9 +1532,9 @@ namespace Emperor.CarromClash
             _clackCooldown -= dt;
             _wallCooldown -= dt;
             _powderWakeTimer -= dt;
-            _substepAccumulator += dt * CarromEngine.SUBSTEPS_PER_SEC;
+            _substepAccumulator += dt * CarromEngine.SUBSTEPS_PER_SEC * _tailSpeedMultiplier;
 
-            int substepsToRun = Mathf.Min(14, Mathf.FloorToInt(_substepAccumulator));
+            int substepsToRun = Mathf.Min(_tailSpeedMultiplier > 1f ? 42 : 14, Mathf.FloorToInt(_substepAccumulator));
             _substepAccumulator = Mathf.Max(0f, _substepAccumulator - substepsToRun);
 
             bool stillMoving = true;
@@ -1358,6 +1633,7 @@ namespace Emperor.CarromClash
             if (!stillMoving)
             {
                 _isAnimating = false;
+                _tailSpeedMultiplier = 1f;
                 if (_strikerTrail != null) _strikerTrail.emitting = false;
                 _activeShotIsPower = false;
                 Vector3 strikerRestPos = Vector3.zero;
@@ -1366,6 +1642,7 @@ namespace Emperor.CarromClash
                 int prevSeat = _lastVisualActiveSeat;
 
                 ShotOutcome outcome = CarromEngine.FinalizeLiveShot(_boundState, _liveSim);
+                _pocketedDuringShot.Clear();
                 UpdateStrikerPowerGlow();
                 UpdatePowderVisualTarget();
                 if (!_boundState.IsFinished && _boundState.ActiveSeat == _localSeat)
@@ -1377,8 +1654,9 @@ namespace Emperor.CarromClash
                     SyncVisualPositionsFromState();
                 }
 
-                // Visibly glide the striker from where it rested to the next player's rail whenever turn changes or returns to baseline!
-                if (!_boundState.IsFinished && hadStrikerVis && _pieceVisuals.TryGetValue(99, out PieceVisual3D postVis) && postVis.Root != null)
+                // Visibly glide the striker from where it rested to the next player's rail whenever turn changes or returns to baseline
+                // (skip gliding out of a corner pocket on a striker foul — spawn cleanly on the next player's baseline immediately!).
+                if (!_boundState.IsFinished && !outcome.StrikerFouled && hadStrikerVis && _pieceVisuals.TryGetValue(99, out PieceVisual3D postVis) && postVis.Root != null)
                 {
                     Vector3 targetPos = postVis.Root.transform.position;
                     bool sideChanged = prevSeat >= 0 && prevSeat != _boundState.ActiveSeat;
@@ -1685,7 +1963,17 @@ namespace Emperor.CarromClash
         {
             if (!_canShoot || _isAnimating || _boundState == null || _boundState.IsFinished || _cam == null)
             {
-                if (_isDraggingAim) { _isDraggingAim = false; HideAimOverlay(); }
+                if (_isDraggingAim)
+                {
+                    _isDraggingAim = false;
+                    _isHoveringCancelZone = false;
+                    _hasSmoothedAimAngle = false;
+                    _activePointerId = -99;
+                    _suppressedPointerId = -99;
+                    _aimStabilityCount = 0;
+                    HideAimOverlay();
+                    OnAimInteractionChanged?.Invoke(false, false);
+                }
                 return;
             }
 
@@ -1694,6 +1982,14 @@ namespace Emperor.CarromClash
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     Touch touch = Input.GetTouch(i);
+                    if (touch.fingerId == _suppressedPointerId)
+                    {
+                        if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                        {
+                            _suppressedPointerId = -99;
+                        }
+                        continue;
+                    }
                     if (touch.phase == TouchPhase.Began && !_isDraggingAim)
                     {
                         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(touch.fingerId))
@@ -1705,9 +2001,15 @@ namespace Emperor.CarromClash
                         if (touch.phase == TouchPhase.Moved || touch.phase == TouchPhase.Stationary)
                             UpdateBoardAimFromScreen(touch.position);
                         else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
-                            ReleaseBoardAim();
+                            ReleaseBoardAim(touch.phase == TouchPhase.Canceled);
                     }
                 }
+                return;
+            }
+
+            if (_suppressedPointerId == -1)
+            {
+                if (!Input.GetMouseButton(0)) _suppressedPointerId = -99;
                 return;
             }
 
@@ -1719,8 +2021,32 @@ namespace Emperor.CarromClash
             else if (_isDraggingAim && _activePointerId == -1)
             {
                 if (Input.GetMouseButton(0)) UpdateBoardAimFromScreen(Input.mousePosition);
-                else if (Input.GetMouseButtonUp(0)) ReleaseBoardAim();
+                else if (Input.GetMouseButtonUp(0)) ReleaseBoardAim(forceCancel: false);
             }
+        }
+
+        private bool IsScreenPointOverCancelButton(Vector2 screenPos)
+        {
+            if (_cancelShotHitRect == null || !_cancelShotHitRect.gameObject.activeInHierarchy) return false;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_cancelShotHitRect, screenPos, _cancelShotUiCam, out Vector2 localPt))
+                return false;
+            Rect r = _cancelShotHitRect.rect;
+            const float pad = 22f;
+            return localPt.x >= r.xMin - pad && localPt.x <= r.xMax + pad &&
+                   localPt.y >= r.yMin - pad && localPt.y <= r.yMax + pad;
+        }
+
+        private void RecordAimStabilitySample(Vector2 dir, float power01)
+        {
+            _aimStabilityRing[_aimStabilityHead] = new AimStabilitySample
+            {
+                Timestamp = Time.unscaledTime,
+                Dir = dir,
+                Power01 = power01,
+                Valid = true
+            };
+            _aimStabilityHead = (_aimStabilityHead + 1) % _aimStabilityRing.Length;
+            if (_aimStabilityCount < _aimStabilityRing.Length) _aimStabilityCount++;
         }
 
         private bool TryScreenToBoardWorld(Vector2 screenPos, out Vector3 worldPt)
@@ -1749,9 +2075,16 @@ namespace Emperor.CarromClash
             }
             _sound?.UnlockAudio();
             _isDraggingAim = true;
+            _isHoveringCancelZone = false;
+            _hasSmoothedAimAngle = false;
+            _dragPower01 = 0f;
+            _lastPowerBand = 0;
+            _aimStabilityCount = 0;
+            _aimStabilityHead = 0;
             _activePointerId = pointerId;
             ResetAimPreviewEmitCache();
             OnBeginAim?.Invoke();
+            OnAimInteractionChanged?.Invoke(true, false);
             UpdateBoardAimFromScreen(screenPos);
         }
 
@@ -1761,19 +2094,51 @@ namespace Emperor.CarromClash
             PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
             Vector3 strikerWorld = MicroToWorld(striker.X, striker.Y);
 
+            CarromAimTuning tuning = GetAimTuning(_aimSensitivity);
             Vector2 pull = new Vector2(strikerWorld.x - hit.x, strikerWorld.z - hit.z);
-            const float maxPull = 2.65f;
             float mag = pull.magnitude;
+            bool overCancelBtn = IsScreenPointOverCancelButton(screenPos);
 
-            if (mag < 0.22f)
+            if (overCancelBtn || mag <= tuning.CancelDeadzoneWorld)
             {
+                bool changedCancelState = !_isHoveringCancelZone;
+                _isHoveringCancelZone = true;
                 _dragPower01 = 0f;
-                HideAimOverlay();
+                _lastPowerBand = 0;
+                _aimStabilityCount = 0;
+                RenderCancelZoneDial3D(strikerWorld);
+                if (changedCancelState)
+                {
+                    OnAimInteractionChanged?.Invoke(true, true);
+                }
                 return;
             }
 
-            _dragAimDir = pull / mag;
-            float nextPower = Mathf.Clamp01(mag / maxPull);
+            if (_isHoveringCancelZone)
+            {
+                _isHoveringCancelZone = false;
+                OnAimInteractionChanged?.Invoke(true, false);
+            }
+
+            float rawAngleDeg = Mathf.Atan2(pull.y, pull.x) * Mathf.Rad2Deg;
+            float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.004f, 0.05f);
+            if (!_hasSmoothedAimAngle)
+            {
+                _smoothedAimAngleDeg = rawAngleDeg;
+                _hasSmoothedAimAngle = true;
+            }
+            else
+            {
+                _smoothedAimAngleDeg = StepSmoothedAimAngleDeg(_smoothedAimAngleDeg, rawAngleDeg, dt, tuning);
+            }
+
+            float rad = _smoothedAimAngleDeg * Mathf.Deg2Rad;
+            _dragAimDir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+
+            float targetPower = EvaluateNormalizedPower(mag, tuning);
+            float powBlend = 1f - Mathf.Exp(-18f * dt);
+            float nextPower = _dragPower01 <= 0.001f ? targetPower : Mathf.Lerp(_dragPower01, targetPower, powBlend);
+
             int nextBand = Mathf.FloorToInt(nextPower * 4f);
             if (nextBand != _lastPowerBand && nextBand > 0)
             {
@@ -1781,11 +2146,13 @@ namespace Emperor.CarromClash
                 _sound?.PlayAimTension(nextPower);
                 _sound?.TriggerHaptic(nextBand >= 4 ? 2 : 1);
             }
-            else if (Mathf.Abs(nextPower - _dragPower01) > 0.08f)
+            else if (Mathf.Abs(nextPower - _dragPower01) > 0.09f)
             {
                 _sound?.PlayAimTension(nextPower);
             }
+
             _dragPower01 = nextPower;
+            RecordAimStabilitySample(_dragAimDir, _dragPower01);
             RenderProCompassAim3D(strikerWorld, _dragAimDir, _dragPower01);
 
             TryEmitAimPreview(
@@ -1796,14 +2163,32 @@ namespace Emperor.CarromClash
                 0.15f);
         }
 
-        private void ReleaseBoardAim()
+        private void ReleaseBoardAim(bool forceCancel = false)
         {
+            bool canceledByZone = forceCancel || _isHoveringCancelZone;
+            Vector2 finalDir = _dragAimDir;
+            float finalPower = _dragPower01;
+            if (!canceledByZone && TrySelectStabilizedReleaseSample(_aimStabilityRing, _aimStabilityCount, Time.unscaledTime, out Vector2 stabDir, out float stabPow))
+            {
+                finalDir = stabDir;
+                finalPower = stabPow;
+            }
+
             _isDraggingAim = false;
+            _isHoveringCancelZone = false;
+            _hasSmoothedAimAngle = false;
             _activePointerId = -99;
+            _aimStabilityCount = 0;
+            _aimStabilityHead = 0;
             ResetAimPreviewEmitCache();
             HideAimOverlay();
+            OnAimInteractionChanged?.Invoke(false, false);
 
-            if (_dragPower01 < 0.08f || _boundState == null) return;
+            if (canceledByZone || finalPower < 0.07f || _boundState == null)
+            {
+                if (canceledByZone) OnAimCanceled?.Invoke();
+                return;
+            }
 
             PieceState striker = _boundState.Pieces[_boundState.Pieces.Count - 1];
             // Re-validate slide against live piece coordinates right before commit so server NEVER rejects a valid pull!
@@ -1813,22 +2198,37 @@ namespace Emperor.CarromClash
             striker.X = safePos.X;
             striker.Y = safePos.Y;
 
-            EmitPowderBurst(MicroToWorld(striker.X, striker.Y), _armedPowerShot ? 16 : Mathf.RoundToInt(Mathf.Lerp(5f, 12f, _dragPower01)));
+            EmitPowderBurst(MicroToWorld(striker.X, striker.Y), _armedPowerShot ? 16 : Mathf.RoundToInt(Mathf.Lerp(5f, 12f, finalPower)));
             if (_armedPowerShot) _sound?.PlayPowerShotLaunch();
-            else _sound?.PlayStrikerFlick(_dragPower01);
+            else _sound?.PlayStrikerFlick(finalPower);
 
             var cmd = new ShotCommand
             {
                 Seat = _boundState.ActiveSeat,
                 StrikerSlideMicro = safeSlide,
-                AimDirXMicro = CarromFixedMath.ToMicro(_dragAimDir.x),
-                AimDirYMicro = CarromFixedMath.ToMicro(_dragAimDir.y),
-                PowerMicro = CarromFixedMath.ToMicro(_dragPower01),
+                AimDirXMicro = CarromFixedMath.ToMicro(finalDir.x),
+                AimDirYMicro = CarromFixedMath.ToMicro(finalDir.y),
+                PowerMicro = CarromFixedMath.ToMicro(finalPower),
                 UseBoricPowder = _armedBoricPowder,
                 UsePowerShot = _armedPowerShot,
                 UseProSight = _armedProSight
             };
             OnLocalShotCommitted?.Invoke(cmd);
+        }
+
+        private void RenderCancelZoneDial3D(Vector3 strikerWorld)
+        {
+            HideAimOverlay();
+            const float yOverlay = 0.20f;
+            Vector3 center = new Vector3(strikerWorld.x, yOverlay, strikerWorld.z);
+            if (_frostedAimRingQuad != null && _frostedAimRingMr != null)
+            {
+                _frostedAimRingQuad.gameObject.SetActive(true);
+                _frostedAimRingQuad.position = center;
+                _frostedAimRingQuad.localScale = new Vector3(1.42f, 1.42f, 1f);
+                _mpb.SetColor("_Color", new Color(0.95f, 0.16f, 0.28f, 0.90f));
+                _frostedAimRingMr.SetPropertyBlock(_mpb);
+            }
         }
 
         private void RenderProCompassAim3D(Vector3 strikerWorld, Vector2 dir, float power01)
@@ -2011,6 +2411,7 @@ namespace Emperor.CarromClash
         public void SyncVisualPositionsFromState(bool animateStrikerGlide = false)
         {
             if (_boundState == null) return;
+            PrunePocketDropsForActivePieces();
             if (!animateStrikerGlide)
             {
                 _isStrikerTurnGliding = false;
@@ -2073,6 +2474,13 @@ namespace Emperor.CarromClash
             for (int i = _pocketDrops.Count - 1; i >= 0; i--)
             {
                 var anim = _pocketDrops[i];
+                // Never let a finished drop drag a returned striker / penalty coin back into the pocket and hide it!
+                if (IsPocketDropStale(_boundState, anim.PieceId))
+                {
+                    RestorePieceVisualAfterCancelledDrop(anim.PieceId);
+                    _pocketDrops.RemoveAt(i);
+                    continue;
+                }
                 anim.Elapsed += Time.unscaledDeltaTime;
                 float u = Mathf.Clamp01(anim.Elapsed / dur);
                 if (_pieceVisuals.TryGetValue(anim.PieceId, out PieceVisual3D vis) && vis.Root != null)

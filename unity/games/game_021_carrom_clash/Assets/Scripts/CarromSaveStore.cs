@@ -64,6 +64,7 @@ namespace Emperor.CarromClash
         public bool soundMuted = false;
         public bool musicMuted = false;
         public bool vibrationMuted = false;
+        public string aimSensitivity = "normal";
         public bool isUnder13QuickChatOnly = false;
         public bool passPlayRotateBoard = false;
         public bool socialLinkBonusClaimed = false;
@@ -225,6 +226,14 @@ namespace Emperor.CarromClash
             if (d.sagaProgress == null) d.sagaProgress = new List<CarromSagaEntry>();
             if (d.linkedProviders == null) d.linkedProviders = new List<string>();
             if (d.dailyHooks == null) d.dailyHooks = new EssDailyHooksSaveData();
+            d.aimSensitivity = NormalizeAimSensitivity(d.aimSensitivity);
+        }
+
+        public static string NormalizeAimSensitivity(string raw)
+        {
+            if (string.Equals(raw, "low", StringComparison.OrdinalIgnoreCase)) return "low";
+            if (string.Equals(raw, "high", StringComparison.OrdinalIgnoreCase)) return "high";
+            return "normal";
         }
 
         private static string ComputeSha256Hex(string input)

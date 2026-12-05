@@ -81,6 +81,13 @@ namespace Emperor.Core
     }
 
     [Serializable]
+    public class EssRemoteLiveBibleDto
+    {
+        public int bibleVersion = 1;
+        public EssRemoteAdMobPolicyDto admob;
+    }
+
+    [Serializable]
     public class EssRemoteBootstrapDto
     {
         public string gameId;
@@ -90,6 +97,7 @@ namespace Emperor.Core
         public string podProdUrl;
         public int bibleVersion = 1;
         public EssRemoteAdMobPolicyDto admob;
+        public EssRemoteLiveBibleDto liveBible;
         public EssRemoteConfigDto remoteConfig;
         public EssRemoteAudioClipDto[] approvedAudioPack;
     }
@@ -152,6 +160,10 @@ namespace Emperor.Core
                         var parsed = JsonUtility.FromJson<EssRemoteBootstrapDto>(json);
                         if (parsed != null)
                         {
+                            if (parsed.admob == null && parsed.liveBible != null && parsed.liveBible.admob != null)
+                            {
+                                parsed.admob = parsed.liveBible.admob;
+                            }
                             LastBootstrap = parsed;
                             var slots = new List<EssAudioMemeSlot>();
                             if (parsed.approvedAudioPack != null)

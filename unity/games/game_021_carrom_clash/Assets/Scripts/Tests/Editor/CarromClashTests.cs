@@ -372,9 +372,9 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV107_VersionCode8_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV109_VersionCode10_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(8, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.7 release requires Android versionCode 8.");
+            Assert.AreEqual(10, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.9 release requires Android versionCode 10.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -464,6 +464,197 @@ namespace Emperor.CarromClash.Tests
             Assert.AreEqual("{\"type\":\"AIM_PREVIEW\",\"seq\":29}", third, "Rapid AIM_PREVIEW frames must coalesce to strictly the latest frame.");
 
             Assert.IsFalse(outbox.TryDequeue(out _), "No stale AIM_PREVIEW backlog should remain after dequeuing the single latest frame.");
+        }
+
+        private static CarromMatchState BuildQueenEndgame(bool includeSpareWhite)
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            for (int i = 0; i < st.Pieces.Count; i++)
+            {
+                var p = st.Pieces[i];
+                if (p.Kind == PieceKind.Striker) continue;
+                if (p.Id == 0) { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+                else if (p.Id == 1) { p.Pocketed = false; p.X = 335_000L; p.Y = 335_000L; }
+                else if (p.Id == 3) { p.Pocketed = false; p.X = -250_000L; p.Y = 0L; }
+                else if (p.Id == 5 && includeSpareWhite) { p.Pocketed = false; p.X = -380_000L; p.Y = 250_000L; }
+                else if (p.Id == 2) { p.Pocketed = false; p.X = -250_000L; p.Y = 180_000L; }
+                else if (p.Id == 4) { p.Pocketed = false; p.X = 120_000L; p.Y = -60_000L; }
+                else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+            }
+            st.QueenState = QueenState.CoveredTeam0;
+            return st;
+        }
+
+        [Test]
+        public void ClassicQueen_CoveredQueenPlus8OwnCoins_WinsImmediatelyLeaving9thCoin()
+        {
+            var winShot = new ShotCommand { Seat = 0, StrikerSlideMicro = -1_000_000L, AimDirXMicro = 581_109L, AimDirYMicro = 641_109L, PowerMicro = 340_000L };
+
+            // 8th own coin + Covered Queen -> instant win while the 9th White is still on the board.
+            var st8 = BuildQueenEndgame(includeSpareWhite: false);
+            ShotOutcome out8 = CarromEngine.ExecuteShot(st8, winShot);
+            Assert.IsTrue(out8.Accepted);
+            Assert.IsFalse(out8.StrikerFouled);
+            Assert.IsTrue(st8.IsFinished, "Covered Queen + 8 own coins must end the match immediately.");
+            Assert.AreEqual(0, st8.WinnerTeam);
+            Assert.AreEqual(1, st8.Pieces.FindAll(p => p.Kind == PieceKind.White && !p.Pocketed).Count, "9th own coin stays on the board.");
+
+            // Only 7 own coins + Covered Queen -> match continues.
+            var st7 = BuildQueenEndgame(includeSpareWhite: true);
+            ShotOutcome out7 = CarromEngine.ExecuteShot(st7, winShot);
+            Assert.IsTrue(out7.Accepted);
+            Assert.IsFalse(st7.IsFinished, "7 own coins + Covered Queen must NOT end the match yet.");
+
+            // Striker foul returns a penalty White -> never a false win.
+            var stFoul = BuildQueenEndgame(includeSpareWhite: false);
+            stFoul.Pieces.Find(p => p.Id == 1).Pocketed = true;
+            ShotOutcome outFoul = CarromEngine.ExecuteShot(stFoul, new ShotCommand { Seat = 0, StrikerSlideMicro = 1_000_000L, AimDirXMicro = 171_000L, AimDirYMicro = -111_000L, PowerMicro = 450_000L });
+            Assert.IsTrue(outFoul.StrikerFouled);
+            Assert.AreEqual(1, outFoul.PenaltyPiecesReturned);
+            Assert.IsFalse(stFoul.IsFinished, "A striker foul must never trigger the 8 + Queen win.");
+        }
+
+        [Test]
+        public void CarromTabletop3D_StalePocketDrops_NeverHideReturnedStrikerOrPenaltyCoin()
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.DiscPool, 2);
+            st.Pieces.Find(p => p.Id == 1).Pocketed = true; // own White available for penalty return
+            st.Pieces.Find(p => p.Id == 2).Pocketed = true; // opponent Black stays legitimately pocketed
+
+            ShotOutcome outcome = CarromEngine.ExecuteShot(st, new ShotCommand { Seat = 0, StrikerSlideMicro = 1_000_000L, AimDirXMicro = 171_000L, AimDirYMicro = -111_000L, PowerMicro = 450_000L });
+            Assert.IsTrue(outcome.StrikerFouled, "Setup must reproduce a striker pocket foul.");
+            Assert.AreEqual(1, outcome.PenaltyPiecesReturned);
+
+            // After FinalizeLiveShot the striker (id 99) and the returned White are back on the board ->
+            // their in-flight 0.38s pocket-drop animations are stale and must be cancelled, never hide them.
+            Assert.IsTrue(CarromTabletop3D.IsPocketDropStale(st, 99), "Returned striker drop animation must be cancelled.");
+            Assert.IsTrue(CarromTabletop3D.IsPocketDropStale(st, 1), "Returned penalty coin drop animation must be cancelled.");
+            Assert.IsFalse(CarromTabletop3D.IsPocketDropStale(st, 2), "Legitimately pocketed coin keeps its drop animation.");
+        }
+
+        [Test]
+        public void AimSensitivity_ProfilesAreMonotonicAndCalmerThanLegacy()
+        {
+            CarromAimTuning low = CarromTabletop3D.GetAimTuning(CarromAimSensitivity.Low);
+            CarromAimTuning normal = CarromTabletop3D.GetAimTuning(CarromAimSensitivity.Normal);
+            CarromAimTuning high = CarromTabletop3D.GetAimTuning(CarromAimSensitivity.High);
+
+            // All profiles have wider pull travel and larger cancel deadzone than legacy (2.65f / 0.22f)
+            Assert.Greater(low.MaxPullWorld, normal.MaxPullWorld);
+            Assert.Greater(normal.MaxPullWorld, high.MaxPullWorld);
+            Assert.Greater(high.MaxPullWorld, 2.65f);
+
+            Assert.Greater(low.CancelDeadzoneWorld, normal.CancelDeadzoneWorld);
+            Assert.Greater(normal.CancelDeadzoneWorld, high.CancelDeadzoneWorld);
+            Assert.Greater(high.CancelDeadzoneWorld, 0.22f);
+
+            // Same mid-pull magnitude (1.5 world units) produces calmer power on Low < Normal < High
+            float pLow = CarromTabletop3D.EvaluateNormalizedPower(1.5f, low);
+            float pNormal = CarromTabletop3D.EvaluateNormalizedPower(1.5f, normal);
+            float pHigh = CarromTabletop3D.EvaluateNormalizedPower(1.5f, high);
+            Assert.Less(pLow, pNormal);
+            Assert.Less(pNormal, pHigh);
+            Assert.Less(pNormal, 1.5f / 2.65f, "Default Normal sensitivity must be noticeably calmer than legacy linear pull.");
+        }
+
+        [Test]
+        public void AimFilter_SmoothsMicroJitter_AndStabilizesThumbLiftRelease()
+        {
+            CarromAimTuning normal = CarromTabletop3D.GetAimTuning(CarromAimSensitivity.Normal);
+
+            // Small 2-degree tremor over 1 frame (16ms) must be heavily damped (< 0.45 deg shift)
+            float dampedMicro = CarromTabletop3D.StepSmoothedAimAngleDeg(90f, 92f, 0.016f, normal);
+            Assert.Less(Mathf.Abs(dampedMicro - 90f), 0.45f, "Micro-jitter near pocket alignment should be calmly damped.");
+
+            // Wide 45-degree board sweep over 16ms should respond significantly faster than micro-damping ratio
+            float wideSweep = CarromTabletop3D.StepSmoothedAimAngleDeg(90f, 135f, 0.016f, normal);
+            Assert.Greater(wideSweep - 90f, 10f, "Wide board sweeps must stay responsive without feeling sluggish.");
+
+            // 55ms release stabilization buffer picks the steady pre-lift sample instead of the last-frame capacitive roll-off
+            var ring = new AimStabilitySample[6];
+            ring[0] = new AimStabilitySample { Timestamp = 10.000f, Dir = Vector2.up, Power01 = 0.65f, Valid = true };
+            ring[1] = new AimStabilitySample { Timestamp = 10.052f, Dir = Vector2.up, Power01 = 0.65f, Valid = true };
+            ring[2] = new AimStabilitySample { Timestamp = 10.098f, Dir = new Vector2(0.25f, 0.968f), Power01 = 0.48f, Valid = true }; // capacitive lift-off snap 2ms before release
+            bool ok = CarromTabletop3D.TrySelectStabilizedReleaseSample(ring, 3, 10.100f, out Vector2 dir, out float pow);
+            Assert.IsTrue(ok);
+            Assert.AreEqual(0f, dir.x, 0.001f, "Release stabilization must reject the 2ms thumb-lift roll-off jitter.");
+            Assert.AreEqual(0.65f, pow, 0.001f);
+        }
+
+        [Test]
+        public void AimCancel_DeadzoneProducesZeroPower_AndPreventsAccidentalFire()
+        {
+            CarromAimTuning normal = CarromTabletop3D.GetAimTuning(CarromAimSensitivity.Normal);
+            Assert.AreEqual(0f, CarromTabletop3D.EvaluateNormalizedPower(0.0f, normal));
+            Assert.AreEqual(0f, CarromTabletop3D.EvaluateNormalizedPower(normal.CancelDeadzoneWorld, normal));
+            Assert.Greater(CarromTabletop3D.EvaluateNormalizedPower(normal.CancelDeadzoneWorld + 0.15f, normal), 0f);
+            Assert.AreEqual(1f, CarromTabletop3D.EvaluateNormalizedPower(normal.MaxPullWorld + 1.0f, normal));
+        }
+
+        [Test]
+        public void ScreenWakeLock_NeverSleepInPlayVsPrivateModal_SystemSettingInIdleLobby()
+        {
+            Assert.AreEqual(SleepTimeout.NeverSleep, CarromClashApp.ComputeDesiredSleepTimeout("play", false), "Active gameplay must never sleep during opponent turns.");
+            Assert.AreEqual(SleepTimeout.NeverSleep, CarromClashApp.ComputeDesiredSleepTimeout("vs", false), "Matchmaking screen must stay awake.");
+            Assert.AreEqual(SleepTimeout.NeverSleep, CarromClashApp.ComputeDesiredSleepTimeout("lobby", true), "Waiting in Private Friend Table modal must stay awake.");
+            Assert.AreEqual(SleepTimeout.SystemSetting, CarromClashApp.ComputeDesiredSleepTimeout("lobby", false), "Idle lobby restores system sleep timeout.");
+            Assert.AreEqual(SleepTimeout.SystemSetting, CarromClashApp.ComputeDesiredSleepTimeout("kitbag", false));
+            Assert.AreEqual(SleepTimeout.SystemSetting, CarromClashApp.ComputeDesiredSleepTimeout("ranks", false));
+        }
+
+        [Test]
+        public void PrivateRoomCodeHelper_StripsCarPrefix_AndExtractsFromInviteMessage()
+        {
+            // Direct 4-char typing (including codes starting with C/CA/CAR!)
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("7k9p"));
+            Assert.AreEqual("CAR-7K9P", CarromClashApp.BuildCanonicalPrivateRoomCode("7k9p"));
+            Assert.AreEqual("CAR2", CarromClashApp.ExtractPrivateCodeSuffix("car2"), "Suffix starting with CAR must not be swallowed while typing 4 chars.");
+            Assert.AreEqual("CAR-CAR2", CarromClashApp.BuildCanonicalPrivateRoomCode("car2"));
+
+            // Pasted full code variants
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("CAR-7K9P"));
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("car-7k9p"));
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("CAR7K9P"));
+            Assert.AreEqual("CAR-7K9P", CarromClashApp.BuildCanonicalPrivateRoomCode("CAR-7K9P"));
+
+            // Pasted full WhatsApp invite text
+            string waInvite = "Join my Carrom Clash table! Code: CAR-9X4M — https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
+            Assert.AreEqual("9X4M", CarromClashApp.ExtractPrivateCodeSuffix(waInvite));
+            Assert.AreEqual("CAR-9X4M", CarromClashApp.BuildCanonicalPrivateRoomCode(waInvite));
+
+            // Incomplete code rejected cleanly
+            Assert.AreEqual("", CarromClashApp.BuildCanonicalPrivateRoomCode("7K9"));
+        }
+
+        [Test]
+        public void PrivateModalKeyboardLift_KeepsJoinRowAboveAndroidKeyboard()
+        {
+            // Resting state centered
+            CarromClashApp.ComputePrivateModalVerticalAnchors(false, 0f, out float restMin, out float restMax);
+            Assert.AreEqual(0.18f, restMin, 0.001f);
+            Assert.AreEqual(0.82f, restMax, 0.001f);
+
+            // Android GameActivity reporting area=0 -> fallback lift must keep JoinInputCard (local y=0.21..0.33) above 48% keyboard
+            CarromClashApp.ComputePrivateModalVerticalAnchors(true, 0f, out float liftMin, out float liftMax);
+            float joinCardScreenBottom = liftMin + 0.21f * (liftMax - liftMin);
+            Assert.Greater(joinCardScreenBottom, 0.50f, "Join input & button must sit well above Android's soft keyboard even when area reports 0.");
+            Assert.LessOrEqual(liftMax, 0.99f, "Lifted card must stay within safe area top.");
+
+            // Tall 52% keyboard -> JoinInputCard still clears keyboard height
+            CarromClashApp.ComputePrivateModalVerticalAnchors(true, 0.52f, out float tallMin, out float tallMax);
+            float tallJoinBottom = tallMin + 0.21f * (tallMax - tallMin);
+            Assert.Greater(tallJoinBottom, 0.54f, "Join input must remain visible above a tall 52% keyboard.");
+        }
+
+        [Test]
+        public void CarromSaveStore_LegacySaveDefaultsAimSensitivityToNormal()
+        {
+            var data = CarromSaveStore.CreateFresh();
+            data.aimSensitivity = ""; // simulate legacy v1.0.8 save missing field
+            string backup = CarromSaveStore.ExportEssBackupJson(data);
+            Assert.IsTrue(CarromSaveStore.TryImportEssBackupJson(backup, out CarromSaveData restored));
+            Assert.AreEqual("normal", restored.aimSensitivity, "Legacy saves must default cleanly to 'normal' aim sensitivity.");
+            Assert.AreEqual(CarromAimSensitivity.Normal, CarromTabletop3D.ParseAimSensitivity(restored.aimSensitivity));
         }
     }
 }

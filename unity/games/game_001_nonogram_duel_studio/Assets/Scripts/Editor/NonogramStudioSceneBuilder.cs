@@ -131,9 +131,9 @@ namespace Emperor.NonogramDuel.Editor
                 cfg = ScriptableObject.CreateInstance<InkClashBuildConfig>();
                 cfg.activeEnvironment = InkClashEnvironment.Dev;
                 cfg.devApiUrl = "http://127.0.0.1:4200";
-                cfg.stagingApiUrl = "https://api-staging.inkclash.app";
-                cfg.prodApiUrl = "https://api.inkclash.app";
-                cfg.deepLinkBaseUrl = "https://play.inkclash.app";
+                cfg.stagingApiUrl = InkClashBuildConfig.ProductionApiHost;
+                cfg.prodApiUrl = InkClashBuildConfig.ProductionApiHost;
+                cfg.deepLinkBaseUrl = InkClashBuildConfig.ProductionApiHost;
                 cfg.allowSameOriginPort4175InWebGl = true;
                 AssetDatabase.CreateAsset(cfg, BuildConfigPath);
                 EditorUtility.SetDirty(cfg);

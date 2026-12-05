@@ -110,6 +110,7 @@ public static class CarromParityRunner
                 if (p.Id == 0) { p.Pocketed = false; p.X = 390_000L; p.Y = 390_000L; }
                 else if (p.Id == 1) { p.Pocketed = false; p.X = 335_000L; p.Y = 335_000L; }
                 else if (p.Id == 3) { p.Pocketed = false; p.X = -250_000L; p.Y = 0L; }
+                else if (p.Id == 5) { p.Pocketed = false; p.X = -380_000L; p.Y = 250_000L; }
                 else if (p.Id == 2) { p.Pocketed = false; p.X = -250_000L; p.Y = 180_000L; }
                 else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
             }
@@ -136,6 +137,7 @@ public static class CarromParityRunner
                 if (p.Id == 0) { p.Pocketed = false; p.X = 310_000L; p.Y = 310_000L; }
                 else if (p.Id == 1) { p.Pocketed = false; p.X = -310_000L; p.Y = 310_000L; }
                 else if (p.Id == 3) { p.Pocketed = false; p.X = 0L; p.Y = 120_000L; }
+                else if (p.Id == 5) { p.Pocketed = false; p.X = -420_000L; p.Y = -250_000L; }
                 else if (p.Id == 2) { p.Pocketed = false; p.X = -120_000L; p.Y = -50_000L; }
                 else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
             }
@@ -306,6 +308,34 @@ public static class CarromParityRunner
                     PowerMicro = power
                 }));
             }
+            rep.FinalHash = CarromEngine.ComputeStateHash(st);
+            reports.Add(rep);
+        }
+
+        // 10. Classic Queen: Covered Queen + 8 own coins = instant win (9th own coin stays on board)
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            for (int i = 0; i < st.Pieces.Count; i++)
+            {
+                var p = st.Pieces[i];
+                if (p.Kind == PieceKind.Striker) continue;
+                if (p.Id == 0) { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+                else if (p.Id == 1) { p.Pocketed = false; p.X = 335_000L; p.Y = 335_000L; }
+                else if (p.Id == 3) { p.Pocketed = false; p.X = -250_000L; p.Y = 0L; }
+                else if (p.Id == 2) { p.Pocketed = false; p.X = -250_000L; p.Y = 180_000L; }
+                else if (p.Id == 4) { p.Pocketed = false; p.X = 120_000L; p.Y = -60_000L; }
+                else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+            }
+            st.QueenState = QueenState.CoveredTeam0;
+            var rep = new ScenarioReport { Name = "classic_queen_8_coins_plus_queen_instant_win", InitialHash = CarromEngine.ComputeStateHash(st) };
+            rep.Shots.Add(RunRecordedShot(st, 0, new ShotCommand
+            {
+                Seat = 0,
+                StrikerSlideMicro = -1_000_000L,
+                AimDirXMicro = 581_109L,
+                AimDirYMicro = 641_109L,
+                PowerMicro = 340_000L
+            }));
             rep.FinalHash = CarromEngine.ComputeStateHash(st);
             reports.Add(rep);
         }

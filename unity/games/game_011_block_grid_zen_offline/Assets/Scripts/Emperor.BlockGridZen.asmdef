@@ -1,0 +1,17 @@
+{
+  "name": "Emperor.BlockGridZen",
+  "rootNamespace": "Emperor.BlockGridZen",
+  "references": [
+    "Emperor.Core",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

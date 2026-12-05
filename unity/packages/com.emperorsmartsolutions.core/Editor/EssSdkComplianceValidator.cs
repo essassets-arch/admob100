@@ -79,9 +79,10 @@ namespace Emperor.Core.Editor
                     }
                 }
 
-                if (!xml.Contains("com.google.android.gms.ads.APPLICATION_ID"))
+                bool explicitAdsOff = xml.Contains("MobileAdsInitProvider") && xml.Contains("tools:node=\"remove\"");
+                if (!explicitAdsOff && !xml.Contains("com.google.android.gms.ads.APPLICATION_ID"))
                 {
-                    errors.Add("AndroidManifest.xml missing com.google.android.gms.ads.APPLICATION_ID meta-data.");
+                    errors.Add("AndroidManifest.xml missing com.google.android.gms.ads.APPLICATION_ID meta-data (or explicit MobileAdsInitProvider tools:node=\"remove\" for ads-off builds).");
                 }
                 else if (isReleaseBuild && xml.Contains("ca-app-pub-3940256099942544~"))
                 {

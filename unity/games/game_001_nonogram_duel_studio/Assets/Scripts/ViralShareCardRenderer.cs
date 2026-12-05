@@ -65,7 +65,7 @@ namespace Emperor.NonogramDuel
             string msg =
                 $"InkClash Global Brain Speed: BSI {bsi.BsiScore} (Top {bsi.GlobalTopPercent:F1}% Worldwide · #{bsi.EstimatedGlobalRank:N0})!\n" +
                 $"Solved \"{cleanTitle}\" in {solveSec:F1}s with {cleanChar} ({elo:N0} ELO).\n" +
-                $"Think you're faster? Beat my time in Live Room {cleanCode} -> https://play.inkclash.app/r/{cleanCode}";
+                $"Think you're faster? Beat my time in Live Room {cleanCode} -> {InkClashBuildConfig.ProductionApiHost}/r/{cleanCode}";
 
             LastShareMessage = msg;
             LastUsedGpuCanvasComposer = false;
@@ -265,7 +265,7 @@ namespace Emperor.NonogramDuel
                 // Challenge Code Call-To-Action Strip
                 AddPosterBox(canvasRt, "ChallengeStrip", new Vector2(0.06f, 0.048f), new Vector2(0.94f, 0.158f), gold, roundedSprite);
                 AddPosterTmp(canvasRt, "ChallengeCode", $"CHALLENGE CODE: {challengeRoomCode}", 44, fMono, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.098f), new Vector2(0.92f, 0.150f));
-                AddPosterTmp(canvasRt, "ChallengeUrl", $"BEAT MY TIME LIVE -> PLAY.INKCLASH.APP/R/{challengeRoomCode}", 22, fBody, new Color(0.18f, 0.12f, 0.02f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.054f), new Vector2(0.92f, 0.096f));
+                AddPosterTmp(canvasRt, "ChallengeUrl", $"BEAT MY TIME LIVE -> NONOGRAM.EMPERORSMARTSOLUTIONS.COM/R/{challengeRoomCode}", 20, fBody, new Color(0.18f, 0.12f, 0.02f), TextAlignmentOptions.Center, new Vector2(0.08f, 0.054f), new Vector2(0.92f, 0.096f));
 
                 SetLayerRecursive(canvasGo, 5);
                 Canvas.ForceUpdateCanvases();

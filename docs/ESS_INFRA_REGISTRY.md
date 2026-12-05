@@ -2,7 +2,7 @@
 
 > **SECURITY LAW:** NEVER commit passwords, API tokens, SSH keys, `.env` secrets, or credentialed `DATABASE_URL` strings here. Record ONLY host aliases, secret vault paths, env var names, and port allocations.
 
-- **Last Updated:** `2026-12-03`
+- **Last Updated:** `2026-12-04`
 - **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (starts `:4250`, `:3300`, `:4200`, `:4201`, `:4175`, `:4176`; Flipora Pod runs independently on `:4202`; intentionally excludes retired `apps/inkclash-admin` `:4300`)
 - **Unified AWS IaC Directory:** `infrastructure/ess-aws-terraform/` (consolidating legacy `infrastructure/aws-terraform/` and `infrastructure/carrom-terraform/`)
 
@@ -45,8 +45,13 @@ All local backend/admin ports bind strictly to `127.0.0.1` except mobile LAN QA 
   - `https://admin.emperorsmartsolutions.com` → `ess-super-admin:3300` (`200 OK`, CORS + `SUPER_ADMIN` login verified)
   - `https://api.emperorsmartsolutions.com` → `ess-platform-core-api:4250` (`200 OK`, `storageMode: "prisma"`, `103` games, analytics timeseries verified)
   - `https://carrom.emperorsmartsolutions.com` (+ `wss://.../v1/ws/carrom`, `/health`, `/app-ads.txt`, `/privacy`, `/account-deletion`) → `carrom-aws-api:4201` (all `200 OK`)
+  - `https://nonogram.emperorsmartsolutions.com` (+ `wss://.../v1/ws/duel`, `/health`, `/app-ads.txt`, `/privacy`, `/account-deletion`, `/r/:code`) → `nonogram-aws-api:4200` (deployed via `scripts/release/DeployNonogramAwsPod.ps1`; requires Hostinger DNS `A` record `nonogram -> 13.54.107.62`, TTL `300`)
+  - `https://emperorsmartsolutions.com/privacy/block-grid-zen-offline/` → Hostinger static privacy policy for Block Grid Zen `#011` (`200 OK` verified `2026-12-04`)
   - `https://flipora.emperorsmartsolutions.com` (+ `wss://flipora.emperorsmartsolutions.com`, `/health`) → `flipora-pod:4202` (`READY_TO_DEPLOY` — add DNS `A` record `flipora -> 13.54.107.62` & push ECR image `flipora-pod`)
-- **Local Android Play Upload Keystore (Outside Git!):** `C:\Users\SYSTEM3\.ess-vault\carrom_clash_upload.jks` (Alias: `carrom_upload`, Env Vars: `CARROM_KEYSTORE_PATH`, `CARROM_KEYSTORE_PASS`, `CARROM_KEY_ALIAS`, `CARROM_KEY_PASS`)
+- **Local Android Play Upload Keystores (Outside Git — Zero Plaintext Secrets!):**
+  - Carrom Clash `#021`: `C:\Users\SYSTEM3\.ess-vault\carrom_clash_upload.jks` (Alias: `carrom_upload`, Env Vars: `CARROM_KEYSTORE_PATH`, `CARROM_KEYSTORE_PASS`, `CARROM_KEY_ALIAS`, `CARROM_KEY_PASS`)
+  - InkClash Nonogram `#001`: `C:\Users\SYSTEM3\.ess-vault\nonogram_upload.jks` (Alias: `nonogram_upload`, Env Vars: `NONOGRAM_KEYSTORE_PATH`, `NONOGRAM_KEYSTORE_PASS`, `NONOGRAM_KEY_ALIAS`, `NONOGRAM_KEY_PASS`)
+  - Block Grid Zen `#011`: `C:\Users\SYSTEM3\.ess-vault\blockgrid_upload.jks` (Alias: `blockgrid_upload`, Env Vars: `BLOCKGRID_KEYSTORE_PATH`, `BLOCKGRID_KEYSTORE_PASS`, `BLOCKGRID_KEY_ALIAS`, `BLOCKGRID_KEY_PASS`)
 - **Google Cloud OAuth 2.0 Project (`karanmack5356@gmail.com` — Published In Production):** `carrom-clash-516310` (Vault path outside Git: `C:\Users\SYSTEM3\.ess-vault\carrom_oauth_secrets.txt`; Web Client + 3 Android SHA-1 Clients covering Play App Signing, Legacy Lineage & Upload Key)
 - **AWS Secrets Manager Variable Names:**
   - `DATABASE_URL` (`ess/prod/platform-core/database-url`)
