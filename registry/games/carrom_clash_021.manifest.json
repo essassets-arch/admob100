@@ -91,22 +91,22 @@
     },
     "admob": {
       "enabled": true,
-      "adFreeFirstNGames": 4,
-      "adFreeFirstHours": 12,
+      "adFreeFirstNGames": 1,
+      "adFreeFirstHours": 0,
       "interstitialCooldownSec": 120,
-      "interstitialEveryNMatches": 2,
-      "maxInterstitialsPerSession": 6,
+      "interstitialEveryNMatches": 1,
+      "maxInterstitialsPerSession": 8,
       "suppressInterstitialAfterRewardedSec": 90,
       "rewardedWinMultiplier": 2,
       "bannerInGameplay": false,
       "bannerAllowedScreens": ["LOBBY", "LEAGUES", "SHOP"],
-      "appOpenCooldownHours": 4,
+      "appOpenCooldownHours": 2,
       "skipAppOpenOnFirstLaunch": true,
       "androidUnitIds": {
         "rewarded": "ca-app-pub-9661048212416719/9463603533",
         "interstitial": "ca-app-pub-9661048212416719/1395869265",
         "banner": "ca-app-pub-9661048212416719/3281338563",
-        "appOpen": ""
+        "appOpen": "ca-app-pub-9661048212416719/5918358191"
       },
       "iosUnitIds": {
         "rewarded": "ca-app-pub-9661048212416719/7540321819",
@@ -117,11 +117,21 @@
       "placements": [
         {
           "id": "lobby_banner",
-          "label": "Lobby / Tabs Adaptive Banner",
+          "label": "Lobby / Club Tour / Tabs Adaptive Banner",
           "enabled": true,
           "format": "banner",
           "dailyCap": 0,
           "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "app_open_resume",
+          "label": "Warm App Resume Open Ad",
+          "enabled": true,
+          "format": "app_open",
+          "dailyCap": 6,
+          "cooldownSec": 7200,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -131,16 +141,16 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 180,
+          "cooldownSec": 120,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
         {
           "id": "rewarded_double_coins",
-          "label": "2X Club Coins",
+          "label": "2X Club Coins / Post-Loss Rebate",
           "enabled": true,
           "format": "rewarded",
-          "dailyCap": 8,
+          "dailyCap": 10,
           "cooldownSec": 0,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
@@ -171,6 +181,26 @@
           "enabled": true,
           "format": "rewarded",
           "dailyCap": 4,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_chest_boost",
+          "label": "Bonus Kit Box (+250 Coins & +1 Key)",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 3,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_coin_rescue",
+          "label": "Low-Coin Club Rescue (+300 Coins)",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 3,
           "cooldownSec": 0,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""

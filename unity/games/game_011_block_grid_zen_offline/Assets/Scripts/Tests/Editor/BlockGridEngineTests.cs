@@ -147,12 +147,13 @@ namespace Emperor.BlockGridZen.Tests
         }
 
         [Test]
-        public void AndroidReleaseV110_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
+        public void AndroidReleaseV111_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
         {
-            Assert.AreEqual("1.1.0", BlockGridBuildConfig.AndroidVersionName);
-            Assert.AreEqual(2, BlockGridBuildConfig.CurrentAndroidVersionCode);
+            Assert.AreEqual("1.1.1", BlockGridBuildConfig.AndroidVersionName);
+            Assert.AreEqual(3, BlockGridBuildConfig.CurrentAndroidVersionCode);
             Assert.AreEqual("block_grid_011", BlockGridBuildConfig.PlatformGameId);
             Assert.IsTrue(BlockGridBuildConfig.AdsEnabledInRelease);
+            Assert.AreEqual("ca-app-pub-9661048212416719~8154172127", BlockGridBuildConfig.AndroidAdMobAppId);
             Assert.IsFalse(BlockGridBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
             Assert.IsFalse(BlockGridBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));
             Assert.IsFalse(BlockGridBuildConfig.AndroidRewardedUnitId.Contains("3940256099942544"));

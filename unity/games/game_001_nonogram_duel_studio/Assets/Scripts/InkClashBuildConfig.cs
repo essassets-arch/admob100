@@ -20,20 +20,20 @@ namespace Emperor.NonogramDuel
     {
         public const string ProductionApiHost = "https://nonogram.emperorsmartsolutions.com";
         public const string PlatformGameId = "inkclash_001";
-        public const string AndroidVersionName = "2.2.1";
-        public const int CurrentAndroidVersionCode = 6;
+        public const string AndroidVersionName = "2.2.2";
+        public const int CurrentAndroidVersionCode = 7;
 
         /// <summary>
-        /// v2.2.0 ships with UX-Safe Google AdMob (pub-9661048212416719) + UMP EEA/UK GDPR Consent
-        /// + Live ESS AWS Master Super Admin policy control. Zero banners during active gameplay.
+        /// v2.2.2 ships with Google Play-linked Ready AdMob App ID (pub-9661048212416719~1335674414)
+        /// + UMP EEA/UK GDPR Consent + Live ESS AWS Master Super Admin policy control. Zero banners in gameplay.
         /// </summary>
         public const bool AdsEnabledInRelease = true;
 
-        public const string AndroidAdMobAppId = "ca-app-pub-9661048212416719~6979501885";
-        public const string AndroidBannerUnitId = "ca-app-pub-9661048212416719/8364735740";
-        public const string AndroidInterstitialUnitId = "ca-app-pub-9661048212416719/6711908577";
-        public const string AndroidRewardedUnitId = "ca-app-pub-9661048212416719/2628147151";
-        public const string AndroidAppOpenUnitId = "ca-app-pub-9661048212416719/6375820473";
+        public const string AndroidAdMobAppId = "ca-app-pub-9661048212416719~1335674414";
+        public const string AndroidBannerUnitId = "ca-app-pub-9661048212416719/2075703147";
+        public const string AndroidInterstitialUnitId = "ca-app-pub-9661048212416719/8462303044";
+        public const string AndroidRewardedUnitId = "ca-app-pub-9661048212416719/6957649683";
+        public const string AndroidAppOpenUnitId = "ca-app-pub-9661048212416719/5644568015";
 
         [Header("Active Environment (Auto-Promoted to Prod on Release Native Builds)")]
         public InkClashEnvironment activeEnvironment = InkClashEnvironment.Dev;

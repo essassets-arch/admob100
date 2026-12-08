@@ -12,10 +12,10 @@
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false">
 
-        <!-- Production Google AdMob App ID (Block Grid Zen, pub-9661048212416719) -->
+        <!-- Production Google AdMob App ID (Block Grid Zen Play-linked Ready, pub-9661048212416719) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-9661048212416719~3666942836" />
+            android:value="ca-app-pub-9661048212416719~8154172127" />
         <meta-data
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
             android:value="true" />

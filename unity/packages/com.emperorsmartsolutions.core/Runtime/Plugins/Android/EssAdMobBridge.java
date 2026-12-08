@@ -406,6 +406,12 @@ public final class EssAdMobBridge {
         return sRewarded != null;
     }
 
+    public static void warmUpRewarded() {
+        if (!isActivityAlive(sActivity) || sRewarded != null || sRewardedUnitId.isEmpty()) return;
+        sRewardedRetryAttempt = 0;
+        sActivity.runOnUiThread(() -> preloadRewarded(sActivity));
+    }
+
     public static void showRewarded() {
         showRewardedWithSsv("", "");
     }

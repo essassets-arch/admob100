@@ -12,10 +12,10 @@
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false">
 
-        <!-- Production Google AdMob App ID (InkClash: Nonogram Duel, pub-9661048212416719) -->
+        <!-- Production Google AdMob App ID (InkClash: Nonogram Duel Play-linked Ready, pub-9661048212416719) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-9661048212416719~6979501885" />
+            android:value="ca-app-pub-9661048212416719~1335674414" />
         <meta-data
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
             android:value="true" />

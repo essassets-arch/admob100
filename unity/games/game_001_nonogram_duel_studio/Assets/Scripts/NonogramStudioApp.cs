@@ -692,7 +692,7 @@ namespace Emperor.NonogramDuel
             _coreClient?.FetchGameBootstrap(InkClashBuildConfig.PlatformGameId, (boot, slots) =>
             {
                 _socialHud?.ApplyRemoteAudioCatalog(slots, globalKillSwitch: false);
-                if (boot != null && boot.admob != null)
+                if (boot != null && boot.admob != null && (!boot.admob.enabled || boot.bibleVersion >= 2))
                 {
                     _adMob?.ApplyRemotePolicy(boot.admob);
                     _adPolicy?.ApplyRemotePolicy(new RemoteAdMobPolicy

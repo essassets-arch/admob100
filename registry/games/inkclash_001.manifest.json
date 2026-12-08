@@ -90,22 +90,22 @@
     },
     "admob": {
       "enabled": true,
-      "adFreeFirstNGames": 4,
+      "adFreeFirstNGames": 1,
       "adFreeFirstHours": 0,
-      "interstitialCooldownSec": 180,
-      "interstitialEveryNMatches": 2,
-      "maxInterstitialsPerSession": 5,
-      "suppressInterstitialAfterRewardedSec": 120,
+      "interstitialCooldownSec": 120,
+      "interstitialEveryNMatches": 1,
+      "maxInterstitialsPerSession": 8,
+      "suppressInterstitialAfterRewardedSec": 90,
       "rewardedWinMultiplier": 2,
       "bannerInGameplay": false,
       "bannerAllowedScreens": ["LOBBY", "LEAGUES"],
-      "appOpenCooldownHours": 4,
+      "appOpenCooldownHours": 2,
       "skipAppOpenOnFirstLaunch": true,
       "androidUnitIds": {
-        "rewarded": "ca-app-pub-9661048212416719/2628147151",
-        "interstitial": "ca-app-pub-9661048212416719/6711908577",
-        "banner": "ca-app-pub-9661048212416719/8364735740",
-        "appOpen": "ca-app-pub-9661048212416719/6375820473"
+        "rewarded": "ca-app-pub-9661048212416719/6957649683",
+        "interstitial": "ca-app-pub-9661048212416719/8462303044",
+        "banner": "ca-app-pub-9661048212416719/2075703147",
+        "appOpen": "ca-app-pub-9661048212416719/5644568015"
       },
       "iosUnitIds": {
         "rewarded": "ca-app-pub-3940256099942544/1712485313",

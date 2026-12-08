@@ -189,13 +189,15 @@ namespace Emperor.CarromClash.Tests
         [Test]
         public void AdMobManager_BalancedMiniclipPolicy_HidesBannerInModalsAndSkipsMatch1Interstitial()
         {
+            PlayerPrefs.DeleteKey("ESS_AdMob_LifetimeMatches_V1");
             var go = new GameObject("TestAdMobBalanced");
             try
             {
                 var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
                 mgr.InitializeConsentAndPreload();
-                Assert.GreaterOrEqual(mgr.InterstitialCooldownSec, 180f, "Miniclip standard requires >= 180s interstitial cooldown.");
-                Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 120f, "Miniclip standard requires >= 120s post-rewarded suppression.");
+                Assert.GreaterOrEqual(mgr.InterstitialCooldownSec, 120f, "Option A requires >= 120s interstitial cooldown.");
+                Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 90f, "Option A requires >= 90s post-rewarded suppression.");
+                Assert.AreEqual(1, mgr.AdFreeFirstNGames, "Skip Match 1 only so Match 2+ can monetize cleanly.");
 
                 // Lobby visible when idle; strictly hidden in gameplay OR whenever any modal is open!
                 Assert.IsTrue(mgr.IsLobbyBannerVisible);
@@ -213,6 +215,7 @@ namespace Emperor.CarromClash.Tests
             }
             finally
             {
+                PlayerPrefs.DeleteKey("ESS_AdMob_LifetimeMatches_V1");
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
@@ -372,9 +375,9 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV109_VersionCode10_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1010_VersionCode11_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(10, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.9 release requires Android versionCode 10.");
+            Assert.AreEqual(11, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.10 release requires Android versionCode 11.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -676,10 +679,13 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(authSrc.Contains("CarromIos_StartSignInWithApple"), "Auth bridge must export Sign in with Apple.");
             Assert.IsTrue(authSrc.Contains("CarromIos_StartWebOAuth"), "Auth bridge must export ASWebAuthenticationSession.");
             Assert.IsTrue(authSrc.Contains("CarromIos_ShareText"), "Auth bridge must export native UIActivityViewController share.");
+            Assert.IsTrue(authSrc.Contains("self.authController = controller"), "Auth bridge must retain ASAuthorizationController strongly.");
+            Assert.IsTrue(authSrc.Contains("UnitySendMessage([objCopy UTF8String]"), "Auth bridge must compute UTF8String inside dispatch_async to prevent ARC use-after-free.");
 
             string adBridgePath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins", "iOS", "EssAdMobBridge.mm"));
             Assert.IsTrue(File.Exists(adBridgePath), $"Missing EssAdMobBridge.mm at {adBridgePath}");
             string adSrc = File.ReadAllText(adBridgePath);
+            Assert.IsTrue(adSrc.Contains("UnitySendMessage([objCopy UTF8String]"), "AdMob bridge must compute UTF8String inside dispatch_async to prevent ARC use-after-free.");
             string[] expectedSymbols =
             {
                 "EssIosAdMob_Initialize",
@@ -687,6 +693,7 @@ namespace Emperor.CarromClash.Tests
                 "EssIosAdMob_IsInterstitialReady",
                 "EssIosAdMob_ShowInterstitial",
                 "EssIosAdMob_IsRewardedReady",
+                "EssIosAdMob_WarmUpRewarded",
                 "EssIosAdMob_ShowRewardedWithSsv",
                 "EssIosAdMob_IsAppOpenReady",
                 "EssIosAdMob_ShowAppOpen",
@@ -738,6 +745,8 @@ namespace Emperor.CarromClash.Tests
 
             var liveCfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
             Assert.IsNotNull(liveCfg, "Resources/CarromBuildConfig.asset must exist.");
+            Assert.AreEqual("ca-app-pub-9661048212416719~5335114277", liveCfg.androidAdMobAppId, "Serialized Android AdMob App ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/5918358191", liveCfg.androidAppOpenUnitId, "Serialized Android App Open Unit ID mismatch.");
             Assert.AreEqual("ca-app-pub-9661048212416719~2671138514", liveCfg.iosAdMobAppId, "Serialized iOS AdMob App ID must match real production Carrom Clash (iOS) app.");
             Assert.AreEqual("ca-app-pub-9661048212416719/9052714038", liveCfg.iosBannerUnitId, "Serialized iOS Banner Unit ID mismatch.");
             Assert.AreEqual("ca-app-pub-9661048212416719/6426550697", liveCfg.iosInterstitialUnitId, "Serialized iOS Interstitial Unit ID mismatch.");
@@ -752,6 +761,8 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(appSrc.Contains("CarromIos_StartSignInWithApple"), "CarromClashApp must wire native Sign in with Apple.");
             Assert.IsTrue(appSrc.Contains("CarromIos_StartWebOAuth"), "CarromClashApp must wire ASWebAuthenticationSession on iOS.");
             Assert.IsTrue(appSrc.Contains("CarromIos_ShareText"), "CarromClashApp must wire native iOS Share Sheet.");
+            Assert.IsTrue(appSrc.Contains("ApplyRemotePolicy(remoteAdMob)"), "CarromClashApp must sync live Super Admin AdMob policy.");
+            Assert.IsTrue(appSrc.Contains("TryShowAppOpen(\"app_open_resume\")"), "CarromClashApp must trigger App Open on warm resume.");
             Assert.IsTrue(appSrc.Contains("UPDATE ON APP STORE"), "Force-update modal must reference App Store on iOS.");
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
@@ -762,6 +773,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(File.Exists(manifestPath), $"Missing Carrom manifest at {manifestPath}");
             string manifestJson = File.ReadAllText(manifestPath);
             Assert.IsFalse(manifestJson.Contains("3940256099942544"), "Carrom manifest must contain ZERO Google test AdMob unit IDs.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/5918358191"), "Carrom manifest must include real Android App Open unit ID.");
             Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/7540321819"), "Carrom manifest must include real iOS Rewarded unit ID.");
         }
     }

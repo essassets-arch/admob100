@@ -722,12 +722,13 @@ namespace Emperor.NonogramDuel.Tests
         }
 
         [Test]
-        public void AndroidReleaseV221_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
+        public void AndroidReleaseV222_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
         {
-            Assert.AreEqual("2.2.1", InkClashBuildConfig.AndroidVersionName);
-            Assert.AreEqual(6, InkClashBuildConfig.CurrentAndroidVersionCode);
+            Assert.AreEqual("2.2.2", InkClashBuildConfig.AndroidVersionName);
+            Assert.AreEqual(7, InkClashBuildConfig.CurrentAndroidVersionCode);
             Assert.AreEqual("inkclash_001", InkClashBuildConfig.PlatformGameId);
-            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.1 ships with UX-safe production AdMob enabled.");
+            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.2 ships with UX-safe Play-linked production AdMob enabled.");
+            Assert.AreEqual("ca-app-pub-9661048212416719~1335674414", InkClashBuildConfig.AndroidAdMobAppId);
             Assert.AreEqual("https://nonogram.emperorsmartsolutions.com", InkClashBuildConfig.ProductionApiHost);
             Assert.IsFalse(InkClashBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));

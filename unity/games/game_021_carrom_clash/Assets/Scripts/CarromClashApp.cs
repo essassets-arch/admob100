@@ -476,6 +476,8 @@ namespace Emperor.CarromClash
         private GameObject _rematchInviteModal;
         private TMP_Text _rematchInviteTitle;
         private TMP_Text _vicRematchBtnTitle;
+        private TMP_Text _vicDoubleCoinsBtnTitle;
+        private TMP_Text _vicDoubleCoinsBtnSub;
         private bool _opponentLeftVictory;
         private string _hudRivalDisplayName = "Rival";
         private GameObject _forceUpdateModal;
@@ -509,10 +511,12 @@ namespace Emperor.CarromClash
         private int _lastUrgentHalfTick = -1;
         private bool _doubleCoinsClaimed = false;
         private bool _pendingPostMatchInterstitial = false;
+        private bool _lastMatchWon = false;
         private int _lastMatchCoinsWon = 0;
         private int _lastMatchEloDelta = 0;
         private bool _lastMatchQueenCovered = false;
         private string _lastOnlineMatchId = "";
+        private float _backgroundedAtRealtime = -1f;
         private bool _isQaCaptureActive = false;
         private readonly Dictionary<GameObject, Coroutine> _modalAnimCoroutines = new Dictionary<GameObject, Coroutine>(8);
         private Coroutine _vicCoinsRollCo;
@@ -528,6 +532,10 @@ namespace Emperor.CarromClash
         private TMP_Text _deleteAccountStatusText;
         private GameObject _dailyStreakModal;
         private TMP_Text _streakHeaderSubText;
+        private GameObject _coinRescueModal;
+        private TMP_Text _coinRescueBodyText;
+        private TMP_Text _coinRescueStatusText;
+        private TMP_Text _chestsStatusText;
         private TMP_Text _streakFreezeCountText;
         private readonly StudioCardSurface[] _streakDayCards = new StudioCardSurface[7];
         private readonly TMP_Text[] _streakDayStatusTexts = new TMP_Text[7];
@@ -589,7 +597,10 @@ namespace Emperor.CarromClash
             string bannerId = buildCfg != null ? buildCfg.androidBannerUnitId : "ca-app-pub-9661048212416719/3281338563";
             string interId = buildCfg != null ? buildCfg.androidInterstitialUnitId : "ca-app-pub-9661048212416719/1395869265";
             string rewardId = buildCfg != null ? buildCfg.androidRewardedUnitId : "ca-app-pub-9661048212416719/9463603533";
-            _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId);
+            string appOpenId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidAppOpenUnitId)
+                ? buildCfg.androidAppOpenUnitId
+                : "ca-app-pub-9661048212416719/5918358191";
+            _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId);
 #endif
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.OnBannerHeightPxChanged += HandleBannerHeightPxChanged;
@@ -612,6 +623,11 @@ namespace Emperor.CarromClash
             _coreClient.FetchGameBootstrap("carrom_clash_021", (boot, slots) =>
             {
                 _socialHud?.ApplyRemoteAudioCatalog(slots, globalKillSwitch: false);
+                var remoteAdMob = boot?.admob ?? boot?.liveBible?.admob;
+                if (remoteAdMob != null && (!remoteAdMob.enabled || boot.bibleVersion >= 2))
+                {
+                    _adMob?.ApplyRemotePolicy(remoteAdMob);
+                }
             });
 
             // Initialize True 3D Beveled Tabletop World Camera
@@ -903,15 +919,23 @@ namespace Emperor.CarromClash
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (hasFocus)
+            if (!hasFocus)
             {
-                UpdateScreenWakeLock();
+                _backgroundedAtRealtime = Time.realtimeSinceStartup;
+                return;
             }
-            if (hasFocus && !string.IsNullOrEmpty(_pendingOAuthSessionId) && !_isPollingOAuth)
+            UpdateScreenWakeLock();
+            float awaySec = _backgroundedAtRealtime > 0f ? (Time.realtimeSinceStartup - _backgroundedAtRealtime) : 0f;
+            _backgroundedAtRealtime = -1f;
+            if (!string.IsNullOrEmpty(_pendingOAuthSessionId) && !_isPollingOAuth)
             {
                 StartCoroutine(PollPendingOAuthSessionCoroutine());
             }
-            if (hasFocus && _isOnlineMatch && _matchState != null && !_matchState.IsFinished)
+            else if (awaySec >= 25f && _activeScreenId != "play" && _activeScreenId != "vs" && !IsAnyModalOpen())
+            {
+                _adMob?.TryShowAppOpen("app_open_resume");
+            }
+            if (_isOnlineMatch && _matchState != null && !_matchState.IsFinished)
             {
                 if (_ws != null && _ws.IsConnected)
                 {
@@ -1952,7 +1976,7 @@ namespace Emperor.CarromClash
                 if (_save.coins < club.EntryCoins)
                 {
                     _sound?.PlayFoul();
-                    ShowLobbyToast($"NEED {club.EntryCoins:N0} COINS FOR {club.ShortName.ToUpperInvariant()} · TRY SPIN OR BUCKET!");
+                    OpenCoinRescueModal($"NEED {club.EntryCoins:N0} COINS TO ENTER {club.ShortName.ToUpperInvariant()}");
                     return;
                 }
 
@@ -3362,6 +3386,7 @@ namespace Emperor.CarromClash
         {
             StopMatchIntroCountdown();
             _doubleCoinsClaimed = false;
+            _lastMatchWon = won;
             _lastMatchCoinsWon = coinsWon;
             _lastMatchEloDelta = eloDelta;
             _lastMatchQueenCovered = _matchState != null &&
@@ -3380,6 +3405,10 @@ namespace Emperor.CarromClash
             _vicEloText.color = eloDelta >= 0 ? ColEmeraldBright : ColCrimsonSoftText;
             _vicCoinsText.text = $"+{coinsWon:N0}";
             _vicQueenBadgeText.text = _lastMatchQueenCovered ? "RED QUEEN COVERED (+3 BONUS)" : "CLEAN FINISH · EQUAL STRIKER WEIGHT";
+            if (_vicDoubleCoinsBtnTitle != null)
+                _vicDoubleCoinsBtnTitle.text = (won && coinsWon > 0) ? "2X CLUB COINS" : "+150 CONSOLATION COINS";
+            if (_vicDoubleCoinsBtnSub != null)
+                _vicDoubleCoinsBtnSub.text = (won && coinsWon > 0) ? "WATCH SHORT VIDEO FOR DOUBLE REWARD" : "WATCH SHORT VIDEO · CLUB REBATE";
 
             RefreshAllHudLabels();
             ShowScreen("victory");
@@ -3454,7 +3483,8 @@ namespace Emperor.CarromClash
                 || (_forceUpdateModal != null && _forceUpdateModal.activeSelf)
                 || (_deleteAccountModal != null && _deleteAccountModal.activeSelf)
                 || (_dailyStreakModal != null && _dailyStreakModal.activeSelf)
-                || (_dailyMissionsModal != null && _dailyMissionsModal.activeSelf);
+                || (_dailyMissionsModal != null && _dailyMissionsModal.activeSelf)
+                || (_coinRescueModal != null && _coinRescueModal.activeSelf);
         }
 
         private void SetModalVisible(GameObject modal, bool visible)
@@ -3515,8 +3545,8 @@ namespace Emperor.CarromClash
         private void SyncBannerVisibilityForCurrentView()
         {
             if (_adMob == null) return;
-            bool isMainTabScreen = _activeScreenId == "lobby" || _activeScreenId == "tricks" || _activeScreenId == "kitbag" || _activeScreenId == "ranks";
-            bool hideBanner = !isMainTabScreen || IsAnyModalOpen();
+            bool isBannerAllowedScreen = _activeScreenId == "lobby" || _activeScreenId == "tour" || _activeScreenId == "tricks" || _activeScreenId == "kitbag" || _activeScreenId == "ranks";
+            bool hideBanner = !isBannerAllowedScreen || IsAnyModalOpen();
             _adMob.SetModalOverlayOpen(hideBanner);
         }
 
@@ -3578,6 +3608,7 @@ namespace Emperor.CarromClash
             if (_deleteAccountModal != null) _deleteAccountModal.SetActive(false);
             if (_dailyStreakModal != null) _dailyStreakModal.SetActive(false);
             if (_dailyMissionsModal != null) _dailyMissionsModal.SetActive(false);
+            if (_coinRescueModal != null) _coinRescueModal.SetActive(false);
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
 
             _adMob?.SetGameplayActive(isPlay);
@@ -3823,6 +3854,7 @@ namespace Emperor.CarromClash
             BuildDailyStreakModal();
             BuildDailyMissionsModal();
             BuildLeaveConfirmModal();
+            BuildCoinRescueModal();
             BuildForceUpdateModal();
 
             // Top-most Coin-Fly VFX overlay layer (soars cleanly above every modal into HUD wallet!)
@@ -4469,16 +4501,16 @@ namespace Emperor.CarromClash
         {
             Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
             _chestsModal = CreateStudioCard("ChestsVaultModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.01f, 0.005f, 0.86f), new Color(0.02f, 0.01f, 0.005f, 0.92f), Color.clear, 0f);
-            var card = CreateStudioCard("ChestsCard", _chestsModal.transform, new Vector2(0.05f, 0.22f), new Vector2(0.95f, 0.79f), ColCardTop, ColCardBot, ColBorderBrass, 0.10f);
+            var card = CreateStudioCard("ChestsCard", _chestsModal.transform, new Vector2(0.05f, 0.19f), new Vector2(0.95f, 0.82f), ColCardTop, ColCardBot, ColBorderBrass, 0.10f);
 
-            CreateText("ChestsTitle", card.transform, "KIT BOXES & VAULT", _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.85f), new Vector2(0.86f, 0.95f));
+            CreateText("ChestsTitle", card.transform, "KIT BOXES & VAULT", _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.87f), new Vector2(0.86f, 0.96f));
             CreateModalCloseButton("CloseChestsXBtn", card.transform, () => SetModalVisible(_chestsModal, false));
-            CreateText("ChestsSub", card.transform, "WIN ONLINE MATCHES TO FILL CHESTS & GOLDEN KEYS", _fontMono, 16, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.04f, 0.78f), new Vector2(0.96f, 0.85f));
+            _chestsStatusText = CreateText("ChestsSub", card.transform, "WIN MATCHES TO FILL CHESTS OR CLAIM A BONUS BOX", _fontMono, 15, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.87f));
 
             for (int slot = 0; slot < 4; slot++)
             {
                 float x0 = 0.04f + slot * 0.235f;
-                var slotGo = CreateStudioCard($"KitBoxSlot_{slot}", card.transform, new Vector2(x0, 0.44f), new Vector2(x0 + 0.215f, 0.74f), ColCardWarmTop, ColCardWarmBot, slot == 2 ? ColBorderBrass : ColBorderWarm, 0.18f);
+                var slotGo = CreateStudioCard($"KitBoxSlot_{slot}", card.transform, new Vector2(x0, 0.50f), new Vector2(x0 + 0.215f, 0.78f), ColCardWarmTop, ColCardWarmBot, slot == 2 ? ColBorderBrass : ColBorderWarm, 0.18f);
                 var btn = slotGo.AddComponent<Button>();
                 btn.targetGraphic = slotGo.GetComponent<Image>();
                 slotGo.AddComponent<TactileBevelButton>();
@@ -4487,9 +4519,126 @@ namespace Emperor.CarromClash
                 _kitBoxButtons[slot] = btn;
             }
 
-            CreateTactileButton("OpenKeyVaultBtn", card.transform, "OPEN GOLDEN KEY VAULT", "10 KEYS = 1,200 COINS + 250 XP", new Vector2(0.06f, 0.24f), new Vector2(0.94f, 0.39f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 24, 0.10f, 0f, TryOpenGoldenKeyVaultAction);
-            CreateTactileButton("CloseChestsBtn", card.transform, "CLOSE", "", new Vector2(0.28f, 0.08f), new Vector2(0.72f, 0.20f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 22, 0.06f, 0f, () => SetModalVisible(_chestsModal, false));
+            CreateTactileButton("OpenKeyVaultBtn", card.transform, "OPEN GOLDEN KEY VAULT", "10 KEYS = 1,200 COINS + 250 XP", new Vector2(0.06f, 0.34f), new Vector2(0.94f, 0.46f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 22, 0.10f, 0f, TryOpenGoldenKeyVaultAction);
+            CreateIconTactileButton("BonusVaultAdBtn", card.transform, "BONUS KIT BOX · WATCH AD", "+250 COINS + 1 GOLDEN KEY (3/DAY)", new Vector2(0.06f, 0.19f), new Vector2(0.94f, 0.31f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 21, 0.10f, 0.45f,
+                CarromUtilityIconKind.RewardVideo, Color.white, ClaimBonusVaultRewardedAction);
+            CreateTactileButton("CloseChestsBtn", card.transform, "CLOSE", "", new Vector2(0.28f, 0.05f), new Vector2(0.72f, 0.16f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 21, 0.06f, 0f, () => SetModalVisible(_chestsModal, false));
             _chestsModal.SetActive(false);
+        }
+
+        private int GetDailyRewardedUsage(string key)
+        {
+            string fullKey = $"ESS_Carrom_Rwd_{key}_{DateTime.UtcNow:yyyyMMdd}";
+            return PlayerPrefs.GetInt(fullKey, 0);
+        }
+
+        private void IncrementDailyRewardedUsage(string key)
+        {
+            string fullKey = $"ESS_Carrom_Rwd_{key}_{DateTime.UtcNow:yyyyMMdd}";
+            PlayerPrefs.SetInt(fullKey, PlayerPrefs.GetInt(fullKey, 0) + 1);
+            PlayerPrefs.Save();
+        }
+
+        private void ClaimBonusVaultRewardedAction()
+        {
+            _sound?.PlayTap();
+            const int dailyCap = 3;
+            int used = GetDailyRewardedUsage("chest_boost");
+            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("rewarded_chest_boost")))
+            {
+                if (_chestsStatusText != null) _chestsStatusText.text = "DAILY BONUS BOX LIMIT REACHED (3/3) · COME BACK TOMORROW!";
+                return;
+            }
+            Action grantBonus = () =>
+            {
+                IncrementDailyRewardedUsage("chest_boost");
+                int prevCoins = _save.coins;
+                _save.coins += 250;
+                if (_dailyHooks != null) _dailyHooks.State.goldenKeys += 1;
+                CarromSaveStore.Save(_save);
+                _sound?.PlayChestSparkle();
+                RefreshAllHudLabels();
+                RefreshDailyHooksUi();
+                int left = Mathf.Max(0, dailyCap - GetDailyRewardedUsage("chest_boost"));
+                if (_chestsStatusText != null) _chestsStatusText.text = $"+250 COINS + 1 GOLDEN KEY CLAIMED! ({left} LEFT TODAY)";
+                _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.42f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 12);
+            };
+            if (_adMob != null)
+            {
+                if (_chestsStatusText != null) _chestsStatusText.text = "LOADING BONUS KIT BOX VIDEO...";
+                _adMob.ShowRewardedAd(earned =>
+                {
+                    if (earned) grantBonus();
+                    else if (_chestsStatusText != null) _chestsStatusText.text = "VIDEO PREPARING · PLEASE TAP AGAIN IN A MOMENT";
+                }, _save?.userId, "rewarded_chest_boost");
+            }
+            else grantBonus();
+        }
+
+        private void BuildCoinRescueModal()
+        {
+            Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
+            _coinRescueModal = CreateStudioCard("CoinRescueModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.01f, 0.005f, 0.86f), new Color(0.02f, 0.01f, 0.005f, 0.92f), Color.clear, 0f);
+            var card = CreateStudioCard("CoinRescueCard", _coinRescueModal.transform, new Vector2(0.06f, 0.28f), new Vector2(0.94f, 0.72f), ColCardTop, ColCardBot, ColGold, 0.12f);
+
+            CreateArtImage("RescueCoinIcon", card.transform, "Icons3D/icon_coin_gold", new Vector2(0.39f, 0.72f), new Vector2(0.61f, 0.94f));
+            CreateModalCloseButton("CloseRescueXBtn", card.transform, () => SetModalVisible(_coinRescueModal, false));
+            CreateText("RescueTitle", card.transform, "LOW CLUB COINS", _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.08f, 0.58f), new Vector2(0.92f, 0.72f));
+            _coinRescueBodyText = CreateText("RescueBody", card.transform, "WATCH A SHORT VIDEO FOR +300 FREE CLUB COINS", _fontBody, 20, ColInk, TextAlignmentOptions.Center, new Vector2(0.06f, 0.44f), new Vector2(0.94f, 0.58f));
+            _coinRescueBodyText.textWrappingMode = TextWrappingModes.Normal;
+            _coinRescueStatusText = CreateText("RescueStatus", card.transform, "UP TO 3 FREE REFILLS PER DAY", _fontMono, 16, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.06f, 0.35f), new Vector2(0.94f, 0.44f));
+
+            CreateIconTactileButton("ClaimCoinRescueBtn", card.transform, "FREE +300 COINS · WATCH AD", "INSTANT CLUB REFILL", new Vector2(0.07f, 0.18f), new Vector2(0.93f, 0.33f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 23, 0.10f, 0.65f,
+                CarromUtilityIconKind.RewardVideo, Color.white, ClaimCoinRescueRewardedAction);
+            CreateTactileButton("CloseRescueBtn", card.transform, "MAYBE LATER", "", new Vector2(0.24f, 0.05f), new Vector2(0.76f, 0.15f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 20, 0.06f, 0f, () => SetModalVisible(_coinRescueModal, false));
+            _coinRescueModal.SetActive(false);
+        }
+
+        private void OpenCoinRescueModal(string reason)
+        {
+            if (_coinRescueBodyText != null) _coinRescueBodyText.text = reason;
+            int left = Mathf.Max(0, 3 - GetDailyRewardedUsage("coin_rescue"));
+            if (_coinRescueStatusText != null)
+            {
+                _coinRescueStatusText.text = left > 0
+                    ? $"FREE REFILLS LEFT TODAY: {left}/3"
+                    : "DAILY FREE REFILLS USED (3/3) · TRY DAILY SPIN OR COIN BUCKET";
+            }
+            SetModalVisible(_coinRescueModal, true);
+        }
+
+        private void ClaimCoinRescueRewardedAction()
+        {
+            _sound?.PlayTap();
+            const int dailyCap = 3;
+            int used = GetDailyRewardedUsage("coin_rescue");
+            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("rewarded_coin_rescue")))
+            {
+                if (_coinRescueStatusText != null) _coinRescueStatusText.text = "DAILY LIMIT REACHED (3/3) · TRY COIN BUCKET OR SPIN!";
+                return;
+            }
+            Action grantRescue = () =>
+            {
+                IncrementDailyRewardedUsage("coin_rescue");
+                int prevCoins = _save.coins;
+                _save.coins += 300;
+                CarromSaveStore.Save(_save);
+                _sound?.PlayChestSparkle();
+                RefreshAllHudLabels();
+                SetModalVisible(_coinRescueModal, false);
+                ShowLobbyToast("+300 RESCUE COINS ADDED TO YOUR CLUB WALLET!");
+                _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.45f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 14);
+            };
+            if (_adMob != null)
+            {
+                if (_coinRescueStatusText != null) _coinRescueStatusText.text = "LOADING FREE COINS VIDEO...";
+                _adMob.ShowRewardedAd(earned =>
+                {
+                    if (earned) grantRescue();
+                    else if (_coinRescueStatusText != null) _coinRescueStatusText.text = "VIDEO PREPARING · PLEASE TAP AGAIN IN A MOMENT";
+                }, _save?.userId, "rewarded_coin_rescue");
+            }
+            else grantRescue();
         }
 
         // ==================== OPTION 7A: GOOGLE · APPLE · FACEBOOK · SNAPCHAT SOCIAL CONNECT ====================
@@ -4719,7 +4868,12 @@ namespace Emperor.CarromClash
         // Invoked from CarromIosAuthBridge.mm via UnitySendMessage (Sign in with Apple)
         public void OnNativeAppleSignInToken(string idToken)
         {
-            if (string.IsNullOrWhiteSpace(idToken) || _aws == null || !_aws.IsOnlineAuthenticated) return;
+            if (string.IsNullOrWhiteSpace(idToken) || _aws == null || !_aws.IsOnlineAuthenticated)
+            {
+                RefreshSocialConnectUi();
+                ShowLobbyToast("CONNECTION LOST · PLEASE TRY APPLE SIGN-IN AGAIN");
+                return;
+            }
             _aws.LinkSocialProvider("apple", idToken, res =>
             {
                 if (res != null && !string.IsNullOrEmpty(res.accessToken)) _save.accessToken = res.accessToken;
@@ -5348,7 +5502,12 @@ namespace Emperor.CarromClash
             });
 
             // Account, UMP Ad Privacy & In-App Account Deletion Controls
-            CreateTactileButton("SetAccountBtn", card.transform, "GOOGLE & SOCIAL ACCOUNT", "", new Vector2(0.06f, 0.302f), new Vector2(0.94f, 0.382f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 21, 0.08f, 0f, () =>
+#if UNITY_IOS
+            string settingsAccountLabel = "APPLE & CLOUD ACCOUNT";
+#else
+            string settingsAccountLabel = "GOOGLE & SOCIAL ACCOUNT";
+#endif
+            CreateTactileButton("SetAccountBtn", card.transform, settingsAccountLabel, "", new Vector2(0.06f, 0.302f), new Vector2(0.94f, 0.382f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 21, 0.08f, 0f, () =>
             {
                 SetModalVisible(_settingsModal, false);
                 OpenSocialConnectModal();
@@ -6352,15 +6511,16 @@ namespace Emperor.CarromClash
             });
             _vicRematchBtnTitle = rematchBtn.transform.Find("Title")?.GetComponent<TMP_Text>();
 
-            CreateIconTactileButton("DoubleCoinsBtn", root, "2X CLUB COINS", "WATCH SHORT VIDEO FOR DOUBLE REWARD", new Vector2(0.05f, 0.195f), new Vector2(0.95f, 0.278f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 26, 0.10f, 0f,
+            var doubleBtn = CreateIconTactileButton("DoubleCoinsBtn", root, "2X CLUB COINS", "WATCH SHORT VIDEO FOR DOUBLE REWARD", new Vector2(0.05f, 0.195f), new Vector2(0.95f, 0.278f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 26, 0.10f, 0f,
                 CarromUtilityIconKind.RewardVideo, ColDarkText, () =>
                 {
-                    if (_doubleCoinsClaimed || _lastMatchCoinsWon <= 0) return;
+                    if (_doubleCoinsClaimed) return;
+                    bool isWinDouble = _lastMatchWon && _lastMatchCoinsWon > 0;
                     _sound?.PlayTap();
-                    Action grantDouble = () =>
+                    Action grantMatchReward = () =>
                     {
                         if (_doubleCoinsClaimed) return;
-                        if (_isOnlineMatch && _aws != null && _aws.IsOnlineAuthenticated && !string.IsNullOrEmpty(_lastOnlineMatchId))
+                        if (isWinDouble && _isOnlineMatch && _aws != null && _aws.IsOnlineAuthenticated && !string.IsNullOrEmpty(_lastOnlineMatchId))
                         {
                             int prevOnline = _save.coins;
                             _aws.DoubleMatchReward(_lastOnlineMatchId, res =>
@@ -6380,25 +6540,33 @@ namespace Emperor.CarromClash
                         _doubleCoinsClaimed = true;
                         _sound?.PlayChestSparkle();
                         int prev = _save.coins;
-                        _save.coins += _lastMatchCoinsWon;
+                        int bonusCoins = isWinDouble ? _lastMatchCoinsWon : 150;
+                        _save.coins += bonusCoins;
                         CarromSaveStore.Save(_save);
-                        _vicCoinsText.text = $"+{_lastMatchCoinsWon * 2:N0} (2X)";
+                        _vicCoinsText.text = isWinDouble ? $"+{_lastMatchCoinsWon * 2:N0} (2X)" : $"+{bonusCoins:N0} REBATE";
                         RefreshAllHudLabels();
                         _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.35f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prev, _save.coins, 14);
                     };
                     if (_adMob != null)
                     {
-                        if (_vicSubtitleText != null) _vicSubtitleText.text = "LOADING 2X REWARDED VIDEO...";
+                        if (_vicSubtitleText != null) _vicSubtitleText.text = isWinDouble ? "LOADING 2X REWARDED VIDEO..." : "LOADING CONSOLATION REBATE VIDEO...";
                         _adMob.ShowRewardedAd(earned =>
                         {
-                            if (earned) grantDouble();
-                            else if (_vicSubtitleText != null) _vicSubtitleText.text = "VIDEO NOT COMPLETED · TRY AGAIN";
-                        }, _save?.userId, "match_2x");
+                            if (earned) grantMatchReward();
+                            else if (_vicSubtitleText != null) _vicSubtitleText.text = "VIDEO PREPARING · TAP AGAIN IN A MOMENT";
+                        }, _save?.userId, isWinDouble ? "match_2x" : "match_consolation");
                     }
-                    else grantDouble();
+                    else grantMatchReward();
                 });
+            _vicDoubleCoinsBtnTitle = doubleBtn.transform.Find("Title")?.GetComponent<TMP_Text>();
+            _vicDoubleCoinsBtnSub = doubleBtn.transform.Find("Sub")?.GetComponent<TMP_Text>();
 
-            var vicSoc = CreateTactileButton("VicSocialLinkBtn", root, "LINK GOOGLE · FB · SNAP (+500)", "SAVE WIN STREAK & CHALLENGE FRIENDS", new Vector2(0.05f, 0.118f), new Vector2(0.95f, 0.184f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 21, 0.06f, 0f, OpenSocialConnectModal);
+#if UNITY_IOS
+            string vicSocialTitle = "LINK APPLE · CLOUD (+500)";
+#else
+            string vicSocialTitle = "LINK GOOGLE · FB · SNAP (+500)";
+#endif
+            var vicSoc = CreateTactileButton("VicSocialLinkBtn", root, vicSocialTitle, "SAVE WIN STREAK & CHALLENGE FRIENDS", new Vector2(0.05f, 0.118f), new Vector2(0.95f, 0.184f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 21, 0.06f, 0f, OpenSocialConnectModal);
             _vicSocialCtaGo = vicSoc.gameObject;
 
             CreateIconTactileButton("ShareCardBtn", root, "SHARE CARD", "", new Vector2(0.05f, 0.032f), new Vector2(0.48f, 0.108f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 22, 0.08f, 0f,
@@ -6650,7 +6818,7 @@ namespace Emperor.CarromClash
                     if (!canAfford)
                     {
                         _sound?.PlayFoul();
-                        ShowLobbyToast($"NEED {itemCost:N0} COINS TO UNLOCK {itemName.ToUpperInvariant()}");
+                        OpenCoinRescueModal($"NEED {itemCost:N0} COINS TO UNLOCK {itemName.ToUpperInvariant()}");
                         return;
                     }
                     _sound?.PlayChestSparkle();

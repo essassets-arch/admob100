@@ -72,6 +72,10 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) BOOL rewardedEarnedInCurrentShow;
 @property (nonatomic, assign) BOOL showingRewarded;
 @property (nonatomic, assign) NSTimeInterval appOpenLoadedAt;
+@property (nonatomic, assign) NSInteger bannerRetryAttempt;
+@property (nonatomic, assign) NSInteger interstitialRetryAttempt;
+@property (nonatomic, assign) NSInteger rewardedRetryAttempt;
+@property (nonatomic, assign) NSInteger appOpenRetryAttempt;
 @end
 
 @implementation EssIosAdMobController
@@ -86,12 +90,12 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)sendUnityMethod:(NSString *)method message:(NSString *)message {
-    if (self.unityObjectName.length == 0) return;
-    const char *obj = [self.unityObjectName UTF8String];
-    const char *m = [method UTF8String];
-    const char *msg = [(message ?: @"") UTF8String];
+    NSString *objCopy = [self.unityObjectName copy];
+    if (objCopy.length == 0) return;
+    NSString *methodCopy = [method copy];
+    NSString *msgCopy = [(message ?: @"") copy];
     dispatch_async(dispatch_get_main_queue(), ^{
-        UnitySendMessage(obj, m, msg);
+        UnitySendMessage([objCopy UTF8String], [methodCopy UTF8String], [msgCopy UTF8String]);
     });
 }
 
@@ -234,40 +238,93 @@ static NSString *EssSafeString(const char *cstr) {
     }
 }
 
+- (NSTimeInterval)retryDelayForAttempt:(NSInteger)attempt {
+    if (attempt <= 0) return 5.0;
+    if (attempt == 1) return 15.0;
+    return 30.0;
+}
+
 - (void)loadInterstitial {
-    if (self.interstitialUnitId.length == 0) return;
+    if (self.interstitialUnitId.length == 0 || self.interstitialAd != nil) return;
     __weak typeof(self) weakSelf = self;
     [GADInterstitialAd loadWithAdUnitID:self.interstitialUnitId
                                 request:[GADRequest request]
                       completionHandler:^(GADInterstitialAd * _Nullable ad, NSError * _Nullable error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf || error || !ad) return;
+        if (!strongSelf) return;
+        if (error || !ad) {
+            if (strongSelf.interstitialRetryAttempt < 3) {
+                NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.interstitialRetryAttempt++];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    __strong typeof(weakSelf) retrySelf = weakSelf;
+                    if (retrySelf && !retrySelf.interstitialAd) {
+                        [retrySelf loadInterstitial];
+                    }
+                });
+            }
+            return;
+        }
+        strongSelf.interstitialRetryAttempt = 0;
         strongSelf.interstitialAd = ad;
         strongSelf.interstitialAd.fullScreenContentDelegate = strongSelf;
     }];
 }
 
 - (void)loadRewarded {
-    if (self.rewardedUnitId.length == 0) return;
+    if (self.rewardedUnitId.length == 0 || self.rewardedAd != nil) return;
     __weak typeof(self) weakSelf = self;
     [GADRewardedAd loadWithAdUnitID:self.rewardedUnitId
                             request:[GADRequest request]
                   completionHandler:^(GADRewardedAd * _Nullable ad, NSError * _Nullable error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf || error || !ad) return;
+        if (!strongSelf) return;
+        if (error || !ad) {
+            if (strongSelf.rewardedRetryAttempt < 3) {
+                NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.rewardedRetryAttempt++];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    __strong typeof(weakSelf) retrySelf = weakSelf;
+                    if (retrySelf && !retrySelf.rewardedAd) {
+                        [retrySelf loadRewarded];
+                    }
+                });
+            }
+            return;
+        }
+        strongSelf.rewardedRetryAttempt = 0;
         strongSelf.rewardedAd = ad;
         strongSelf.rewardedAd.fullScreenContentDelegate = strongSelf;
     }];
 }
 
+- (void)warmUpRewarded {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.rewardedAd != nil || self.rewardedUnitId.length == 0) return;
+        self.rewardedRetryAttempt = 0;
+        [self loadRewarded];
+    });
+}
+
 - (void)loadAppOpen {
-    if (self.appOpenUnitId.length == 0) return;
+    if (self.appOpenUnitId.length == 0 || self.appOpenAd != nil) return;
     __weak typeof(self) weakSelf = self;
     [GADAppOpenAd loadWithAdUnitID:self.appOpenUnitId
                            request:[GADRequest request]
                  completionHandler:^(GADAppOpenAd * _Nullable ad, NSError * _Nullable error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (!strongSelf || error || !ad) return;
+        if (!strongSelf) return;
+        if (error || !ad) {
+            if (strongSelf.appOpenRetryAttempt < 3) {
+                NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.appOpenRetryAttempt++];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    __strong typeof(weakSelf) retrySelf = weakSelf;
+                    if (retrySelf && !retrySelf.appOpenAd) {
+                        [retrySelf loadAppOpen];
+                    }
+                });
+            }
+            return;
+        }
+        strongSelf.appOpenRetryAttempt = 0;
         strongSelf.appOpenAd = ad;
         strongSelf.appOpenAd.fullScreenContentDelegate = strongSelf;
         strongSelf.appOpenLoadedAt = [[NSDate date] timeIntervalSince1970];
@@ -369,12 +426,23 @@ static NSString *EssSafeString(const char *cstr) {
 #pragma mark - GADBannerViewDelegate
 
 - (void)bannerViewDidReceiveAd:(GADBannerView *)bannerView {
+    self.bannerRetryAttempt = 0;
     [self updateBannerVisibility];
     [self sendUnityMethod:@"OnNativeAdImpression" message:@"banner"];
 }
 
 - (void)bannerView:(GADBannerView *)bannerView didFailToReceiveAdWithError:(NSError *)error {
     [self sendUnityMethod:@"OnNativeBannerHeightPx" message:@"0"];
+    if (self.bannerRetryAttempt < 3 && self.bannerView) {
+        NSTimeInterval delay = [self retryDelayForAttempt:self.bannerRetryAttempt++];
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (strongSelf && strongSelf.bannerView) {
+                [strongSelf.bannerView loadRequest:[GADRequest request]];
+            }
+        });
+    }
 }
 
 #pragma mark - GADFullScreenContentDelegate
@@ -449,6 +517,12 @@ bool EssIosAdMob_IsRewardedReady(void) {
     return [[EssIosAdMobController shared] isRewardedReady] ? true : false;
 #else
     return false;
+#endif
+}
+
+void EssIosAdMob_WarmUpRewarded(void) {
+#if ESS_HAS_GMA_SDK
+    [[EssIosAdMobController shared] warmUpRewarded];
 #endif
 }
 

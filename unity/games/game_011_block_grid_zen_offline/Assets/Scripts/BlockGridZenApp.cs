@@ -382,7 +382,7 @@ namespace Emperor.BlockGridZen
             // Connect live to ONE AWS Master Super Admin (works 100% offline gracefully if unreachable)
             _coreClient.FetchGameBootstrap(BlockGridBuildConfig.PlatformGameId, (boot, _) =>
             {
-                if (boot != null && boot.admob != null && BlockGridBuildConfig.AdsEnabledInRelease)
+                if (boot != null && boot.admob != null && BlockGridBuildConfig.AdsEnabledInRelease && (!boot.admob.enabled || boot.bibleVersion >= 2))
                 {
                     _adMob?.ApplyRemotePolicy(boot.admob);
                 }

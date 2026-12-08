@@ -17,8 +17,8 @@ namespace Emperor.CarromClash
     [CreateAssetMenu(fileName = "CarromBuildConfig", menuName = "Emperor/Carrom Clash Build Config")]
     public class CarromBuildConfig : ScriptableObject
     {
-        public const int CurrentAndroidVersionCode = 10;
-        public const int CurrentIosBuildNumber = 2;
+        public const int CurrentAndroidVersionCode = 11;
+        public const int CurrentIosBuildNumber = 3;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
@@ -33,6 +33,7 @@ namespace Emperor.CarromClash
         public string androidBannerUnitId = "ca-app-pub-9661048212416719/3281338563";
         public string androidInterstitialUnitId = "ca-app-pub-9661048212416719/1395869265";
         public string androidRewardedUnitId = "ca-app-pub-9661048212416719/9463603533";
+        public string androidAppOpenUnitId = "ca-app-pub-9661048212416719/5918358191";
 
         // Verified Google AdMob iOS Production IDs (Test-ID guard active in Editor & Debug builds!)
         public string iosAdMobAppId = "ca-app-pub-9661048212416719~2671138514";

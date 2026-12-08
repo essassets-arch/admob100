@@ -39,6 +39,7 @@ namespace Emperor.Core
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsInterstitialReady();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowInterstitial();
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsRewardedReady();
+        [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpRewarded();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowRewardedWithSsv(string ssvUserId, string ssvCustomData);
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsAppOpenReady();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowAppOpen();
@@ -50,14 +51,15 @@ namespace Emperor.Core
         private const string LegacyCarromBridgeClass = "com.emperorsmartsolutions.carromclash.CarromAdMobBridge";
         private const string PrefFirstLaunchSeen = "ESS_AdMob_FirstLaunchSeen_V1";
         private const string PrefLifetimeMatches = "ESS_AdMob_LifetimeMatches_V1";
+        private const string PrefLastAppOpenUtcSec = "ESS_AdMob_LastAppOpenUtcSec_V1";
 
-        [Header("Balanced Miniclip Cooldown Policy")]
-        [SerializeField] private float interstitialCooldownSec = 180f;
-        [SerializeField] private float postRewardedSuppressionSec = 120f;
-        [SerializeField] private int maxInterstitialsPerSession = 5;
-        [SerializeField] private int matchesPerInterstitial = 2;
-        [SerializeField] private int adFreeFirstNGames = 3;
-        [SerializeField] private int appOpenCooldownHours = 4;
+        [Header("Balanced High-ARPDAU Policy (Option A)")]
+        [SerializeField] private float interstitialCooldownSec = 120f;
+        [SerializeField] private float postRewardedSuppressionSec = 90f;
+        [SerializeField] private int maxInterstitialsPerSession = 8;
+        [SerializeField] private int matchesPerInterstitial = 1;
+        [SerializeField] private int adFreeFirstNGames = 1;
+        [SerializeField] private int appOpenCooldownHours = 2;
         [SerializeField] private bool allowBottomBannerInGameplay = false;
 
         private bool _masterAdsEnabled = true;
@@ -536,7 +538,8 @@ namespace Emperor.Core
 
         /// <summary>
         /// Call strictly AFTER the player sees match results and taps Play Again / Home.
-        /// Respects adFreeFirstNGames honeymoon, cadence, 180s cooldown, and 120s post-rewarded suppression.
+        /// Respects adFreeFirstNGames honeymoon (Match 1 skipped), persistent cross-session cadence,
+        /// 120s cooldown, and 90s post-rewarded suppression.
         /// </summary>
         public bool OnMatchResultAcknowledged(string placementId = "post_match_interstitial")
         {
@@ -548,12 +551,14 @@ namespace Emperor.Core
             _completedMatchesThisSession++;
             _lifetimeMatchesCompleted++;
             PlayerPrefs.SetInt(PrefLifetimeMatches, _lifetimeMatchesCompleted);
+            PlayerPrefs.Save();
             if (_lifetimeMatchesCompleted <= adFreeFirstNGames)
             {
                 return false;
             }
             int cadence = Mathf.Max(1, matchesPerInterstitial);
-            if (_completedMatchesThisSession < cadence || (_completedMatchesThisSession % cadence) != 0)
+            int postHoneymoonIndex = _lifetimeMatchesCompleted - adFreeFirstNGames;
+            if (postHoneymoonIndex < cadence || (postHoneymoonIndex % cadence) != 0)
             {
                 return false;
             }
@@ -587,8 +592,14 @@ namespace Emperor.Core
         {
             if (!_masterAdsEnabled || _isFirstLaunchSession || IsGameplayActive || IsModalOverlayOpen) return false;
             if (!IsPlacementEnabled(placementId)) return false;
-            float cooldownSec = Mathf.Max(3600f, appOpenCooldownHours * 3600f);
+            float cooldownSec = Mathf.Max(1800f, appOpenCooldownHours * 3600f);
             if (Time.realtimeSinceStartup - _lastAppOpenShownAt < cooldownSec) return false;
+            long nowUtcSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (long.TryParse(PlayerPrefs.GetString(PrefLastAppOpenUtcSec, "0"), out long lastPersistedUtc) &&
+                lastPersistedUtc > 0 && (nowUtcSec - lastPersistedUtc) < (long)cooldownSec)
+            {
+                return false;
+            }
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
@@ -596,6 +607,8 @@ namespace Emperor.Core
                 {
                     if (!bridge.CallStatic<bool>("isAppOpenReady")) return false;
                     _lastAppOpenShownAt = Time.realtimeSinceStartup;
+                    PlayerPrefs.SetString(PrefLastAppOpenUtcSec, nowUtcSec.ToString());
+                    PlayerPrefs.Save();
                     RecordPlacementUse(placementId);
                     bridge.CallStatic("showAppOpen");
                     return true;
@@ -607,6 +620,8 @@ namespace Emperor.Core
             {
                 if (!EssIosAdMob_IsAppOpenReady()) return false;
                 _lastAppOpenShownAt = Time.realtimeSinceStartup;
+                PlayerPrefs.SetString(PrefLastAppOpenUtcSec, nowUtcSec.ToString());
+                PlayerPrefs.Save();
                 RecordPlacementUse(placementId);
                 EssIosAdMob_ShowAppOpen();
                 return true;
@@ -616,6 +631,8 @@ namespace Emperor.Core
             if (!_isAppOpenPreloaded) return false;
             _isAppOpenPreloaded = false;
             _lastAppOpenShownAt = Time.realtimeSinceStartup;
+            PlayerPrefs.SetString(PrefLastAppOpenUtcSec, nowUtcSec.ToString());
+            PlayerPrefs.Save();
             RecordPlacementUse(placementId);
             OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placementId);
             return true;
@@ -661,6 +678,7 @@ namespace Emperor.Core
                         bridge.CallStatic("showRewardedWithSsv", ssvUserId ?? string.Empty, ssvCustomData ?? placement);
                         return;
                     }
+                    try { bridge.CallStatic("warmUpRewarded"); } catch { }
                 }
             }
             catch (Exception ex)
@@ -677,6 +695,7 @@ namespace Emperor.Core
                     EssIosAdMob_ShowRewardedWithSsv(ssvUserId ?? string.Empty, ssvCustomData ?? placement);
                     return;
                 }
+                try { EssIosAdMob_WarmUpRewarded(); } catch { }
             }
             catch (Exception ex)
             {

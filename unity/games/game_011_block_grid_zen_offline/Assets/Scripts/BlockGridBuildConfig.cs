@@ -10,18 +10,18 @@ namespace Emperor.BlockGridZen
         public const string PlatformGameId = "block_grid_011";
         public const string DisplayTitle = "Block Grid Zen";
         public const string AndroidPackageId = "com.emperorsmartsolutions.block_grid_zen_offline";
-        public const string AndroidVersionName = "1.1.0";
-        public const int CurrentAndroidVersionCode = 2;
+        public const string AndroidVersionName = "1.1.1";
+        public const int CurrentAndroidVersionCode = 3;
 
-        // v1.1.0 ships with UX-Safe Google AdMob (pub-9661048212416719) + UMP EEA/UK GDPR Consent
-        // + Live ESS AWS Master Super Admin policy control. Zero banners during active gameplay.
+        // v1.1.1 ships with Google Play-linked Ready AdMob App ID (pub-9661048212416719~8154172127)
+        // + UMP EEA/UK GDPR Consent + Live ESS AWS Master Super Admin policy control. Zero banners in gameplay.
         public const bool AdsEnabledInRelease = true;
 
-        public const string AndroidAdMobAppId = "ca-app-pub-9661048212416719~3666942836";
-        public const string AndroidBannerUnitId = "ca-app-pub-9661048212416719/9797236911";
-        public const string AndroidInterstitialUnitId = "ca-app-pub-9661048212416719/3231828562";
-        public const string AndroidRewardedUnitId = "ca-app-pub-9661048212416719/3742964450";
-        public const string AndroidAppOpenUnitId = "ca-app-pub-9661048212416719/7602318413";
+        public const string AndroidAdMobAppId = "ca-app-pub-9661048212416719~8154172127";
+        public const string AndroidBannerUnitId = "ca-app-pub-9661048212416719/2750811360";
+        public const string AndroidInterstitialUnitId = "ca-app-pub-9661048212416719/1073225625";
+        public const string AndroidRewardedUnitId = "ca-app-pub-9661048212416719/5447971944";
+        public const string AndroidAppOpenUnitId = "ca-app-pub-9661048212416719/7962067605";
 
         public const string PrivacyPolicyUrl = "https://emperorsmartsolutions.com/privacy/block-grid-zen-offline/";
         public const string SupportEmail = "support@emperorsmartsolutions.com";

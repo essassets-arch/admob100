@@ -44,6 +44,7 @@ static NSString *CarromSafeString(const char *cstr) {
     ASAuthorizationControllerPresentationContextProviding,
     ASWebAuthenticationPresentationContextProviding>
 @property (nonatomic, copy) NSString *unityObjectName;
+@property (nonatomic, strong) ASAuthorizationController *authController;
 @property (nonatomic, strong) ASWebAuthenticationSession *webAuthSession;
 @end
 
@@ -59,12 +60,12 @@ static NSString *CarromSafeString(const char *cstr) {
 }
 
 - (void)sendUnityMethod:(NSString *)method message:(NSString *)message {
-    if (self.unityObjectName.length == 0) return;
-    const char *obj = [self.unityObjectName UTF8String];
-    const char *m = [method UTF8String];
-    const char *msg = [(message ?: @"") UTF8String];
+    NSString *objCopy = [self.unityObjectName copy];
+    if (objCopy.length == 0) return;
+    NSString *methodCopy = [method copy];
+    NSString *msgCopy = [(message ?: @"") copy];
     dispatch_async(dispatch_get_main_queue(), ^{
-        UnitySendMessage(obj, m, msg);
+        UnitySendMessage([objCopy UTF8String], [methodCopy UTF8String], [msgCopy UTF8String]);
     });
 }
 
@@ -88,12 +89,14 @@ static NSString *CarromSafeString(const char *cstr) {
         ASAuthorizationController *controller = [[ASAuthorizationController alloc] initWithAuthorizationRequests:@[request]];
         controller.delegate = self;
         controller.presentationContextProvider = self;
+        self.authController = controller;
         [controller performRequests];
     });
 }
 
 - (void)authorizationController:(ASAuthorizationController *)controller
    didCompleteWithAuthorization:(ASAuthorization *)authorization {
+    self.authController = nil;
     if ([authorization.credential isKindOfClass:[ASAuthorizationAppleIDCredential class]]) {
         ASAuthorizationAppleIDCredential *cred = (ASAuthorizationAppleIDCredential *)authorization.credential;
         NSString *idToken = cred.identityToken
@@ -109,6 +112,7 @@ static NSString *CarromSafeString(const char *cstr) {
 
 - (void)authorizationController:(ASAuthorizationController *)controller
            didCompleteWithError:(NSError *)error {
+    self.authController = nil;
     NSString *msg = error.localizedDescription ?: @"APPLE_SIGN_IN_CANCELLED";
     [self sendUnityMethod:@"OnNativeAppleSignInError" message:msg];
 }
