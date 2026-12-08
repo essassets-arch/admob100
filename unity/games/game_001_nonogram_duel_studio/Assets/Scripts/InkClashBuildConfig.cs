@@ -20,8 +20,8 @@ namespace Emperor.NonogramDuel
     {
         public const string ProductionApiHost = "https://nonogram.emperorsmartsolutions.com";
         public const string PlatformGameId = "inkclash_001";
-        public const string AndroidVersionName = "2.2.0";
-        public const int CurrentAndroidVersionCode = 5;
+        public const string AndroidVersionName = "2.2.1";
+        public const int CurrentAndroidVersionCode = 6;
 
         /// <summary>
         /// v2.2.0 ships with UX-Safe Google AdMob (pub-9661048212416719) + UMP EEA/UK GDPR Consent

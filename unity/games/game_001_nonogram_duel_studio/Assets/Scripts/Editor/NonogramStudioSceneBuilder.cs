@@ -94,7 +94,9 @@ namespace Emperor.NonogramDuel.Editor
             scaler.matchWidthOrHeight = 0.5f;
 
             var app = canvasGo.AddComponent<NonogramStudioApp>();
-            app.rosterTurntable3D = sysGo.GetComponent<CharacterTurntable3D>();
+            app.rosterTurntable3D = null; // Pixar 3D Figurine Studio Stages replace primitive 3D sphere fallback
+
+            EnsureCharacterSpriteMipmaps();
 
             // Build all 11 flagship Apple Arcade screens
             BuildLobbyScreen(canvasGo.transform, app);
@@ -609,14 +611,16 @@ namespace Emperor.NonogramDuel.Editor
             var root = CreatePanel(parent, "01_Home_Battle_Hub", new Color(0.16f, 0.45f, 0.82f));
             app.lobbyScreen = root;
 
-            // 100% Edge-to-Edge LIVE 3D Sunlit Kyoto Courtyard Stage (Unified 3D World Camera — Zero static JPG!)
-            var home3dGo = new GameObject("HomeWorld3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
-            home3dGo.transform.SetParent(root.transform, false);
-            Stretch(home3dGo.GetComponent<RectTransform>());
-            var home3dRaw = home3dGo.GetComponent<RawImage>();
-            home3dRaw.color = Color.white;
-            home3dRaw.raycastTarget = false;
-            app.homeWorld3DViewport = home3dRaw;
+            // 100% Edge-to-Edge Illustrated Sunlit Kyoto Courtyard Backdrop (Pixar Studio Art!)
+            var homeBgGo = new GameObject("HomeKyotoStageBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            homeBgGo.transform.SetParent(root.transform, false);
+            Stretch(homeBgGo.GetComponent<RectTransform>());
+            var homeBgImg = homeBgGo.GetComponent<Image>();
+            homeBgImg.sprite = Resources.Load<Sprite>("Art/Stages/stage_home_hub_bg");
+            homeBgImg.color = Color.white;
+            homeBgImg.preserveAspect = false;
+            homeBgImg.raycastTarget = false;
+            app.homeWorld3DViewport = null;
 
             // TOP CLUSTER 1 (LEFT): Profile 3D Shield Orb + Level + Auth Badge (Opens Profile & Cloud Sync!)
             var profBtnGo = CreateStudioCard(root.transform, "AuthPill", new Vector2(0.032f, 0.916f), new Vector2(0.320f, 0.974f),
@@ -651,15 +655,22 @@ namespace Emperor.NonogramDuel.Editor
             brandShadow.effectColor = new Color(0.04f, 0.10f, 0.26f, 0.92f);
             brandShadow.effectDistance = new Vector2(0f, -5f);
 
-            // INTERACTIVE TAP ZONE OVER THE REAL 3D VOLUMETRIC HERO STANDING IN THE SUNLIT KYOTO COURTYARD!
-            var heroHitGo = CreateRect(root.transform, "HomeHeroTapHitbox", new Vector2(0.23f, 0.382f), new Vector2(0.77f, 0.778f), new Color(1f, 1f, 1f, 0.002f));
+            // LIVING PIXAR 3D FIGURINE HERO STANDING ON THE SUNLIT KYOTO JADE PLAZA!
+            app.lobbyHeroActor = CreatePixarHeroStage(
+                root.transform,
+                "LobbyPixarHeroStage",
+                new Vector2(0.17f, 0.376f),
+                new Vector2(0.83f, 0.788f),
+                withAura: true,
+                "Art/Characters/char_01_kitsune_hiro");
+
+            var heroHitGo = CreateRect(root.transform, "HomeHeroTapHitbox", new Vector2(0.22f, 0.380f), new Vector2(0.78f, 0.780f), new Color(1f, 1f, 1f, 0.002f));
             var heroHitImg = heroHitGo.GetComponent<Image>();
             heroHitImg.raycastTarget = true;
             var heroTapBtn = heroHitGo.AddComponent<Button>();
             heroTapBtn.targetGraphic = heroHitImg;
             heroTapBtn.transition = Selectable.Transition.None;
             app.lobbyHeroTapButton = heroTapBtn;
-            app.lobbyHeroActor = null;
 
             // Sleek Compact Floating Home Speech Pill (positioned high above Hero ears even mid-jump!)
             var homeSpeechGo = CreateStudioCard(root.transform, "HomeHeroSpeechBubble", new Vector2(0.16f, 0.788f), new Vector2(0.84f, 0.840f),
@@ -998,26 +1009,34 @@ namespace Emperor.NonogramDuel.Editor
             app.victoryHeadline = CreateTmp(card.transform, "Headline", "VICTORY!", 52, _fontDisplay, new Color(0.06f, 0.09f, 0.16f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.87f), new Vector2(0.95f, 0.96f));
             app.victoryQuote = CreateTmp(card.transform, "Quote", "\"Folded to perfection!\"", 24, _fontBody, new Color(0.02f, 0.59f, 0.41f), TextAlignmentOptions.Center, new Vector2(0.05f, 0.80f), new Vector2(0.95f, 0.87f));
 
-            // Live 3D Victory Dance Showcase Window (aspect-matched crop of the Unified 3D Courtyard RenderTexture!)
+            // Illustrated Kyoto Sunburst Victory Showcase Window + Dancing Pixar 3D Figurine!
             var vicFrame = CreateStudioCard(card.transform, "Victory3DFrame", new Vector2(0.14f, 0.442f), new Vector2(0.86f, 0.792f),
                 new Color(0.14f, 0.32f, 0.68f), new Color(0.08f, 0.18f, 0.42f), new Color(0.98f, 0.78f, 0.22f), 0.12f, 0f, Color.clear);
             vicFrame.GetComponent<StudioCardSurface>().specular = 0f;
             vicFrame.GetComponent<Image>().raycastTarget = false;
             vicFrame.AddComponent<RectMask2D>();
 
-            var vic3dGo = new GameObject("VictoryHero3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
-            vic3dGo.transform.SetParent(vicFrame.transform, false);
-            var vic3dRt = vic3dGo.GetComponent<RectTransform>();
-            vic3dRt.anchorMin = new Vector2(0.015f, 0.015f);
-            vic3dRt.anchorMax = new Vector2(0.985f, 0.985f);
-            vic3dRt.offsetMin = Vector2.zero;
-            vic3dRt.offsetMax = Vector2.zero;
-            var vicRaw = vic3dGo.GetComponent<RawImage>();
-            vicRaw.color = Color.white;
-            vicRaw.uvRect = new Rect(0f, 0.264f, 1f, 0.472f); // Exact 1:1 aspect crop for 680x505 showcase window!
-            vicRaw.raycastTarget = false;
-            app.victoryHero3DViewport = vicRaw;
-            app.victoryHeroActor = null;
+            var vicBgGo = new GameObject("VictoryKyotoBg", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            vicBgGo.transform.SetParent(vicFrame.transform, false);
+            var vicBgRt = vicBgGo.GetComponent<RectTransform>();
+            vicBgRt.anchorMin = new Vector2(0.015f, 0.015f);
+            vicBgRt.anchorMax = new Vector2(0.985f, 0.985f);
+            vicBgRt.offsetMin = Vector2.zero;
+            vicBgRt.offsetMax = Vector2.zero;
+            var vicBgImg = vicBgGo.GetComponent<Image>();
+            vicBgImg.sprite = Resources.Load<Sprite>("Art/Stages/stage_hero_dojo_bg");
+            vicBgImg.color = Color.white;
+            vicBgImg.preserveAspect = false;
+            vicBgImg.raycastTarget = false;
+
+            app.victoryHero3DViewport = null;
+            app.victoryHeroActor = CreatePixarHeroStage(
+                vicFrame.transform,
+                "VictoryPixarHero",
+                new Vector2(0.14f, 0.06f),
+                new Vector2(0.86f, 0.94f),
+                withAura: true,
+                "Art/Characters/char_01_kitsune_hiro");
 
             var bsiPill = CreateStudioCard(card.transform, "BsiPill", new Vector2(0.06f, 0.345f), new Vector2(0.94f, 0.430f),
                 new Color(0.08f, 0.14f, 0.28f), new Color(0.05f, 0.09f, 0.19f), new Color(0.24f, 0.52f, 0.98f), 0.28f, 0f, Color.clear);
@@ -1041,32 +1060,47 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         // =========================================================================
-        // 05. REAL INTERACTIVE 3D SAGA WORLD MAP (LIVE 3D TERRAIN, RIVER, BRIDGES, TREES & 3D HERO!)
+        // 05. ILLUSTRATED KYOTO DIORAMA SAGA WORLD MAP (BAMBOO, SAKURA & GOLDEN TEMPLE!)
         // =========================================================================
         private static void BuildSagaMapScreen(Transform parent, NonogramStudioApp app)
         {
-            var root = CreatePanel(parent, "05_CandyCrush_Saga_WorldMap", new Color(0.32f, 0.70f, 0.96f));
+            var root = CreatePanel(parent, "05_CandyCrush_Saga_WorldMap", new Color(0.14f, 0.38f, 0.28f));
             app.sagaMapScreen = root;
 
-            // Full-Screen Edge-to-Edge Live 3D Saga World Camera Viewport (Zero static JPG backdrop!)
-            var saga3dGo = new GameObject("SagaWorld3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(SagaWorld3DScene));
-            saga3dGo.transform.SetParent(root.transform, false);
-            Stretch(saga3dGo.GetComponent<RectTransform>());
-            var sagaRaw = saga3dGo.GetComponent<RawImage>();
-            sagaRaw.color = Color.white;
-            sagaRaw.raycastTarget = true;
+            var scrollGo = new GameObject("SagaMapScroll", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(ScrollRect), typeof(RectMask2D));
+            scrollGo.transform.SetParent(root.transform, false);
+            Stretch(scrollGo.GetComponent<RectTransform>());
+            scrollGo.GetComponent<Image>().color = new Color(0.12f, 0.34f, 0.26f, 1f);
 
-            // Child Projected Overlay holds world-projected stage numbers, PLAY! badge & chapter ribbons
-            // (child of SagaWorld3DViewport so drag gestures started on any badge bubble seamlessly to SagaWorld3DScene!)
-            var overlayGo = new GameObject("ProjectedStageOverlay", typeof(RectTransform));
-            overlayGo.transform.SetParent(saga3dGo.transform, false);
-            Stretch(overlayGo.GetComponent<RectTransform>());
+            var contentGo = new GameObject("SagaMapContent", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentGo.transform.SetParent(scrollGo.transform, false);
+            var contentRt = contentGo.GetComponent<RectTransform>();
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = Vector2.zero;
 
-            var saga3d = saga3dGo.GetComponent<SagaWorld3DScene>();
-            saga3d.viewportImage = sagaRaw;
-            saga3d.projectedOverlayRoot = overlayGo.GetComponent<RectTransform>();
-            app.sagaWorld3D = saga3d;
-            app.sagaMapContent = null;
+            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 0f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            var csf = contentGo.GetComponent<ContentSizeFitter>();
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var sr = scrollGo.GetComponent<ScrollRect>();
+            sr.content = contentRt;
+            sr.viewport = scrollGo.GetComponent<RectTransform>();
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.scrollSensitivity = 36f;
+            sr.movementType = ScrollRect.MovementType.Elastic;
+
+            app.sagaWorld3D = null;
+            app.sagaMapContent = contentRt;
 
             // Floating Glossy Circular Top-Left Back Pill (<) — Zero bulky bottom bar!
             app.sagaBackButton = CreateStudioButton(root.transform, "SagaBack", "<",
@@ -1134,15 +1168,31 @@ namespace Emperor.NonogramDuel.Editor
             var root = CreatePanel(parent, "07_InkMasters_Gallery", new Color(0.14f, 0.36f, 0.78f));
             app.rosterScreen = root;
 
-            // 100% Full-Bleed Live 3D Kyoto Courtyard & True 360° Volumetric Hero Stage (Zero static JPG!)
-            var ttGo = new GameObject("RosterTurntable3DViewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage), typeof(EventTrigger));
-            ttGo.transform.SetParent(root.transform, false);
-            Stretch(ttGo.GetComponent<RectTransform>());
-            var ttRaw = ttGo.GetComponent<RawImage>();
-            ttRaw.color = Color.white;
-            ttRaw.raycastTarget = true;
-            app.rosterViewportImage = ttRaw;
-            app.rosterBackdropImage = null;
+            // 100% Full-Bleed Kyoto Festival Shrine Showcase Backdrop + Sculpted Pixar 3D Figurine Stage!
+            var bgGo = new GameObject("RosterDojoBackdrop", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            bgGo.transform.SetParent(root.transform, false);
+            Stretch(bgGo.GetComponent<RectTransform>());
+            var bgImg = bgGo.GetComponent<Image>();
+            bgImg.sprite = Resources.Load<Sprite>("Art/Stages/stage_hero_dojo_bg");
+            bgImg.color = Color.white;
+            bgImg.preserveAspect = false;
+            bgImg.raycastTarget = false;
+            app.rosterViewportImage = null;
+            app.rosterBackdropImage = bgImg;
+
+            app.rosterHeroActor = CreatePixarHeroStage(
+                root.transform,
+                "RosterPixarHeroStage",
+                new Vector2(0.13f, 0.352f),
+                new Vector2(0.87f, 0.835f),
+                withAura: true,
+                "Art/Characters/char_01_kitsune_hiro");
+
+            // Direct Drag-to-Tilt / Swipe-to-Switch / Tap-to-Flourish Gesture Zone (Zero duplicate arrows or 360 button!)
+            var touchGo = CreateRect(root.transform, "RosterStageTouchZone", new Vector2(0.06f, 0.355f), new Vector2(0.94f, 0.840f), new Color(1f, 1f, 1f, 0.002f));
+            touchGo.GetComponent<Image>().raycastTarget = true;
+            touchGo.AddComponent<EventTrigger>();
+            app.rosterStageTouchZone = touchGo;
 
             // Floating Top Gaming Bar (True-Circle Back < + Rarity Counter + Compact Icon Wallet HUD!)
             app.rosterBackButton = CreateStudioButton(root.transform, "BackBtn", "<",
@@ -1171,19 +1221,10 @@ namespace Emperor.NonogramDuel.Editor
             app.rosterSpeechBubbleRoot = bubGo;
             bubGo.SetActive(false);
 
-            // True-Circle Left (<) & Right (>) Swipe Arrows flanking the 3D Hero (130x130px!)
-            app.rosterPrevButton = CreateStudioButton(root.transform, "PrevCharBtn", "<",
-                new Color(1f, 1f, 1f, 0.94f), new Color(0.88f, 0.94f, 1f, 0.94f), new Color(0.56f, 0.68f, 0.88f, 0.96f),
-                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.025f, 0.540f), new Vector2(0.145f, 0.594f), 0.50f, 0.14f, 0f);
-
-            app.rosterNextButton = CreateStudioButton(root.transform, "NextCharBtn", ">",
-                new Color(1f, 1f, 1f, 0.94f), new Color(0.88f, 0.94f, 1f, 0.94f), new Color(0.56f, 0.68f, 0.88f, 0.96f),
-                new Color(0.08f, 0.14f, 0.28f), 42, _fontDisplay, new Vector2(0.855f, 0.540f), new Vector2(0.975f, 0.594f), 0.50f, 0.14f, 0f);
-
-            // True-Circle Glossy "360" Spin Badge tucked cleanly on right edge
-            app.rosterSpin360Button = CreateStudioButton(root.transform, "Spin360Btn", "360",
-                new Color(0.62f, 0.36f, 0.99f), new Color(0.45f, 0.18f, 0.88f), new Color(0.28f, 0.09f, 0.62f),
-                Color.white, 22, _fontDisplay, new Vector2(0.835f, 0.354f), new Vector2(0.960f, 0.410f), 0.50f, 0.14f, 0.6f);
+            // Zero Duplicate Selectors: players browse cleanly via the horizontal figurine rail or direct swipe on the shrine stage!
+            app.rosterPrevButton = null;
+            app.rosterNextButton = null;
+            app.rosterSpin360Button = null;
 
             // High-Contrast Arcade Hero Name Ribbon Plate (12:1 contrast over bright sunlit plaza!)
             var namePlate = CreateStudioCard(root.transform, "HeroNamePlate", new Vector2(0.12f, 0.278f), new Vector2(0.88f, 0.342f),
@@ -1686,6 +1727,93 @@ namespace Emperor.NonogramDuel.Editor
                 CreateTmp(go.transform, "Label", label, fontSize, font, fg, TextAlignmentOptions.Center, new Vector2(0.04f, 0.14f), new Vector2(0.96f, 0.94f));
             }
             return btn;
+        }
+
+        private static CharacterStageActor CreatePixarHeroStage(Transform parent, string name, Vector2 min, Vector2 max, bool withAura, string defaultHeroSpritePath)
+        {
+            var stageGo = new GameObject(name, typeof(RectTransform), typeof(CharacterStageActor));
+            stageGo.transform.SetParent(parent, false);
+            var srt = stageGo.GetComponent<RectTransform>();
+            srt.anchorMin = min;
+            srt.anchorMax = max;
+            srt.offsetMin = Vector2.zero;
+            srt.offsetMax = Vector2.zero;
+
+            var actor = stageGo.GetComponent<CharacterStageActor>();
+
+            // Soft golden studio aura rays behind figurine
+            if (withAura)
+            {
+                var auraGo = new GameObject("HeroAura", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                auraGo.transform.SetParent(stageGo.transform, false);
+                var art = auraGo.GetComponent<RectTransform>();
+                art.anchorMin = new Vector2(-0.08f, -0.02f);
+                art.anchorMax = new Vector2(1.08f, 1.06f);
+                art.offsetMin = Vector2.zero;
+                art.offsetMax = Vector2.zero;
+                var auraImg = auraGo.GetComponent<Image>();
+                var auraMat = Resources.Load<Material>("Materials/EmperorAuraGold");
+                if (auraMat != null) auraImg.material = auraMat;
+                auraImg.color = new Color(1f, 0.88f, 0.45f, 0.34f);
+                auraImg.raycastTarget = false;
+                actor.auraImage = auraImg;
+            }
+
+            // Grounded soft studio contact shadow tucked flush under ceramic base
+            var shadowGo = new GameObject("ContactShadow", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            shadowGo.transform.SetParent(stageGo.transform, false);
+            var shRt = shadowGo.GetComponent<RectTransform>();
+            shRt.anchorMin = new Vector2(0.25f, 0.068f);
+            shRt.anchorMax = new Vector2(0.75f, 0.132f);
+            shRt.offsetMin = Vector2.zero;
+            shRt.offsetMax = Vector2.zero;
+            var shImg = shadowGo.GetComponent<Image>();
+            shImg.sprite = Resources.Load<Sprite>("Art/UI/CircleDot");
+            shImg.color = new Color(0.05f, 0.08f, 0.16f, 0.28f);
+            shImg.raycastTarget = false;
+            actor.shadowRect = shRt;
+
+            // Crisp sculpted Pixar 3D figurine sprite
+            var charGo = new GameObject("PixarFigurine", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            charGo.transform.SetParent(stageGo.transform, false);
+            var crt = charGo.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0.02f, 0.045f);
+            crt.anchorMax = new Vector2(0.98f, 0.99f);
+            crt.offsetMin = Vector2.zero;
+            crt.offsetMax = Vector2.zero;
+            var charImg = charGo.GetComponent<Image>();
+            charImg.sprite = Resources.Load<Sprite>(defaultHeroSpritePath);
+            charImg.preserveAspect = true;
+            charImg.color = Color.white;
+            charImg.raycastTarget = false;
+
+            actor.characterImage = charImg;
+            actor.characterRect = crt;
+            return actor;
+        }
+
+        private static void EnsureCharacterSpriteMipmaps()
+        {
+            string[] dirs = { "Assets/Resources/Art/Characters", "Assets/Resources/Art/Icons" };
+            foreach (string dir in dirs)
+            {
+                string fullDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", dir));
+                if (!Directory.Exists(fullDir)) continue;
+                foreach (string file in Directory.GetFiles(fullDir, "*.png", SearchOption.TopDirectoryOnly))
+                {
+                    string assetPath = dir + "/" + Path.GetFileName(file);
+                    var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                    if (importer != null && (importer.textureType != TextureImporterType.Sprite || !importer.mipmapEnabled || importer.filterMode != FilterMode.Trilinear))
+                    {
+                        importer.textureType = TextureImporterType.Sprite;
+                        importer.spriteImportMode = SpriteImportMode.Single;
+                        importer.alphaIsTransparency = true;
+                        importer.mipmapEnabled = true;
+                        importer.filterMode = FilterMode.Trilinear;
+                        importer.SaveAndReimport();
+                    }
+                }
+            }
         }
 
         private static void Stretch(RectTransform rt)

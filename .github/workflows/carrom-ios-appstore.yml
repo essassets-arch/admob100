@@ -77,24 +77,24 @@ jobs:
           retention-days: 3
 
   sign-and-upload-ios:
-    name: CocoaPods, Xcode Archive & TestFlight Upload (macos-15)
+    name: CocoaPods, Xcode 26 Archive & TestFlight Upload (macos-26)
     needs: [export-xcode-cloud]
     if: ${{ always() && (needs.export-xcode-cloud.result == 'success' || needs.export-xcode-cloud.result == 'skipped') }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
 
     env:
       BUNDLE_ID: com.emperorsmartsolutions.carromclash
-      XCODE_DIR: ${{ runner.temp }}/xcode_ios
 
     steps:
-      - name: Select Xcode 16
+      - name: Select Xcode 26 (iOS 26 SDK)
         run: |
-          XCODE_APP=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$XCODE_APP" ]; then
             sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           fi
           xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos
 
       - name: Download Exported Xcode Project (Cloud Unity Artifact)
         if: ${{ github.event.inputs.build_mode == 'cloud_unity_export' }}
@@ -116,6 +116,7 @@ jobs:
       - name: Extract & Validate Exported Xcode Project
         run: |
           set -euo pipefail
+          XCODE_DIR="$RUNNER_TEMP/xcode_ios"
           mkdir -p "$XCODE_DIR"
           tar -xzf "$RUNNER_TEMP/carrom-ios-xcode.tar.gz" -C "$XCODE_DIR"
           if [ -d "$XCODE_DIR/iOS" ]; then
@@ -135,6 +136,54 @@ jobs:
 
           # Ensure CFBundleVersion matches requested build_number
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.event.inputs.build_number }}" "$IOS_ROOT/Info.plist"
+
+          # Normalize app & UnityFramework PrivacyInfo.xcprivacy per Apple TN3181 (prevents ITMS-91064)
+          python3 - "$IOS_ROOT/PrivacyInfo.xcprivacy" "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy" <<'PYEOF'
+          import os, plistlib, sys
+
+          for path in sys.argv[1:]:
+              if not os.path.exists(path):
+                  continue
+              with open(path, "rb") as f:
+                  data = plistlib.load(f)
+              # App / UnityFramework code does not perform cross-app tracking (GoogleMobileAds ships its own SDK manifest)
+              data["NSPrivacyTracking"] = False
+              data.pop("NSPrivacyTrackingDomains", None)
+              for item in data.get("NSPrivacyCollectedDataTypes", []):
+                  if isinstance(item, dict):
+                      item["NSPrivacyCollectedDataTypeTracking"] = False
+                      purposes = item.get("NSPrivacyCollectedDataTypePurposes", [])
+                      if isinstance(purposes, list):
+                          item["NSPrivacyCollectedDataTypePurposes"] = [
+                              p for p in purposes if p != "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"
+                          ]
+              # Deduplicate NSPrivacyAccessedAPITypes categories while preserving all reason codes
+              dedup = {}
+              for api in data.get("NSPrivacyAccessedAPITypes", []):
+                  cat = api.get("NSPrivacyAccessedAPIType")
+                  if not cat:
+                      continue
+                  reasons = dedup.setdefault(cat, [])
+                  for r in api.get("NSPrivacyAccessedAPITypeReasons", []):
+                      if r not in reasons:
+                          reasons.append(r)
+              if dedup:
+                  data["NSPrivacyAccessedAPITypes"] = [
+                      {"NSPrivacyAccessedAPIType": k, "NSPrivacyAccessedAPITypeReasons": v}
+                      for k, v in dedup.items()
+                  ]
+              with open(path, "wb") as f:
+                  plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
+              # Hard TN3181 assertions
+              assert data.get("NSPrivacyTracking") is False, f"{path}: NSPrivacyTracking must be False"
+              assert "NSPrivacyTrackingDomains" not in data, f"{path}: NSPrivacyTrackingDomains must be omitted"
+              print(f"Normalized & validated {path} (API categories: {len(data.get('NSPrivacyAccessedAPITypes', []))})")
+          PYEOF
+
+          plutil -lint "$IOS_ROOT/PrivacyInfo.xcprivacy"
+          if [ -f "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy" ]; then
+            plutil -lint "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy"
+          fi
           echo "Validated Xcode project at $IOS_ROOT (CFBundleVersion=${{ github.event.inputs.build_number }})"
 
       - name: Install CocoaPods Dependencies (Google Mobile Ads + UMP)
@@ -168,6 +217,14 @@ jobs:
           security list-keychain -d user -s "$KEYCHAIN_PATH"
           security find-identity -v -p codesigning "$KEYCHAIN_PATH"
 
+          SIGN_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' '/1\)/ {print $2; exit}')
+          if [ -z "$SIGN_IDENTITY" ]; then
+            echo "ERROR: No valid codesigning identity found in ephemeral keychain!"
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
+          echo "Auto-detected signing identity: $SIGN_IDENTITY"
+
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
@@ -188,28 +245,48 @@ jobs:
           EXPORT_DIR="$RUNNER_TEMP/ExportIpa"
           EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
 
-          # Patch signing ONLY on Unity-iPhone (prevents Xcode 16 error: "UnityFramework / Pods does not support provisioning profiles")
+          # Locate Xcode 26 Default Toolchain Swift compatibility libs (avoids Metal.xctoolchain missing libswiftCompatibility50/51/56 in GoogleMobileAds)
+          SWIFT_LIB_DIR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
+          echo "Using SWIFT_LIB_DIR=$SWIFT_LIB_DIR"
+          ls -la "$SWIFT_LIB_DIR"/libswiftCompatibility*.a || true
+          export SWIFT_LIB_DIR
+
+          # Patch signing on Unity-iPhone (Manual + App Store profile) and UnityFramework (Manual + cert, no profile) + Swift stdlib paths
           ruby -rxcodeproj -e '
             proj = Xcodeproj::Project.open("Unity-iPhone.xcodeproj")
+            attrs = (proj.root_object.attributes["TargetAttributes"] ||= {})
+            swift_dir = ENV["SWIFT_LIB_DIR"]
             proj.targets.each do |t|
+              if t.name == "Unity-iPhone" || t.name == "UnityFramework"
+                (attrs[t.uuid] ||= {})["ProvisioningStyle"] = "Manual"
+                attrs[t.uuid]["DevelopmentTeam"] = ENV["APPLE_TEAM_ID"]
+              end
               t.build_configurations.each do |cfg|
                 cfg.build_settings["DEVELOPMENT_TEAM"] = ENV["APPLE_TEAM_ID"]
+                cfg.build_settings["SWIFT_VERSION"] = "5.0"
+                cfg.build_settings["ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES"] = "YES"
+                lsp = cfg.build_settings["LIBRARY_SEARCH_PATHS"]
+                lsp = lsp.is_a?(Array) ? lsp.dup : (lsp ? [lsp] : ["$(inherited)"])
+                lsp << "\"#{swift_dir}\"" unless lsp.any? { |p| p.include?(swift_dir) }
+                lsp << "/usr/lib/swift" unless lsp.include?("/usr/lib/swift")
+                cfg.build_settings["LIBRARY_SEARCH_PATHS"] = lsp
                 if t.name == "Unity-iPhone"
                   cfg.build_settings["CODE_SIGN_STYLE"] = "Manual"
-                  cfg.build_settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
-                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+                  cfg.build_settings["CODE_SIGN_IDENTITY"] = ENV["SIGN_IDENTITY"]
+                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = ENV["SIGN_IDENTITY"]
                   cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV["PROFILE_NAME"]
                   cfg.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["BUNDLE_ID"]
                 elsif t.name == "UnityFramework"
-                  cfg.build_settings["CODE_SIGN_STYLE"] = "Automatic"
+                  cfg.build_settings["CODE_SIGN_STYLE"] = "Manual"
                   cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ""
-                  cfg.build_settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
-                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+                  cfg.build_settings["PROVISIONING_PROFILE"] = ""
+                  cfg.build_settings["CODE_SIGN_IDENTITY"] = ENV["SIGN_IDENTITY"]
+                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = ENV["SIGN_IDENTITY"]
                 end
               end
             end
             proj.save
-            puts "Patched Unity-iPhone.xcodeproj signing cleanly for team #{ENV["APPLE_TEAM_ID"]}"
+            puts "Patched Unity-iPhone & UnityFramework signing + Swift libs cleanly for team #{ENV["APPLE_TEAM_ID"]}"
           '
 
           cat > "$EXPORT_PLIST" <<EOF
@@ -242,6 +319,34 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$ARCHIVE_PATH" \
             archive
+
+          # Post-archive TN3181 / ITMS-91064 audit across EVERY PrivacyInfo.xcprivacy inside CarromClash.app
+          python3 - "$ARCHIVE_PATH/Products/Applications" <<'PYEOF'
+          import os, plistlib, sys
+          root = sys.argv[1]
+          found = 0
+          for dirpath, _, filenames in os.walk(root):
+              for fn in filenames:
+                  if fn != "PrivacyInfo.xcprivacy":
+                      continue
+                  full = os.path.join(dirpath, fn)
+                  found += 1
+                  with open(full, "rb") as f:
+                      d = plistlib.load(f)
+                  tracking = d.get("NSPrivacyTracking")
+                  domains = d.get("NSPrivacyTrackingDomains")
+                  rel = os.path.relpath(full, root)
+                  print(f"ARCHIVE_PRIVACY_AUDIT: {rel} -> NSPrivacyTracking={tracking} domains={domains}")
+                  if domains is not None:
+                      if len(domains) > 0 and tracking is not True:
+                          raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: non-empty domains with tracking={tracking}")
+                      if len(domains) == 0 and tracking is True:
+                          raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with empty domains")
+                  elif tracking is True:
+                      raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with missing domains")
+          assert found >= 2, f"Expected >=2 PrivacyInfo.xcprivacy manifests in archive, found {found}"
+          print(f"POST-ARCHIVE PRIVACY AUDIT PASSED ({found} manifests verified)")
+          PYEOF
 
           xcodebuild -exportArchive \
             -archivePath "$ARCHIVE_PATH" \

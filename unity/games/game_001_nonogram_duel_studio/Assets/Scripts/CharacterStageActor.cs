@@ -37,6 +37,9 @@ namespace Emperor.NonogramDuel
         private float _blinkTimer;
         private Vector2 _springPosVel;
         private Vector3 _springScaleVel;
+        private float _targetTiltX;
+        private float _currentTiltX;
+        private Color _baseTintColor = Color.white;
         private Coroutine _actionCo;
         private Coroutine _speechCo;
 
@@ -110,7 +113,9 @@ namespace Emperor.NonogramDuel
             // Subtle rhythmic voice-lip micro-pulse while the Ink Master speaks!
             float lipPulse = _isSpeaking ? Mathf.Abs(Mathf.Sin(Time.unscaledTime * 15.5f)) * 0.042f : 0f;
 
-            Vector2 targetPos = _basePos + new Vector2(sway * 4.5f, s * idleBobAmplitude + lipPulse * 48f);
+            _currentTiltX = Mathf.Lerp(_currentTiltX, _targetTiltX, 1f - Mathf.Exp(-14f * dt));
+
+            Vector2 targetPos = _basePos + new Vector2(sway * 4.5f + _currentTiltX * 18f, s * idleBobAmplitude + lipPulse * 48f);
             Vector3 targetScale = new Vector3(
                 1f - s * idleSquashAmount + lipPulse * 0.55f,
                 1f + s * idleSquashAmount + lipPulse,
@@ -118,7 +123,7 @@ namespace Emperor.NonogramDuel
 
             characterRect.anchoredPosition = Vector2.SmoothDamp(characterRect.anchoredPosition, targetPos, ref _springPosVel, 0.08f, Mathf.Infinity, dt);
             characterRect.localScale = Vector3.SmoothDamp(characterRect.localScale, targetScale, ref _springScaleVel, 0.08f, Mathf.Infinity, dt);
-            characterRect.localRotation = Quaternion.Euler(0f, 0f, sway * earSwayAmplitudeDeg);
+            characterRect.localRotation = Quaternion.Euler(0f, -_currentTiltX * 18f, sway * earSwayAmplitudeDeg - _currentTiltX * 4.5f);
 
             if (shadowRect != null)
             {
@@ -158,6 +163,7 @@ namespace Emperor.NonogramDuel
             {
                 characterImage.sprite = cutoutSprite;
                 characterImage.preserveAspect = true;
+                characterImage.color = _baseTintColor;
             }
             if (auraImage != null)
             {
@@ -165,6 +171,52 @@ namespace Emperor.NonogramDuel
                     ? new Color(0.98f, 0.52f, 0.16f, 0.72f)
                     : new Color(auraTint.r, auraTint.g, auraTint.b, 0.45f);
             }
+        }
+
+        public void SetLockedTint(bool isLocked)
+        {
+            _baseTintColor = isLocked ? new Color(0.72f, 0.76f, 0.84f, 0.94f) : Color.white;
+            if (characterImage != null)
+            {
+                characterImage.color = _baseTintColor;
+            }
+        }
+
+        public void ApplyInteractiveTilt(float normalizedX)
+        {
+            _targetTiltX = Mathf.Clamp(normalizedX, -1f, 1f);
+        }
+
+        public void ClearInteractiveTilt()
+        {
+            _targetTiltX = 0f;
+        }
+
+        public void PlayEntrancePop(int slideDir)
+        {
+            if (!isActiveAndEnabled) return;
+            CaptureBase();
+            if (_actionCo != null) StopCoroutine(_actionCo);
+            _actionCo = StartCoroutine(EntrancePopRoutine(slideDir));
+        }
+
+        private IEnumerator EntrancePopRoutine(int slideDir)
+        {
+            _actionPlaying = true;
+            float offset = slideDir == 0 ? 0f : Mathf.Sign(slideDir) * 90f;
+            yield return StudioEase.Tween(0.24f, e =>
+            {
+                characterRect.anchoredPosition = _basePos + new Vector2(Mathf.Lerp(offset, 0f, e), Mathf.Sin(e * Mathf.PI) * 18f);
+                float sc = Mathf.Lerp(0.84f, 1f, e);
+                characterRect.localScale = new Vector3(sc, sc, 1f);
+                characterRect.localRotation = Quaternion.Euler(0f, Mathf.Lerp(slideDir * -16f, 0f, e), 0f);
+            }, StudioEase.OutBack);
+            characterRect.anchoredPosition = _basePos;
+            characterRect.localScale = Vector3.one;
+            characterRect.localRotation = Quaternion.identity;
+            _springPosVel = Vector2.zero;
+            _springScaleVel = Vector3.zero;
+            _actionPlaying = false;
         }
 
         public void PlayJumpCelebrate(float jumpHeight = 76f, bool playSound = true)

@@ -59,6 +59,16 @@ namespace Emperor.CarromClash.Editor
             {
                 throw new Exception("iOS compliance guard failed — PrivacyInfo.xcprivacy missing NSPrivacyAccessedAPICategoryUserDefaults (CA92.1)!");
             }
+            if (privacyXml.Contains("<key>NSPrivacyTrackingDomains</key>", StringComparison.Ordinal) &&
+                privacyXml.Contains("<array/>", StringComparison.Ordinal))
+            {
+                throw new Exception("iOS compliance guard failed — ITMS-91064 / TN3181 forbids an empty NSPrivacyTrackingDomains array in PrivacyInfo.xcprivacy!");
+            }
+            if (privacyXml.Contains("<key>NSPrivacyTracking</key>\n\t<true/>", StringComparison.Ordinal) ||
+                privacyXml.Contains("<key>NSPrivacyTracking</key>\r\n\t<true/>", StringComparison.Ordinal))
+            {
+                throw new Exception("iOS compliance guard failed — App-level PrivacyInfo.xcprivacy must keep NSPrivacyTracking=false when no tracking domains are declared (GoogleMobileAds ships its own SDK manifest).");
+            }
 
             string authBridge = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "CarromIosAuthBridge.mm"));
             if (!File.Exists(authBridge))
@@ -173,7 +183,7 @@ namespace Emperor.CarromClash.Editor
                 pbx.AddFrameworkToProject(mainTargetGuid, fw, false);
             }
 
-            // 2. Copy mandatory PrivacyInfo.xcprivacy into Xcode bundle root
+            // 2. Copy mandatory PrivacyInfo.xcprivacy into Xcode bundle root & normalize UnityFramework merged copy (prevents ITMS-91064)
             string srcPrivacy = Path.GetFullPath(PrivacyManifestAssetPath);
             if (File.Exists(srcPrivacy))
             {
@@ -181,14 +191,30 @@ namespace Emperor.CarromClash.Editor
                 File.Copy(srcPrivacy, dstPrivacy, overwrite: true);
                 string fileGuid = pbx.AddFile("PrivacyInfo.xcprivacy", "PrivacyInfo.xcprivacy", PBXSourceTree.Source);
                 pbx.AddFileToBuild(mainTargetGuid, fileGuid);
+
+                string ufPrivacy = Path.Combine(pathToBuiltProject, "UnityFramework", "PrivacyInfo.xcprivacy");
+                if (File.Exists(ufPrivacy))
+                {
+                    var ufPlist = new PlistDocument();
+                    ufPlist.ReadFromFile(ufPrivacy);
+                    ufPlist.root.SetBoolean("NSPrivacyTracking", false);
+                    ufPlist.root.values.Remove("NSPrivacyTrackingDomains");
+                    ufPlist.WriteToFile(ufPrivacy);
+                }
             }
 
-            // Disable Bitcode (deprecated by Apple) & enforce iPhone-only family
+            // Disable Bitcode (deprecated by Apple), enforce iPhone-only family & Xcode 26 Swift stdlib search path for GoogleMobileAds
             pbx.SetBuildProperty(mainTargetGuid, "ENABLE_BITCODE", "NO");
             pbx.SetBuildProperty(frameworkTargetGuid, "ENABLE_BITCODE", "NO");
             pbx.SetBuildProperty(mainTargetGuid, "TARGETED_DEVICE_FAMILY", "1");
             pbx.SetBuildProperty(mainTargetGuid, "IPHONEOS_DEPLOYMENT_TARGET", "15.0");
             pbx.SetBuildProperty(frameworkTargetGuid, "IPHONEOS_DEPLOYMENT_TARGET", "15.0");
+            pbx.SetBuildProperty(mainTargetGuid, "SWIFT_VERSION", "5.0");
+            pbx.SetBuildProperty(frameworkTargetGuid, "SWIFT_VERSION", "5.0");
+            pbx.SetBuildProperty(mainTargetGuid, "ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES", "YES");
+            pbx.SetBuildProperty(frameworkTargetGuid, "ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES", "YES");
+            pbx.AddBuildProperty(frameworkTargetGuid, "LIBRARY_SEARCH_PATHS", "$(DT_TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)");
+            pbx.AddBuildProperty(frameworkTargetGuid, "LIBRARY_SEARCH_PATHS", "/usr/lib/swift");
 
             // Write PBXProject BEFORE ProjectCapabilityManager modifies entitlements!
             pbx.WriteToFile(projectPath);

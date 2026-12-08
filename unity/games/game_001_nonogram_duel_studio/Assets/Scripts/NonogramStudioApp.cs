@@ -345,6 +345,8 @@ namespace Emperor.NonogramDuel
         public TMP_Text rosterSpecialtySpotlightText;
         public CharacterTurntable3D rosterTurntable3D;
         public RawImage rosterViewportImage;
+        public CharacterStageActor rosterHeroActor;
+        public GameObject rosterStageTouchZone;
         public StudioCardSurface rosterStageSurface;
         public Image rosterBackdropImage;
         public Image rosterPerkIconImage;
@@ -633,15 +635,30 @@ namespace Emperor.NonogramDuel
                 _coreClient = coreGo.GetComponent<EssPlatformCoreClient>();
             }
 
-            if (rosterTurntable3D == null) rosterTurntable3D = FindFirstObjectByType<CharacterTurntable3D>();
-            if (rosterTurntable3D != null)
+            bool useLegacy3DViewports = homeWorld3DViewport != null || rosterViewportImage != null || victoryHero3DViewport != null;
+            if (useLegacy3DViewports)
             {
-                rosterTurntable3D.BindViewportTargets(homeWorld3DViewport, rosterViewportImage, victoryHero3DViewport);
-                rosterTurntable3D.BindTapCallback(OnTapRoster3DHero);
-                rosterTurntable3D.BindSwipeNavigateCallback(StepRosterPreview);
-                rosterTurntable3D.ConfigureGlbStreamBaseUrl(_aws != null ? _aws.ApiBaseUrl : "");
-                rosterTurntable3D.SetStageActive(false);
-                WireRoster3DViewportDragTrigger();
+                if (rosterTurntable3D == null) rosterTurntable3D = FindFirstObjectByType<CharacterTurntable3D>();
+                if (rosterTurntable3D != null)
+                {
+                    rosterTurntable3D.BindViewportTargets(homeWorld3DViewport, rosterViewportImage, victoryHero3DViewport);
+                    rosterTurntable3D.BindTapCallback(OnTapRoster3DHero);
+                    rosterTurntable3D.BindSwipeNavigateCallback(StepRosterPreview);
+                    rosterTurntable3D.ConfigureGlbStreamBaseUrl(_aws != null ? _aws.ApiBaseUrl : "");
+                    rosterTurntable3D.SetStageActive(false);
+                    WireRoster3DViewportDragTrigger();
+                }
+            }
+            else
+            {
+                var unusedTurntable = FindFirstObjectByType<CharacterTurntable3D>();
+                if (unusedTurntable != null)
+                {
+                    unusedTurntable.SetStageActive(false);
+                    unusedTurntable.enabled = false;
+                }
+                rosterTurntable3D = null;
+                WireRosterStageGestures();
             }
             if (sagaWorld3D != null)
             {
@@ -1274,6 +1291,47 @@ namespace Emperor.NonogramDuel
             sagaWorld3D?.SetWorldActive(false);
         }
 
+        private float _rosterStageDragAccumX;
+        private bool _rosterStageDragMoved;
+
+        private void WireRosterStageGestures()
+        {
+            if (rosterStageTouchZone == null) return;
+            var trigger = rosterStageTouchZone.GetComponent<EventTrigger>() ?? rosterStageTouchZone.AddComponent<EventTrigger>();
+            trigger.triggers.Clear();
+
+            void AddEntry(EventTriggerType type, Action<PointerEventData> handler)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(ev => { if (ev is PointerEventData ped) handler(ped); });
+                trigger.triggers.Add(entry);
+            }
+
+            AddEntry(EventTriggerType.BeginDrag, ped =>
+            {
+                _rosterStageDragAccumX = 0f;
+                _rosterStageDragMoved = false;
+            });
+            AddEntry(EventTriggerType.Drag, ped =>
+            {
+                _rosterStageDragAccumX += ped.delta.x;
+                if (Mathf.Abs(_rosterStageDragAccumX) > 12f) _rosterStageDragMoved = true;
+                rosterHeroActor?.ApplyInteractiveTilt(_rosterStageDragAccumX / 160f);
+            });
+            AddEntry(EventTriggerType.EndDrag, ped =>
+            {
+                rosterHeroActor?.ClearInteractiveTilt();
+                if (_rosterStageDragAccumX <= -85f) StepRosterPreview(1);
+                else if (_rosterStageDragAccumX >= 85f) StepRosterPreview(-1);
+                _rosterStageDragAccumX = 0f;
+            });
+            AddEntry(EventTriggerType.PointerClick, ped =>
+            {
+                if (!_rosterStageDragMoved) OnTapRoster3DHero();
+                _rosterStageDragMoved = false;
+            });
+        }
+
         private void WireRoster3DViewportDragTrigger()
         {
             if (rosterViewportImage == null || rosterTurntable3D == null) return;
@@ -1398,13 +1456,22 @@ namespace Emperor.NonogramDuel
 
         public void ShowSagaMapScreen()
         {
-            Debug.Log("[InkClash] Screen -> 05 Real Interactive 3D Saga World Map");
+            Debug.Log("[InkClash] Screen -> 05 Illustrated Kyoto Diorama Saga World Map");
             NonogramSoundStudio.Instance?.PlayUiPop(1.06f);
             HideAllScreens();
             SetActiveSafe(sagaMapScreen, true);
             sagaWorld3D?.SetWorldActive(true);
             _ua?.SetScreenContext("05_Saga_World_Map", activeGameplay: false);
             BuildSagaWorldMapNodes();
+            if (sagaWorld3D == null && sagaMapContent != null)
+            {
+                var scroll = sagaMapContent.GetComponentInParent<ScrollRect>();
+                if (scroll != null)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    scroll.verticalNormalizedPosition = 1f;
+                }
+            }
         }
 
         public void ShowDailyRewardsModal()
@@ -4287,15 +4354,23 @@ namespace Emperor.NonogramDuel
             bool levelMet = _playerLevel >= Math.Max(1, ch.requiredPlayerLevel);
             bool canAfford = _coins >= ch.coinCost;
 
+            Sprite chSprite = LoadCharacterSprite(ch.id);
+            if (rosterHeroActor != null)
+            {
+                rosterHeroActor.SetLockedTint(!unlocked);
+                rosterHeroActor.SetCharacterVisual(chSprite, ParseHex(ch.inkColorHex, Color.blue), _winStreak >= 3);
+                rosterHeroActor.ClearInteractiveTilt();
+                if (entranceDir != 0) rosterHeroActor.PlayEntrancePop(entranceDir);
+            }
             if (rosterTurntable3D != null)
             {
-                rosterTurntable3D.ShowCharacter(ch, LoadCharacterSprite(ch.id), isLocked: !unlocked, entranceDir: entranceDir);
+                rosterTurntable3D.ShowCharacter(ch, chSprite, isLocked: !unlocked, entranceDir: entranceDir);
             }
 
             if (rosterBackdropImage != null)
             {
                 Color tint = ParseHex(ch.inkColorHex, Color.white);
-                rosterBackdropImage.color = Color.Lerp(Color.white, tint, 0.14f);
+                rosterBackdropImage.color = Color.Lerp(Color.white, tint, 0.08f);
             }
 
             string rarityBadge = _rosterPreviewIndex == 0
@@ -4378,11 +4453,22 @@ namespace Emperor.NonogramDuel
         {
             if (_roster == null || _roster.Roster.Count == 0) return;
             var ch = _roster.Roster[Math.Clamp(_rosterPreviewIndex, 0, _roster.Roster.Count - 1)];
+            rosterHeroActor?.PlayJumpCelebrate(76f, playSound: true);
             NonogramSoundStudio.Instance?.PlayVoiceBark(ch.voiceCue);
             ShowRosterSpeechBubble(ch.tauntLine);
             PooledUiParticleSystem.Instance?.PlayMilestoneConfetti(20);
-            Debug.Log($"[InkClash] 3D Showcase Hero Jumped & Spoke: {ch.name} -> \"{ch.tauntLine}\"");
+            Debug.Log($"[InkClash] Showcase Pixar Hero Jumped & Spoke: {ch.name} -> \"{ch.tauntLine}\"");
         }
+
+#if UNITY_STANDALONE_WIN
+        public void ShowVictoryPreviewForQa()
+        {
+            HideAllScreens();
+            SetActiveSafe(lobbyScreen, true);
+            var bsi = BrainSpeedCalculator.EvaluateMatch(5, 32, 18.4f, 0, 16, 2);
+            ShowVictoryPodium(true, false, 26, 500, bsi, 18.4f);
+        }
+#endif
 
         private void OnSpinRoster360()
         {

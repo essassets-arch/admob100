@@ -691,12 +691,43 @@ namespace Emperor.NonogramDuel.Tests
         }
 
         [Test]
-        public void AndroidReleaseV220_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
+        public void PixarHeroStagesAndSagaMap_ReplacePrimitivesAndEliminateDuplicateRosterSelectors()
         {
-            Assert.AreEqual("2.2.0", InkClashBuildConfig.AndroidVersionName);
-            Assert.AreEqual(5, InkClashBuildConfig.CurrentAndroidVersionCode);
+            NonogramStudioSceneBuilder.BuildFullGameScene();
+            var app = UnityEngine.Object.FindFirstObjectByType<NonogramStudioApp>();
+            Assert.IsNotNull(app, "NonogramStudioApp missing in built scene!");
+
+            // Pixar 3D Figurine Stage Actors & Illustrated Diorama Saga Map MUST be wired
+            Assert.IsNotNull(app.lobbyHeroActor, "Lobby must use Pixar CharacterStageActor!");
+            Assert.IsNotNull(app.rosterHeroActor, "Heroes Showcase must use Pixar CharacterStageActor!");
+            Assert.IsNotNull(app.victoryHeroActor, "Victory Podium must use Pixar CharacterStageActor!");
+            Assert.IsNotNull(app.sagaMapContent, "Saga Map must use Illustrated Kyoto Diorama ScrollRect!");
+            Assert.IsNotNull(app.rosterStageTouchZone, "Heroes Showcase must wire interactive drag-tilt/swipe touch zone!");
+
+            // Primitive 3D sphere viewports & duplicate selector buttons MUST be absent
+            Assert.IsNull(app.homeWorld3DViewport, "Primitive 3D Home courtyard viewport must be disabled!");
+            Assert.IsNull(app.rosterViewportImage, "Primitive 3D Roster turntable viewport must be disabled!");
+            Assert.IsNull(app.victoryHero3DViewport, "Primitive 3D Victory viewport must be disabled!");
+            Assert.IsNull(app.sagaWorld3D, "Primitive 3D Saga sphere world must be disabled!");
+            Assert.IsNull(app.rosterPrevButton, "Duplicate < arrow button must be removed from Heroes Showcase!");
+            Assert.IsNull(app.rosterNextButton, "Duplicate > arrow button must be removed from Heroes Showcase!");
+            Assert.IsNull(app.rosterSpin360Button, "Obsolete 360 button must be removed from Heroes Showcase!");
+
+            // Illustrated backdrops & Kyoto diorama maps must all load cleanly as Sprites
+            Assert.IsNotNull(Resources.Load<Sprite>("Art/Stages/stage_home_hub_bg"), "Missing stage_home_hub_bg Sprite");
+            Assert.IsNotNull(Resources.Load<Sprite>("Art/Stages/stage_hero_dojo_bg"), "Missing stage_hero_dojo_bg Sprite");
+            Assert.IsNotNull(Resources.Load<Sprite>("Art/Maps/map_ch1_kyoto_bamboo"), "Missing map_ch1_kyoto_bamboo Sprite");
+            Assert.IsNotNull(Resources.Load<Sprite>("Art/Maps/map_ch2_sakura_river"), "Missing map_ch2_sakura_river Sprite");
+            Assert.IsNotNull(Resources.Load<Sprite>("Art/Maps/map_ch3_golden_temple"), "Missing map_ch3_golden_temple Sprite");
+        }
+
+        [Test]
+        public void AndroidReleaseV221_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
+        {
+            Assert.AreEqual("2.2.1", InkClashBuildConfig.AndroidVersionName);
+            Assert.AreEqual(6, InkClashBuildConfig.CurrentAndroidVersionCode);
             Assert.AreEqual("inkclash_001", InkClashBuildConfig.PlatformGameId);
-            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.0 ships with UX-safe production AdMob enabled.");
+            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.1 ships with UX-safe production AdMob enabled.");
             Assert.AreEqual("https://nonogram.emperorsmartsolutions.com", InkClashBuildConfig.ProductionApiHost);
             Assert.IsFalse(InkClashBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));

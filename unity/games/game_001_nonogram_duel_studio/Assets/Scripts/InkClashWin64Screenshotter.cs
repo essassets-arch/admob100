@@ -61,6 +61,10 @@ namespace Emperor.NonogramDuel
             app.ShowDailyRewardsModal();
             yield return WaitAndCapture(Path.Combine(outDir, "06_daily_rewards.png"), 0.7f);
 
+            // 6. Victory Podium with Pixar Figurine Dance
+            app.ShowVictoryPreviewForQa();
+            yield return WaitAndCapture(Path.Combine(outDir, "07_victory_podium.png"), 0.7f);
+
             Application.Quit(0);
         }
 

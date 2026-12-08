@@ -98,8 +98,8 @@ if ($Step -eq "BuildP12AndEncode" -or $Step -eq "package") {
     & $openssl x509 -in $AppleCertCerPath -inform DER -out $pemFile -outform PEM
     if ($LASTEXITCODE -ne 0) { throw "Failed to convert Apple .cer to PEM." }
 
-    # Use legacy-compatible PBES2/RC2 or standard pkcs12 export compatible with macOS 15 Security.framework
-    & $openssl pkcs12 -export -inkey $keyFile -in $pemFile -out $p12File -passout "pass:$plainPass"
+    # Use 3DES + SHA1 PKCS12 ciphers (built into OpenSSL 3 default provider & universally accepted by macOS security import)
+    & $openssl pkcs12 -export -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 -inkey $keyFile -in $pemFile -out $p12File -passout "pass:$plainPass"
     if ($LASTEXITCODE -ne 0) { throw "Failed to export .p12 bundle." }
 
     $outTxt = Join-Path $VaultDir "github_secrets_base64.txt"

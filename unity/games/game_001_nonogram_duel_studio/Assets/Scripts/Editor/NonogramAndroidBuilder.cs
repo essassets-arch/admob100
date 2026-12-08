@@ -118,10 +118,7 @@ namespace Emperor.NonogramDuel.Editor
             ValidateShadersNotUrpLockedOrThrow();
             ConfigureAndroidLauncherIconsOrThrow();
 
-            if (!File.Exists(ScenePath))
-            {
-                NonogramStudioSceneBuilder.BuildFullGameScene();
-            }
+            NonogramStudioSceneBuilder.BuildFullGameScene();
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "InkClash";
@@ -214,10 +211,7 @@ namespace Emperor.NonogramDuel.Editor
         [MenuItem("Emperor/Build Win64 Visual QA Runner")]
         public static void BuildWin64QaRunner()
         {
-            if (!File.Exists(ScenePath))
-            {
-                NonogramStudioSceneBuilder.BuildFullGameScene();
-            }
+            NonogramStudioSceneBuilder.BuildFullGameScene();
             string outDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Win64QA"));
             Directory.CreateDirectory(outDir);
             string exePath = Path.Combine(outDir, "InkClashQaRunner.exe");

@@ -667,6 +667,8 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(privacyXml.Contains("C617.1"), "PrivacyInfo.xcprivacy must declare FileTimestamp reason C617.1.");
             Assert.IsTrue(privacyXml.Contains("35F9.1"), "PrivacyInfo.xcprivacy must declare SystemBootTime reason 35F9.1.");
             Assert.IsTrue(privacyXml.Contains("E174.1"), "PrivacyInfo.xcprivacy must declare DiskSpace reason E174.1.");
+            Assert.IsFalse(privacyXml.Contains("NSPrivacyTrackingDomains"), "TN3181 / ITMS-91064: omit NSPrivacyTrackingDomains when NSPrivacyTracking is false.");
+            Assert.IsTrue(privacyXml.Contains("<key>NSPrivacyTracking</key>") && privacyXml.Contains("<false/>"), "App-level PrivacyInfo.xcprivacy must set NSPrivacyTracking=false.");
 
             string authBridgePath = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "CarromIosAuthBridge.mm"));
             Assert.IsTrue(File.Exists(authBridgePath), $"Missing CarromIosAuthBridge.mm at {authBridgePath}");

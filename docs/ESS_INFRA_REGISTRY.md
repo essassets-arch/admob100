@@ -2,7 +2,8 @@
 
 > **SECURITY LAW:** NEVER commit passwords, API tokens, SSH keys, `.env` secrets, or credentialed `DATABASE_URL` strings here. Record ONLY host aliases, secret vault paths, env var names, and port allocations.
 
-- **Last Updated:** `2026-12-04`
+- **Last Updated:** `2026-12-05`
+- **Apple App Store iOS Release Vault (Outside Git — Zero Plaintext Secrets!):** `C:\Users\SYSTEM3\.ess-vault\ios\` (Apple Team `TK76923XQR`, App Apple ID `6843290784` `Carrom Clash: Club Tour`, `iOS Distribution` cert `8ZQF686T82`, Profile `548K7ZQRXR`, ASC API Key `Q4727J2WQH`, GitHub Actions `macos-26` secrets encrypted on `essassets-arch/admob100`; live AWS Sydney `carrom_api` running `APPLE_CLIENT_IDS=com.emperorsmartsolutions.carromclash`)
 - **Unified Local Orchestrator:** `node tools/start-ess-studio.mjs` (starts `:4250`, `:3300`, `:4200`, `:4201`, `:4175`, `:4176`; Flipora Pod runs independently on `:4202`; intentionally excludes retired `apps/inkclash-admin` `:4300`)
 - **Unified AWS IaC Directory:** `infrastructure/ess-aws-terraform/` (consolidating legacy `infrastructure/aws-terraform/` and `infrastructure/carrom-terraform/`)
 
