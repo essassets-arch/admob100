@@ -14,11 +14,11 @@ on:
       xcode_release_tag:
         description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
         required: false
-        default: "ios-xcode-v1.0.9-b1"
+        default: "ios-xcode-v1.0.11-b4"
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "1"
+        default: "4"
       upload_to_testflight:
         description: "Upload signed .ipa directly to App Store Connect / TestFlight"
         required: true
@@ -130,7 +130,7 @@ jobs:
           test -f "$IOS_ROOT/Info.plist"
           test -f "$IOS_ROOT/Podfile"
           test -f "$IOS_ROOT/PrivacyInfo.xcprivacy"
-          grep -q "ca-app-pub-9661048212416719~2671138514" "$IOS_ROOT/Info.plist"
+          grep -q "ca-app-pub-9661048212416719~8127289374" "$IOS_ROOT/Info.plist"
           grep -q "NSUserTrackingUsageDescription" "$IOS_ROOT/Info.plist"
           ! grep -q "3940256099942544" "$IOS_ROOT/Info.plist"
 
@@ -381,7 +381,7 @@ jobs:
       - name: Upload Signed IPA Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CarromClash-iOS-v1.0.9-b${{ github.event.inputs.build_number }}
+          name: CarromClash-iOS-v1.0.11-b${{ github.event.inputs.build_number }}
           path: ${{ env.IPA_FILE }}
           retention-days: 14
 

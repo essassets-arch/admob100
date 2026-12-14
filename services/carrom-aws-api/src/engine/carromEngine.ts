@@ -949,42 +949,57 @@ export function executeShot(
       }
     }
 
+    let ownLeft = countRemaining(state, ownKind);
+    let oppLeft = countRemaining(state, oppKind);
+
+    if (state.queenState === QueenState.OnBoard) {
+      // Queen still on board: sinking the 9th/last coin before pocketing the Queen is a foul -> return 1 coin to center!
+      if (ownLeft === 0) {
+        if (returnOnePocketedPiece(state, ownKind)) penaltyPiecesReturned++;
+        extraTurnAwarded = false;
+      }
+      if (oppLeft === 0) {
+        if (returnOnePocketedPiece(state, oppKind)) penaltyPiecesReturned++;
+        extraTurnAwarded = false;
+      }
+    } else if (
+      state.queenState === QueenState.PendingCoverTeam0 ||
+      state.queenState === QueenState.PendingCoverTeam1
+    ) {
+      // Queen pending cover: prevent opponent from accidentally winning on this shot, and prevent impossible 0-own-coin pending state
+      if (oppLeft === 0) {
+        if (returnOnePocketedPiece(state, oppKind)) penaltyPiecesReturned++;
+      }
+      ownLeft = countRemaining(state, ownKind);
+      if (ownLeft === 0) {
+        if (returnQueenToBoard(state)) queenReturnedToCenter = true;
+        if (returnOnePocketedPiece(state, ownKind)) penaltyPiecesReturned++;
+        extraTurnAwarded = false;
+      }
+    }
+
     const whiteLeft = countRemaining(state, PieceKind.White);
     const blackLeft = countRemaining(state, PieceKind.Black);
-    const qBonus0 = state.queenState === QueenState.CoveredTeam0 ? 3 : 0;
-    const qBonus1 = state.queenState === QueenState.CoveredTeam1 ? 3 : 0;
+    const team0HasQueen = state.queenState === QueenState.CoveredTeam0;
+    const team1HasQueen = state.queenState === QueenState.CoveredTeam1;
+    const qBonus0 = team0HasQueen ? 3 : 0;
+    const qBonus1 = team1HasQueen ? 3 : 0;
     state.team0Score = (9 - whiteLeft) + qBonus0;
     state.team1Score = (9 - blackLeft) + qBonus1;
 
-    // Covered Queen counts as 1 of the 9: a team holding the covered Queen wins with 8 own coins (1 left on board).
-    const team0HasQueen = state.queenState === QueenState.CoveredTeam0;
-    const team1HasQueen = state.queenState === QueenState.CoveredTeam1;
-    const team0MetTarget = whiteLeft <= (team0HasQueen ? 1 : 0);
-    const team1MetTarget = blackLeft <= (team1HasQueen ? 1 : 0);
-
-    if (team0MetTarget || team1MetTarget) {
-      if (state.queenState === QueenState.OnBoard) {
-        // Illegal clear before Queen is pocketed: active striker's team loses the board!
-        state.isFinished = true;
-        state.winnerTeam = 1 - activeTeam;
-      } else if (team0HasQueen || team1HasQueen) {
-        state.isFinished = true;
-        if (team0MetTarget && team1MetTarget) {
-          state.winnerTeam = activeTeam;
-        } else {
-          state.winnerTeam = team0MetTarget ? 0 : 1;
-        }
-        // Final authentic ICF-style board score bonus: remaining opponent pucks + Queen bonus
-        if (state.winnerTeam === 0) {
-          state.team0Score = 9 + blackLeft + (team0HasQueen ? 3 : 0);
-        } else {
-          state.team1Score = 9 + whiteLeft + (team1HasQueen ? 3 : 0);
-        }
+    // Classic Queen: a team must clear ALL 9 of its own coins (0 remaining) AND the Queen must be covered.
+    if ((team0HasQueen || team1HasQueen) && (whiteLeft === 0 || blackLeft === 0)) {
+      state.isFinished = true;
+      if (whiteLeft === 0 && blackLeft === 0) {
+        state.winnerTeam = strikerFouled ? 1 - activeTeam : activeTeam;
       } else {
-        // Pending cover while a color was already cleared without covering -> return Queen and active team loses
-        if (returnQueenToBoard(state)) queenReturnedToCenter = true;
-        state.isFinished = true;
-        state.winnerTeam = 1 - activeTeam;
+        state.winnerTeam = whiteLeft === 0 ? 0 : 1;
+      }
+      // Final authentic ICF-style board score bonus: remaining opponent pucks + Queen bonus
+      if (state.winnerTeam === 0) {
+        state.team0Score = 9 + blackLeft + (team0HasQueen ? 3 : 0);
+      } else {
+        state.team1Score = 9 + whiteLeft + (team1HasQueen ? 3 : 0);
       }
     }
   } else if (state.mode === CarromMode.Freestyle) {

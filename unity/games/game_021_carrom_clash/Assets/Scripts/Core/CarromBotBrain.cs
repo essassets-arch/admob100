@@ -74,6 +74,25 @@ namespace Emperor.CarromClash.Core
                 (team == 0 && state.QueenState == QueenState.PendingCoverTeam0) ||
                 (team == 1 && state.QueenState == QueenState.PendingCoverTeam1);
 
+            bool queenOnBoard = false;
+            int ownRemaining = 0;
+            for (int i = 0; i < state.Pieces.Count; i++)
+            {
+                PieceState p = state.Pieces[i];
+                if (!p.Pocketed)
+                {
+                    if (p.Kind == PieceKind.Queen) queenOnBoard = true;
+                    if (p.Kind == desiredKind) ownRemaining++;
+                }
+            }
+            bool mustPocketQueenFirst =
+                queenOnBoard &&
+                !isFreestyle &&
+                state.Mode == CarromMode.ClassicQueen &&
+                state.QueenState == QueenState.OnBoard &&
+                !mustCoverQueen &&
+                ownRemaining <= 1;
+
             var targets = new List<PieceState>(12);
             for (int i = 0; i < state.Pieces.Count; i++)
             {
@@ -82,6 +101,10 @@ namespace Emperor.CarromClash.Core
                 if (mustCoverQueen)
                 {
                     if (isFreestyle ? p.Kind != PieceKind.Queen : p.Kind == desiredKind) targets.Add(p);
+                }
+                else if (mustPocketQueenFirst)
+                {
+                    if (p.Kind == PieceKind.Queen) targets.Add(p);
                 }
                 else if (isFreestyle || p.Kind == desiredKind || p.Kind == PieceKind.Queen)
                 {

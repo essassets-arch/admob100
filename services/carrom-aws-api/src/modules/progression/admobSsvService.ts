@@ -22,11 +22,14 @@ export interface ParsedAdMobSsvCallback {
   keyId: number;
   signatureBase64Url: string;
   signedPayloadBytes: Buffer;
+  isVerificationProbe: boolean;
 }
 
 /**
  * Parses raw query string from Google AdMob SSV GET callback per official Google SSV spec:
  * Every query parameter BEFORE `&signature=` is hashed & verified verbatim with ECDSA-SHA256.
+ * Note: AdMob Console "Verify URL" pings omit `user_id` & `custom_data`; we allow empty `userId`
+ * here so cryptographically signed Google Console verification probes succeed with HTTP 200.
  */
 export function parseAdMobSsvQuery(rawUrlOrQuery: string): ParsedAdMobSsvCallback | null {
   const qIdx = rawUrlOrQuery.indexOf("?");
@@ -47,7 +50,7 @@ export function parseAdMobSsvQuery(rawUrlOrQuery: string): ParsedAdMobSsvCallbac
   const rewardAmount = Math.max(1, Number(params.get("reward_amount") ?? "1") || 1);
   const keyId = Number(keyIdRaw);
 
-  if (!signature || !Number.isFinite(keyId) || !transactionId || !userId) {
+  if (!signature || !Number.isFinite(keyId) || !transactionId) {
     return null;
   }
 
@@ -60,6 +63,7 @@ export function parseAdMobSsvQuery(rawUrlOrQuery: string): ParsedAdMobSsvCallbac
     keyId,
     signatureBase64Url: signature,
     signedPayloadBytes: Buffer.from(signedQuery, "utf8"),
+    isVerificationProbe: userId.length === 0,
   };
 }
 

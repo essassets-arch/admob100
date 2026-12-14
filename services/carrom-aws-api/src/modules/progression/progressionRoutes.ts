@@ -61,6 +61,13 @@ const MatchDoubleParamsSchema = z.object({
   matchId: z.string().trim().min(8).max(96),
 });
 
+const RewardedBonusSchema = z
+  .object({
+    bonusType: z.enum(["coin_rescue", "chest_boost", "match_consolation"]),
+    idempotencyKey: z.string().trim().min(6).max(80),
+  })
+  .strict();
+
 const SocialReportSchema = z
   .object({
     reportedUserId: z.string().trim().min(2).max(128),
@@ -127,6 +134,14 @@ export function registerProgressionRoutes(
         code: verification.reason,
         message: "AdMob SSV signature verification failed.",
         requestId: req.id,
+      });
+    }
+    if (verification.data.isVerificationProbe) {
+      return reply.code(200).send({
+        ok: true,
+        recorded: false,
+        verificationProbe: true,
+        transactionId: verification.data.transactionId,
       });
     }
     const recorded = await store.recordAdMobSsvGrant({
@@ -393,6 +408,35 @@ export function registerProgressionRoutes(
     const res = await store.doubleMatchReward(player.userId, parsed.data.matchId);
     return reply.send({
       coinsAwarded: res.coinsAwarded,
+      player: res.snapshot,
+    });
+  });
+
+  // Server-authoritative opt-in rewarded ad bonuses (coin_rescue +300, chest_boost +250 & +1 key, match_consolation +150)
+  app.post("/v1/hooks/rewarded-bonus", async (req, reply) => {
+    const player = await requireActivePlayer(req, store, tokens);
+    const parsed = RewardedBonusSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({
+        statusCode: 400,
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid rewarded bonus payload.",
+        requestId: req.id,
+      });
+    }
+    const res = await store.claimRewardedBonus(
+      player.userId,
+      parsed.data.bonusType,
+      parsed.data.idempotencyKey,
+      env.ADMOB_SSV_ENFORCE
+    );
+    return reply.send({
+      bonusType: res.bonusType,
+      coinsAwarded: res.coinsAwarded,
+      keysAwarded: res.keysAwarded,
+      dailyRemaining: res.dailyRemaining,
+      replay: res.replay,
+      verifiedViaSsv: res.verifiedViaSsv,
       player: res.snapshot,
     });
   });

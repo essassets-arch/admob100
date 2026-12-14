@@ -176,6 +176,7 @@ function evaluateCandidateWithPhysics(
 
   let bonus = ownCount * 160 + (queenPocketed ? 190 : 0) - oppCount * 110;
   if (outcome.queenCoveredThisShot) bonus += 240;
+  if (outcome.penaltyPiecesReturned > 0) bonus -= 300;
   if (sim.isFinished && sim.winnerTeam === team) bonus += 600;
   return { ok: true, bonus, pocketedOwn: ownCount > 0 || queenPocketed };
 }
@@ -199,10 +200,25 @@ export function computeSmartBotShot(
     (team === 0 && state.queenState === QueenState.PendingCoverTeam0) ||
     (team === 1 && state.queenState === QueenState.PendingCoverTeam1);
 
+  const queenOnBoard = state.pieces.some((p) => !p.pocketed && p.kind === PieceKind.Queen);
+  const ownRemaining =
+    desiredKind === null
+      ? 9
+      : state.pieces.filter((p) => !p.pocketed && p.kind === desiredKind).length;
+  const mustPocketQueenFirst =
+    queenOnBoard &&
+    state.mode === CarromMode.ClassicQueen &&
+    state.queenState === QueenState.OnBoard &&
+    desiredKind !== null &&
+    ownRemaining <= 1;
+
   const targetCoins = state.pieces.filter((p) => {
     if (p.pocketed || p.kind === PieceKind.Striker) return false;
     if (mustCoverQueen) {
       return desiredKind === null ? p.kind !== PieceKind.Queen : p.kind === desiredKind;
+    }
+    if (mustPocketQueenFirst) {
+      return p.kind === PieceKind.Queen;
     }
     return desiredKind === null || p.kind === desiredKind || p.kind === PieceKind.Queen;
   });

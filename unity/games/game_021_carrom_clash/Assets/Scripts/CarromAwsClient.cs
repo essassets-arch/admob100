@@ -177,6 +177,18 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
+    public class CarromRewardedBonusResponseDto
+    {
+        public string bonusType;
+        public int coinsAwarded;
+        public int keysAwarded;
+        public int dailyRemaining;
+        public bool replay;
+        public bool verifiedViaSsv;
+        public CarromPlayerDto player;
+    }
+
+    [Serializable]
     public class CarromClubLiveCountDto
     {
         public string id;
@@ -488,6 +500,31 @@ namespace Emperor.CarromClash
             StartCoroutine(SendJsonRequest("POST", $"/v1/matches/{Uri.EscapeDataString(matchId)}/double", "{}", true, raw =>
             {
                 var dto = JsonUtility.FromJson<CarromDoubleMatchResponseDto>(raw);
+                onSuccess?.Invoke(dto);
+            }, onError));
+        }
+
+        [Serializable]
+        private class RewardedBonusRequest
+        {
+            public string bonusType;
+            public string idempotencyKey;
+        }
+
+        public void ClaimRewardedBonus(
+            string bonusType,
+            string idempotencyKey,
+            Action<CarromRewardedBonusResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            var body = JsonUtility.ToJson(new RewardedBonusRequest
+            {
+                bonusType = bonusType,
+                idempotencyKey = idempotencyKey
+            });
+            StartCoroutine(SendJsonRequest("POST", "/v1/hooks/rewarded-bonus", body, true, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromRewardedBonusResponseDto>(raw);
                 onSuccess?.Invoke(dto);
             }, onError));
         }

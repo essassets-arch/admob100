@@ -312,7 +312,7 @@ public static class CarromParityRunner
             reports.Add(rep);
         }
 
-        // 10. Classic Queen: Covered Queen + 8 own coins = instant win (9th own coin stays on board)
+        // 10. Classic Queen: 8 own coins + Covered Queen does NOT end early; clearing 9th own coin wins with 0 coins left!
         {
             var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
             for (int i = 0; i < st.Pieces.Count; i++)
@@ -321,13 +321,13 @@ public static class CarromParityRunner
                 if (p.Kind == PieceKind.Striker) continue;
                 if (p.Id == 0) { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
                 else if (p.Id == 1) { p.Pocketed = false; p.X = 335_000L; p.Y = 335_000L; }
-                else if (p.Id == 3) { p.Pocketed = false; p.X = -250_000L; p.Y = 0L; }
-                else if (p.Id == 2) { p.Pocketed = false; p.X = -250_000L; p.Y = 180_000L; }
+                else if (p.Id == 3) { p.Pocketed = false; p.X = -335_000L; p.Y = 335_000L; }
+                else if (p.Id == 2) { p.Pocketed = false; p.X = -250_000L; p.Y = 0L; }
                 else if (p.Id == 4) { p.Pocketed = false; p.X = 120_000L; p.Y = -60_000L; }
                 else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
             }
             st.QueenState = QueenState.CoveredTeam0;
-            var rep = new ScenarioReport { Name = "classic_queen_8_coins_plus_queen_instant_win", InitialHash = CarromEngine.ComputeStateHash(st) };
+            var rep = new ScenarioReport { Name = "classic_queen_requires_all_9_coins_after_cover", InitialHash = CarromEngine.ComputeStateHash(st) };
             rep.Shots.Add(RunRecordedShot(st, 0, new ShotCommand
             {
                 Seat = 0,
@@ -335,6 +335,40 @@ public static class CarromParityRunner
                 AimDirXMicro = 581_109L,
                 AimDirYMicro = 641_109L,
                 PowerMicro = 340_000L
+            }));
+            rep.Shots.Add(RunRecordedShot(st, 1, new ShotCommand
+            {
+                Seat = st.ActiveSeat,
+                StrikerSlideMicro = 1_000_000L,
+                AimDirXMicro = -581_109L,
+                AimDirYMicro = 641_109L,
+                PowerMicro = 340_000L
+            }));
+            rep.FinalHash = CarromEngine.ComputeStateHash(st);
+            reports.Add(rep);
+        }
+
+        // 11. Classic Queen: Sinking 9th own coin while Queen is still OnBoard -> foul returns 1 coin to center
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            for (int i = 0; i < st.Pieces.Count; i++)
+            {
+                var p = st.Pieces[i];
+                if (p.Kind == PieceKind.Striker) continue;
+                if (p.Id == 0) { p.Pocketed = false; p.X = -200_000L; p.Y = 120_000L; }
+                else if (p.Id == 1) { p.Pocketed = false; p.X = 335_000L; p.Y = 335_000L; }
+                else if (p.Id == 2) { p.Pocketed = false; p.X = 0L; p.Y = 0L; }
+                else if (p.Id == 4) { p.Pocketed = false; p.X = -250_000L; p.Y = -100_000L; }
+                else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+            }
+            var rep = new ScenarioReport { Name = "classic_queen_last_coin_before_queen_foul_return", InitialHash = CarromEngine.ComputeStateHash(st) };
+            rep.Shots.Add(RunRecordedShot(st, 0, new ShotCommand
+            {
+                Seat = 0,
+                StrikerSlideMicro = 0L,
+                AimDirXMicro = 296_109L,
+                AimDirYMicro = 641_109L,
+                PowerMicro = 360_000L
             }));
             rep.FinalHash = CarromEngine.ComputeStateHash(st);
             reports.Add(rep);

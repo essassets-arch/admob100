@@ -141,42 +141,58 @@ describe("Carrom Clash Deterministic Physics & Rules Engine (Phase 1)", () => {
     expect(pendingThenCover.shots[1].matchFinished).toBe(false);
   });
 
-  it("ends Classic Queen instantly at Covered Queen + 8 own coins, but never on a striker foul", () => {
+  it("requires ALL 9 own coins + Covered Queen to finish, and returns last coin if Queen is still OnBoard", () => {
     const reports = runAllParityScenarios();
-    const instant = reports.find((r) => r.name === "classic_queen_8_coins_plus_queen_instant_win")!;
-    expect(instant.shots[0].pockets.some((p) => p.pieceId === 1)).toBe(true);
-    expect(instant.shots[0].strikerFouled).toBe(false);
-    expect(instant.shots[0].matchFinished).toBe(true);
-    expect(instant.shots[0].winnerTeam).toBe(0);
+    const nineCoinWin = reports.find((r) => r.name === "classic_queen_requires_all_9_coins_after_cover")!;
+    // Shot 0 sinks 8th White -> 9th White remains on board -> MUST NOT finish!
+    expect(nineCoinWin.shots[0].pockets.some((p) => p.pieceId === 1)).toBe(true);
+    expect(nineCoinWin.shots[0].matchFinished).toBe(false);
+    expect(nineCoinWin.shots[0].extraTurnAwarded).toBe(true);
+    expect(nineCoinWin.shots[0].team0Score).toBe(11); // 8 Whites + 3 Queen
+    // Shot 1 sinks 9th White -> 0 Whites left + Covered Queen -> wins cleanly!
+    expect(nineCoinWin.shots[1].pockets.some((p) => p.pieceId === 3)).toBe(true);
+    expect(nineCoinWin.shots[1].strikerFouled).toBe(false);
+    expect(nineCoinWin.shots[1].matchFinished).toBe(true);
+    expect(nineCoinWin.shots[1].winnerTeam).toBe(0);
     // 9 + 2 remaining Black + 3 Queen bonus
-    expect(instant.shots[0].team0Score).toBe(14);
+    expect(nineCoinWin.shots[1].team0Score).toBe(14);
 
-    // Same board but the striker fouls: penalty returns a White -> 2 Whites left -> match continues.
-    const st = createStandardMatch(CarromMode.ClassicQueen, 2);
-    for (const p of st.pieces) {
+    // Scenario 11: Sinking 9th own coin while Queen is still OnBoard -> returns 1 own coin & passes turn!
+    const lastBeforeQueen = reports.find((r) => r.name === "classic_queen_last_coin_before_queen_foul_return")!;
+    expect(lastBeforeQueen.shots[0].pockets.some((p) => p.pieceId === 1)).toBe(true);
+    expect(lastBeforeQueen.shots[0].strikerFouled).toBe(false);
+    expect(lastBeforeQueen.shots[0].penaltyPiecesReturned).toBe(1);
+    expect(lastBeforeQueen.shots[0].extraTurnAwarded).toBe(false);
+    expect(lastBeforeQueen.shots[0].nextSeat).toBe(1);
+    expect(lastBeforeQueen.shots[0].matchFinished).toBe(false);
+    expect(lastBeforeQueen.shots[0].queenState).toBe(QueenState.OnBoard);
+
+    // Same-shot Queen + 9th (final) own coin cover -> wins cleanly with 0 own coins remaining!
+    const stSameShotFinal = createStandardMatch(CarromMode.ClassicQueen, 2);
+    for (const p of stSameShotFinal.pieces) {
       if (p.kind === PieceKind.Striker) continue;
-      if (p.id === 3) {
-        p.pocketed = false; p.x = -250_000n; p.y = 0n;
+      if (p.id === 0) {
+        p.pocketed = false; p.x = 390_000n; p.y = 390_000n;
+      } else if (p.id === 1) {
+        p.pocketed = false; p.x = 335_000n; p.y = 335_000n; // ONLY remaining White!
       } else if (p.id === 2) {
         p.pocketed = false; p.x = -250_000n; p.y = 180_000n;
       } else {
         p.pocketed = true; p.x = 456_000n; p.y = 456_000n;
       }
     }
-    st.queenState = QueenState.CoveredTeam0;
-    // Whites left = 1 already, but the next shot is a pure striker foul into Bottom-Right pocket.
-    // Set up so Team 1 is not active: Team 0 shoots striker straight into BR pocket.
-    const foul = executeShot(st, {
+    const sameFinalOut = executeShot(stSameShotFinal, {
       seat: 0,
-      strikerSlideMicro: 1_000_000n,
-      aimDirXMicro: 171_000n,
-      aimDirYMicro: -111_000n,
-      powerMicro: 450_000n,
+      strikerSlideMicro: -1_000_000n,
+      aimDirXMicro: 581_109n,
+      aimDirYMicro: 641_109n,
+      powerMicro: 420_000n,
     });
-    expect(foul.strikerFouled).toBe(true);
-    expect(foul.penaltyPiecesReturned).toBe(1);
-    expect(st.pieces.filter((p) => p.kind === PieceKind.White && !p.pocketed).length).toBe(2);
-    expect(foul.matchFinished).toBe(false);
+    expect(sameFinalOut.accepted).toBe(true);
+    expect(sameFinalOut.queenCoveredThisShot).toBe(true);
+    expect(sameFinalOut.matchFinished).toBe(true);
+    expect(sameFinalOut.winnerTeam).toBe(0);
+    expect(stSameShotFinal.pieces.filter((p) => p.kind === PieceKind.White && !p.pocketed).length).toBe(0);
 
     // Team without the Queen still needs all 9 own coins (1 Black left -> not finished)
     const st2 = createStandardMatch(CarromMode.ClassicQueen, 2);

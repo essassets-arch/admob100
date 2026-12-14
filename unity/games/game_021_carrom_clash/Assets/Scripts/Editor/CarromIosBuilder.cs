@@ -107,7 +107,7 @@ namespace Emperor.CarromClash.Editor
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
-            PlayerSettings.bundleVersion = "1.0.9";
+            PlayerSettings.bundleVersion = "1.0.11";
 
             string envBuildNum = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
             PlayerSettings.iOS.buildNumber = !string.IsNullOrWhiteSpace(envBuildNum)

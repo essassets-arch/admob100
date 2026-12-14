@@ -37,11 +37,13 @@ namespace Emperor.Core
         [DllImport("__Internal")] private static extern void EssIosAdMob_Initialize(string unityObj, string bannerId, string interId, string rewardId, string appOpenId);
         [DllImport("__Internal")] private static extern void EssIosAdMob_SetBannerVisible(bool visible);
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsInterstitialReady();
+        [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpInterstitial();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowInterstitial();
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsRewardedReady();
         [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpRewarded();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowRewardedWithSsv(string ssvUserId, string ssvCustomData);
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsAppOpenReady();
+        [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpAppOpen();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowAppOpen();
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsPrivacyOptionsRequired();
         [DllImport("__Internal")] private static extern void EssIosAdMob_OpenPrivacyOptionsForm();
@@ -321,9 +323,35 @@ namespace Emperor.Core
         public void SetGameplayActive(bool active)
         {
             IsGameplayActive = active;
-            if (active) _currentScreen = EssAdScreen.Gameplay;
-            else if (_currentScreen == EssAdScreen.Gameplay) _currentScreen = EssAdScreen.Lobby;
+            if (active)
+            {
+                _currentScreen = EssAdScreen.Gameplay;
+                if (_lifetimeMatchesCompleted >= adFreeFirstNGames)
+                {
+                    WarmUpInterstitialIfEligible();
+                }
+            }
+            else if (_currentScreen == EssAdScreen.Gameplay)
+            {
+                _currentScreen = EssAdScreen.Lobby;
+            }
             UpdateNativeBannerVisibility();
+        }
+
+        public void WarmUpInterstitialIfEligible()
+        {
+            if (!_masterAdsEnabled || _sessionInterstitialCount >= maxInterstitialsPerSession) return;
+#if UNITY_IOS && !UNITY_EDITOR
+            try { EssIosAdMob_WarmUpInterstitial(); } catch { }
+#endif
+        }
+
+        public void WarmUpAppOpenIfEligible()
+        {
+            if (!_masterAdsEnabled || _isFirstLaunchSession) return;
+#if UNITY_IOS && !UNITY_EDITOR
+            try { EssIosAdMob_WarmUpAppOpen(); } catch { }
+#endif
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -465,6 +493,8 @@ namespace Emperor.Core
         {
             ConsentReady = true;
             UpdateNativeBannerVisibility();
+            if (!_isFirstLaunchSession) WarmUpAppOpenIfEligible();
+            if (_lifetimeMatchesCompleted >= adFreeFirstNGames) WarmUpInterstitialIfEligible();
         }
 
         public void OnNativeBannerHeightPx(string pxStr)

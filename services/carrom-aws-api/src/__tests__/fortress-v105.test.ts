@@ -457,7 +457,7 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
       expect(out.pieceCollisions).toBeGreaterThanOrEqual(5);
     }
 
-    // 2. ClassicQueen illegal clear: Team 0 sinks Team 1's LAST Black puck while Queen is OnBoard -> Team 1 MUST win!
+    // 2. ClassicQueen fair last-coin guard: Team 0 sinks Team 1's LAST Black puck while Queen is OnBoard -> returns 1 Black & passes turn!
     const st = createStandardMatch(CarromMode.ClassicQueen, 2);
     st.activeSeat = 0; // Team 0 (White)
     st.queenState = QueenState.OnBoard;
@@ -495,8 +495,10 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
       powerMicro: 750_000n,
     });
     expect(out.accepted).toBe(true);
-    expect(st.isFinished).toBe(true);
-    expect(st.winnerTeam).toBe(1);
+    expect(out.penaltyPiecesReturned).toBe(1);
+    expect(out.extraTurnAwarded).toBe(false);
+    expect(st.isFinished).toBe(false);
+    expect(st.pieces.filter((p) => p.kind === PieceKind.Black && !p.pocketed).length).toBe(1);
   });
 
   it("syncs authoritative turnDurationMs/turnRemainingMs and guarantees strict single-turn bot behavior after timeout", async () => {
@@ -658,6 +660,299 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
     } finally {
       c1.close();
       c2.close();
+    }
+  });
+
+  it("verifies POST /v1/hooks/rewarded-bonus catalog, idempotency, daily caps, and strict AdMob SSV enforcement", async () => {
+    const auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-rewarded-bonus-v1011", displayName: "BonusTester", countryCode: "IN" },
+      })
+    ).json();
+    const hdr = { authorization: `Bearer ${auth.accessToken}` };
+    expect(auth.player.coins).toBe(500);
+    expect(auth.player.goldenKeys).toBe(0);
+
+    // 1. coin_rescue (+300 coins, cap 3/day) + idempotent replay (no double-credit or cap burn)
+    const r1 = await server.app.inject({
+      method: "POST",
+      url: "/v1/hooks/rewarded-bonus",
+      headers: hdr,
+      payload: { bonusType: "coin_rescue", idempotencyKey: "rescue-key-1" },
+    });
+    expect(r1.statusCode).toBe(200);
+    expect(r1.json().coinsAwarded).toBe(300);
+    expect(r1.json().keysAwarded).toBe(0);
+    expect(r1.json().dailyRemaining).toBe(2);
+    expect(r1.json().replay).toBe(false);
+    expect(r1.json().player.coins).toBe(800);
+
+    const r1Replay = await server.app.inject({
+      method: "POST",
+      url: "/v1/hooks/rewarded-bonus",
+      headers: hdr,
+      payload: { bonusType: "coin_rescue", idempotencyKey: "rescue-key-1" },
+    });
+    expect(r1Replay.statusCode).toBe(200);
+    expect(r1Replay.json().replay).toBe(true);
+    expect(r1Replay.json().dailyRemaining).toBe(2);
+    expect(r1Replay.json().player.coins).toBe(800);
+
+    // 2. Exhaust coin_rescue cap (calls 2 & 3 -> 200, call 4 -> 429 REWARDED_DAILY_CAP)
+    const r2 = await server.app.inject({
+      method: "POST",
+      url: "/v1/hooks/rewarded-bonus",
+      headers: hdr,
+      payload: { bonusType: "coin_rescue", idempotencyKey: "rescue-key-2" },
+    });
+    expect(r2.statusCode).toBe(200);
+    expect(r2.json().dailyRemaining).toBe(1);
+
+    const r3 = await server.app.inject({
+      method: "POST",
+      url: "/v1/hooks/rewarded-bonus",
+      headers: hdr,
+      payload: { bonusType: "coin_rescue", idempotencyKey: "rescue-key-3" },
+    });
+    expect(r3.statusCode).toBe(200);
+    expect(r3.json().dailyRemaining).toBe(0);
+    expect(r3.json().player.coins).toBe(1400);
+
+    const r4Blocked = await server.app.inject({
+      method: "POST",
+      url: "/v1/hooks/rewarded-bonus",
+      headers: hdr,
+      payload: { bonusType: "coin_rescue", idempotencyKey: "rescue-key-4" },
+    });
+    expect(r4Blocked.statusCode).toBe(429);
+    expect(r4Blocked.json().code).toBe("REWARDED_DAILY_CAP");
+
+    // 3. chest_boost (+250 coins + 1 goldenKey) & match_consolation (+150 coins)
+    const chestRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/hooks/rewarded-bonus",
+      headers: hdr,
+      payload: { bonusType: "chest_boost", idempotencyKey: "chest-key-1" },
+    });
+    expect(chestRes.statusCode).toBe(200);
+    expect(chestRes.json().coinsAwarded).toBe(250);
+    expect(chestRes.json().keysAwarded).toBe(1);
+    expect(chestRes.json().player.coins).toBe(1650);
+    expect(chestRes.json().player.goldenKeys).toBe(1);
+
+    const consolRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/hooks/rewarded-bonus",
+      headers: hdr,
+      payload: { bonusType: "match_consolation", idempotencyKey: "consol-key-1" },
+    });
+    expect(consolRes.statusCode).toBe(200);
+    expect(consolRes.json().coinsAwarded).toBe(150);
+    expect(consolRes.json().dailyRemaining).toBe(4);
+    expect(consolRes.json().player.coins).toBe(1800);
+
+    // 4. Strict ADMOB_SSV_ENFORCE=true blocks unverified claim, then accepts SSV-verified grant
+    const strictServer = await buildCarromApp(
+      {
+        NODE_ENV: "test",
+        PORT: "4204",
+        ALLOW_DEV_OAUTH_TOKENS: "true",
+        ADMOB_SSV_ENFORCE: "true",
+      },
+      undefined,
+      ssvVerifier
+    );
+    try {
+      const strictAuth = (
+        await strictServer.app.inject({
+          method: "POST",
+          url: "/v1/auth/guest",
+          payload: { deviceKey: "device-rewarded-ssv-v1011", displayName: "StrictBonus", countryCode: "IN" },
+        })
+      ).json();
+      const sHdr = { authorization: `Bearer ${strictAuth.accessToken}` };
+
+      const blocked = await strictServer.app.inject({
+        method: "POST",
+        url: "/v1/hooks/rewarded-bonus",
+        headers: sHdr,
+        payload: { bonusType: "coin_rescue", idempotencyKey: "strict-rescue-1" },
+      });
+      expect(blocked.statusCode).toBe(403);
+      expect(blocked.json().code).toBe("ADMOB_SSV_REQUIRED");
+
+      const baseQuery = `ad_network=5450213213286189855&ad_unit=ca-app-pub-9661048212416719/111&custom_data=coin_rescue&reward_amount=300&reward_item=Coins&timestamp=1796135138&transaction_id=tx-ssv-bonus-001&user_id=${strictAuth.player.userId}`;
+      const signer = crypto.createSign("SHA256");
+      signer.update(Buffer.from(baseQuery, "utf8"));
+      signer.end();
+      const sigB64Url = signer.sign(privateKey).toString("base64url");
+
+      const ssvAck = await strictServer.app.inject({
+        method: "GET",
+        url: `/v1/admob/ssv-callback?${baseQuery}&signature=${sigB64Url}&key_id=3335741209`,
+      });
+      expect(ssvAck.statusCode).toBe(200);
+      expect(ssvAck.json().recorded).toBe(true);
+
+      // AdMob Console "Verify URL" dummy ping (no user_id, valid ECDSA signature) MUST return 200 without granting coins
+      const probeQuery = "ad_network=5450213213286189855&ad_unit=1234567890&reward_amount=300&reward_item=Coins&timestamp=1796135139&transaction_id=tx-console-probe";
+      const probeSigner = crypto.createSign("SHA256");
+      probeSigner.update(Buffer.from(probeQuery, "utf8"));
+      probeSigner.end();
+      const probeSig = probeSigner.sign(privateKey).toString("base64url");
+      const probeOk = await strictServer.app.inject({
+        method: "GET",
+        url: `/v1/admob/ssv-callback?${probeQuery}&signature=${probeSig}&key_id=3335741209`,
+      });
+      expect(probeOk.statusCode).toBe(200);
+      expect(probeOk.json().recorded).toBe(false);
+      expect(probeOk.json().verificationProbe).toBe(true);
+
+      const probeForged = await strictServer.app.inject({
+        method: "GET",
+        url: `/v1/admob/ssv-callback?${probeQuery}&signature=FORGED_SIG&key_id=3335741209`,
+      });
+      expect(probeForged.statusCode).toBe(403);
+
+      const allowed = await strictServer.app.inject({
+        method: "POST",
+        url: "/v1/hooks/rewarded-bonus",
+        headers: sHdr,
+        payload: { bonusType: "coin_rescue", idempotencyKey: "strict-rescue-1" },
+      });
+      expect(allowed.statusCode).toBe(200);
+      expect(allowed.json().verifiedViaSsv).toBe(true);
+      expect(allowed.json().player.coins).toBe(800);
+    } finally {
+      await strictServer.app.close();
+    }
+  });
+
+  it("enforces Bug 3 club level/coin bounds with telemetry on JOIN_QUEUE and rejects broke REMATCH before broadcasting REMATCH_INVITE", async () => {
+    const rematchServer = await buildCarromApp(
+      {
+        NODE_ENV: "test",
+        PORT: "4205",
+        ALLOW_DEV_OAUTH_TOKENS: "true",
+        ADMOB_SSV_ENFORCE: "false",
+      },
+      undefined,
+      ssvVerifier
+    );
+    const addr = await rematchServer.app.listen({ port: 0, host: "127.0.0.1" });
+    const wsUrl = addr.replace("http://", "ws://");
+    rematchServer.hub.setTurnTimeoutMsForTest(250);
+
+    const p1 = (
+      await rematchServer.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "bug3-rematch-p1", displayName: "JaipurP1", countryCode: "IN" },
+      })
+    ).json();
+    const p2 = (
+      await rematchServer.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "bug3-rematch-p2", displayName: "JaipurP2", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(wsUrl, p1.accessToken);
+    const c2 = await openWs(wsUrl, p2.accessToken);
+
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+
+      // 1. JOIN_QUEUE with insufficient coins (500 < 1500 Kolkata) & locked level (Lv1 < Lv8 Dubai) return currentCoins/requiredCoins
+      c1.send({ type: "JOIN_QUEUE", clubId: "kolkata", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      const errCoins = await c1.nextOfType("ERROR");
+      expect(errCoins.code).toBe("INSUFFICIENT_COINS");
+      expect(errCoins.clubId).toBe("kolkata");
+      expect(errCoins.currentCoins).toBe(500);
+      expect(errCoins.requiredCoins).toBe(1500);
+
+      c1.send({ type: "JOIN_QUEUE", clubId: "dubai", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      const errLvl = await c1.nextOfType("ERROR");
+      expect(errLvl.code).toBe("CLUB_LEVEL_LOCKED");
+      expect(errLvl.clubId).toBe("dubai");
+      expect(errLvl.currentLevel).toBe(1);
+      expect(errLvl.requiredLevel).toBe(8);
+      expect(errLvl.currentCoins).toBe(500);
+      expect(errLvl.requiredCoins).toBe(50000);
+
+      // 2. Both players join Jaipur (500 entryCoins each -> both go 500 -> 0 during match; loser finishes at 0, winner at 1000)
+      c1.send({ type: "JOIN_QUEUE", clubId: "jaipur", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      c2.send({ type: "JOIN_QUEUE", clubId: "jaipur", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+
+      const [m1, m2] = await Promise.all([
+        c1.nextOfType("MATCH_STARTED", 4000),
+        c2.nextOfType("MATCH_STARTED", 4000),
+      ]);
+      expect(m1.clubId).toBe("jaipur");
+      expect(m1.entryCoins).toBe(500);
+      expect(m2.entryCoins).toBe(500);
+
+      // Play 2 quick horizontal baseline shots so shotCount >= 2 (disabling antiFarmSuppressed so Jaipur payout settles real 0 vs 1000 coins)
+      const seats = m1.seats as Array<{ seat: number; team: number; userId: string }>;
+      const seat0IsC1 = seats[0].userId === p1.player.userId;
+      const seatToClient = (seat: number) => ((seat === 0) === seat0IsC1 ? c1 : c2);
+      const firstSeat = m1.firstTurnSeat as number;
+      seatToClient(firstSeat).send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 1_000_000,
+        aimDirYMicro: 0,
+        powerMicro: 120_000,
+        clientShotSeq: 1,
+      });
+      await Promise.all([c1.nextOfType("SHOT_RESULT", 3000), c2.nextOfType("SHOT_RESULT", 3000)]);
+
+      const secondSeat = 1 - firstSeat;
+      seatToClient(secondSeat).send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 1_000_000,
+        aimDirYMicro: 0,
+        powerMicro: 120_000,
+        clientShotSeq: 2,
+      });
+      await Promise.all([c1.nextOfType("SHOT_RESULT", 3000), c2.nextOfType("SHOT_RESULT", 3000)]);
+
+      rematchServer.hub.setTurnTimeoutMsForTest(70);
+
+      // Let 3 consecutive turn timeouts end the match legitimately (both clients stay in room!)
+      const [over1, over2] = await Promise.all([
+        c1.nextOfType("MATCH_FINISHED", 5000),
+        c2.nextOfType("MATCH_FINISHED", 5000),
+      ]);
+      expect(over1.antiFarmSuppressed).toBe(false);
+      const winnerTeam = over1.winnerTeam as number;
+      expect(over2.winnerTeam).toBe(winnerTeam);
+
+      const loserSeat = seats.find((s) => s.team !== winnerTeam)!;
+      const loserClient = seatToClient(loserSeat.seat);
+      const winnerClient = seatToClient(1 - loserSeat.seat);
+
+      const winnerInvitesBefore = winnerClient.queue.filter((m) => m.type === "REMATCH_INVITE").length;
+
+      // 3. Broke loser (0 coins) clicks REMATCH -> MUST get immediate INSUFFICIENT_COINS with zero REMATCH_INVITE leaked to winner!
+      loserClient.send({ type: "REMATCH" });
+      const rematchErr = await loserClient.nextOfType("ERROR", 2000);
+      expect(rematchErr.code).toBe("INSUFFICIENT_COINS");
+      expect(rematchErr.clubId).toBe("jaipur");
+      expect(rematchErr.currentCoins).toBe(0);
+      expect(rematchErr.requiredCoins).toBe(500);
+
+      await new Promise((r) => setTimeout(r, 80));
+      const winnerInvitesAfter = winnerClient.queue.filter((m) => m.type === "REMATCH_INVITE").length;
+      expect(winnerInvitesAfter).toBe(winnerInvitesBefore);
+    } finally {
+      c1.close();
+      c2.close();
+      await rematchServer.app.close();
     }
   });
 });

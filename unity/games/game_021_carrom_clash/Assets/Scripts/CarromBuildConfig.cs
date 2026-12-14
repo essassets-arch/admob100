@@ -17,8 +17,8 @@ namespace Emperor.CarromClash
     [CreateAssetMenu(fileName = "CarromBuildConfig", menuName = "Emperor/Carrom Clash Build Config")]
     public class CarromBuildConfig : ScriptableObject
     {
-        public const int CurrentAndroidVersionCode = 11;
-        public const int CurrentIosBuildNumber = 3;
+        public const int CurrentAndroidVersionCode = 12;
+        public const int CurrentIosBuildNumber = 4;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
@@ -35,12 +35,12 @@ namespace Emperor.CarromClash
         public string androidRewardedUnitId = "ca-app-pub-9661048212416719/9463603533";
         public string androidAppOpenUnitId = "ca-app-pub-9661048212416719/5918358191";
 
-        // Verified Google AdMob iOS Production IDs (Test-ID guard active in Editor & Debug builds!)
-        public string iosAdMobAppId = "ca-app-pub-9661048212416719~2671138514";
-        public string iosBannerUnitId = "ca-app-pub-9661048212416719/9052714038";
-        public string iosInterstitialUnitId = "ca-app-pub-9661048212416719/6426550697";
-        public string iosRewardedUnitId = "ca-app-pub-9661048212416719/7540321819";
-        public string iosAppOpenUnitId = "ca-app-pub-9661048212416719/1050275948";
+        // Verified Google AdMob iOS Production IDs (Carrom Clash: Club Tour ~8127289374, Store ID 6843290784)
+        public string iosAdMobAppId = "ca-app-pub-9661048212416719~8127289374";
+        public string iosBannerUnitId = "ca-app-pub-9661048212416719/8391334054";
+        public string iosInterstitialUnitId = "ca-app-pub-9661048212416719/6459305283";
+        public string iosRewardedUnitId = "ca-app-pub-9661048212416719/8199762365";
+        public string iosAppOpenUnitId = "ca-app-pub-9661048212416719/2679842373";
 
         // Public Google OAuth 2.0 Web Server Client ID (used by Android Credential Manager as serverClientId)
         public string googleWebClientId = "186676048596-cjr8b1a61ggrdtn7fhi0511a2lteaelj.apps.googleusercontent.com";

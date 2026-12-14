@@ -44,7 +44,7 @@ public final class EssAdMobBridge {
     private static final String TAG = "EssAdMobBridge";
     private static final AtomicBoolean INITIALIZED = new AtomicBoolean(false);
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
-    private static final long[] RETRY_BACKOFF_MS = new long[] { 5000L, 15000L, 30000L };
+    private static final long[] RETRY_BACKOFF_MS = new long[] { 15000L, 45000L };
 
     private static Activity sActivity;
     private static String sBannerUnitId = "";
@@ -213,10 +213,10 @@ public final class EssAdMobBridge {
                     sBannerLoaded = false;
                     Log.w(TAG, "Banner load failed: " + error.getMessage());
                     notifyBannerHeightToUnity();
-                    if (sBannerRetryAttempt < RETRY_BACKOFF_MS.length && isActivityAlive(sActivity)) {
+                    if (sBannerRetryAttempt < RETRY_BACKOFF_MS.length && sBannerShouldBeVisible && isActivityAlive(sActivity)) {
                         long delay = RETRY_BACKOFF_MS[sBannerRetryAttempt++];
                         MAIN_HANDLER.postDelayed(() -> {
-                            if (isActivityAlive(sActivity) && sBannerView != null && !sBannerLoaded) {
+                            if (isActivityAlive(sActivity) && sBannerView != null && sBannerShouldBeVisible && !sBannerLoaded) {
                                 try {
                                     sBannerView.loadAd(new AdRequest.Builder().build());
                                 } catch (Throwable ignored) {}

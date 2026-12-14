@@ -375,7 +375,7 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
     reports.push({ name: "stress_fuzz_50_shots_2v2", initialHash, shots, finalHash: computeStateHash(st) });
   }
 
-  // 10. Classic Queen: Covered Queen + 8 own coins = instant win (9th own coin stays on board)
+  // 10. Classic Queen: 8 own coins + Covered Queen does NOT end early; clearing 9th own coin wins with 0 coins left!
   {
     const st = createStandardMatch(CarromMode.ClassicQueen, 2);
     for (const p of st.pieces) {
@@ -383,11 +383,11 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
       if (p.id === 0) {
         p.pocketed = true; p.x = 456_000n; p.y = 456_000n; // Queen already pocketed & covered by Team 0
       } else if (p.id === 1) {
-        p.pocketed = false; p.x = 335_000n; p.y = 335_000n; // Team 0's 8th White sitting at TR pocket mouth
+        p.pocketed = false; p.x = 335_000n; p.y = 335_000n; // Team 0's 8th White at TR pocket mouth
       } else if (p.id === 3) {
-        p.pocketed = false; p.x = -250_000n; p.y = 0n; // Team 0's 9th White (stays on board after win)
+        p.pocketed = false; p.x = -335_000n; p.y = 335_000n; // Team 0's 9th (final) White at TL pocket mouth
       } else if (p.id === 2) {
-        p.pocketed = false; p.x = -250_000n; p.y = 180_000n; // Black still on board
+        p.pocketed = false; p.x = -250_000n; p.y = 0n; // Black still on board
       } else if (p.id === 4) {
         p.pocketed = false; p.x = 120_000n; p.y = -60_000n; // 2nd Black still on board
       } else {
@@ -397,6 +397,7 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
     st.queenState = QueenState.CoveredTeam0;
     const initialHash = computeStateHash(st);
     const shots = [
+      // Shot 0: 8th White drops -> 9th White still on board, so match stays active!
       runRecordedShot(st, 0, {
         seat: 0,
         strikerSlideMicro: -1_000_000n,
@@ -404,8 +405,46 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
         aimDirYMicro: 641_109n,
         powerMicro: 340_000n,
       }),
+      // Shot 1: 9th White drops -> all 9 Whites cleared + Covered Queen = clean win (0 coins left)!
+      runRecordedShot(st, 1, {
+        seat: st.activeSeat,
+        strikerSlideMicro: 1_000_000n,
+        aimDirXMicro: -581_109n,
+        aimDirYMicro: 641_109n,
+        powerMicro: 340_000n,
+      }),
     ];
-    reports.push({ name: "classic_queen_8_coins_plus_queen_instant_win", initialHash, shots, finalHash: computeStateHash(st) });
+    reports.push({ name: "classic_queen_requires_all_9_coins_after_cover", initialHash, shots, finalHash: computeStateHash(st) });
+  }
+
+  // 11. Classic Queen: Sinking 9th own coin while Queen is still OnBoard -> foul returns 1 coin to center (no sudden finish)
+  {
+    const st = createStandardMatch(CarromMode.ClassicQueen, 2);
+    for (const p of st.pieces) {
+      if (p.kind === PieceKind.Striker) continue;
+      if (p.id === 0) {
+        p.pocketed = false; p.x = -200_000n; p.y = 120_000n; // Queen still on board
+      } else if (p.id === 1) {
+        p.pocketed = false; p.x = 335_000n; p.y = 335_000n; // Team 0's ONLY remaining (9th) White
+      } else if (p.id === 2) {
+        p.pocketed = false; p.x = 0n; p.y = 0n; // Center occupied to exercise spiral placement
+      } else if (p.id === 4) {
+        p.pocketed = false; p.x = -250_000n; p.y = -100_000n;
+      } else {
+        p.pocketed = true; p.x = 456_000n; p.y = 456_000n;
+      }
+    }
+    const initialHash = computeStateHash(st);
+    const shots = [
+      runRecordedShot(st, 0, {
+        seat: 0,
+        strikerSlideMicro: 0n,
+        aimDirXMicro: 296_109n,
+        aimDirYMicro: 641_109n,
+        powerMicro: 360_000n,
+      }),
+    ];
+    reports.push({ name: "classic_queen_last_coin_before_queen_foul_return", initialHash, shots, finalHash: computeStateHash(st) });
   }
 
   return reports;

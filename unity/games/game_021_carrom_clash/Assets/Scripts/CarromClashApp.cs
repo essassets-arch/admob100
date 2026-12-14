@@ -48,7 +48,7 @@ namespace Emperor.CarromClash
     public class WsRoomCreatedDto { public string roomId; public string roomCode; public string mode; public int playerCount; }
 
     [Serializable]
-    public class WsMatchStartedDto { public string roomId; public string roomCode; public string mode; public int playerCount; public int firstTurnSeat; public int turnDurationMs; public int turnRemainingMs; public int introCountdownMs; public string matchSeed; public WsSeatDto[] seats; public WsStateDto state; }
+    public class WsMatchStartedDto { public string roomId; public string roomCode; public string clubId; public int entryCoins; public int prizeCoins; public string mode; public int playerCount; public int firstTurnSeat; public int turnDurationMs; public int turnRemainingMs; public int introCountdownMs; public string matchSeed; public WsSeatDto[] seats; public WsStateDto state; }
 
     [Serializable]
     public class WsAimPreviewDto { public int seat; public long strikerSlideMicro; public long aimDirXMicro; public long aimDirYMicro; public long powerMicro; }
@@ -96,7 +96,17 @@ namespace Emperor.CarromClash
     public class WsRoomStateSyncDto { public string roomId; public string roomCode; public string clubId; public string mode; public int playerCount; public string status; public int turnDurationMs; public int turnRemainingMs; public WsSeatDto[] seats; public WsStateDto state; }
 
     [Serializable]
-    public class WsErrorDto { public string code; public string message; public string rejectReason; public int clientShotSeq; public int turnDurationMs; public int turnRemainingMs; public WsStateDto state; }
+    public class WsErrorDto { public string code; public string message; public string rejectReason; public int clientShotSeq; public int turnDurationMs; public int turnRemainingMs; public string clubId; public int currentCoins; public int requiredCoins; public int currentLevel; public int requiredLevel; public WsStateDto state; }
+
+    [Serializable]
+    public class WsRematchDeclinedDto { public string roomId; public string reason; }
+
+    public enum ClubGateStatus
+    {
+        Eligible = 0,
+        LockedLevel = 1,
+        InsufficientCoins = 2,
+    }
 
     [Serializable]
     public class WsTurnTimeoutDto { public string roomId; public int timedOutSeat; public int nextSeat; public int timeoutsCount; public int turnDurationMs; public int turnRemainingMs; public WsStateDto state; }
@@ -194,6 +204,51 @@ namespace Emperor.CarromClash
 
         // Royal Arcade Tournament Palette (Miniclip Carrom Pool x 8 Ball Pool — Illuminated Royal Sapphire, Glossy Emerald, Radiant Champion Gold & Sky Azure!)
         private static readonly Color ColBgDeep = new Color(0.039f, 0.094f, 0.247f, 1f);              // #0A183F Deep Championship Sapphire
+        public static int FindClubIndexById(string clubId)
+        {
+            if (string.IsNullOrWhiteSpace(clubId)) return 0;
+            string needle = clubId.Trim();
+            for (int i = 0; i < CityClubs.Length; i++)
+            {
+                if (string.Equals(CityClubs[i].Id, needle, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+            return 0;
+        }
+
+        public static ClubGateStatus EvaluateClubEligibility(
+            int clubIndex,
+            int playerLevel,
+            int coins,
+            out int requiredLevel,
+            out int requiredCoins)
+        {
+            int safeIdx = Math.Max(0, Math.Min(CityClubs.Length - 1, clubIndex));
+            CityClubDef club = CityClubs[safeIdx];
+            requiredLevel = club.UnlockLevel;
+            requiredCoins = club.EntryCoins;
+            if (playerLevel < club.UnlockLevel) return ClubGateStatus.LockedLevel;
+            if (coins < club.EntryCoins) return ClubGateStatus.InsufficientCoins;
+            return ClubGateStatus.Eligible;
+        }
+
+        public static int ResolveSafeOfflineClubIndex(int requestedIndex, int playerLevel, int coins)
+        {
+            int safeRequested = Math.Max(0, Math.Min(CityClubs.Length - 1, requestedIndex));
+            if (EvaluateClubEligibility(safeRequested, playerLevel, coins, out _, out _) == ClubGateStatus.Eligible)
+            {
+                return safeRequested;
+            }
+            for (int i = CityClubs.Length - 1; i >= 0; i--)
+            {
+                if (EvaluateClubEligibility(i, playerLevel, coins, out _, out _) == ClubGateStatus.Eligible)
+                {
+                    return i;
+                }
+            }
+            return 0;
+        }
+
         private static readonly Color ColCardTop = new Color(0.118f, 0.235f, 0.510f, 0.94f);          // #1E3C82 Frosted Royal Sapphire Glass
         private static readonly Color ColCardBot = new Color(0.055f, 0.122f, 0.302f, 0.97f);          // #0E1F4D Deep Midnight Cobalt
         private static readonly Color ColCardWarmTop = new Color(0.145f, 0.290f, 0.616f, 0.96f);      // #254A9D Illuminated Royal Arena Top
@@ -331,6 +386,8 @@ namespace Emperor.CarromClash
 
         // City Club Tour Refs (Option 2A — Full-Width Horizontal Swipe Carousel)
         private int _selectedClubIndex = 0;
+        private int _activeMatchClubIndex = 0;
+        private bool _activeMatchIsPrivateFree = false;
         private TMP_Text _tourCoinsText;
         private RectTransform _tourCoinPillRect;
         private CarromSwipeCarousel _citySwipeCarousel;
@@ -528,6 +585,10 @@ namespace Emperor.CarromClash
         private TMP_Text _lobbyStreakPillText;
         private GameObject _streakRedDot;
         private readonly TMP_Text[] _clubPopTexts = new TMP_Text[6];
+        private readonly StudioCardSurface[] _clubPopChipSurfaces = new StudioCardSurface[6];
+        private readonly StudioCardSurface[] _clubPlayBtnSurfaces = new StudioCardSurface[6];
+        private readonly TMP_Text[] _clubPlayBtnTitles = new TMP_Text[6];
+        private readonly int[] _clubLiveCountsCache = new int[6];
         private GameObject _deleteAccountModal;
         private TMP_Text _deleteAccountStatusText;
         private GameObject _dailyStreakModal;
@@ -1318,9 +1379,8 @@ namespace Emperor.CarromClash
             _aws.FetchClubLiveCounts(res =>
             {
                 if (res?.clubs == null) return;
-                for (int i = 0; i < CityClubs.Length && i < _clubPopTexts.Length; i++)
+                for (int i = 0; i < CityClubs.Length && i < _clubLiveCountsCache.Length; i++)
                 {
-                    if (_clubPopTexts[i] == null) continue;
                     int liveCount = 0;
                     for (int j = 0; j < res.clubs.Length; j++)
                     {
@@ -1330,9 +1390,9 @@ namespace Emperor.CarromClash
                             break;
                         }
                     }
-                    _clubPopTexts[i].text = liveCount > 0 ? $"{liveCount:N0} LIVE" : "OPEN";
-                    _clubPopTexts[i].color = liveCount > 0 ? ColEmeraldBright : ColInkSub;
+                    _clubLiveCountsCache[i] = liveCount;
                 }
+                RefreshTourCards();
             }, _ => { });
         }
 
@@ -1435,6 +1495,10 @@ namespace Emperor.CarromClash
                 var dto = JsonUtility.FromJson<WsMatchStartedDto>(rawJson);
                 _isOnlineMatch = true;
                 _activeRoomCode = dto.roomCode ?? "";
+                _activeMatchIsPrivateFree = !string.IsNullOrEmpty(dto.roomCode) || dto.entryCoins <= 0 || string.IsNullOrEmpty(dto.clubId);
+                _activeMatchClubIndex = string.IsNullOrEmpty(dto.clubId)
+                    ? ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins)
+                    : FindClubIndexById(dto.clubId);
                 _pendingRemoteShots.Clear();
                 _pendingAuthoritativeState = null;
                 _pendingTurnDurationMs = 0;
@@ -1463,7 +1527,7 @@ namespace Emperor.CarromClash
                 }
                 if (dto.turnDurationMs > 0) _serverTurnDurationSec = Mathf.Clamp(dto.turnDurationMs / 1000f, 5f, 60f);
                 string rivalName = _localSeat == 0 ? p2 : p1;
-                string boardId = CityClubs[_selectedClubIndex].BoardId;
+                string boardId = CityClubs[_activeMatchClubIndex].BoardId;
                 if (_vsScreen != null && _vsScreen.activeSelf && _vsIsPublicSearch)
                 {
                     if (_vsLockLaunchCo != null) StopCoroutine(_vsLockLaunchCo);
@@ -1562,6 +1626,10 @@ namespace Emperor.CarromClash
                         _matchState = CarromEngine.CreateStandardMatch(m, pCount);
                         _isOnlineMatch = true;
                         _activeRoomCode = dto.roomCode ?? "";
+                        _activeMatchIsPrivateFree = !string.IsNullOrEmpty(dto.roomCode) || string.IsNullOrEmpty(dto.clubId);
+                        _activeMatchClubIndex = string.IsNullOrEmpty(dto.clubId)
+                            ? ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins)
+                            : FindClubIndexById(dto.clubId);
                         _localSeat = 0;
                         string p1 = _save.displayName;
                         string p2 = "Challenger";
@@ -1574,7 +1642,7 @@ namespace Emperor.CarromClash
                                 if (dto.seats[i].seat == 1 && !string.IsNullOrEmpty(dto.seats[i].displayName)) p2 = dto.seats[i].displayName;
                             }
                         }
-                        StartGameplayView(_save.displayName, _localSeat == 0 ? p2 : p1, CityClubs[_selectedClubIndex].BoardId, runIntroCountdown: false);
+                        StartGameplayView(_save.displayName, _localSeat == 0 ? p2 : p1, CityClubs[_activeMatchClubIndex].BoardId, runIntroCountdown: false);
                     }
                     if (_vsMatchLocked)
                     {
@@ -1657,10 +1725,24 @@ namespace Emperor.CarromClash
                 {
                     _localShotInFlight = false;
                     _vsIsPublicSearch = false;
+                    if (err.requiredCoins > 0)
+                    {
+                        _save.coins = Mathf.Max(0, err.currentCoins);
+                        CarromSaveStore.Save(_save);
+                    }
+                    RefreshAllHudLabels();
+                    _aws?.FetchCurrentPlayer(dto =>
+                    {
+                        if (dto != null) ApplyServerPlayerDto(dto);
+                    }, _ => { });
                     if (_vsScreen != null && _vsScreen.activeSelf) ShowScreen("tour");
                     string msg = !string.IsNullOrEmpty(err.message) ? err.message.ToUpperInvariant() : err.code;
                     ShowLobbyToast(msg);
                     if (_hudToastText != null) _hudToastText.text = msg;
+                    if (err.code == "INSUFFICIENT_COINS" && err.requiredCoins > 0)
+                    {
+                        OpenCoinRescueModal($"NEED {err.requiredCoins:N0} COINS TO ENTER THIS TABLE");
+                    }
                     return;
                 }
 
@@ -1760,7 +1842,7 @@ namespace Emperor.CarromClash
                     }
                     int serverCoins = dto.coinsAwarded > 0
                         ? dto.coinsAwarded
-                        : (won && !dto.antiFarmSuppressed ? (dto.prizeCoins > 0 ? dto.prizeCoins : CityClubs[_selectedClubIndex].PrizeCoins) : 0);
+                        : (won && !dto.antiFarmSuppressed ? (_activeMatchIsPrivateFree ? 0 : (dto.prizeCoins > 0 ? dto.prizeCoins : CityClubs[_activeMatchClubIndex].PrizeCoins)) : 0);
                     int serverElo = dto.eloDelta != 0
                         ? dto.eloDelta
                         : (dto.antiFarmSuppressed || !dto.isRanked ? 0 : (won ? 24 : -18));
@@ -1788,8 +1870,14 @@ namespace Emperor.CarromClash
             }
             else if (type == "REMATCH_DECLINED")
             {
+                var dec = JsonUtility.FromJson<WsRematchDeclinedDto>(rawJson);
                 if (_rematchInviteModal != null) _rematchInviteModal.SetActive(false);
-                if (_vicSubtitleText != null) _vicSubtitleText.text = "RIVAL DECLINED REMATCH · START A NEW TABLE!";
+                if (_vicSubtitleText != null)
+                {
+                    _vicSubtitleText.text = dec != null && dec.reason == "INSUFFICIENT_COINS"
+                        ? "INSUFFICIENT COINS FOR THIS CLUB REMATCH · START A NEW TABLE!"
+                        : "RIVAL DECLINED REMATCH · START A NEW TABLE!";
+                }
                 if (_vicRematchBtnTitle != null) _vicRematchBtnTitle.text = "FIND NEW MATCH";
                 _opponentLeftVictory = true;
             }
@@ -1965,20 +2053,24 @@ namespace Emperor.CarromClash
             CityClubDef club = CityClubs[_selectedClubIndex];
             string modeWire = _selectedMode == CarromMode.DiscPool ? "disc_pool" : _selectedMode == CarromMode.Freestyle ? "freestyle" : "classic_queen";
 
+            ClubGateStatus gate = EvaluateClubEligibility(_selectedClubIndex, _save.playerLevel, _save.coins, out int reqLevel, out int reqCoins);
+            if (gate == ClubGateStatus.LockedLevel)
+            {
+                _sound?.PlayFoul();
+                ShowLobbyToast($"{club.Name} UNLOCKS AT LEVEL {reqLevel} (YOU ARE LV {_save.playerLevel})");
+                return;
+            }
+            if (gate == ClubGateStatus.InsufficientCoins)
+            {
+                _sound?.PlayFoul();
+                OpenCoinRescueModal($"NEED {reqCoins:N0} COINS TO ENTER {club.ShortName.ToUpperInvariant()}");
+                return;
+            }
+
             if (_ws != null && _ws.IsConnected)
             {
-                if (_save.playerLevel < club.UnlockLevel)
-                {
-                    _sound?.PlayFoul();
-                    ShowLobbyToast($"{club.Name} UNLOCKS AT LEVEL {club.UnlockLevel} (YOU ARE LV {_save.playerLevel})");
-                    return;
-                }
-                if (_save.coins < club.EntryCoins)
-                {
-                    _sound?.PlayFoul();
-                    OpenCoinRescueModal($"NEED {club.EntryCoins:N0} COINS TO ENTER {club.ShortName.ToUpperInvariant()}");
-                    return;
-                }
+                _activeMatchClubIndex = _selectedClubIndex;
+                _activeMatchIsPrivateFree = false;
 
                 _vsIsPublicSearch = true;
                 _vsMatchLocked = false;
@@ -2016,7 +2108,12 @@ namespace Emperor.CarromClash
             }
             else
             {
-                StartOfflineVsBot();
+                _sound?.PlayFoul();
+                if (_aws != null && _ws != null && _aws.IsOnlineAuthenticated)
+                {
+                    _ws.Connect(_aws.GetWebSocketUrl());
+                }
+                ShowLobbyToast("CONNECTING TO LIVE CLUB ARENA · TAP PLAY AGAIN OR USE OFFLINE MODE");
             }
         }
 
@@ -2052,7 +2149,9 @@ namespace Emperor.CarromClash
             int firstSeat = PickFairOfflineFirstTurnSeat(_selectedPlayerCount);
             _matchState.ActiveSeat = firstSeat;
             _localSeat = firstSeat;
-            CityClubDef club = CityClubs[_selectedClubIndex];
+            _activeMatchClubIndex = ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins);
+            _activeMatchIsPrivateFree = false;
+            CityClubDef club = CityClubs[_activeMatchClubIndex];
             string p1 = _selectedPlayerCount == 4 ? "Team A (S/N)" : "Player 1 (S)";
             string p2 = _selectedPlayerCount == 4 ? "Team B (E/W)" : "Player 2 (N)";
             StartGameplayView(p1, p2, club.BoardId);
@@ -2072,7 +2171,9 @@ namespace Emperor.CarromClash
             _matchState.ActiveSeat = firstSeat;
             OfflineFemaleBotProfile bot = CarromOfflineBotRoster.PickRandomNearElo(_save.eloRating, _lastOfflineBotIndex);
             _lastOfflineBotIndex = bot.Index;
-            CityClubDef club = CityClubs[_selectedClubIndex];
+            _activeMatchClubIndex = ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins);
+            _activeMatchIsPrivateFree = false;
+            CityClubDef club = CityClubs[_activeMatchClubIndex];
             StartGameplayView(_save.displayName, bot.DisplayName, club.BoardId);
             RefreshMatchAvatars(_save.avatarUrl, "", _save.displayName, bot.DisplayName, bot.Index);
             if (_hudToastText != null) _hudToastText.text = $"VS {bot.DisplayName.ToUpperInvariant()} · {bot.CityClub.ToUpperInvariant()}";
@@ -2262,7 +2363,7 @@ namespace Emperor.CarromClash
             if (_hudPotBadgeText != null)
             {
                 _hudPotBadgeText.text = _isOnlineMatch
-                    ? $"{CityClubs[_selectedClubIndex].PrizeCoins:N0}"
+                    ? (_activeMatchIsPrivateFree ? "FREE" : $"{CityClubs[_activeMatchClubIndex].PrizeCoins:N0}")
                     : (_matchState != null && _matchState.Mode == CarromMode.TrickShot ? "TRICK" : "FREE");
             }
             if (_hudToastText != null) _hudToastText.text = "";
@@ -2950,6 +3051,11 @@ namespace Emperor.CarromClash
                     _sound?.PlayFoul();
                     ShowMatchCalloutBanner("NO COVER · QUEEN RETURNED!", "RED QUEEN PLACED BACK AT CENTER", CalloutStyle.CrimsonFoul, 2.5f);
                 }
+                else if (outcome.PenaltyPiecesReturned > 0)
+                {
+                    _sound?.PlayFoul();
+                    ShowMatchCalloutBanner("FOUL · COVER QUEEN FIRST!", "LAST COIN RETURNED TO CENTER · POCKET QUEEN TO WIN", CalloutStyle.CrimsonFoul, 2.6f);
+                }
                 else if (outcome.QueenCoveredThisShot)
                 {
                     ShowMatchCalloutBanner("QUEEN COVERED! +3 BONUS", "RED QUEEN SECURED IN YOUR SCORE", CalloutStyle.EmeraldSuccess, 2.4f);
@@ -3123,14 +3229,14 @@ namespace Emperor.CarromClash
             int myPocketed = localTeam == 0 ? whitePocketed : blackPocketed;
             int rivalPocketed = localTeam == 0 ? blackPocketed : whitePocketed;
 
-            // Classic Queen: a covered Queen counts as 1 of 9 -> that side only needs 8 own coins ("X/8 + Q").
+            // Classic Queen: a side must pocket & cover the Red Queen AND clear ALL 9 own coins (0 left).
             bool isClassicQueen = _matchState.Mode == CarromMode.ClassicQueen;
             bool myCoveredQueen = isClassicQueen && ((localTeam == 0 && _matchState.QueenState == QueenState.CoveredTeam0)
                 || (localTeam == 1 && _matchState.QueenState == QueenState.CoveredTeam1));
             bool rivalCoveredQueen = isClassicQueen && ((localTeam == 0 && _matchState.QueenState == QueenState.CoveredTeam1)
                 || (localTeam == 1 && _matchState.QueenState == QueenState.CoveredTeam0));
-            string myProgress = myCoveredQueen ? $"{Math.Min(myPocketed, 8)}/8 + Q" : $"{myPocketed}/9";
-            string rivalProgress = rivalCoveredQueen ? $"{Math.Min(rivalPocketed, 8)}/8 + Q" : $"{rivalPocketed}/9";
+            string myProgress = myCoveredQueen ? $"{myPocketed}/9 + Q" : $"{myPocketed}/9";
+            string rivalProgress = rivalCoveredQueen ? $"{rivalPocketed}/9 + Q" : $"{rivalPocketed}/9";
 
             if (_hudP1CoinTypeImg != null)
             {
@@ -3180,19 +3286,26 @@ namespace Emperor.CarromClash
             {
                 if (_hudP1Pips[i] != null)
                 {
-                    // With a covered Queen the 9th slot is satisfied by the Queen medallion -> fade it out entirely.
-                    _hudP1Pips[i].color = (myCoveredQueen && i == 8) ? new Color(1f, 1f, 1f, 0f) : (i < myPocketed ? myPipOn : pipOff);
+                    _hudP1Pips[i].color = i < myPocketed ? myPipOn : pipOff;
                 }
                 if (_hudP2Pips[i] != null)
                 {
-                    _hudP2Pips[i].color = (rivalCoveredQueen && i == 8) ? new Color(1f, 1f, 1f, 0f) : (i < rivalPocketed ? rivalPipOn : pipOff);
+                    _hudP2Pips[i].color = i < rivalPocketed ? rivalPipOn : pipOff;
                 }
             }
 
-            if (myCoveredQueen && myPocketed == 7 && !_matchState.IsFinished && _hudToastText != null && string.IsNullOrEmpty(_hudToastText.text))
+            if (!_matchState.IsFinished && _hudToastText != null && string.IsNullOrEmpty(_hudToastText.text))
             {
-                _hudToastText.text = "LAST COIN TO WIN!";
-                _hudToastText.color = ColGold;
+                if (isClassicQueen && myPocketed == 8 && _matchState.QueenState == QueenState.OnBoard)
+                {
+                    _hudToastText.text = "POCKET QUEEN BEFORE LAST COIN!";
+                    _hudToastText.color = ColCrimsonSoftText;
+                }
+                else if (myPocketed == 8 && (!isClassicQueen || myCoveredQueen))
+                {
+                    _hudToastText.text = "LAST COIN TO WIN!";
+                    _hudToastText.color = ColGold;
+                }
             }
 
             // Dedicated 10th Red Queen Medallion Pip State (OnBoard -> subtle ruby, PendingCover -> gold glow, Covered -> vibrant ruby)
@@ -3394,12 +3507,14 @@ namespace Emperor.CarromClash
 
             if (won) _sound?.PlayVictory(); else _sound?.PlayFoul();
 
-            CityClubDef club = CityClubs[_selectedClubIndex];
+            CityClubDef club = CityClubs[Math.Max(0, Math.Min(CityClubs.Length - 1, _activeMatchClubIndex))];
             _vicTitleText.text = won ? "VICTORY!" : "MATCH COMPLETE";
             _vicTitleText.color = won ? ColGold : ColInk;
             _vicSubtitleText.text = _matchState != null && _matchState.Mode == CarromMode.TrickShot
                 ? $"TRICK BOARD {_matchState.TrickShotId} · {_matchState.TrickStarsEarned} STARS EARNED"
-                : $"{club.Name} · {(_matchState?.ShotCount ?? 0)} STRIKES";
+                : (_activeMatchIsPrivateFree
+                    ? $"{club.Name} · FRIENDLY TABLE · {(_matchState?.ShotCount ?? 0)} STRIKES"
+                    : $"{club.Name} · {(_matchState?.ShotCount ?? 0)} STRIKES");
             _vicScoreText.text = $"{score0}  —  {score1}";
             _vicEloText.text = eloDelta >= 0 ? $"+{eloDelta}" : eloDelta.ToString();
             _vicEloText.color = eloDelta >= 0 ? ColEmeraldBright : ColCrimsonSoftText;
@@ -3622,6 +3737,7 @@ namespace Emperor.CarromClash
             if (id == "tour")
             {
                 if (_citySwipeCarousel != null) _citySwipeCarousel.SnapTo(_selectedClubIndex, instant: true);
+                RefreshTourCards();
                 RefreshClubLiveCountsFromServer();
             }
             if (id == "tricks") RebuildTricksList();
@@ -3682,15 +3798,21 @@ namespace Emperor.CarromClash
             }
             if (_lobbyHeroBoardImg != null)
             {
-                string bId = !string.IsNullOrEmpty(_save.equippedBoardId) ? _save.equippedBoardId : CityClubs[_selectedClubIndex].BoardId;
+                int safeLobbyClub = ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins);
+                string bId = !string.IsNullOrEmpty(_save.equippedBoardId) ? _save.equippedBoardId : CityClubs[safeLobbyClub].BoardId;
                 _lobbyHeroBoardImg.sprite = ProceduralCarromBoardBuilder.GetOrCreateArenaPreviewSprite(bId, includeMiniRack: true, resolution: 512);
             }
             if (_lobbyCoinsText != null) _lobbyCoinsText.text = _save.coins.ToString("N0");
             if (_tourCoinsText != null) _tourCoinsText.text = _save.coins.ToString("N0");
             if (_kitBagCoinsHeader != null) _kitBagCoinsHeader.text = _save.coins.ToString("N0");
             if (_tricksStarsHeader != null) _tricksStarsHeader.text = $"{CarromSaveStore.GetTotalSagaStars(_save)} / 60 STARS";
-            if (_lobbyHeroClubBadge != null) _lobbyHeroClubBadge.text = $"{CityClubs[_selectedClubIndex].Name} READY";
+            if (_lobbyHeroClubBadge != null)
+            {
+                int safeLobbyClub = ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins);
+                _lobbyHeroClubBadge.text = $"{CityClubs[safeLobbyClub].Name} READY";
+            }
             RefreshDailyHooksUi();
+            RefreshTourCards();
 
             for (int slot = 0; slot < 4; slot++)
             {
@@ -3995,7 +4117,8 @@ namespace Emperor.CarromClash
             _heroTableBreathRect = hrt;
             var heroImg = heroImgGo.GetComponent<Image>();
             _lobbyHeroBoardImg = heroImg;
-            heroImg.sprite = ProceduralCarromBoardBuilder.GetOrCreateArenaPreviewSprite(CityClubs[_selectedClubIndex].BoardId, includeMiniRack: true, resolution: 512);
+            int initialSafeClub = ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins);
+            heroImg.sprite = ProceduralCarromBoardBuilder.GetOrCreateArenaPreviewSprite(CityClubs[initialSafeClub].BoardId, includeMiniRack: true, resolution: 512);
             heroImg.preserveAspect = true;
             heroImg.color = Color.white;
             heroImg.raycastTarget = false;
@@ -4562,6 +4685,13 @@ namespace Emperor.CarromClash
                 int left = Mathf.Max(0, dailyCap - GetDailyRewardedUsage("chest_boost"));
                 if (_chestsStatusText != null) _chestsStatusText.text = $"+250 COINS + 1 GOLDEN KEY CLAIMED! ({left} LEFT TODAY)";
                 _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.42f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 12);
+                if (_aws != null && _aws.IsOnlineAuthenticated)
+                {
+                    _aws.ClaimRewardedBonus("chest_boost", Guid.NewGuid().ToString("N"), res =>
+                    {
+                        if (res?.player != null) ApplyServerPlayerDto(res.player);
+                    }, _ => { });
+                }
             };
             if (_adMob != null)
             {
@@ -4628,6 +4758,13 @@ namespace Emperor.CarromClash
                 SetModalVisible(_coinRescueModal, false);
                 ShowLobbyToast("+300 RESCUE COINS ADDED TO YOUR CLUB WALLET!");
                 _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.45f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 14);
+                if (_aws != null && _aws.IsOnlineAuthenticated)
+                {
+                    _aws.ClaimRewardedBonus("coin_rescue", Guid.NewGuid().ToString("N"), res =>
+                    {
+                        if (res?.player != null) ApplyServerPlayerDto(res.player);
+                    }, _ => { });
+                }
             };
             if (_adMob != null)
             {
@@ -5183,6 +5320,7 @@ namespace Emperor.CarromClash
 
                 var popChip = CreateStudioCard("PlayerCountChip", bannerFrame.transform, new Vector2(0.68f, 0.82f), new Vector2(0.96f, 0.94f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, 0.42f);
                 popChip.GetComponent<Image>().raycastTarget = false;
+                _clubPopChipSurfaces[i] = popChip.GetComponent<StudioCardSurface>();
                 _clubPopTexts[i] = CreateText("ClubOn", popChip.transform, "OPEN", _fontDisplay, 17, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
 
                 // Overlapping Crisp Miniature Procedural City Board Badge + City Title & Subtitle
@@ -5204,12 +5342,14 @@ namespace Emperor.CarromClash
                 CreateArtImage("PrizeCoin3D", stakesCard.transform, "Icons3D/icon_coin_gold", new Vector2(0.58f, 0.12f), new Vector2(0.69f, 0.54f));
                 CreateText("PrizeV", stakesCard.transform, c.PrizeCoins.ToString("N0"), _fontMono, 30, ColGold, TextAlignmentOptions.Left, new Vector2(0.70f, 0.08f), new Vector2(0.96f, 0.58f));
 
-                CreateTactileButton($"PlayClubBtn_{i}", cardGo.transform, $"PLAY {c.ShortName.ToUpperInvariant()}", "",
+                var playClubBtn = CreateTactileButton($"PlayClubBtn_{i}", cardGo.transform, $"PLAY {c.ShortName.ToUpperInvariant()}", "",
                     new Vector2(0.055f, 0.036f), new Vector2(0.945f, 0.164f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 34, 0.12f, 0.72f, () =>
                     {
                         _selectedClubIndex = capturedIdx;
                         StartSelectedCityClubMatch();
                     });
+                _clubPlayBtnSurfaces[i] = playClubBtn.GetComponent<StudioCardSurface>();
+                _clubPlayBtnTitles[i] = playClubBtn.transform.Find("Label")?.GetComponent<TMP_Text>();
 
                 _citySwipeCarousel.RegisterCard(cardGo.GetComponent<RectTransform>());
             }
@@ -5236,6 +5376,7 @@ namespace Emperor.CarromClash
                 _citySwipeCarousel.RegisterPaginationDot(dImg);
             }
             _citySwipeCarousel.SnapTo(0, instant: true);
+            RefreshTourCards();
 
             // Radiant Champion Gold Private Cross-Play Bar with 3D Friends Crest
             CreateIconTactileButton("TourPrivateBar", root, "PRIVATE FRIEND TABLE  ·  CAR-XXXX", "INVITE VIA WHATSAPP · SNAPCHAT · FACEBOOK",
@@ -5262,6 +5403,59 @@ namespace Emperor.CarromClash
                     active ? ColSaffronLip : Color.clear, 0.22f, active ? 0.012f : 0f, active ? 0.08f : 0f, active ? 0.22f : 0f, 0f);
                 var lbl = _tourModeSurfaces[i].GetComponentInChildren<TMP_Text>();
                 if (lbl != null) lbl.color = active ? ColDarkText : ColInkSub;
+            }
+        }
+
+        private void RefreshTourCards()
+        {
+            if (_save == null) return;
+            for (int i = 0; i < CityClubs.Length; i++)
+            {
+                CityClubDef c = CityClubs[i];
+                ClubGateStatus gate = EvaluateClubEligibility(i, _save.playerLevel, _save.coins, out int reqLvl, out int reqCoins);
+                StudioCardSurface chipSurf = i < _clubPopChipSurfaces.Length ? _clubPopChipSurfaces[i] : null;
+                TMP_Text popTxt = i < _clubPopTexts.Length ? _clubPopTexts[i] : null;
+                StudioCardSurface btnSurf = i < _clubPlayBtnSurfaces.Length ? _clubPlayBtnSurfaces[i] : null;
+                TMP_Text btnTitle = i < _clubPlayBtnTitles.Length ? _clubPlayBtnTitles[i] : null;
+                int liveCount = i < _clubLiveCountsCache.Length ? _clubLiveCountsCache[i] : 0;
+
+                if (gate == ClubGateStatus.LockedLevel)
+                {
+                    if (chipSurf != null)
+                        chipSurf.Configure(new Color(0.28f, 0.08f, 0.11f, 0.96f), new Color(0.18f, 0.04f, 0.07f, 0.96f), ColCrimson, ColCrimson, 0.42f, 0.009f, 0f, 0.14f, 0f);
+                    if (popTxt != null) { popTxt.text = $"LV {reqLvl} LOCK"; popTxt.color = ColGold; }
+                    if (btnSurf != null)
+                    {
+                        Color darkLip = new Color(ColCardBot.r * 0.48f, ColCardBot.g * 0.48f, ColCardBot.b * 0.48f, 1f);
+                        btnSurf.Configure(ColCardTop, ColCardBot, ColBorderWarm, darkLip, 0.22f, 0.011f, 0.12f, 0.14f, 0f);
+                    }
+                    if (btnTitle != null) { btnTitle.text = $"UNLOCKS LV {reqLvl}"; btnTitle.color = ColGold; }
+                }
+                else if (gate == ClubGateStatus.InsufficientCoins)
+                {
+                    if (chipSurf != null)
+                        chipSurf.Configure(ColCardWarmTop, ColCardBot, ColGold, ColSaffronLip, 0.42f, 0.009f, 0f, 0.14f, 0f);
+                    if (popTxt != null) { popTxt.text = $"NEED {reqCoins:N0}"; popTxt.color = ColGold; }
+                    if (btnSurf != null)
+                    {
+                        Color darkLip = new Color(ColCardWarmBot.r * 0.48f, ColCardWarmBot.g * 0.48f, ColCardWarmBot.b * 0.48f, 1f);
+                        btnSurf.Configure(ColCardWarmTop, ColCardWarmBot, ColGold, darkLip, 0.22f, 0.011f, 0.12f, 0.16f, 0f);
+                    }
+                    if (btnTitle != null) { btnTitle.text = $"NEED {reqCoins:N0} COINS"; btnTitle.color = ColGold; }
+                }
+                else
+                {
+                    if (chipSurf != null)
+                        chipSurf.Configure(ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, ColEmeraldLip, 0.42f, 0.009f, 0f, 0.14f, 0f);
+                    if (popTxt != null)
+                    {
+                        popTxt.text = liveCount > 0 ? $"{liveCount:N0} LIVE" : "OPEN";
+                        popTxt.color = liveCount > 0 ? ColEmeraldBright : Color.white;
+                    }
+                    if (btnSurf != null)
+                        btnSurf.Configure(ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, ColEmeraldLip, 0.22f, 0.011f, 0.12f, 0.24f, 0.72f);
+                    if (btnTitle != null) { btnTitle.text = $"PLAY {c.ShortName.ToUpperInvariant()}"; btnTitle.color = Color.white; }
+                }
             }
         }
 
@@ -6104,8 +6298,15 @@ namespace Emperor.CarromClash
             }
             if (_leaveConfirmBodyText != null)
             {
-                int entry = CityClubs[_selectedClubIndex].EntryCoins;
-                _leaveConfirmBodyText.text = $"Leaving now forfeits your {entry:N0}-coin stake & ELO rating.";
+                if (_activeMatchIsPrivateFree)
+                {
+                    _leaveConfirmBodyText.text = "Leaving now ends this friendly table with no coin penalty.";
+                }
+                else
+                {
+                    int entry = CityClubs[Math.Max(0, Math.Min(CityClubs.Length - 1, _activeMatchClubIndex))].EntryCoins;
+                    _leaveConfirmBodyText.text = $"Leaving now forfeits your {entry:N0}-coin stake & ELO rating.";
+                }
             }
             SetModalVisible(_leaveConfirmModal, true);
         }
@@ -6494,6 +6695,23 @@ namespace Emperor.CarromClash
                 }
                 if (_isOnlineMatch && _ws != null && _ws.IsConnected)
                 {
+                    if (!_activeMatchIsPrivateFree)
+                    {
+                        ClubGateStatus rGate = EvaluateClubEligibility(_activeMatchClubIndex, _save.playerLevel, _save.coins, out int rLvl, out int rCoins);
+                        if (rGate == ClubGateStatus.LockedLevel)
+                        {
+                            _sound?.PlayFoul();
+                            ShowLobbyToast($"UNLOCKS AT LEVEL {rLvl}");
+                            return;
+                        }
+                        if (rGate == ClubGateStatus.InsufficientCoins)
+                        {
+                            _sound?.PlayFoul();
+                            string cShort = CityClubs[Math.Max(0, Math.Min(CityClubs.Length - 1, _activeMatchClubIndex))].ShortName.ToUpperInvariant();
+                            OpenCoinRescueModal($"NEED {rCoins:N0} COINS TO REMATCH IN {cShort}");
+                            return;
+                        }
+                    }
                     // Online 15s rematch: do NOT stall rival with an interstitial while waiting on accept;
                     // record acknowledgement cleanly without blocking the live invite.
                     _pendingPostMatchInterstitial = false;
@@ -6546,6 +6764,13 @@ namespace Emperor.CarromClash
                         _vicCoinsText.text = isWinDouble ? $"+{_lastMatchCoinsWon * 2:N0} (2X)" : $"+{bonusCoins:N0} REBATE";
                         RefreshAllHudLabels();
                         _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.35f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prev, _save.coins, 14);
+                        if (!isWinDouble && _isOnlineMatch && _aws != null && _aws.IsOnlineAuthenticated)
+                        {
+                            _aws.ClaimRewardedBonus("match_consolation", Guid.NewGuid().ToString("N"), res =>
+                            {
+                                if (res?.player != null) ApplyServerPlayerDto(res.player);
+                            }, _ => { });
+                        }
                     };
                     if (_adMob != null)
                     {
@@ -6604,6 +6829,23 @@ namespace Emperor.CarromClash
             CreateTactileButton("InvAcceptBtn", invCard.transform, "ACCEPT", "", new Vector2(0.53f, 0.10f), new Vector2(0.94f, 0.32f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 26, 0.08f, 0f, () =>
             {
                 _sound?.PlayTap();
+                if (_isOnlineMatch && !_activeMatchIsPrivateFree)
+                {
+                    ClubGateStatus aGate = EvaluateClubEligibility(_activeMatchClubIndex, _save.playerLevel, _save.coins, out _, out int aCoins);
+                    if (aGate == ClubGateStatus.InsufficientCoins)
+                    {
+                        _rematchInviteModal.SetActive(false);
+                        _sound?.PlayFoul();
+                        OpenCoinRescueModal($"NEED {aCoins:N0} COINS TO ACCEPT REMATCH");
+                        return;
+                    }
+                    if (aGate == ClubGateStatus.LockedLevel)
+                    {
+                        _rematchInviteModal.SetActive(false);
+                        _sound?.PlayFoul();
+                        return;
+                    }
+                }
                 _rematchInviteModal.SetActive(false);
                 if (_ws != null && _ws.IsConnected) _ws.SendJson("{\"type\":\"REMATCH\"}");
             });

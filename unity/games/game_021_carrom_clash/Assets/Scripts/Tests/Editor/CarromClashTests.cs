@@ -319,7 +319,7 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void CarromEngine_ClassicQueenIllegalClear_AwardsOpponentWinner()
+        public void CarromEngine_ClassicQueenLastCoinWhileQueenOnBoard_ReturnsCoinAndContinuesMatch()
         {
             var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
             // Leave Queen on board + 1 white piece far away + 1 black piece directly in front of Pocket 0
@@ -356,8 +356,10 @@ namespace Emperor.CarromClash.Tests
             });
 
             Assert.IsTrue(outc.Accepted);
-            Assert.IsTrue(outc.MatchFinished, "Clearing opponent's last coin while Queen is on board must finish match.");
-            Assert.AreEqual(1, outc.WinnerTeam, "Team 0 illegally clearing Team 1's last coin while Queen is on board must forfeit to Team 1 (1 - activeTeam).");
+            Assert.IsFalse(outc.MatchFinished, "Clearing opponent's last coin while Queen is on board must return a penalty coin and keep the match alive.");
+            Assert.GreaterOrEqual(outc.PenaltyPiecesReturned, 1, "Last Black coin must be returned to center when Queen is still OnBoard.");
+            Assert.IsFalse(outc.ExtraTurnAwarded, "Foul returning last Black coin passes turn.");
+            Assert.AreEqual(1, st.Pieces.FindAll(p => p.Kind == PieceKind.Black && !p.Pocketed).Count, "Black coin restored to board.");
         }
 
         [Test]
@@ -375,9 +377,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1010_VersionCode11_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1011_VersionCode12_IosBuild4_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(11, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.10 release requires Android versionCode 11.");
+            Assert.AreEqual(12, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.11 release requires Android versionCode 12.");
+            Assert.AreEqual(4, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.11 release requires iOS build number 4.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -489,24 +492,40 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ClassicQueen_CoveredQueenPlus8OwnCoins_WinsImmediatelyLeaving9thCoin()
+        public void ClassicQueen_CoveredQueenRequiresAll9OwnCoins_AndLastDiscBeforeQueenReturnsCoin()
         {
             var winShot = new ShotCommand { Seat = 0, StrikerSlideMicro = -1_000_000L, AimDirXMicro = 581_109L, AimDirYMicro = 641_109L, PowerMicro = 340_000L };
 
-            // 8th own coin + Covered Queen -> instant win while the 9th White is still on the board.
+            // 8th own coin + Covered Queen -> MUST NOT win early while the 9th White remains on board!
             var st8 = BuildQueenEndgame(includeSpareWhite: false);
             ShotOutcome out8 = CarromEngine.ExecuteShot(st8, winShot);
             Assert.IsTrue(out8.Accepted);
             Assert.IsFalse(out8.StrikerFouled);
-            Assert.IsTrue(st8.IsFinished, "Covered Queen + 8 own coins must end the match immediately.");
-            Assert.AreEqual(0, st8.WinnerTeam);
-            Assert.AreEqual(1, st8.Pieces.FindAll(p => p.Kind == PieceKind.White && !p.Pocketed).Count, "9th own coin stays on the board.");
+            Assert.IsFalse(st8.IsFinished, "Covered Queen + 8 own coins must NOT end the match while 1 White remains.");
+            Assert.AreEqual(1, st8.Pieces.FindAll(p => p.Kind == PieceKind.White && !p.Pocketed).Count, "9th own coin remains playable on board.");
 
-            // Only 7 own coins + Covered Queen -> match continues.
-            var st7 = BuildQueenEndgame(includeSpareWhite: true);
-            ShotOutcome out7 = CarromEngine.ExecuteShot(st7, winShot);
-            Assert.IsTrue(out7.Accepted);
-            Assert.IsFalse(st7.IsFinished, "7 own coins + Covered Queen must NOT end the match yet.");
+            // Sinking the 9th own coin when Queen is already Covered -> wins cleanly with 0 own coins remaining!
+            var st9 = BuildQueenEndgame(includeSpareWhite: false);
+            st9.Pieces.Find(p => p.Id == 3).Pocketed = true;
+            ShotOutcome out9 = CarromEngine.ExecuteShot(st9, winShot);
+            Assert.IsTrue(out9.Accepted);
+            Assert.IsTrue(st9.IsFinished, "Covered Queen + all 9 own coins pocketed must end the match immediately.");
+            Assert.AreEqual(0, st9.WinnerTeam);
+            Assert.AreEqual(0, st9.Pieces.FindAll(p => p.Kind == PieceKind.White && !p.Pocketed).Count, "All 9 White coins cleared.");
+
+            // Sinking last coin while Red Queen is still OnBoard -> Foul returns 1 coin to center & continues match!
+            var stLastBeforeQueen = BuildQueenEndgame(includeSpareWhite: false);
+            stLastBeforeQueen.Pieces.Find(p => p.Id == 3).Pocketed = true;
+            var queenPiece = stLastBeforeQueen.Pieces.Find(p => p.Kind == PieceKind.Queen);
+            queenPiece.Pocketed = false;
+            queenPiece.X = -420_000L;
+            queenPiece.Y = 300_000L;
+            stLastBeforeQueen.QueenState = QueenState.OnBoard;
+            ShotOutcome outFoulQueen = CarromEngine.ExecuteShot(stLastBeforeQueen, winShot);
+            Assert.IsTrue(outFoulQueen.Accepted);
+            Assert.GreaterOrEqual(outFoulQueen.PenaltyPiecesReturned, 1, "Clearing last coin while Queen OnBoard must return 1 penalty coin.");
+            Assert.IsFalse(stLastBeforeQueen.IsFinished, "Sinking last coin before Queen must never finish the match.");
+            Assert.GreaterOrEqual(stLastBeforeQueen.Pieces.FindAll(p => p.Kind == PieceKind.White && !p.Pocketed).Count, 1);
 
             // Striker foul returns a penalty White -> never a false win.
             var stFoul = BuildQueenEndgame(includeSpareWhite: false);
@@ -514,7 +533,7 @@ namespace Emperor.CarromClash.Tests
             ShotOutcome outFoul = CarromEngine.ExecuteShot(stFoul, new ShotCommand { Seat = 0, StrikerSlideMicro = 1_000_000L, AimDirXMicro = 171_000L, AimDirYMicro = -111_000L, PowerMicro = 450_000L });
             Assert.IsTrue(outFoul.StrikerFouled);
             Assert.AreEqual(1, outFoul.PenaltyPiecesReturned);
-            Assert.IsFalse(stFoul.IsFinished, "A striker foul must never trigger the 8 + Queen win.");
+            Assert.IsFalse(stFoul.IsFinished, "A striker foul must never trigger a false win.");
         }
 
         [Test]
@@ -691,11 +710,13 @@ namespace Emperor.CarromClash.Tests
                 "EssIosAdMob_Initialize",
                 "EssIosAdMob_SetBannerVisible",
                 "EssIosAdMob_IsInterstitialReady",
+                "EssIosAdMob_WarmUpInterstitial",
                 "EssIosAdMob_ShowInterstitial",
                 "EssIosAdMob_IsRewardedReady",
                 "EssIosAdMob_WarmUpRewarded",
                 "EssIosAdMob_ShowRewardedWithSsv",
                 "EssIosAdMob_IsAppOpenReady",
+                "EssIosAdMob_WarmUpAppOpen",
                 "EssIosAdMob_ShowAppOpen",
                 "EssIosAdMob_IsPrivacyOptionsRequired",
                 "EssIosAdMob_OpenPrivacyOptionsForm"
@@ -747,11 +768,11 @@ namespace Emperor.CarromClash.Tests
             Assert.IsNotNull(liveCfg, "Resources/CarromBuildConfig.asset must exist.");
             Assert.AreEqual("ca-app-pub-9661048212416719~5335114277", liveCfg.androidAdMobAppId, "Serialized Android AdMob App ID mismatch.");
             Assert.AreEqual("ca-app-pub-9661048212416719/5918358191", liveCfg.androidAppOpenUnitId, "Serialized Android App Open Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719~2671138514", liveCfg.iosAdMobAppId, "Serialized iOS AdMob App ID must match real production Carrom Clash (iOS) app.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/9052714038", liveCfg.iosBannerUnitId, "Serialized iOS Banner Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/6426550697", liveCfg.iosInterstitialUnitId, "Serialized iOS Interstitial Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/7540321819", liveCfg.iosRewardedUnitId, "Serialized iOS Rewarded Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/1050275948", liveCfg.iosAppOpenUnitId, "Serialized iOS App Open Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719~8127289374", liveCfg.iosAdMobAppId, "Serialized iOS AdMob App ID must match verified Carrom Clash: Club Tour iOS app.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/8391334054", liveCfg.iosBannerUnitId, "Serialized iOS Banner Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/6459305283", liveCfg.iosInterstitialUnitId, "Serialized iOS Interstitial Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/8199762365", liveCfg.iosRewardedUnitId, "Serialized iOS Rewarded Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9661048212416719/2679842373", liveCfg.iosAppOpenUnitId, "Serialized iOS App Open Unit ID mismatch.");
             Assert.IsFalse(liveCfg.iosAdMobAppId.Contains("3940256099942544"), "Google Test AdMob ID forbidden in production iOS config.");
 
             string buildCfgSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromBuildConfig.cs")));
@@ -774,7 +795,31 @@ namespace Emperor.CarromClash.Tests
             string manifestJson = File.ReadAllText(manifestPath);
             Assert.IsFalse(manifestJson.Contains("3940256099942544"), "Carrom manifest must contain ZERO Google test AdMob unit IDs.");
             Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/5918358191"), "Carrom manifest must include real Android App Open unit ID.");
-            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/7540321819"), "Carrom manifest must include real iOS Rewarded unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/8199762365"), "Carrom manifest must include verified iOS Rewarded unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/8391334054"), "Carrom manifest must include verified iOS Banner unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/6459305283"), "Carrom manifest must include verified iOS Interstitial unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/2679842373"), "Carrom manifest must include verified iOS App Open unit ID.");
+        }
+
+        [Test]
+        public void ClubStakes_EvaluateEligibilityAndSafeOfflineClamp_BlockUnaffordableAndLockedClubs()
+        {
+            Assert.AreEqual(ClubGateStatus.Eligible, CarromClashApp.EvaluateClubEligibility(0, 1, 100, out int reqLvl0, out int reqCoins0));
+            Assert.AreEqual(1, reqLvl0);
+            Assert.AreEqual(100, reqCoins0);
+
+            Assert.AreEqual(ClubGateStatus.InsufficientCoins, CarromClashApp.EvaluateClubEligibility(1, 1, 499, out _, out int reqJaipur));
+            Assert.AreEqual(500, reqJaipur);
+
+            Assert.AreEqual(ClubGateStatus.LockedLevel, CarromClashApp.EvaluateClubEligibility(5, 1, 500000, out int reqDubaiLvl, out int reqDubaiCoins));
+            Assert.AreEqual(8, reqDubaiLvl);
+            Assert.AreEqual(50000, reqDubaiCoins);
+
+            Assert.AreEqual(0, CarromClashApp.ResolveSafeOfflineClubIndex(5, 1, 100), "Lv1 with 100 coins must clamp Dubai offline fallback to Mumbai (0).");
+            Assert.AreEqual(2, CarromClashApp.ResolveSafeOfflineClubIndex(5, 1, 50000), "Lv1 with 50k coins must clamp Dubai offline fallback to Kolkata (2), not Lv3+ arenas.");
+            Assert.AreEqual(5, CarromClashApp.ResolveSafeOfflineClubIndex(5, 8, 50000), "Lv8 with 50k coins may enter Dubai (5).");
+            Assert.AreEqual(5, CarromClashApp.FindClubIndexById("dubai"));
+            Assert.AreEqual(0, CarromClashApp.FindClubIndexById("unknown_arena"));
         }
     }
 }

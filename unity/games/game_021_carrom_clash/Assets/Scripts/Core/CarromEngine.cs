@@ -1160,45 +1160,60 @@ namespace Emperor.CarromClash.Core
                     }
                 }
 
+                PieceKind oppKind = activeTeam == 0 ? PieceKind.Black : PieceKind.White;
+                int ownLeft = CountRemaining(state, ownKind);
+                int oppLeft = CountRemaining(state, oppKind);
+
+                if (state.QueenState == QueenState.OnBoard)
+                {
+                    if (ownLeft == 0)
+                    {
+                        if (ReturnOnePocketedPiece(state, ownKind)) penaltyPiecesReturned++;
+                        extraTurnAwarded = false;
+                    }
+                    if (oppLeft == 0)
+                    {
+                        if (ReturnOnePocketedPiece(state, oppKind)) penaltyPiecesReturned++;
+                        extraTurnAwarded = false;
+                    }
+                }
+                else if (state.QueenState == QueenState.PendingCoverTeam0 || state.QueenState == QueenState.PendingCoverTeam1)
+                {
+                    if (oppLeft == 0)
+                    {
+                        if (ReturnOnePocketedPiece(state, oppKind)) penaltyPiecesReturned++;
+                    }
+                    ownLeft = CountRemaining(state, ownKind);
+                    if (ownLeft == 0)
+                    {
+                        if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
+                        if (ReturnOnePocketedPiece(state, ownKind)) penaltyPiecesReturned++;
+                        extraTurnAwarded = false;
+                    }
+                }
+
                 int whiteLeft = CountRemaining(state, PieceKind.White);
                 int blackLeft = CountRemaining(state, PieceKind.Black);
-                int qBonus0 = state.QueenState == QueenState.CoveredTeam0 ? 3 : 0;
-                int qBonus1 = state.QueenState == QueenState.CoveredTeam1 ? 3 : 0;
+                bool team0HasQueen = state.QueenState == QueenState.CoveredTeam0;
+                bool team1HasQueen = state.QueenState == QueenState.CoveredTeam1;
+                int qBonus0 = team0HasQueen ? 3 : 0;
+                int qBonus1 = team1HasQueen ? 3 : 0;
                 state.Team0Score = (9 - whiteLeft) + qBonus0;
                 state.Team1Score = (9 - blackLeft) + qBonus1;
 
-                // Covered Queen counts as 1 of the 9: a team holding the covered Queen wins with 8 own coins (1 left on board).
-                bool team0HasQueen = state.QueenState == QueenState.CoveredTeam0;
-                bool team1HasQueen = state.QueenState == QueenState.CoveredTeam1;
-                bool team0MetTarget = whiteLeft <= (team0HasQueen ? 1 : 0);
-                bool team1MetTarget = blackLeft <= (team1HasQueen ? 1 : 0);
-
-                if (team0MetTarget || team1MetTarget)
+                // Classic Queen: a team must clear ALL 9 of its own coins (0 remaining) AND the Queen must be covered.
+                if ((team0HasQueen || team1HasQueen) && (whiteLeft == 0 || blackLeft == 0))
                 {
-                    if (state.QueenState == QueenState.OnBoard)
-                    {
-                        state.IsFinished = true;
-                        state.WinnerTeam = 1 - activeTeam;
-                    }
-                    else if (team0HasQueen || team1HasQueen)
-                    {
-                        state.IsFinished = true;
-                        if (team0MetTarget && team1MetTarget)
-                            state.WinnerTeam = activeTeam;
-                        else
-                            state.WinnerTeam = team0MetTarget ? 0 : 1;
-
-                        if (state.WinnerTeam == 0)
-                            state.Team0Score = 9 + blackLeft + (team0HasQueen ? 3 : 0);
-                        else
-                            state.Team1Score = 9 + whiteLeft + (team1HasQueen ? 3 : 0);
-                    }
+                    state.IsFinished = true;
+                    if (whiteLeft == 0 && blackLeft == 0)
+                        state.WinnerTeam = strikerFouled ? 1 - activeTeam : activeTeam;
                     else
-                    {
-                        if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
-                        state.IsFinished = true;
-                        state.WinnerTeam = 1 - activeTeam;
-                    }
+                        state.WinnerTeam = whiteLeft == 0 ? 0 : 1;
+
+                    if (state.WinnerTeam == 0)
+                        state.Team0Score = 9 + blackLeft + (team0HasQueen ? 3 : 0);
+                    else
+                        state.Team1Score = 9 + whiteLeft + (team1HasQueen ? 3 : 0);
                 }
             }
             else if (state.Mode == CarromMode.Freestyle)

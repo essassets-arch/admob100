@@ -56,6 +56,24 @@ export const GOLDEN_KEYS_FOR_VAULT = 10;
 export const GOLDEN_KEY_VAULT_REWARD = { coins: 1200, xp: 250 } as const;
 export const SOCIAL_LINK_BONUS_COINS = 500;
 
+export const REWARDED_BONUS_CATALOG = {
+  coin_rescue: { coins: 300, keys: 0, dailyCap: 3 },
+  chest_boost: { coins: 250, keys: 1, dailyCap: 3 },
+  match_consolation: { coins: 150, keys: 0, dailyCap: 5 },
+} as const;
+
+export type RewardedBonusType = keyof typeof REWARDED_BONUS_CATALOG;
+
+export interface RewardedBonusResult {
+  bonusType: RewardedBonusType;
+  coinsAwarded: number;
+  keysAwarded: number;
+  dailyRemaining: number;
+  replay: boolean;
+  verifiedViaSsv: boolean;
+  snapshot: PlayerSnapshot;
+}
+
 export const DEFAULT_EQUIPPED_COSMETICS = {
   striker: "striker_cobalt_comet",
   board: "board_hinoki_maple",
@@ -443,6 +461,13 @@ export interface ICarromStore {
     dailyCap: number,
     nowUtc?: Date
   ): Promise<{ ok: true; verifiedViaSsv: boolean } | { ok: false; code: string; message: string }>;
+  claimRewardedBonus(
+    userId: string,
+    bonusType: RewardedBonusType,
+    idempotencyKey: string,
+    enforceSsv: boolean,
+    nowUtc?: Date
+  ): Promise<RewardedBonusResult>;
   getRedisClient?(): Redis | null;
 }
 
@@ -1536,5 +1561,89 @@ export class InMemoryCarromStore implements ICarromStore {
     caps[rewardType] = used + 1;
     this.rewardedCapsByUserDay.set(capKey, caps);
     return { ok: true, verifiedViaSsv: false };
+  }
+
+  async claimRewardedBonus(
+    userId: string,
+    bonusType: RewardedBonusType,
+    idempotencyKey: string,
+    enforceSsv: boolean,
+    nowUtc: Date = new Date()
+  ): Promise<RewardedBonusResult> {
+    const user = this.users.get(userId);
+    if (!user || user.status !== "ACTIVE") {
+      throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    const cfg = REWARDED_BONUS_CATALOG[bonusType];
+    const cleanKey = idempotencyKey.trim();
+    const fullKey = `rwd_${bonusType}_${cleanKey}`;
+    const today = formatUtcDate(nowUtc);
+    const capKey = `${userId}:${today}`;
+    const caps = this.rewardedCapsByUserDay.get(capKey) ?? {};
+
+    const alreadyLedger = this.ledgerLog.some(
+      (l) => l.userId === userId && l.idempotencyKey === fullKey
+    );
+    if (alreadyLedger) {
+      const usedNow = caps[bonusType] ?? 0;
+      return {
+        bonusType,
+        coinsAwarded: cfg.coins,
+        keysAwarded: cfg.keys,
+        dailyRemaining: Math.max(0, cfg.dailyCap - usedNow),
+        replay: true,
+        verifiedViaSsv: false,
+        snapshot: this.clone(user, nowUtc),
+      };
+    }
+
+    const used = caps[bonusType] ?? 0;
+    if (used >= cfg.dailyCap) {
+      throw Object.assign(
+        new Error(`Daily rewarded limit reached for ${bonusType} (${cfg.dailyCap}/day UTC).`),
+        { statusCode: 429, code: "REWARDED_DAILY_CAP" }
+      );
+    }
+
+    const minValidTs = nowUtc.getTime() - 15 * 60 * 1000;
+    const altTag = `rewarded_${bonusType}`;
+    let matchedGrant: (typeof this.ssvGrants extends Map<string, infer V> ? V : never) | null = null;
+    for (const g of this.ssvGrants.values()) {
+      if (
+        g.userId === userId &&
+        !g.consumedAt &&
+        Date.parse(g.verifiedAt) >= minValidTs &&
+        (g.rewardType === bonusType || g.rewardType === altTag || g.rewardType === "rewarded_any")
+      ) {
+        matchedGrant = g;
+        break;
+      }
+    }
+    if (!matchedGrant && enforceSsv) {
+      throw Object.assign(new Error("Verified AdMob rewarded completion required."), {
+        statusCode: 403,
+        code: "ADMOB_SSV_REQUIRED",
+      });
+    }
+    if (matchedGrant) {
+      matchedGrant.consumedAt = nowUtc.toISOString();
+    }
+
+    caps[bonusType] = used + 1;
+    this.rewardedCapsByUserDay.set(capKey, caps);
+    this.addLedger(user, "coins", cfg.coins, `rewarded_${bonusType}`, fullKey);
+    if (cfg.keys > 0) {
+      user.goldenKeys += cfg.keys;
+    }
+
+    return {
+      bonusType,
+      coinsAwarded: cfg.coins,
+      keysAwarded: cfg.keys,
+      dailyRemaining: Math.max(0, cfg.dailyCap - caps[bonusType]),
+      replay: false,
+      verifiedViaSsv: Boolean(matchedGrant),
+      snapshot: this.clone(user, nowUtc),
+    };
   }
 }

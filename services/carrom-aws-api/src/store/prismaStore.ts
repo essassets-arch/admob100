@@ -27,6 +27,9 @@ import {
   pickChestRarity,
   pickWeightedSpinSegment,
   type PlayerSnapshot,
+  REWARDED_BONUS_CATALOG,
+  type RewardedBonusResult,
+  type RewardedBonusType,
   sanitizeEquippedAgainstTrials,
   SOCIAL_LINK_BONUS_COINS,
   type WinChestRecord,
@@ -1534,6 +1537,110 @@ export class PrismaCarromStore implements ICarromStore {
       });
       return { ok: true as const, verifiedViaSsv: false };
     });
+  }
+
+  async claimRewardedBonus(
+    userId: string,
+    bonusType: RewardedBonusType,
+    idempotencyKey: string,
+    enforceSsv: boolean,
+    nowUtc: Date = new Date()
+  ): Promise<RewardedBonusResult> {
+    const cfg = REWARDED_BONUS_CATALOG[bonusType];
+    const cleanKey = idempotencyKey.trim();
+    const fullKey = `rwd_${bonusType}_${cleanKey}`;
+    const altTag = `rewarded_${bonusType}`;
+
+    const txRes = await this.prisma.$transaction(async (tx) => {
+      await this.lockProfileRow(tx, userId);
+      const ret = await this.ensureRetentionState(tx, userId, nowUtc);
+      const caps =
+        ret.rewardedCapsJson && typeof ret.rewardedCapsJson === "object" && !Array.isArray(ret.rewardedCapsJson)
+          ? { ...(ret.rewardedCapsJson as Record<string, number>) }
+          : {};
+      const used = Number(caps[bonusType] ?? 0);
+
+      const existing = await tx.walletLedger.findUnique({
+        where: { userId_idempotencyKey: { userId, idempotencyKey: fullKey } },
+      });
+      if (existing) {
+        return {
+          replay: true,
+          verifiedViaSsv: false,
+          dailyRemaining: Math.max(0, cfg.dailyCap - used),
+        };
+      }
+
+      if (used >= cfg.dailyCap) {
+        throw Object.assign(
+          new Error(`Daily rewarded limit reached for ${bonusType} (${cfg.dailyCap}/day UTC).`),
+          { statusCode: 429, code: "REWARDED_DAILY_CAP" }
+        );
+      }
+
+      const minValid = new Date(nowUtc.getTime() - 15 * 60 * 1000);
+      const grant = await tx.adMobSsvGrant.findFirst({
+        where: {
+          userId,
+          consumedAt: null,
+          verifiedAt: { gte: minValid },
+          rewardType: { in: [bonusType, altTag, "rewarded_any"] },
+        },
+        orderBy: { verifiedAt: "asc" },
+      });
+
+      if (!grant && enforceSsv) {
+        throw Object.assign(new Error("Verified AdMob rewarded completion required."), {
+          statusCode: 403,
+          code: "ADMOB_SSV_REQUIRED",
+        });
+      }
+
+      if (grant) {
+        await tx.adMobSsvGrant.update({
+          where: { transactionId: grant.transactionId },
+          data: { consumedAt: nowUtc },
+        });
+      }
+
+      caps[bonusType] = used + 1;
+      await tx.playerRetentionState.update({
+        where: { userId },
+        data: {
+          rewardedCapsJson: caps as unknown as Prisma.InputJsonValue,
+          ...(cfg.keys > 0 ? { goldenKeys: { increment: cfg.keys } } : {}),
+        },
+      });
+      await tx.walletLedger.create({
+        data: {
+          userId,
+          currency: "coins",
+          deltaAmount: cfg.coins,
+          reason: `rewarded_${bonusType}`,
+          idempotencyKey: fullKey,
+        },
+      });
+
+      return {
+        replay: false,
+        verifiedViaSsv: Boolean(grant),
+        dailyRemaining: Math.max(0, cfg.dailyCap - (used + 1)),
+      };
+    });
+
+    const snapshot = await this.getPlayer(userId);
+    if (!snapshot) {
+      throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    return {
+      bonusType,
+      coinsAwarded: cfg.coins,
+      keysAwarded: cfg.keys,
+      dailyRemaining: txRes.dailyRemaining,
+      replay: txRes.replay,
+      verifiedViaSsv: txRes.verifiedViaSsv,
+      snapshot,
+    };
   }
 }
 

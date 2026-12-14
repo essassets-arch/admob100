@@ -789,6 +789,11 @@ export class AuthoritativeCarromHub {
       this.send(client.socket, {
         type: "ERROR",
         code: "CLUB_LEVEL_LOCKED",
+        clubId: club.id,
+        currentLevel: freshProfile.playerLevel,
+        requiredLevel: club.unlockLevel,
+        currentCoins: freshProfile.coins,
+        requiredCoins: club.entryCoins,
         message: `${club.name} unlocks at Level ${club.unlockLevel}.`,
       });
       return;
@@ -797,6 +802,11 @@ export class AuthoritativeCarromHub {
       this.send(client.socket, {
         type: "ERROR",
         code: "INSUFFICIENT_COINS",
+        clubId: club.id,
+        currentLevel: freshProfile.playerLevel,
+        requiredLevel: club.unlockLevel,
+        currentCoins: freshProfile.coins,
+        requiredCoins: club.entryCoins,
         message: `Requires ${club.entryCoins} coins to enter ${club.name}.`,
       });
       return;
@@ -1849,6 +1859,43 @@ export class AuthoritativeCarromHub {
       return;
     }
 
+    // Immediate pre-vote coin & level validation on staked club tables so low-coin players never invite a rival
+    if (!room.roomCode && room.clubId && room.entryCoins > 0) {
+      const club = getClubStakeById(room.clubId);
+      const freshProfile = await this.store.getPlayer(client.userId);
+      if (!freshProfile) {
+        this.send(client.socket, { type: "ERROR", code: "ACCOUNT_INACTIVE", message: "Account unavailable." });
+        return;
+      }
+      client.profile = freshProfile;
+      if (freshProfile.playerLevel < club.unlockLevel) {
+        this.send(client.socket, {
+          type: "ERROR",
+          code: "CLUB_LEVEL_LOCKED",
+          clubId: club.id,
+          currentLevel: freshProfile.playerLevel,
+          requiredLevel: club.unlockLevel,
+          currentCoins: freshProfile.coins,
+          requiredCoins: room.entryCoins,
+          message: `${club.name} unlocks at Level ${club.unlockLevel}.`,
+        });
+        return;
+      }
+      if (freshProfile.coins < room.entryCoins) {
+        this.send(client.socket, {
+          type: "ERROR",
+          code: "INSUFFICIENT_COINS",
+          clubId: club.id,
+          currentLevel: freshProfile.playerLevel,
+          requiredLevel: club.unlockLevel,
+          currentCoins: freshProfile.coins,
+          requiredCoins: room.entryCoins,
+          message: `Need ${room.entryCoins} coins for a ${club.name} rematch.`,
+        });
+        return;
+      }
+    }
+
     const wasEmpty = room.rematchVotes.size === 0;
     room.rematchVotes.add(client.userId);
     const humanIds = connectedHumans.map((s) => s.userId);
@@ -1900,6 +1947,19 @@ export class AuthoritativeCarromHub {
           if (!debit.ok) {
             for (const prev of debited) {
               await this.store.refundMatchEntry(prev.userId, prev.entryCoins, escrowRef);
+            }
+            const failedClient = this.clients.get(uid);
+            const failedFresh = await this.store.getPlayer(uid);
+            if (failedClient && failedFresh) {
+              failedClient.profile = failedFresh;
+              this.send(failedClient.socket, {
+                type: "ERROR",
+                code: "INSUFFICIENT_COINS",
+                clubId: room.clubId,
+                currentCoins: failedFresh.coins,
+                requiredCoins: room.entryCoins,
+                message: `Need ${room.entryCoins} coins for rematch.`,
+              });
             }
             room.rematchVotes.clear();
             this.broadcastRoom(room, {

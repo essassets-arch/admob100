@@ -33,7 +33,7 @@
     "ANTI_CHEAT"
   ],
   "defaultBible": {
-    "bibleVersion": 1,
+    "bibleVersion": 2,
     "playModes": {
       "offlinePassAndPlay1v1": true,
       "offlinePassAndPlay2v2": true,
@@ -109,10 +109,10 @@
         "appOpen": "ca-app-pub-9661048212416719/5918358191"
       },
       "iosUnitIds": {
-        "rewarded": "ca-app-pub-9661048212416719/7540321819",
-        "interstitial": "ca-app-pub-9661048212416719/6426550697",
-        "banner": "ca-app-pub-9661048212416719/9052714038",
-        "appOpen": "ca-app-pub-9661048212416719/1050275948"
+        "rewarded": "ca-app-pub-9661048212416719/8199762365",
+        "interstitial": "ca-app-pub-9661048212416719/6459305283",
+        "banner": "ca-app-pub-9661048212416719/8391334054",
+        "appOpen": "ca-app-pub-9661048212416719/2679842373"
       },
       "placements": [
         {
