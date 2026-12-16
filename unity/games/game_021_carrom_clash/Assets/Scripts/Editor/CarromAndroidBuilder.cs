@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Android;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -95,9 +96,50 @@ namespace Emperor.CarromClash.Editor
             PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, UnityEditor.Android.AndroidPlatformIconKind.Legacy, legacyIcons);
         }
 
+        public static void ValidateFirebaseConfigOrThrow()
+        {
+            string androidDir = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "Android"));
+            string googleServicesPath = Path.Combine(androidDir, "google-services.json");
+            if (!File.Exists(googleServicesPath))
+            {
+                string vaultBackup = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ess-vault", "carrom_google-services.json");
+                if (File.Exists(vaultBackup))
+                {
+                    File.Copy(vaultBackup, googleServicesPath, overwrite: true);
+                }
+            }
+            if (!File.Exists(googleServicesPath))
+            {
+                throw new Exception($"Missing Firebase google-services.json at {googleServicesPath}");
+            }
+
+            string gsJson = File.ReadAllText(googleServicesPath);
+            if (!gsJson.Contains("\"com.emperorsmartsolutions.carromclash\"", StringComparison.Ordinal))
+            {
+                throw new Exception("google-services.json package_name mismatch — expected com.emperorsmartsolutions.carromclash");
+            }
+
+            string baseTpl = Path.Combine(androidDir, "baseProjectTemplate.gradle");
+            string launcherTpl = Path.Combine(androidDir, "launcherTemplate.gradle");
+            string mainTpl = Path.Combine(androidDir, "mainTemplate.gradle");
+            if (!File.Exists(baseTpl) || !File.ReadAllText(baseTpl).Contains("com.google.gms.google-services", StringComparison.Ordinal))
+            {
+                throw new Exception("baseProjectTemplate.gradle missing com.google.gms.google-services plugin declaration.");
+            }
+            if (!File.Exists(launcherTpl) || !File.ReadAllText(launcherTpl).Contains("com.google.gms.google-services", StringComparison.Ordinal))
+            {
+                throw new Exception("launcherTemplate.gradle missing apply plugin: 'com.google.gms.google-services'.");
+            }
+            if (!File.Exists(mainTpl) || !File.ReadAllText(mainTpl).Contains("firebase-analytics", StringComparison.Ordinal))
+            {
+                throw new Exception("mainTemplate.gradle missing firebase-analytics dependency.");
+            }
+        }
+
         private static void ConfigureCommonAndroidSettings(bool releaseAab)
         {
             ValidateAndroidManifestOrThrow();
+            ValidateFirebaseConfigOrThrow();
             ValidateShadersNotUrpLockedOrThrow();
             ConfigureAndroidLauncherIconsOrThrow();
             CarromSceneBuilder.EnsureTabletop3DMaterials();
@@ -217,6 +259,44 @@ namespace Emperor.CarromClash.Editor
                 throw new Exception($"Win64 QA Runner build failed: {report.summary.result}");
             }
             Debug.Log($"[CarromClash] Win64 QA Runner built cleanly at: {exePath}");
+        }
+    }
+
+    /// <summary>
+    /// Copies gitignored `Assets/Plugins/Android/google-services.json` into the generated
+    /// `:launcher` Gradle module and asserts Unity 6 emitted the Firebase Analytics Gradle templates.
+    /// </summary>
+    public sealed class CarromFirebaseGradlePostProcessor : IPostGenerateGradleAndroidProject
+    {
+        public int callbackOrder => 10;
+
+        public void OnPostGenerateGradleAndroidProject(string unityLibraryPath)
+        {
+            if (string.IsNullOrEmpty(unityLibraryPath)) return;
+            string gradleRoot = Directory.GetParent(unityLibraryPath)?.FullName;
+            if (string.IsNullOrEmpty(gradleRoot)) return;
+
+            string launcherDir = Path.Combine(gradleRoot, "launcher");
+            if (!Directory.Exists(launcherDir))
+            {
+                throw new BuildFailedException($"Expected Unity Android :launcher directory at {launcherDir}");
+            }
+
+            CarromAndroidBuilder.ValidateFirebaseConfigOrThrow();
+            string srcConfig = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "Android", "google-services.json"));
+            string dstConfig = Path.Combine(launcherDir, "google-services.json");
+            File.Copy(srcConfig, dstConfig, overwrite: true);
+
+            string rootGradle = Path.Combine(gradleRoot, "build.gradle");
+            string launcherGradle = Path.Combine(launcherDir, "build.gradle");
+            if (!File.Exists(rootGradle) || !File.ReadAllText(rootGradle).Contains("com.google.gms.google-services", StringComparison.Ordinal))
+            {
+                throw new BuildFailedException($"Generated {rootGradle} is missing com.google.gms.google-services — check baseProjectTemplate.gradle.");
+            }
+            if (!File.Exists(launcherGradle) || !File.ReadAllText(launcherGradle).Contains("com.google.gms.google-services", StringComparison.Ordinal))
+            {
+                throw new BuildFailedException($"Generated {launcherGradle} is missing apply plugin: 'com.google.gms.google-services' — check launcherTemplate.gradle.");
+            }
         }
     }
 }

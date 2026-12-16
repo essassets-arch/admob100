@@ -11,6 +11,7 @@ secrets/
 *.p8
 *service-account*.json
 google-services.json
+google-services.json.meta
 GoogleService-Info.plist
 .env
 .env.*

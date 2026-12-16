@@ -893,5 +893,39 @@ namespace Emperor.CarromClash.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void FirebaseAnalytics_GradleTemplatesBridgeAndSanitizers_AreConsistentAndSafe()
+        {
+            Assert.AreEqual("ad_impression", CarromAnalytics.MapAdEventName("AD_IMPRESSION"));
+            Assert.AreEqual("carrom_ad_rewarded", CarromAnalytics.MapAdEventName("AD_REWARDED_COMPLETE"));
+            Assert.AreEqual("rewarded_coin_rescue", CarromAnalytics.SanitizeIdentifier("Rewarded-Coin Rescue!", "fallback"));
+            Assert.IsTrue(CarromAnalytics.SanitizeIdentifier("9_starts_with_digit", "fallback").StartsWith("e"));
+            Assert.LessOrEqual(CarromAnalytics.SanitizeIdentifier(new string('a', 60), "fallback").Length, 40);
+
+            string startJson = CarromAnalytics.BuildMatchStartJson("ClassicQueen", 2, "online_club", "mumbai", false);
+            Assert.IsTrue(startJson.Contains("\"mode\":\"classicqueen\""), startJson);
+            Assert.IsTrue(startJson.Contains("\"player_count\":2"), startJson);
+            Assert.IsTrue(startJson.Contains("\"club_id\":\"mumbai\""), startJson);
+            Assert.IsTrue(startJson.Contains("\"is_private\":0"), startJson);
+
+            string finishJson = CarromAnalytics.BuildMatchCompleteJson("ClassicQueen", 4, "private_online", "dubai", true, true, 9, 4, 24, 500, true, 12);
+            Assert.IsTrue(finishJson.Contains("\"won\":1"), finishJson);
+            Assert.IsTrue(finishJson.Contains("\"queen_covered\":1"), finishJson);
+            Assert.IsTrue(finishJson.Contains("\"coins_won\":500"), finishJson);
+            Assert.IsTrue(finishJson.Contains("\"shots\":12"), finishJson);
+
+            string androidDir = Path.Combine(Application.dataPath, "Plugins", "Android");
+            string baseTpl = File.ReadAllText(Path.Combine(androidDir, "baseProjectTemplate.gradle"));
+            string launcherTpl = File.ReadAllText(Path.Combine(androidDir, "launcherTemplate.gradle"));
+            string mainTpl = File.ReadAllText(Path.Combine(androidDir, "mainTemplate.gradle"));
+            string bridgeJava = File.ReadAllText(Path.Combine(androidDir, "CarromFirebaseAnalyticsBridge.java"));
+
+            Assert.IsTrue(baseTpl.Contains("com.google.gms.google-services"), "baseProjectTemplate.gradle must declare google-services plugin.");
+            Assert.IsFalse(baseTpl.Contains("allprojects"), "baseProjectTemplate.gradle must not add allprojects repositories (PREFER_SETTINGS).");
+            Assert.IsTrue(launcherTpl.Contains("apply plugin: 'com.google.gms.google-services'"), "launcherTemplate.gradle must apply google-services.");
+            Assert.IsTrue(mainTpl.Contains("firebase-analytics"), "mainTemplate.gradle must declare firebase-analytics.");
+            Assert.IsTrue(bridgeJava.Contains("FirebaseAnalytics.getInstance"), "CarromFirebaseAnalyticsBridge.java must resolve FirebaseAnalytics.");
+        }
     }
 }

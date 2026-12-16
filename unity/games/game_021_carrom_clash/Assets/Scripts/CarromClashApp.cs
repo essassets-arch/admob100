@@ -685,6 +685,7 @@ namespace Emperor.CarromClash
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
             {
                 _coreClient?.TrackTelemetryEvent("carrom_clash_021", evType, _save?.deviceKey, _save?.countryCode, $"{{\"format\":\"{fmt}\"}}");
+                CarromAnalytics.LogAdEvent(evType, fmt);
             };
             _adMob.InitializeConsentAndPreload();
 
@@ -740,6 +741,9 @@ namespace Emperor.CarromClash
 
             _coreClient?.TrackTelemetryEvent("carrom_clash_021", "APP_INSTALL", _save.deviceKey, _save.countryCode);
             _coreClient?.TrackTelemetryEvent("carrom_clash_021", "SESSION_START", _save.deviceKey, _save.countryCode);
+            CarromAnalytics.Initialize();
+            CarromAnalytics.LogSessionStart(Application.version, Application.platform.ToString());
+            if (!string.IsNullOrEmpty(_save?.userId)) CarromAnalytics.SetUserId(_save.userId);
 
             Application.deepLinkActivated += HandleDeepLinkActivated;
             AuthenticateSilently();
@@ -1463,6 +1467,12 @@ namespace Emperor.CarromClash
                 }
             }
             CarromSaveStore.Save(_save);
+            if (!string.IsNullOrEmpty(_save.userId))
+            {
+                CarromAnalytics.SetUserId(_save.userId);
+                int tierClubIdx = Mathf.Clamp(_selectedClubIndex, 0, CityClubs.Length - 1);
+                CarromAnalytics.SetClubTierProperty(CityClubs[tierClubIdx].Id, _save.playerLevel);
+            }
             _tabletop3D?.ApplyEquippedCosmetics(_save.equippedBoardId, _save.equippedStrikerId, _save.equippedPuckId, _save.equippedTrailId);
             RefreshAllHudLabels();
             if (_dailyStreakModal != null && _dailyStreakModal.activeSelf) RefreshDailyStreakUi();
@@ -2431,6 +2441,16 @@ namespace Emperor.CarromClash
             if (_hudClockText != null) _hudClockText.gameObject.SetActive(!_isPassAndPlay);
             RefreshPassAndPlayRails();
             UpdateGameplayHud();
+            if (!_isQaCaptureActive && _matchState != null)
+            {
+                int clubIdx = Mathf.Clamp(_activeMatchClubIndex, 0, CityClubs.Length - 1);
+                CarromAnalytics.LogMatchStart(
+                    _matchState.Mode.ToString(),
+                    _matchState.PlayerCount,
+                    ResolveMatchAnalyticsType(),
+                    CityClubs[clubIdx].Id,
+                    _activeMatchIsPrivateFree);
+            }
 
             if (useIntroCountdown)
             {
@@ -3088,6 +3108,11 @@ namespace Emperor.CarromClash
                 else if (outcome.QueenCoveredThisShot)
                 {
                     ShowMatchCalloutBanner("QUEEN COVERED! +3 BONUS", "RED QUEEN SECURED IN YOUR SCORE", CalloutStyle.EmeraldSuccess, 2.4f);
+                    if (!_isQaCaptureActive)
+                    {
+                        int qClubIdx = Mathf.Clamp(_activeMatchClubIndex, 0, CityClubs.Length - 1);
+                        CarromAnalytics.LogQueenCovered(CityClubs[qClubIdx].Id, ResolveMatchAnalyticsType());
+                    }
                 }
                 else if (outcome.QueenPocketedThisShot)
                 {
@@ -3556,6 +3581,22 @@ namespace Emperor.CarromClash
 
             RefreshAllHudLabels();
             ShowScreen("victory");
+            if (!_isQaCaptureActive && _matchState != null)
+            {
+                CarromAnalytics.LogMatchComplete(
+                    _matchState.Mode.ToString(),
+                    _matchState.PlayerCount,
+                    ResolveMatchAnalyticsType(),
+                    club.Id,
+                    _activeMatchIsPrivateFree,
+                    won,
+                    score0,
+                    score1,
+                    eloDelta,
+                    coinsWon,
+                    _lastMatchQueenCovered,
+                    _matchState.ShotCount);
+            }
             if (_vicCoinsRollCo != null)
             {
                 StopCoroutine(_vicCoinsRollCo);
@@ -3600,6 +3641,13 @@ namespace Emperor.CarromClash
                 _vicCoinsText.text = $"+{targetCoins:N0}";
             }
             _vicCoinsRollCo = null;
+        }
+
+        private string ResolveMatchAnalyticsType()
+        {
+            if (_matchState != null && _matchState.Mode == CarromMode.TrickShot) return "trick_shot";
+            if (_isOnlineMatch) return _activeMatchIsPrivateFree ? "private_online" : "online_club";
+            return _isPassAndPlay ? "pass_and_play" : "vs_bot";
         }
 
         private void AcknowledgeMatchResultAndMaybeShowInterstitial()
@@ -4955,6 +5003,7 @@ namespace Emperor.CarromClash
             _sound?.PlayChestSparkle();
 
             _coreClient?.TrackTelemetryEvent("carrom_clash_021", "SOCIAL_LOGIN", _save.deviceKey, _save.countryCode, $"{{\"provider\":\"{cleanProv}\"}}");
+            CarromAnalytics.LogSocialLogin(cleanProv);
 
             string bitmojiNote = cleanProv == "snapchat" && !string.IsNullOrEmpty(_save.avatarUrl) ? " · BITMOJI SYNCED" : "";
             if (bonus > 0)
