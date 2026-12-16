@@ -249,6 +249,23 @@ namespace Emperor.CarromClash
             return 0;
         }
 
+        public static string ResolveHeroClubBadgeLabel(int requestedIndex, int playerLevel, int coins)
+        {
+            int safeClub = ResolveSafeOfflineClubIndex(requestedIndex, playerLevel, coins);
+            return $"{CityClubs[safeClub].Name} · CLASSIC";
+        }
+
+        public static string BuildOfflineFallbackNotice(int requestedIndex, int activeIndex, int playerLevel, int coins)
+        {
+            if (requestedIndex < 0 || requestedIndex >= CityClubs.Length || activeIndex < 0 || activeIndex >= CityClubs.Length || activeIndex == requestedIndex)
+            {
+                return "";
+            }
+            ClubGateStatus gate = EvaluateClubEligibility(requestedIndex, playerLevel, coins, out int reqLevel, out int reqCoins);
+            string reqReason = gate == ClubGateStatus.LockedLevel ? $"LV {reqLevel}" : $"{reqCoins:N0} COINS";
+            return $"PRACTICE BOARD ({CityClubs[activeIndex].ShortName.ToUpperInvariant()}) · {CityClubs[requestedIndex].ShortName.ToUpperInvariant()} REQUIRES {reqReason} ONLINE";
+        }
+
         private static readonly Color ColCardTop = new Color(0.118f, 0.235f, 0.510f, 0.94f);          // #1E3C82 Frosted Royal Sapphire Glass
         private static readonly Color ColCardBot = new Color(0.055f, 0.122f, 0.302f, 0.97f);          // #0E1F4D Deep Midnight Cobalt
         private static readonly Color ColCardWarmTop = new Color(0.145f, 0.290f, 0.616f, 0.96f);      // #254A9D Illuminated Royal Arena Top
@@ -896,7 +913,7 @@ namespace Emperor.CarromClash
             yield return CaptureFrame(outDir, "23_match_start_countdown.png");
             StopMatchIntroCountdown();
 
-            // 7b-3. Classic Queen covered -> "7/8 + Q" HUD progress (Queen counts as 1 of 9)
+            // 7b-3. Classic Queen covered -> "7/9 + Q" HUD progress (Queen counts as 1 of 9)
             int whitesToPocket = 7;
             int blacksToPocket = 3;
             for (int i = 0; i < _matchState.Pieces.Count; i++)
@@ -2155,7 +2172,13 @@ namespace Emperor.CarromClash
             string p1 = _selectedPlayerCount == 4 ? "Team A (S/N)" : "Player 1 (S)";
             string p2 = _selectedPlayerCount == 4 ? "Team B (E/W)" : "Player 2 (N)";
             StartGameplayView(p1, p2, club.BoardId);
-            if (_hudToastText != null) _hudToastText.text = "";
+            string fallbackNotice = BuildOfflineFallbackNotice(_selectedClubIndex, _activeMatchClubIndex, _save.playerLevel, _save.coins);
+            if (!string.IsNullOrEmpty(fallbackNotice))
+            {
+                if (_hudToastText != null) _hudToastText.text = fallbackNotice;
+                ShowLobbyToast(fallbackNotice);
+            }
+            else if (_hudToastText != null) _hudToastText.text = "";
         }
 
         private void StartOfflineVsBot()
@@ -2176,7 +2199,13 @@ namespace Emperor.CarromClash
             CityClubDef club = CityClubs[_activeMatchClubIndex];
             StartGameplayView(_save.displayName, bot.DisplayName, club.BoardId);
             RefreshMatchAvatars(_save.avatarUrl, "", _save.displayName, bot.DisplayName, bot.Index);
-            if (_hudToastText != null) _hudToastText.text = $"VS {bot.DisplayName.ToUpperInvariant()} · {bot.CityClub.ToUpperInvariant()}";
+            string botFallbackNotice = BuildOfflineFallbackNotice(_selectedClubIndex, _activeMatchClubIndex, _save.playerLevel, _save.coins);
+            if (!string.IsNullOrEmpty(botFallbackNotice))
+            {
+                if (_hudToastText != null) _hudToastText.text = botFallbackNotice;
+                ShowLobbyToast(botFallbackNotice);
+            }
+            else if (_hudToastText != null) _hudToastText.text = $"VS {bot.DisplayName.ToUpperInvariant()} · {bot.CityClub.ToUpperInvariant()}";
             // Coin-toss result is announced inside the 3-2-1 countdown; a bot breaking first only moves AFTER "BREAK!".
         }
 
@@ -3364,7 +3393,7 @@ namespace Emperor.CarromClash
                     || (localTeam == 1 && _matchState.QueenState == QueenState.PendingCoverTeam0);
                 _hudQueenPillText.text = myPendingQueen ? "COVER THE QUEEN (+3)"
                     : rivalPendingQueen ? "RIVAL TO COVER QUEEN"
-                    : myCoveredQueen ? "QUEEN COVERED · 8 COINS WIN"
+                    : myCoveredQueen ? "QUEEN COVERED · CLEAR ALL 9"
                     : rivalCoveredQueen ? "RIVAL COVERED QUEEN"
                     : "";
             }
@@ -3808,8 +3837,7 @@ namespace Emperor.CarromClash
             if (_tricksStarsHeader != null) _tricksStarsHeader.text = $"{CarromSaveStore.GetTotalSagaStars(_save)} / 60 STARS";
             if (_lobbyHeroClubBadge != null)
             {
-                int safeLobbyClub = ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins);
-                _lobbyHeroClubBadge.text = $"{CityClubs[safeLobbyClub].Name} READY";
+                _lobbyHeroClubBadge.text = ResolveHeroClubBadgeLabel(_selectedClubIndex, _save.playerLevel, _save.coins);
             }
             RefreshDailyHooksUi();
             RefreshTourCards();
@@ -4435,7 +4463,7 @@ namespace Emperor.CarromClash
                 if (_adMob != null)
                 {
                     if (_spinnerStatusText != null) _spinnerStatusText.text = "LOADING REWARDED VIDEO...";
-                    _adMob.ShowRewardedAd(earned =>
+                    _adMob.ShowRewardedPlacement("rewarded_daily_spin", _save?.userId, earned =>
                     {
                         if (!earned)
                         {
@@ -4443,7 +4471,7 @@ namespace Emperor.CarromClash
                             return;
                         }
                         ExecuteLuckySpinCore(viaRewardedAd: true);
-                    }, _save?.userId, "lucky_spin");
+                    }, "lucky_spin");
                     return;
                 }
             }
@@ -4568,7 +4596,7 @@ namespace Emperor.CarromClash
             if (doubled && _adMob != null)
             {
                 if (_bucketStatusText != null) _bucketStatusText.text = "LOADING 2X BOOST VIDEO...";
-                _adMob.ShowRewardedAd(earned =>
+                _adMob.ShowRewardedPlacement("rewarded_bucket_2x", _save?.userId, earned =>
                 {
                     if (!earned)
                     {
@@ -4576,7 +4604,7 @@ namespace Emperor.CarromClash
                         return;
                     }
                     ExecuteCoinBucketClaim(doubled: true);
-                }, _save?.userId, "coin_bucket_2x");
+                }, "coin_bucket_2x");
                 return;
             }
             ExecuteCoinBucketClaim(doubled);
@@ -4696,11 +4724,11 @@ namespace Emperor.CarromClash
             if (_adMob != null)
             {
                 if (_chestsStatusText != null) _chestsStatusText.text = "LOADING BONUS KIT BOX VIDEO...";
-                _adMob.ShowRewardedAd(earned =>
+                _adMob.ShowRewardedPlacement("rewarded_chest_boost", _save?.userId, earned =>
                 {
                     if (earned) grantBonus();
                     else if (_chestsStatusText != null) _chestsStatusText.text = "VIDEO PREPARING · PLEASE TAP AGAIN IN A MOMENT";
-                }, _save?.userId, "rewarded_chest_boost");
+                }, "chest_boost");
             }
             else grantBonus();
         }
@@ -4769,11 +4797,11 @@ namespace Emperor.CarromClash
             if (_adMob != null)
             {
                 if (_coinRescueStatusText != null) _coinRescueStatusText.text = "LOADING FREE COINS VIDEO...";
-                _adMob.ShowRewardedAd(earned =>
+                _adMob.ShowRewardedPlacement("rewarded_coin_rescue", _save?.userId, earned =>
                 {
                     if (earned) grantRescue();
                     else if (_coinRescueStatusText != null) _coinRescueStatusText.text = "VIDEO PREPARING · PLEASE TAP AGAIN IN A MOMENT";
-                }, _save?.userId, "rewarded_coin_rescue");
+                }, "coin_rescue");
             }
             else grantRescue();
         }
@@ -5278,7 +5306,7 @@ namespace Emperor.CarromClash
             {
                 _sound?.PlayTap();
                 _selectedClubIndex = idx;
-                if (_lobbyHeroClubBadge != null) _lobbyHeroClubBadge.text = $"{CityClubs[idx].Name} · CLASSIC";
+                if (_lobbyHeroClubBadge != null) _lobbyHeroClubBadge.text = ResolveHeroClubBadgeLabel(idx, _save.playerLevel, _save.coins);
             };
 
             for (int i = 0; i < CityClubs.Length; i++)
@@ -6002,7 +6030,7 @@ namespace Emperor.CarromClash
             if (doubled && _adMob != null)
             {
                 if (_streakHeaderSubText != null) _streakHeaderSubText.text = "LOADING 2X DAILY VIDEO...";
-                _adMob.ShowRewardedAd(earned =>
+                _adMob.ShowRewardedPlacement("rewarded_daily_2x", _save?.userId, earned =>
                 {
                     if (!earned)
                     {
@@ -6010,7 +6038,7 @@ namespace Emperor.CarromClash
                         return;
                     }
                     ExecuteDailyStreakClaim(doubled: true);
-                }, _save?.userId, "daily_2x");
+                }, "daily_2x");
                 return;
             }
             ExecuteDailyStreakClaim(doubled);
@@ -6775,11 +6803,11 @@ namespace Emperor.CarromClash
                     if (_adMob != null)
                     {
                         if (_vicSubtitleText != null) _vicSubtitleText.text = isWinDouble ? "LOADING 2X REWARDED VIDEO..." : "LOADING CONSOLATION REBATE VIDEO...";
-                        _adMob.ShowRewardedAd(earned =>
+                        _adMob.ShowRewardedPlacement("rewarded_double_coins", _save?.userId, earned =>
                         {
                             if (earned) grantMatchReward();
                             else if (_vicSubtitleText != null) _vicSubtitleText.text = "VIDEO PREPARING · TAP AGAIN IN A MOMENT";
-                        }, _save?.userId, isWinDouble ? "match_2x" : "match_consolation");
+                        }, isWinDouble ? "match_2x" : "match_consolation");
                     }
                     else grantMatchReward();
                 });
@@ -7106,7 +7134,11 @@ namespace Emperor.CarromClash
                         _sound?.PlayTap();
                         if (_adMob != null)
                         {
-                            _adMob.ShowRewardedAd(earned => { if (earned) activateTrial(); }, _save?.userId, "armory_trial");
+                            _adMob.ShowRewardedPlacement("rewarded_armory_trial", _save?.userId, earned =>
+                            {
+                                if (earned) activateTrial();
+                                else ShowLobbyToast("TRIAL VIDEO PREPARING · PLEASE TRY AGAIN");
+                            }, "armory_trial");
                         }
                         else activateTrial();
                     });

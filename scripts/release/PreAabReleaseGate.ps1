@@ -71,8 +71,9 @@ Record-Gate 5 "Custom Launcher Icon Assets" ($missingIcons.Count -eq 0) $(if ($m
 
 # Gate 06: Rewarded Ad Wiring Guard
 $appCs = Get-Content (Join-Path $FullGameDir "Assets\Scripts\CarromClashApp.cs") -Raw
-$rewardCalls = ([regex]::Matches($appCs, "ShowRewardedAd\(")).Count
-Record-Gate 6 "Rewarded Ad Wiring Guard" ($rewardCalls -ge 4) "Found $rewardCalls ShowRewardedAd(...) call sites (min 4 required)"
+$placementCalls = ([regex]::Matches($appCs, "ShowRewardedPlacement\(")).Count
+$rawRewardCalls = ([regex]::Matches($appCs, "ShowRewardedAd\(")).Count
+Record-Gate 6 "Rewarded Ad Wiring Guard" ($placementCalls -ge 7 -and $rawRewardCalls -eq 0) "Found $placementCalls ShowRewardedPlacement(...) call sites and $rawRewardCalls unplaced ShowRewardedAd(...) calls"
 
 # Gate 07: Telemetry Schema Parity Guard
 $hasOldEvent = $appCs.Contains('"SOCIAL_AUTH_SUCCESS"')

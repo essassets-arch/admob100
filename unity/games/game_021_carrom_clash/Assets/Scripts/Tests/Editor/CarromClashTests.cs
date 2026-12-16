@@ -377,10 +377,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1011_VersionCode12_IosBuild4_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1012_VersionCode13_IosBuild5_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(12, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.11 release requires Android versionCode 12.");
-            Assert.AreEqual(4, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.11 release requires iOS build number 4.");
+            Assert.AreEqual(13, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.12 release requires Android versionCode 13.");
+            Assert.AreEqual(5, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.12 release requires iOS build number 5.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -820,6 +820,78 @@ namespace Emperor.CarromClash.Tests
             Assert.AreEqual(5, CarromClashApp.ResolveSafeOfflineClubIndex(5, 8, 50000), "Lv8 with 50k coins may enter Dubai (5).");
             Assert.AreEqual(5, CarromClashApp.FindClubIndexById("dubai"));
             Assert.AreEqual(0, CarromClashApp.FindClubIndexById("unknown_arena"));
+        }
+
+        [Test]
+        public void ClubStakes_HeroBadgeAndOfflineFallbackNotice_ClampLockedAndUnaffordableClubs()
+        {
+            Assert.AreEqual("MUMBAI GYMKHANA · CLASSIC", CarromClashApp.ResolveHeroClubBadgeLabel(5, 1, 100));
+            Assert.AreEqual("KOLKATA PARLOUR · CLASSIC", CarromClashApp.ResolveHeroClubBadgeLabel(5, 1, 1500));
+            Assert.AreEqual("JAIPUR HAVELI · CLASSIC", CarromClashApp.ResolveHeroClubBadgeLabel(1, 1, 1500));
+            Assert.AreEqual("DUBAI MAJLIS · CLASSIC", CarromClashApp.ResolveHeroClubBadgeLabel(5, 8, 50000));
+
+            string lvlNotice = CarromClashApp.BuildOfflineFallbackNotice(5, 2, 1, 1500);
+            Assert.IsTrue(lvlNotice.Contains("PRACTICE BOARD (KOLKATA)"), lvlNotice);
+            Assert.IsTrue(lvlNotice.Contains("DUBAI REQUIRES LV 8 ONLINE"), lvlNotice);
+
+            string coinNotice = CarromClashApp.BuildOfflineFallbackNotice(2, 1, 1, 500);
+            Assert.IsTrue(coinNotice.Contains("PRACTICE BOARD (JAIPUR)"), coinNotice);
+            Assert.IsTrue(coinNotice.Contains("KOLKATA REQUIRES 1,500 COINS ONLINE"), coinNotice);
+
+            Assert.AreEqual("", CarromClashApp.BuildOfflineFallbackNotice(0, 0, 1, 1500));
+        }
+
+        [Test]
+        public void AdMobManager_RewardedPlacements_EnforceRemoteCapsAndDisable_AndZeroRawRewardedCalls()
+        {
+            var go = new GameObject("TestAdMobPlacements");
+            try
+            {
+                var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
+                mgr.InitializeConsentAndPreload();
+                mgr.ApplyRemotePolicy(new Emperor.Core.EssRemoteAdMobPolicyDto
+                {
+                    enabled = true,
+                    adFreeFirstNGames = 2,
+                    interstitialCooldownSec = 150,
+                    interstitialEveryNMatches = 1,
+                    maxInterstitialsPerSession = 6,
+                    suppressInterstitialAfterRewardedSec = 120,
+                    appOpenCooldownHours = 2,
+                    skipAppOpenOnFirstLaunch = true,
+                    placements = new[]
+                    {
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_daily_2x", format = "rewarded", enabled = true, dailyCap = 1 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_coin_rescue", format = "rewarded", enabled = false, dailyCap = 3 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_double_coins", format = "rewarded", enabled = true, dailyCap = 10 },
+                    },
+                });
+
+                bool first2x = false;
+                mgr.ShowRewardedPlacement("rewarded_daily_2x", "user_test_1", ok => first2x = ok, "daily_2x");
+                Assert.IsTrue(first2x, "First daily_2x placement watch should succeed.");
+
+                bool second2x = true;
+                mgr.ShowRewardedPlacement("rewarded_daily_2x", "user_test_1", ok => second2x = ok, "daily_2x");
+                Assert.IsFalse(second2x, "dailyCap=1 must block second rewarded_daily_2x show.");
+
+                bool disabledRescue = true;
+                mgr.ShowRewardedPlacement("rewarded_coin_rescue", "user_test_1", ok => disabledRescue = ok, "coin_rescue");
+                Assert.IsFalse(disabledRescue, "Disabled placement must be blocked cleanly.");
+
+                bool match2x = false;
+                mgr.ShowRewardedPlacement("rewarded_double_coins", "user_test_1", ok => match2x = ok, "match_2x");
+                Assert.IsTrue(match2x, "Placement with SSV customData override must complete cleanly.");
+
+                string appPath = Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs");
+                string appSrc = File.ReadAllText(appPath);
+                Assert.IsFalse(appSrc.Contains("_adMob.ShowRewardedAd("), "All rewarded CTAs in CarromClashApp must route through ShowRewardedPlacement.");
+                Assert.IsFalse(appSrc.Contains("QUEEN COVERED · 8 COINS WIN"), "Stale 8-coin Queen label must not reappear.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
     }
 }

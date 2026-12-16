@@ -33,7 +33,7 @@
     "ANTI_CHEAT"
   ],
   "defaultBible": {
-    "bibleVersion": 2,
+    "bibleVersion": 3,
     "playModes": {
       "offlinePassAndPlay1v1": true,
       "offlinePassAndPlay2v2": true,
@@ -91,12 +91,12 @@
     },
     "admob": {
       "enabled": true,
-      "adFreeFirstNGames": 1,
+      "adFreeFirstNGames": 2,
       "adFreeFirstHours": 0,
-      "interstitialCooldownSec": 120,
+      "interstitialCooldownSec": 150,
       "interstitialEveryNMatches": 1,
-      "maxInterstitialsPerSession": 8,
-      "suppressInterstitialAfterRewardedSec": 90,
+      "maxInterstitialsPerSession": 6,
+      "suppressInterstitialAfterRewardedSec": 120,
       "rewardedWinMultiplier": 2,
       "bannerInGameplay": false,
       "bannerAllowedScreens": ["LOBBY", "LEAGUES", "SHOP"],
@@ -141,7 +141,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 150,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -201,6 +201,16 @@
           "enabled": true,
           "format": "rewarded",
           "dailyCap": 3,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "rewarded_daily_2x",
+          "label": "2X Daily Streak Reward",
+          "enabled": true,
+          "format": "rewarded",
+          "dailyCap": 1,
           "cooldownSec": 0,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""

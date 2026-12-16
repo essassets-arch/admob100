@@ -59,6 +59,28 @@ namespace Emperor.Core
             return Instance;
         }
 
+        public static EssPlatformHub BootPublisher(
+            string apiBaseUrl,
+            string gameKey,
+            string sdkClientKey,
+            string signingPublicKeyRawBase64 = null,
+            Action<EssRemoteBootstrapDto> onReady = null,
+            string fallbackBannerId = "",
+            string fallbackInterstitialId = "",
+            string fallbackRewardedId = "",
+            string fallbackAppOpenId = "")
+        {
+            if (Instance == null)
+            {
+                var go = new GameObject("EssPlatformHub");
+                DontDestroyOnLoad(go);
+                Instance = go.AddComponent<EssPlatformHub>();
+            }
+            Instance.CoreClient.ConfigurePublisherControlCenter(apiBaseUrl, gameKey, sdkClientKey, signingPublicKeyRawBase64);
+            Instance.InitializeAndSync(gameKey, onReady, fallbackBannerId, fallbackInterstitialId, fallbackRewardedId, fallbackAppOpenId);
+            return Instance;
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)

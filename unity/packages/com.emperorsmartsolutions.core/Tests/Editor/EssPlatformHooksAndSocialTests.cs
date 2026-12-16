@@ -200,5 +200,77 @@ namespace Emperor.Core.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void PublisherControlCenterEnvelope_VerifiesSignatureResolvesPlatformIdsAndLocksGameplayBanner()
+        {
+            const string pubKeyRawBase64 = "iZaXKGEwWTRbQHKRHYHlpPz/qYuPU8G8R04uB4YEu6o=";
+            const string signedEnvelope = @"{""gameId"":""5b1dbf90-f238-422f-86b2-fcbed9546926"",""gameKey"":""flipora-classic-card-game"",""versionNumber"":""4"",""payloadSha256"":""628a76aa2ede146da1c9ffba43a54e8dcf6d333b59c16069d0a6184716d630a6"",""signingKeyId"":""test-key-1"",""signatureEd25519"":""KBHA4rjC62CcE288J2HAcRShu3iVx5dII7dfcayWLTkcbEtsnUTDZvCZPk8vYfUnRpqU3hZanmjIvKHgFStODA=="",""expiresAt"":""2030-01-01T00:00:00.000Z"",""canonicalPayload"":""{\""schemaVersion\"":1,\""gameKey\"":\""flipora-classic-card-game\"",\""gameId\"":\""5b1dbf90-f238-422f-86b2-fcbed9546926\"",\""adsEnabled\"":true,\""killSwitchActive\"":false,\""policy\"":{\""cooldownSeconds\"":150,\""interstitialIntervalRounds\"":4,\""sessionCap\"":6,\""gameplayBannerLocked\"":true},\""placements\"":{\""reward_double_coins\"":{\""format\"":\""REWARDED\"",\""enabled\"":true,\""gameplayBannerLocked\"":false,\""adUnitId\"":\""ca-app-pub-9661048212416719/1111111111\"",\""androidAdUnitId\"":\""ca-app-pub-9661048212416719/1111111111\"",\""iosAdUnitId\"":\""ca-app-pub-9661048212416719/2222222222\"",\""rewardItem\"":\""coins\"",\""rewardAmount\"":50,\""cooldownSeconds\"":60,\""maxPerSession\"":5,\""dailyCap\"":5},\""gameplay_banner\"":{\""format\"":\""BANNER\"",\""enabled\"":true,\""gameplayBannerLocked\"":true,\""androidAdUnitId\"":\""ca-app-pub-9661048212416719/3333333333\"",\""iosAdUnitId\"":\""ca-app-pub-9661048212416719/4444444444\"",\""cooldownSeconds\"":60,\""maxPerSession\"":5,\""dailyCap\"":5}},\""liveOps\"":{\""maintenanceMode\"":false,\""coinMultiplier\"":1.5,\""botWaitSeconds\"":6,\""inGameAnnouncement\"":\""Flipora Live!\""}}""}";
+
+            // Valid Ed25519 signature + SHA-256 + gameKey succeeds
+            bool ok = EssPublisherBootstrapParser.TryParseSignedBootstrap(
+                signedEnvelope,
+                "flipora-classic-card-game",
+                pubKeyRawBase64,
+                minAcceptedVersion: 1,
+                utcNow: new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc),
+                out EssRemoteBootstrapDto dto,
+                out string ackStatus,
+                out string errorReason);
+            Assert.IsTrue(ok, $"Expected valid bootstrap parse, got {ackStatus}:{errorReason}");
+            Assert.AreEqual("APPLIED", ackStatus);
+            Assert.AreEqual(4L, dto.versionNumber);
+
+            // Monotonic downgrade attack must be rejected
+            bool downgraded = EssPublisherBootstrapParser.TryParseSignedBootstrap(
+                signedEnvelope,
+                "flipora-classic-card-game",
+                pubKeyRawBase64,
+                minAcceptedVersion: 5,
+                utcNow: new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc),
+                out _,
+                out string dgAck,
+                out string dgErr);
+            Assert.IsFalse(downgraded);
+            Assert.AreEqual("REJECTED_SCHEMA", dgAck);
+            Assert.AreEqual("DOWNGRADE_REJECTED", dgErr);
+
+            // Wrong public key / signature mismatch must be rejected
+            bool badSig = EssPublisherBootstrapParser.TryParseSignedBootstrap(
+                signedEnvelope,
+                "flipora-classic-card-game",
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                minAcceptedVersion: 1,
+                utcNow: new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc),
+                out _,
+                out string sigAck,
+                out _);
+            Assert.IsFalse(badSig);
+            Assert.AreEqual("REJECTED_SIGNATURE", sigAck);
+
+            var go = new GameObject("TestPublisherAdMobMgr");
+            try
+            {
+                var mgr = go.AddComponent<AdMobManager>();
+                mgr.ApplyRemotePolicy(dto.admob);
+
+                Assert.IsTrue(mgr.IsPlacementEnabled("reward_double_coins"));
+                Assert.AreEqual("ca-app-pub-9661048212416719/1111111111", mgr.ResolveRawPlacementProdId("reward_double_coins", "REWARDED", useIos: false));
+                Assert.AreEqual("ca-app-pub-9661048212416719/2222222222", mgr.ResolveRawPlacementProdId("reward_double_coins", "REWARDED", useIos: true));
+
+                // Tampered gameplay_banner (enabled: true in JSON) MUST remain blocked
+                Assert.IsFalse(mgr.IsPlacementEnabled("gameplay_banner"));
+                mgr.SetScreenContext(EssAdScreen.Gameplay);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible);
+
+                // In Editor/Debug, safe test unit ID is always enforced even when production ID is loaded
+                Assert.AreEqual(AdMobManager.AndroidTestRewardedId, mgr.ResolvePlacementUnitId("reward_double_coins", "REWARDED", forceIosPlatform: false));
+                Assert.AreEqual(AdMobManager.IosTestRewardedId, mgr.ResolvePlacementUnitId("reward_double_coins", "REWARDED", forceIosPlatform: true));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }

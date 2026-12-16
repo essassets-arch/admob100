@@ -110,6 +110,7 @@ namespace Emperor.Core
         public float InterstitialCooldownSec => interstitialCooldownSec;
         public float PostRewardedSuppressionSec => postRewardedSuppressionSec;
         public float RewardedWinMultiplier { get; private set; } = 2f;
+        public string LastResolvedUnitId { get; private set; } = "";
 
         public bool IsLobbyBannerVisible
         {
@@ -238,7 +239,12 @@ namespace Emperor.Core
                     var pl = policy.placements[i];
                     if (pl != null && !string.IsNullOrWhiteSpace(pl.id))
                     {
-                        _placements[pl.id.Trim()] = pl;
+                        string trimmedId = pl.id.Trim();
+                        if (EssPublisherBootstrapParser.IsGameplayBannerPlacement(trimmedId, pl.format))
+                        {
+                            pl.enabled = false;
+                        }
+                        _placements[trimmedId] = pl;
                     }
                 }
             }
@@ -318,6 +324,46 @@ namespace Emperor.Core
                 return testUnitId;
             }
             return productionUnitId;
+        }
+
+        public string ResolveRawPlacementProdId(string placementId, string format, bool useIos)
+        {
+            string fmt = (format ?? "").Trim().ToUpperInvariant();
+            if (!string.IsNullOrWhiteSpace(placementId) && _placements.TryGetValue(placementId.Trim(), out EssRemoteAdPlacementDto pl))
+            {
+                string platformOverride = useIos ? pl.unitIdOverrideIos : pl.unitIdOverrideAndroid;
+                if (!string.IsNullOrWhiteSpace(platformOverride))
+                {
+                    return platformOverride.Trim();
+                }
+            }
+            switch (fmt)
+            {
+                case "BANNER": return _prodBannerUnitId;
+                case "INTERSTITIAL": return _prodInterstitialUnitId;
+                case "APP_OPEN": return _prodAppOpenUnitId;
+                default: return _prodRewardedUnitId;
+            }
+        }
+
+        public string ResolvePlacementUnitId(string placementId, string format, bool forceIosPlatform = false)
+        {
+            bool useIos = forceIosPlatform;
+#if UNITY_IOS && !UNITY_EDITOR
+            useIos = true;
+#endif
+            string rawProd = ResolveRawPlacementProdId(placementId, format, useIos);
+            string fmt = (format ?? "").Trim().ToUpperInvariant();
+            string testId = fmt switch
+            {
+                "BANNER" => useIos ? IosTestBannerId : AndroidTestBannerId,
+                "INTERSTITIAL" => useIos ? IosTestInterstitialId : AndroidTestInterstitialId,
+                "APP_OPEN" => useIos ? IosTestAppOpenId : AndroidTestAppOpenId,
+                _ => useIos ? IosTestRewardedId : AndroidTestRewardedId,
+            };
+            string resolved = ResolveSafeUnitId(rawProd, testId);
+            LastResolvedUnitId = resolved;
+            return resolved;
         }
 
         public void SetGameplayActive(bool active)
@@ -598,6 +644,7 @@ namespace Emperor.Core
         public bool TryShowPreloadedInterstitial(string placementId = "post_match_interstitial")
         {
             if (!CanShowInterstitialNow(placementId)) return false;
+            ResolvePlacementUnitId(placementId, "INTERSTITIAL");
             _lastInterstitialShownAt = Time.realtimeSinceStartup;
             _sessionInterstitialCount++;
             _isInterstitialPreloaded = false;
@@ -622,6 +669,7 @@ namespace Emperor.Core
         {
             if (!_masterAdsEnabled || _isFirstLaunchSession || IsGameplayActive || IsModalOverlayOpen) return false;
             if (!IsPlacementEnabled(placementId)) return false;
+            ResolvePlacementUnitId(placementId, "APP_OPEN");
             float cooldownSec = Mathf.Max(1800f, appOpenCooldownHours * 3600f);
             if (Time.realtimeSinceStartup - _lastAppOpenShownAt < cooldownSec) return false;
             long nowUtcSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -674,15 +722,17 @@ namespace Emperor.Core
             ShowRewardedAd(onComplete, null, null);
         }
 
-        public void ShowRewardedPlacement(string placementId, string ssvUserId, Action<bool> onComplete)
+        public void ShowRewardedPlacement(string placementId, string ssvUserId, Action<bool> onComplete, string ssvCustomDataOverride = null)
         {
             if (!IsPlacementEnabled(placementId))
             {
                 onComplete?.Invoke(false);
                 return;
             }
+            ResolvePlacementUnitId(placementId, "REWARDED");
             _pendingRewardedPlacementId = placementId ?? "rewarded";
-            ShowRewardedAd(onComplete, ssvUserId, _pendingRewardedPlacementId);
+            string customData = string.IsNullOrEmpty(ssvCustomDataOverride) ? _pendingRewardedPlacementId : ssvCustomDataOverride;
+            ShowRewardedAd(onComplete, ssvUserId, customData);
         }
 
         public void ShowRewardedAd(Action<bool> onComplete, string ssvUserId, string ssvCustomData)

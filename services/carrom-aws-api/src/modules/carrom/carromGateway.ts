@@ -884,7 +884,18 @@ export class AuthoritativeCarromHub {
             message: "Opponent could not cover club stake. Your entry coins were refunded.",
           });
         }
-        this.send(c.socket, { type: "ERROR", code: debit.code, message: debit.message });
+        const freshFailed = await this.store.getPlayer(c.userId);
+        if (freshFailed) c.profile = freshFailed;
+        this.send(c.socket, {
+          type: "ERROR",
+          code: debit.code,
+          clubId: club.id,
+          currentLevel: freshFailed?.playerLevel ?? c.profile.playerLevel,
+          requiredLevel: club.unlockLevel,
+          currentCoins: freshFailed?.coins ?? c.profile.coins,
+          requiredCoins: club.entryCoins,
+          message: debit.message,
+        });
         return;
       }
       c.profile = debit.snapshot;
@@ -1952,10 +1963,13 @@ export class AuthoritativeCarromHub {
             const failedFresh = await this.store.getPlayer(uid);
             if (failedClient && failedFresh) {
               failedClient.profile = failedFresh;
+              const rematchClub = getClubStakeById(room.clubId);
               this.send(failedClient.socket, {
                 type: "ERROR",
                 code: "INSUFFICIENT_COINS",
                 clubId: room.clubId,
+                currentLevel: failedFresh.playerLevel,
+                requiredLevel: rematchClub.unlockLevel,
                 currentCoins: failedFresh.coins,
                 requiredCoins: room.entryCoins,
                 message: `Need ${room.entryCoins} coins for rematch.`,

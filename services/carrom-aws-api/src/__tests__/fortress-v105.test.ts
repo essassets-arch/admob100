@@ -955,4 +955,81 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
       await rematchServer.app.close();
     }
   });
+
+  it("includes clubId, currentLevel, requiredLevel, currentCoins, requiredCoins when async launchMatchedRoom debitMatchEntry fails", async () => {
+    const debitFailServer = await buildCarromApp(
+      {
+        NODE_ENV: "test",
+        PORT: "4206",
+        ALLOW_DEV_OAUTH_TOKENS: "true",
+        ADMOB_SSV_ENFORCE: "false",
+      },
+      undefined,
+      ssvVerifier
+    );
+    const addr = await debitFailServer.app.listen({ port: 0, host: "127.0.0.1" });
+    const wsUrl = addr.replace("http://", "ws://");
+
+    const p1 = (
+      await debitFailServer.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "bug3-async-debit-p1", displayName: "AsyncP1", countryCode: "IN" },
+      })
+    ).json();
+    const p2 = (
+      await debitFailServer.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "bug3-async-debit-p2", displayName: "AsyncP2", countryCode: "IN" },
+      })
+    ).json();
+
+    // Start both players with 500 coins, queue for Jaipur (500 entry), then spend p2's coins before debit fires
+    const c1 = await openWs(wsUrl, p1.accessToken);
+    const c2 = await openWs(wsUrl, p2.accessToken);
+
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+
+      const origDebit = debitFailServer.store.debitMatchEntry.bind(debitFailServer.store);
+      let tripped = false;
+      debitFailServer.store.debitMatchEntry = async (userId, clubId, matchRef) => {
+        if (!tripped && userId === p2.player.userId) {
+          tripped = true;
+          await debitFailServer.app.inject({
+            method: "POST",
+            url: "/v1/cosmetics/purchase",
+            headers: { authorization: `Bearer ${p2.accessToken}` },
+            payload: { itemId: "striker_jade_royal" },
+          }).catch(() => undefined);
+          // Also force snapshot coins < 500 cleanly via store if cosmetic wasn't affordable
+          const p2Rec = await debitFailServer.store.getPlayer(userId);
+          if (p2Rec && p2Rec.coins >= 500) {
+            await origDebit(userId, "jaipur", `${matchRef}_race_drain`);
+          }
+        }
+        return origDebit(userId, clubId, matchRef);
+      };
+
+      c1.send({ type: "JOIN_QUEUE", clubId: "jaipur", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+      c2.send({ type: "JOIN_QUEUE", clubId: "jaipur", mode: "classic_queen", playerCount: 2, allowBotFallback: false });
+
+      const [c1Err, c2Err] = await Promise.all([
+        c1.nextOfType("ERROR", 4000),
+        c2.nextOfType("ERROR", 4000),
+      ]);
+      expect(c1Err.code).toBe("MATCH_CANCELLED_REFUNDED");
+      expect(c2Err.code).toBe("INSUFFICIENT_COINS");
+      expect(c2Err.clubId).toBe("jaipur");
+      expect(c2Err.currentLevel).toBe(1);
+      expect(c2Err.requiredLevel).toBe(1);
+      expect(c2Err.currentCoins).toBe(0);
+      expect(c2Err.requiredCoins).toBe(500);
+    } finally {
+      c1.close();
+      c2.close();
+      await debitFailServer.app.close();
+    }
+  });
 });
