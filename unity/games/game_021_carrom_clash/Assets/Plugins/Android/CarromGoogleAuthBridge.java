@@ -21,22 +21,32 @@ import com.unity3d.player.UnityPlayer;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Native Android Google Credential Manager Bridge for Carrom Clash.
- * - Supports silent/One-Tap Google Auto-Login on launch (`signInAuto`) and
- *   explicit bottom-sheet Google account picker (`signInExplicit`).
- * - Defensively guarded with Activity lifecycle & Throwable catches so missing
- *   Play Services or user cancellation never crashes the game.
+ * - Single-flight guarded so duplicate taps never spawn competing sheets or spurious browser fallbacks.
+ * - Defensively guarded with Activity lifecycle & Throwable catches.
  */
 public final class CarromGoogleAuthBridge {
     private static final String TAG = "CarromGoogleAuth";
     private static final Executor CALLBACK_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final AtomicBoolean IN_FLIGHT = new AtomicBoolean(false);
+    private static CancellationSignal sActiveCancellation;
 
     private CarromGoogleAuthBridge() {}
 
     private static boolean isActivityAlive(final Activity activity) {
         return activity != null && !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+    public static void cancelInFlight() {
+        CancellationSignal sig = sActiveCancellation;
+        sActiveCancellation = null;
+        if (sig != null) {
+            try { sig.cancel(); } catch (Throwable ignored) {}
+        }
+        IN_FLIGHT.set(false);
     }
 
     public static void signInAuto(
@@ -70,9 +80,15 @@ public final class CarromGoogleAuthBridge {
             return;
         }
 
+        if (!IN_FLIGHT.compareAndSet(false, true)) {
+            Log.i(TAG, "Ignoring duplicate Google signIn call while previous credential request is active.");
+            return;
+        }
+
         activity.runOnUiThread(() -> {
             try {
                 if (!isActivityAlive(activity)) {
+                    IN_FLIGHT.set(false);
                     sendError(target, "ACTIVITY_DESTROYED");
                     return;
                 }
@@ -97,14 +113,19 @@ public final class CarromGoogleAuthBridge {
                             .build();
                 }
 
+                final CancellationSignal signal = new CancellationSignal();
+                sActiveCancellation = signal;
+
                 credentialManager.getCredentialAsync(
                         activity,
                         request,
-                        new CancellationSignal(),
+                        signal,
                         CALLBACK_EXECUTOR,
                         new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                             @Override
                             public void onResult(GetCredentialResponse result) {
+                                sActiveCancellation = null;
+                                IN_FLIGHT.set(false);
                                 try {
                                     Credential credential = result.getCredential();
                                     if (credential instanceof CustomCredential
@@ -125,6 +146,8 @@ public final class CarromGoogleAuthBridge {
 
                             @Override
                             public void onError(@NonNull GetCredentialException e) {
+                                sActiveCancellation = null;
+                                IN_FLIGHT.set(false);
                                 Log.i(TAG, "Google CredentialManager info: " + e.getType() + " - " + e.getMessage());
                                 if (e instanceof GetCredentialCancellationException) {
                                     sendError(target, "CANCELED");
@@ -135,6 +158,8 @@ public final class CarromGoogleAuthBridge {
                         }
                 );
             } catch (Throwable t) {
+                sActiveCancellation = null;
+                IN_FLIGHT.set(false);
                 Log.w(TAG, "Google CredentialManager init warning: " + t.getMessage());
                 sendError(target, isAutoLaunch ? "AUTO_UNAVAILABLE" : "UNAVAILABLE");
             }

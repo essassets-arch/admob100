@@ -93,6 +93,8 @@ namespace Emperor.CarromClash
 
         private Texture2D _softCircleTex;
         private readonly Dictionary<int, PieceVisual3D> _pieceVisuals = new Dictionary<int, PieceVisual3D>();
+        private readonly List<Material> _spawnedPieceMaterials = new List<Material>(64);
+        private bool _anyPieceHasShine = false;
 
         // Pre-built GPU Aim & Turn Overlays (0 per-frame LineRenderer vertex uploads!)
         private GameObject _aimRoot;
@@ -363,6 +365,15 @@ namespace Emperor.CarromClash
             if (_worldRoot != null) _worldRoot.SetActive(visible);
             if (!visible)
             {
+                _isAnimating = false;
+                _liveSim.Active = false;
+                _tailSpeedMultiplier = 1f;
+                _substepAccumulator = 0f;
+                _isStrikerTurnGliding = false;
+                _hasOpponentPreview = false;
+                _pocketDrops.Clear();
+                _pocketedDuringShot.Clear();
+                if (_strikerTrail != null) _strikerTrail.emitting = false;
                 bool wasAiming = _isDraggingAim;
                 _isDraggingAim = false;
                 _isHoveringCancelZone = false;
@@ -379,6 +390,28 @@ namespace Emperor.CarromClash
             {
                 ConfigureClubCamera(force: true);
             }
+        }
+
+        private void OnDestroy()
+        {
+            DestroySpawnedPieceMaterials();
+            if (_softCircleTex != null) { Destroy(_softCircleTex); _softCircleTex = null; }
+            if (_quadMesh != null) { Destroy(_quadMesh); _quadMesh = null; }
+            if (_boxMesh != null) { Destroy(_boxMesh); _boxMesh = null; }
+            if (_beveledCoinMesh != null) { Destroy(_beveledCoinMesh); _beveledCoinMesh = null; }
+            if (_flatCapMesh != null) { Destroy(_flatCapMesh); _flatCapMesh = null; }
+        }
+
+        private void DestroySpawnedPieceMaterials()
+        {
+            for (int i = 0; i < _spawnedPieceMaterials.Count; i++)
+            {
+                if (_spawnedPieceMaterials[i] != null)
+                {
+                    Destroy(_spawnedPieceMaterials[i]);
+                }
+            }
+            _spawnedPieceMaterials.Clear();
         }
 
         private void PrepareShadersAndMeshes()
@@ -825,10 +858,10 @@ namespace Emperor.CarromClash
 
             ApplyBoardVisual();
 
-            if (_pieceVisuals.TryGetValue(99, out PieceVisual3D sv) && sv.TopRenderer != null)
+            if (_pieceVisuals.TryGetValue(99, out PieceVisual3D sv) && sv.TopRenderer != null && sv.TopRenderer.sharedMaterial != null)
             {
                 Texture2D sTex = ProceduralCarromPieces3D.GetStrikerTexture(_equippedStrikerId);
-                if (sTex != null) sv.TopRenderer.material.mainTexture = sTex;
+                if (sTex != null) sv.TopRenderer.sharedMaterial.mainTexture = sTex;
             }
             ApplyPuckAndTrailVisuals();
         }
@@ -912,18 +945,18 @@ namespace Emperor.CarromClash
         private void ApplyBoardVisual()
         {
             CarromBoardStyleDef style = ProceduralCarromBoardBuilder.GetStyle(_equippedBoardId);
-            if (_boardBedRenderer != null)
+            if (_boardBedRenderer != null && _boardBedRenderer.sharedMaterial != null)
             {
                 Texture2D bTex = ProceduralCarromBoardBuilder.GetOrCreateTabletopTexture(_equippedBoardId, 512);
-                _boardBedRenderer.material.mainTexture = bTex;
-                if (_boardBedRenderer.material.HasProperty("_BaseMap"))
-                    _boardBedRenderer.material.SetTexture("_BaseMap", bTex);
+                _boardBedRenderer.sharedMaterial.mainTexture = bTex;
+                if (_boardBedRenderer.sharedMaterial.HasProperty("_BaseMap"))
+                    _boardBedRenderer.sharedMaterial.SetTexture("_BaseMap", bTex);
             }
-            if (_plinthRenderer != null)
+            if (_plinthRenderer != null && _plinthRenderer.sharedMaterial != null)
             {
-                _plinthRenderer.material.color = style.FrameDark;
-                if (_plinthRenderer.material.HasProperty("_BaseColor"))
-                    _plinthRenderer.material.SetColor("_BaseColor", style.FrameDark);
+                _plinthRenderer.sharedMaterial.color = style.FrameDark;
+                if (_plinthRenderer.sharedMaterial.HasProperty("_BaseColor"))
+                    _plinthRenderer.sharedMaterial.SetColor("_BaseColor", style.FrameDark);
             }
         }
 
@@ -942,9 +975,9 @@ namespace Emperor.CarromClash
             _activeShotIsPower = false;
             _powderVisualLevel = 0f;
             _powderVisualTarget = 0f;
-            if (_boardBedRenderer != null && _boardBedRenderer.material != null && _boardBedRenderer.material.HasProperty("_PowderAmount"))
+            if (_boardBedRenderer != null && _boardBedRenderer.sharedMaterial != null && _boardBedRenderer.sharedMaterial.HasProperty("_PowderAmount"))
             {
-                _boardBedRenderer.material.SetFloat("_PowderAmount", 0f);
+                _boardBedRenderer.sharedMaterial.SetFloat("_PowderAmount", 0f);
             }
             _pocketDrops.Clear();
             _pocketedDuringShot.Clear();
@@ -975,6 +1008,8 @@ namespace Emperor.CarromClash
                 if (kv.Value.Root != null) Destroy(kv.Value.Root);
             }
             _pieceVisuals.Clear();
+            DestroySpawnedPieceMaterials();
+            _anyPieceHasShine = false;
 
             Texture2D whiteTex = ProceduralCarromPieces3D.GetWhiteCoinTexture();
             Texture2D blackTex = ProceduralCarromPieces3D.GetBlackCoinTexture();
@@ -993,6 +1028,7 @@ namespace Emperor.CarromClash
 
                 // Grounded 3D contact shadow (crisp contact depth for glossy coins & striker!)
                 var shMat = new Material(_unlitAlphaMatBase);
+                _spawnedPieceMaterials.Add(shMat);
                 shMat.mainTexture = _softCircleTex;
                 float shadowAlpha = p.Kind == PieceKind.White ? 0.58f : (p.Kind == PieceKind.Striker ? 0.56f : 0.52f);
                 shMat.color = new Color(0.02f, 0.01f, 0.005f, shadowAlpha);
@@ -1017,6 +1053,7 @@ namespace Emperor.CarromClash
                 };
                 var sideMr = sideGo.GetComponent<MeshRenderer>();
                 var sideMat = MakeLitMat(sideCol, p.Kind == PieceKind.Striker ? 0.85f : 0.68f);
+                _spawnedPieceMaterials.Add(sideMat);
                 sideMat.renderQueue = 2550;
                 sideMr.sharedMaterial = sideMat;
 
@@ -1028,6 +1065,7 @@ namespace Emperor.CarromClash
                 topGo.GetComponent<MeshFilter>().sharedMesh = _flatCapMesh;
                 var topMr = topGo.GetComponent<MeshRenderer>();
                 var topMat = new Material(_turnedPieceMatBase);
+                _spawnedPieceMaterials.Add(topMat);
                 topMat.renderQueue = 3000;
                 topMat.mainTexture = p.Kind switch
                 {
@@ -1069,6 +1107,7 @@ namespace Emperor.CarromClash
                     _strikerTrail.alignment = LineAlignment.TransformZ;
                     trailGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                     var trMat = new Material(_unlitAlphaMatBase);
+                    _spawnedPieceMaterials.Add(trMat);
                     trMat.mainTexture = null;
                     trMat.color = Color.white;
                     trMat.renderQueue = 2650;
@@ -1109,6 +1148,8 @@ namespace Emperor.CarromClash
             _isAnimating = false;
             _liveSim.Active = false;
             _tailSpeedMultiplier = 1f;
+            _substepAccumulator = 0f;
+            _pocketedDuringShot.Clear();
             bool wasAiming = _isDraggingAim;
             _isDraggingAim = false;
             _isHoveringCancelZone = false;
@@ -1441,11 +1482,11 @@ namespace Emperor.CarromClash
 
         private void UpdateStrikerPowerGlow()
         {
-            if (_pieceVisuals.TryGetValue(99, out PieceVisual3D sv) && sv.TopRenderer != null && sv.TopRenderer.material != null)
+            if (_pieceVisuals.TryGetValue(99, out PieceVisual3D sv) && sv.TopRenderer != null && sv.TopRenderer.sharedMaterial != null)
             {
-                if (sv.TopRenderer.material.HasProperty("_PowerGlow"))
+                if (sv.TopRenderer.sharedMaterial.HasProperty("_PowerGlow"))
                 {
-                    sv.TopRenderer.material.SetFloat("_PowerGlow", _armedPowerShot || _activeShotIsPower ? 1.0f : 0f);
+                    sv.TopRenderer.sharedMaterial.SetFloat("_PowerGlow", _armedPowerShot || _activeShotIsPower ? 1.0f : 0f);
                 }
             }
         }
@@ -1477,6 +1518,7 @@ namespace Emperor.CarromClash
             UpdatePowderVisualTarget();
 
             _isAnimating = true;
+            _anyPieceHasShine = true;
             _tailSpeedMultiplier = 1f;
             if (_strikerTrail != null)
             {
@@ -1517,12 +1559,12 @@ namespace Emperor.CarromClash
             UpdatePocketDrops3D();
 
             // Smoothly blend live Boric Powder coating on the ultra-wood shader
-            if (_boardBedRenderer != null && _boardBedRenderer.material != null && _boardBedRenderer.material.HasProperty("_PowderAmount"))
+            if (_boardBedRenderer != null && _boardBedRenderer.sharedMaterial != null && _boardBedRenderer.sharedMaterial.HasProperty("_PowderAmount"))
             {
                 if (Mathf.Abs(_powderVisualLevel - _powderVisualTarget) > 0.002f)
                 {
                     _powderVisualLevel = Mathf.MoveTowards(_powderVisualLevel, _powderVisualTarget, Time.unscaledDeltaTime * 1.85f);
-                    _boardBedRenderer.material.SetFloat("_PowderAmount", _powderVisualLevel);
+                    _boardBedRenderer.sharedMaterial.SetFloat("_PowderAmount", _powderVisualLevel);
                 }
             }
 
@@ -1862,6 +1904,7 @@ namespace Emperor.CarromClash
         private void ApplyPieceMotionShineMpb(MeshRenderer mr, float shine01)
         {
             if (mr == null || _mpb == null) return;
+            _mpb.Clear();
             mr.GetPropertyBlock(_mpb);
             _mpb.SetFloat(MotionShinePropId, Mathf.Clamp01(shine01));
             mr.SetPropertyBlock(_mpb);
@@ -1872,6 +1915,7 @@ namespace Emperor.CarromClash
             if (_pieceVisuals.TryGetValue(pieceId, out PieceVisual3D vis) && vis.TopRenderer != null)
             {
                 vis.MotionShine = Mathf.Clamp01(shine01);
+                if (vis.MotionShine > 0.004f) _anyPieceHasShine = true;
                 ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
                 _pieceVisuals[pieceId] = vis;
             }
@@ -1880,7 +1924,9 @@ namespace Emperor.CarromClash
         private void UpdateRestingPieceMotionShineFade()
         {
             if (_isAnimating || _boundState == null) return;
+            if (!_anyPieceHasShine && !_isDraggingAim && !_hasOpponentPreview && !_isStrikerTurnGliding) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            bool anyRemaining = _isDraggingAim || _hasOpponentPreview || _isStrikerTurnGliding;
             for (int i = 0; i < _boundState.Pieces.Count; i++)
             {
                 PieceState p = _boundState.Pieces[i];
@@ -1897,8 +1943,14 @@ namespace Emperor.CarromClash
                     vis.MotionShine = Mathf.MoveTowards(vis.MotionShine, target, dt * (target > vis.MotionShine ? 8f : 3.6f));
                     ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
                     _pieceVisuals[p.Id] = vis;
+                    if (vis.MotionShine > 0.004f) anyRemaining = true;
+                }
+                else if (vis.MotionShine > 0.004f)
+                {
+                    anyRemaining = true;
                 }
             }
+            _anyPieceHasShine = anyRemaining;
         }
 
         private void UpdateActiveStrikerAndBaselineHalo()
@@ -1937,6 +1989,7 @@ namespace Emperor.CarromClash
                 _activeBaselineQuad.position = new Vector3(mid.x, 0.008f, mid.z);
                 _activeBaselineQuad.localScale = new Vector3(railThick, spanW, 1f);
             }
+            _mpb.Clear();
             _mpb.SetColor("_Color", seatCol);
             _activeBaselineMr.SetPropertyBlock(_mpb);
         }
@@ -1979,11 +2032,14 @@ namespace Emperor.CarromClash
 
             if (Input.touchCount > 0)
             {
+                bool activeTouchPresent = false;
+                bool suppressedTouchPresent = false;
                 for (int i = 0; i < Input.touchCount; i++)
                 {
                     Touch touch = Input.GetTouch(i);
                     if (touch.fingerId == _suppressedPointerId)
                     {
+                        suppressedTouchPresent = true;
                         if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
                         {
                             _suppressedPointerId = -99;
@@ -1995,16 +2051,36 @@ namespace Emperor.CarromClash
                         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(touch.fingerId))
                             continue;
                         TryBeginBoardAim(touch.position, touch.fingerId);
+                        if (_isDraggingAim && _activePointerId == touch.fingerId) activeTouchPresent = true;
                     }
                     else if (_isDraggingAim && touch.fingerId == _activePointerId)
                     {
+                        activeTouchPresent = true;
                         if (touch.phase == TouchPhase.Moved || touch.phase == TouchPhase.Stationary)
                             UpdateBoardAimFromScreen(touch.position);
                         else if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
                             ReleaseBoardAim(touch.phase == TouchPhase.Canceled);
                     }
                 }
+                if (_isDraggingAim && _activePointerId >= 0 && !activeTouchPresent)
+                {
+                    CancelCurrentAim(silent: false);
+                }
+                if (_suppressedPointerId >= 0 && !suppressedTouchPresent)
+                {
+                    _suppressedPointerId = -99;
+                }
                 return;
+            }
+
+            // Guard against missed TouchPhase.Ended/Canceled on focus/notification pull
+            if (_activePointerId >= 0)
+            {
+                CancelCurrentAim(silent: false);
+            }
+            if (_suppressedPointerId >= 0)
+            {
+                _suppressedPointerId = -99;
             }
 
             if (_suppressedPointerId == -1)

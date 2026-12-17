@@ -1,6 +1,10 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using Emperor.CarromClash.Core;
 using NUnit.Framework;
+using TMPro;
+using UnityEditor;
 using UnityEngine;
 
 namespace Emperor.CarromClash.Tests
@@ -377,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1013_VersionCode14_IosBuild5_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1015_VersionCode16_IosBuild6_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(14, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.13 Android release requires versionCode 14.");
-            Assert.AreEqual(5, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.12/13 release requires iOS build number 5.");
+            Assert.AreEqual(16, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.15 Android release requires versionCode 16.");
+            Assert.AreEqual(6, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.15 iOS release requires build number 6.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -784,7 +788,9 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(appSrc.Contains("CarromIos_ShareText"), "CarromClashApp must wire native iOS Share Sheet.");
             Assert.IsTrue(appSrc.Contains("ApplyRemotePolicy(remoteAdMob)"), "CarromClashApp must sync live Super Admin AdMob policy.");
             Assert.IsTrue(appSrc.Contains("TryShowAppOpen(\"app_open_resume\")"), "CarromClashApp must trigger App Open on warm resume.");
-            Assert.IsTrue(appSrc.Contains("UPDATE ON APP STORE"), "Force-update modal must reference App Store on iOS.");
+            Assert.IsTrue(appSrc.Contains("force_upd_btn_ios"), "Force-update modal must reference force_upd_btn_ios key on iOS.");
+            string i18nSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Resources", "Localization", "carrom_i18n.json")));
+            Assert.IsTrue(i18nSrc.Contains("\"force_upd_btn_ios\": \"UPDATE ON APP STORE\""), "iOS localization key force_upd_btn_ios must reference App Store.");
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
             Assert.IsTrue(File.Exists(Path.Combine(repoRoot, ".github", "workflows", "carrom-ios-appstore.yml")), "Missing macOS GitHub Actions workflow.");
@@ -926,6 +932,337 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(launcherTpl.Contains("apply plugin: 'com.google.gms.google-services'"), "launcherTemplate.gradle must apply google-services.");
             Assert.IsTrue(mainTpl.Contains("firebase-analytics"), "mainTemplate.gradle must declare firebase-analytics.");
             Assert.IsTrue(bridgeJava.Contains("FirebaseAnalytics.getInstance"), "CarromFirebaseAnalyticsBridge.java must resolve FirebaseAnalytics.");
+        }
+
+        [Test]
+        public void UnityAdsFallback_CarromConfigAnalyticsAndNativeBridges_AreWiredAndPolicySafe()
+        {
+            var cfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
+            Assert.IsNotNull(cfg, "Resources/CarromBuildConfig.asset must exist.");
+            Assert.AreEqual("800536583", cfg.androidUnityAdsGameId);
+            Assert.AreEqual("Banner_Android", cfg.androidUnityAdsBannerPlacement);
+            Assert.AreEqual("Interstitial_Android", cfg.androidUnityAdsInterstitialPlacement);
+            Assert.AreEqual("Rewarded_Android", cfg.androidUnityAdsRewardedPlacement);
+            Assert.AreEqual("800536591", cfg.iosUnityAdsGameId);
+            Assert.AreEqual("Banner_iOS", cfg.iosUnityAdsBannerPlacement);
+            Assert.AreEqual("Interstitial_iOS", cfg.iosUnityAdsInterstitialPlacement);
+            Assert.AreEqual("Rewarded_iOS", cfg.iosUnityAdsRewardedPlacement);
+
+            // Verify analytics logs distinguish Unity Ads fallback vs AdMob cleanly
+            var analyticsSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromAnalytics.cs"));
+            Assert.IsTrue(analyticsSrc.Contains("unity_ads:"), "CarromAnalytics.LogAdEvent must parse unity_ads: prefix.");
+            Assert.AreEqual("ad_impression", CarromAnalytics.MapAdEventName("AD_IMPRESSION"));
+            Assert.AreEqual("carrom_ad_rewarded", CarromAnalytics.MapAdEventName("AD_REWARDED_COMPLETE"));
+
+            var appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(appSrc.Contains("ConfigureUnityAdsFallback"), "CarromClashApp must wire Unity Ads fallback.");
+
+            var mainTpl = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle"));
+            Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
+
+            var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
+            Assert.IsTrue(iosBuilder.Contains("pod 'UnityAds', '~> 4.22.0'"), "CarromIosBuilder must include UnityAds CocoaPod for future iOS builds.");
+            Assert.IsTrue(iosBuilder.Contains("4468km3qt4.skadnetwork"), "CarromIosBuilder must declare Unity Ads SKAdNetwork ID.");
+
+            string pkgPluginsRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins"));
+            string androidBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "Android", "EssAdMobBridge.java"));
+            Assert.IsTrue(androidBridge.Contains("configureUnityAdsFallback"));
+            Assert.IsTrue(androidBridge.Contains("showUnityRewardedFallback"));
+            Assert.IsTrue(androidBridge.Contains("showUnityInterstitialFallback"));
+            Assert.IsTrue(androidBridge.Contains("preloadUnityBannerIfEligible"));
+            Assert.IsTrue(androidBridge.Contains("REWARDED_CALLBACK_SENT"));
+
+            string iosBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "iOS", "EssAdMobBridge.mm"));
+            Assert.IsTrue(iosBridge.Contains("EssIosAdMob_ConfigureUnityAdsFallback"));
+            Assert.IsTrue(iosBridge.Contains("tryShowUnityRewardedFallbackFromViewController"));
+            Assert.IsTrue(iosBridge.Contains("tryShowUnityInterstitialFallbackFromViewController"));
+            Assert.IsTrue(iosBridge.Contains("loadUnityBannerFallbackIfEligible"));
+        }
+
+        [Test]
+        public void Localization_All8LanguagesComplete_PlaceholderParity_ZeroEmojiOrDegree()
+        {
+            var ta = Resources.Load<TextAsset>("Localization/carrom_i18n");
+            Assert.IsNotNull(ta, "Resources/Localization/carrom_i18n.json must exist.");
+            CarromLocalization.LoadFromJsonString(ta.text);
+
+            var langs = CarromLocalization.SupportedLanguages;
+            Assert.AreEqual(8, langs.Length, "Carrom Clash requires 8 supported languages (en, hi, es, pt, fr, id, tr, ar).");
+
+            IReadOnlyList<string> enKeys = CarromLocalization.GetAllEnglishKeys();
+            Assert.GreaterOrEqual(enKeys.Count, 388, "Expected full UI & gameplay localization key catalog.");
+
+            var phRegex = new Regex(@"\{(\d+)\}");
+            foreach (CarromLanguageOption lang in langs)
+            {
+                foreach (string key in enKeys)
+                {
+                    Assert.IsTrue(CarromLocalization.TryGetRaw(lang.Code, key, out string val), $"Missing key '{key}' in '{lang.Code}'.");
+                    Assert.IsFalse(string.IsNullOrWhiteSpace(val), $"Empty translation for '{key}' in '{lang.Code}'.");
+                    Assert.IsFalse(val.Contains("\u00B0"), $"Translation '{key}' in '{lang.Code}' must not contain degree glyph.");
+                    for (int c = 0; c < val.Length; c++)
+                    {
+                        Assert.IsFalse(char.IsSurrogate(val[c]), $"Translation '{key}' in '{lang.Code}' must contain zero raw Unicode emojis.");
+                    }
+
+                    Assert.IsTrue(CarromLocalization.TryGetRaw("en", key, out string enVal));
+                    var enMatches = phRegex.Matches(enVal);
+                    var curMatches = phRegex.Matches(val);
+                    Assert.AreEqual(enMatches.Count, curMatches.Count, $"Placeholder count mismatch for '{key}' in '{lang.Code}': '{val}' vs '{enVal}'.");
+                    var enIdxSet = new HashSet<string>();
+                    var curIdxSet = new HashSet<string>();
+                    for (int i = 0; i < enMatches.Count; i++) enIdxSet.Add(enMatches[i].Groups[1].Value);
+                    for (int i = 0; i < curMatches.Count; i++) curIdxSet.Add(curMatches[i].Groups[1].Value);
+                    Assert.IsTrue(enIdxSet.SetEquals(curIdxSet), $"Placeholder index mismatch for '{key}' in '{lang.Code}'.");
+                }
+            }
+        }
+
+        [Test]
+        public void Localization_StaticFontCoverage_ZeroMissingGlyphsAcrossAll8Languages()
+        {
+            var ta = Resources.Load<TextAsset>("Localization/carrom_i18n");
+            Assert.IsNotNull(ta);
+            CarromLocalization.LoadFromJsonString(ta.text);
+            CarromScriptShaper.EnsureDevanagariLoaded();
+            Assert.IsNotNull(CarromScriptShaper.DevanagariEngine, "Devanagari OTF engine must load from deva_shaping_data.bytes.");
+            Assert.IsTrue(CarromScriptShaper.DevanagariEngine.IsLoaded);
+
+            var outfit = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/Outfit-Black SDF.asset");
+            var body = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/PlusJakartaSans-Bold SDF.asset");
+            var mono = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/JetBrainsMono-Bold SDF.asset");
+            var deva = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/NotoSansDevanagari-Bold SDF.asset");
+            var arab = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/NotoNaskhArabic-Bold SDF.asset");
+            Assert.IsNotNull(outfit);
+            Assert.IsNotNull(body);
+            Assert.IsNotNull(mono);
+            Assert.IsNotNull(deva);
+            Assert.IsNotNull(arab);
+
+            Assert.AreEqual(AtlasPopulationMode.Static, outfit.atlasPopulationMode);
+            Assert.AreEqual(AtlasPopulationMode.Static, body.atlasPopulationMode);
+            Assert.AreEqual(AtlasPopulationMode.Static, deva.atlasPopulationMode);
+            Assert.AreEqual(AtlasPopulationMode.Static, arab.atlasPopulationMode);
+
+            var richTagRegex = new Regex(@"<[^>]+>");
+            var placeholderRegex = new Regex(@"\{\d+\}");
+            IReadOnlyList<string> keys = CarromLocalization.GetAllEnglishKeys();
+            foreach (CarromLanguageOption lang in CarromLocalization.SupportedLanguages)
+            {
+                string nativeSample = placeholderRegex.Replace(lang.NativeName, "1");
+                string shapedNative = richTagRegex.Replace(CarromScriptShaper.ShapeForTmp(nativeSample), "");
+                Assert.IsTrue(outfit.HasCharacters(shapedNative, out uint[] missNativeOut, true, false),
+                    $"Outfit SDF fallback chain missing glyph in NativeName '{lang.Code}': '{string.Join(",", missNativeOut ?? System.Array.Empty<uint>())}'");
+
+                foreach (string key in keys)
+                {
+                    Assert.IsTrue(CarromLocalization.TryGetRaw(lang.Code, key, out string raw));
+                    string cleanRaw = placeholderRegex.Replace(raw, "12");
+                    string shaped = CarromScriptShaper.ShapeForTmp(cleanRaw);
+                    string plainGlyphs = richTagRegex.Replace(shaped, "");
+                    if (string.IsNullOrEmpty(plainGlyphs)) continue;
+
+                    Assert.IsTrue(outfit.HasCharacters(plainGlyphs, out uint[] missOutfit, true, false),
+                        $"Outfit SDF chain missing glyph for [{lang.Code}:{key}] raw='{raw}' missingCodepoints='{string.Join(",", missOutfit ?? System.Array.Empty<uint>())}'");
+                    Assert.IsTrue(body.HasCharacters(plainGlyphs, out uint[] missBody, true, false),
+                        $"PlusJakartaSans SDF chain missing glyph for [{lang.Code}:{key}] raw='{raw}' missingCodepoints='{string.Join(",", missBody ?? System.Array.Empty<uint>())}'");
+                }
+            }
+        }
+
+        [Test]
+        public void ScriptShapers_DevanagariOtfAndArabicBiDi_ProduceValidPuaAndVisualOrder()
+        {
+            CarromScriptShaper.EnsureDevanagariLoaded();
+            var deva = CarromScriptShaper.DevanagariEngine;
+            Assert.IsNotNull(deva);
+            Assert.IsTrue(deva.IsLoaded);
+
+            IReadOnlyList<ushort> boardGids = deva.ShapeToGlyphIdsForTest("\u092C\u094B\u0930\u094D\u0921"); // बोर्ड
+            Assert.GreaterOrEqual(boardGids.Count, 2);
+            IReadOnlyList<ushort> conjGids = deva.ShapeToGlyphIdsForTest("\u092A\u094D\u0930"); // प्र
+            Assert.Less(conjGids.Count, 3, "Devanagari halant conjunct 'प्र' must ligature below 3 raw glyphs.");
+
+            string hindiUi = CarromScriptShaper.ShapeForTmp("\u0938\u0947\u091F\u093F\u0902\u0917\u094D\u0938 +500"); // सेटिंग्स +500
+            Assert.IsTrue(hindiUi.Contains("+500"));
+            bool hasPua = false;
+            for (int i = 0; i < hindiUi.Length; i++)
+            {
+                if (hindiUi[i] >= 0xE000 && hindiUi[i] <= 0xF8FF) { hasPua = true; break; }
+            }
+            Assert.IsTrue(hasPua, "Devanagari shaper must emit PUA glyph codepoints for TMP static font.");
+
+            string ar = CarromScriptShaper.ShapeForTmp("\u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064A\u0646 +500 1V1"); // الأونلاين +500 1V1
+            Assert.IsTrue(ar.Contains("+500"), $"Arabic BiDi must keep LTR '+500' intact, got: {ar}");
+            Assert.IsTrue(ar.Contains("1V1"), $"Arabic BiDi must keep LTR '1V1' intact, got: {ar}");
+            string arComma = CarromScriptShaper.ShapeForTmp("\u0645\u0633\u062A\u0648\u0649 1 \u00B7 1,154 \u062A\u0635\u0646\u064A\u0641");
+            Assert.IsTrue(arComma.Contains("1,154"), $"Arabic BiDi must preserve comma-separated numbers like '1,154', got: {arComma}");
+            bool hasPresB = false;
+            for (int i = 0; i < ar.Length; i++)
+            {
+                if (ar[i] >= 0xFE70 && ar[i] <= 0xFEFC) { hasPresB = true; break; }
+            }
+            Assert.IsTrue(hasPresB, "Arabic shaper must emit Presentation Forms-B joining glyphs.");
+
+            // Regression: unmatched literal '<' (e.g., "< PREV" in Arabic/Hindi) must terminate immediately without hanging
+            string arUnclosedLt = CarromScriptShaper.ShapeForTmp("< \u0627\u0644\u0633\u0627\u0628\u0642");
+            Assert.IsFalse(string.IsNullOrEmpty(arUnclosedLt));
+            string hiUnclosedLt = CarromScriptShaper.ShapeForTmp("< \u092A\u093F\u091B\u0932\u0947");
+            Assert.IsFalse(string.IsNullOrEmpty(hiUnclosedLt));
+        }
+
+        [Test]
+        public void Localization_LocaleResolution_AndSaveStoreLanguagePersistence()
+        {
+            Assert.AreEqual("hi", CarromLocalization.ResolveInitialLanguageCode("hi", SystemLanguage.Spanish, "es"));
+            Assert.AreEqual("ar", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.Arabic, "ar"));
+            Assert.AreEqual("es", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.Spanish, "es"));
+            Assert.AreEqual("pt", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.Portuguese, "pt"));
+            Assert.AreEqual("fr", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.French, "fr"));
+            Assert.AreEqual("id", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.Indonesian, "id"));
+            Assert.AreEqual("tr", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.Turkish, "tr"));
+            Assert.AreEqual("hi", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.Unknown, "hi"));
+            Assert.AreEqual("en", CarromLocalization.ResolveInitialLanguageCode("", SystemLanguage.Japanese, "ja"));
+
+            Assert.AreEqual("hi", CarromSaveStore.NormalizeLanguageCodeOrEmpty(" HI "));
+            Assert.AreEqual("", CarromSaveStore.NormalizeLanguageCodeOrEmpty("xx_unknown"));
+
+            var data = CarromSaveStore.CreateFresh();
+            data.languageCode = "pt";
+            string json = JsonUtility.ToJson(data);
+            var roundtrip = JsonUtility.FromJson<CarromSaveData>(json);
+            Assert.AreEqual("pt", roundtrip.languageCode);
+        }
+
+        [Test]
+        public void ManualSignInOnly_SourceContainsZeroAutoPopupsAndZeroSignInAuto()
+        {
+            string appPath = Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs");
+            Assert.IsTrue(File.Exists(appPath));
+            string src = File.ReadAllText(appPath);
+
+            Assert.IsFalse(src.Contains("signInAuto"), "Automatic CredentialManager signInAuto must stay permanently removed.");
+            Assert.IsFalse(src.Contains("autoLaunch"), "TryStartNativeAndroidGoogleSignIn must accept zero autoLaunch mode.");
+
+            int authStart = src.IndexOf("private void AuthenticateSilently()", System.StringComparison.Ordinal);
+            Assert.Greater(authStart, 0);
+            int authEnd = src.IndexOf("private void RefreshClubLiveCountsFromServer()", authStart, System.StringComparison.Ordinal);
+            Assert.Greater(authEnd, authStart);
+            string authBody = src.Substring(authStart, authEnd - authStart);
+            Assert.IsFalse(authBody.Contains("OpenSocialConnectModal"), "AuthenticateSilently must NEVER open sign-in popup automatically.");
+            Assert.IsFalse(authBody.Contains("TryStartNativeAndroidGoogleSignIn"), "AuthenticateSilently must NEVER auto-launch Google sign-in.");
+        }
+
+        [Test]
+        public void HangAudit_BuildConfig_QueryParamWithEquals_ParsedCleanly()
+        {
+            var cfg = ScriptableObject.CreateInstance<CarromBuildConfig>();
+            cfg.activeEnvironment = CarromEnvironment.Dev;
+            cfg.devApiUrl = "http://127.0.0.1:4201";
+            cfg.allowSameOriginPort4176InWebGl = true;
+
+            Assert.AreEqual("https://api.carromclash.app/v1", cfg.ResolveBaseApiUrl("http://127.0.0.1:4176/?api=https://api.carromclash.app/v1?foo=bar"));
+            Object.DestroyImmediate(cfg);
+        }
+
+        [Test]
+        public void HangAudit_FindNearestValidStrikerSlide_CrowdedFineSweep_FindsGap()
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            // Place pucks tightly across the entire Seat 0 baseline except a single narrow 3,000-micro gap at slide=+12,500
+            // (halfway between coarse step=0 and step=25,000), proving the 2,500 fine-sweep finds it cleanly.
+            Vec2Micro targetGap = CarromEngine.GetStrikerBaselinePosition(0, 2, 12_500L);
+            long yLine = targetGap.Y;
+            var blockers = new List<long>
+            {
+                targetGap.X - 56_500L,
+                targetGap.X + 56_500L,
+                targetGap.X - 110_000L,
+                targetGap.X - 165_000L,
+                targetGap.X - 220_000L,
+                targetGap.X - 275_000L,
+                targetGap.X - 330_000L,
+                targetGap.X + 110_000L,
+                targetGap.X + 165_000L,
+                targetGap.X + 220_000L,
+                targetGap.X + 275_000L,
+                targetGap.X + 330_000L
+            };
+            int blockerIdx = 0;
+            for (int i = 0; i < st.Pieces.Count; i++)
+            {
+                if (st.Pieces[i].Kind == PieceKind.Striker) continue;
+                if (blockerIdx < blockers.Count)
+                {
+                    st.Pieces[i].Pocketed = false;
+                    st.Pieces[i].X = blockers[blockerIdx++];
+                    st.Pieces[i].Y = yLine;
+                }
+                else
+                {
+                    st.Pieces[i].Pocketed = true;
+                }
+                st.Pieces[i].Vx = 0;
+                st.Pieces[i].Vy = 0;
+            }
+
+            long safeSlide = CarromEngine.FindNearestValidStrikerSlide(st, 0, 0L);
+            Vec2Micro safePos = CarromEngine.GetStrikerBaselinePosition(0, 2, safeSlide);
+            Assert.IsTrue(CarromEngine.IsStrikerPositionClear(st, safePos.X, safePos.Y),
+                $"Crowded baseline fine sweep must return a collision-free slide (got {safeSlide}).");
+            Assert.IsTrue(safeSlide > 0L && safeSlide < 25_000L && (safeSlide % 25_000L) != 0L,
+                $"Fine sweep must discover an off-grid window inside [0, 25000] (got {safeSlide}).");
+        }
+
+        [Test]
+        public void HangAudit_StudioCardSurface_RepeatedConfigure_SkipsRedundantReapply()
+        {
+            var go = new GameObject("SurfaceChurnTest", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(StudioCardSurface));
+            try
+            {
+                var surface = go.GetComponent<StudioCardSurface>();
+                var img = go.GetComponent<UnityEngine.UI.Image>();
+                Color expected = new Color(0.20f, 0.35f, 0.65f, 1f);
+                surface.Configure(expected, expected * 0.7f, Color.white, Color.black, 0.2f, 0.01f, 0.05f, 0.16f, 0f);
+                Assert.AreEqual(expected, img.color);
+
+                // Sentinel: if Configure early-outs on identical config, our manual tint won't be reset.
+                img.color = Color.magenta;
+                surface.Configure(expected, expected * 0.7f, Color.white, Color.black, 0.2f, 0.01f, 0.05f, 0.16f, 0f);
+                Assert.AreEqual(Color.magenta, img.color, "Identical Configure() calls must early-out cleanly.");
+
+                // Different config MUST apply cleanly.
+                surface.Configure(Color.cyan, Color.blue, Color.white, Color.black, 0.2f, 0.01f, 0.05f, 0.16f, 0f);
+                Assert.AreEqual(Color.cyan, img.color);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void HangAudit_AndroidAndBridgeGuards_PresentOnDisk()
+        {
+            string proguardPath = Path.Combine(Application.dataPath, "Plugins", "Android", "proguard-user.txt");
+            Assert.IsTrue(File.Exists(proguardPath), "proguard-user.txt must exist for release minification.");
+            string proguard = File.ReadAllText(proguardPath);
+            Assert.IsTrue(proguard.Contains("com.emperorsmartsolutions.**"), "proguard-user.txt must keep all ESS native bridges.");
+
+            string builderSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromAndroidBuilder.cs"));
+            Assert.IsTrue(builderSrc.Contains("android:hardwareAccelerated=\\\"false\\\"") || builderSrc.Contains("hardwareAccelerated=\"false\""),
+                "CarromFirebaseGradlePostProcessor must rewrite unityLibrary hardwareAccelerated=false -> true.");
+
+            string authBridge = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "CarromGoogleAuthBridge.java"));
+            Assert.IsTrue(authBridge.Contains("IN_FLIGHT") && authBridge.Contains("cancelInFlight"),
+                "CarromGoogleAuthBridge.java must enforce single-flight IN_FLIGHT and cancelInFlight.");
+
+            string analyticsBridge = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "CarromFirebaseAnalyticsBridge.java"));
+            Assert.IsTrue(analyticsBridge.Contains("EXECUTOR"), "CarromFirebaseAnalyticsBridge.java must offload analytics calls off UI thread.");
+
+            string socketSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromDuelSocket.cs"));
+            Assert.IsTrue(socketSrc.Contains("EnqueueDropOnce") && socketSrc.Contains("ConnectTimeoutMs") && socketSrc.Contains("CloseTimeoutMs"),
+                "CarromDuelSocket.cs must bound ConnectAsync/CloseAsync and invoke EnqueueDropOnce before teardown on keepalive expiry.");
         }
     }
 }

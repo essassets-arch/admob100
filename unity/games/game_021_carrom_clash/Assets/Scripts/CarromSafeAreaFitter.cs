@@ -28,8 +28,13 @@ namespace Emperor.CarromClash
         private Rect _lastSafeArea = Rect.zero;
         private float _lastWebTop = -1f;
         private float _lastWebBottom = -1f;
+        private float _lastWebLeft = -1f;
+        private float _lastWebRight = -1f;
         private int _extraBottomPx = 0;
         private int _lastExtraBottomPx = -1;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private float _nextWebPollAt = -1f;
+#endif
 
         public void SetExtraBottomPx(int px)
         {
@@ -63,16 +68,21 @@ namespace Emperor.CarromClash
             if (w <= 0 || h <= 0) return;
 
             Rect sa = Screen.safeArea;
-            float webTop = 0f;
-            float webBottom = 0f;
-            float webLeft = 0f;
-            float webRight = 0f;
+            float webTop = _lastWebTop < 0f ? 0f : _lastWebTop;
+            float webBottom = _lastWebBottom < 0f ? 0f : _lastWebBottom;
+            float webLeft = _lastWebLeft < 0f ? 0f : _lastWebLeft;
+            float webRight = _lastWebRight < 0f ? 0f : _lastWebRight;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-            webTop = Mathf.Max(0f, CarromGetSafeInsetTop());
-            webBottom = Mathf.Max(0f, CarromGetSafeInsetBottom());
-            webLeft = Mathf.Max(0f, CarromGetSafeInsetLeft());
-            webRight = Mathf.Max(0f, CarromGetSafeInsetRight());
+            float now = Time.unscaledTime;
+            if (force || w != _lastWidth || h != _lastHeight || now >= _nextWebPollAt)
+            {
+                _nextWebPollAt = now + 0.25f;
+                webTop = Mathf.Max(0f, CarromGetSafeInsetTop());
+                webBottom = Mathf.Max(0f, CarromGetSafeInsetBottom());
+                webLeft = Mathf.Max(0f, CarromGetSafeInsetLeft());
+                webRight = Mathf.Max(0f, CarromGetSafeInsetRight());
+            }
 #endif
 
             if (!force &&
@@ -81,6 +91,8 @@ namespace Emperor.CarromClash
                 sa == _lastSafeArea &&
                 Mathf.Approximately(webTop, _lastWebTop) &&
                 Mathf.Approximately(webBottom, _lastWebBottom) &&
+                Mathf.Approximately(webLeft, _lastWebLeft) &&
+                Mathf.Approximately(webRight, _lastWebRight) &&
                 _extraBottomPx == _lastExtraBottomPx)
             {
                 return;
@@ -91,6 +103,8 @@ namespace Emperor.CarromClash
             _lastSafeArea = sa;
             _lastWebTop = webTop;
             _lastWebBottom = webBottom;
+            _lastWebLeft = webLeft;
+            _lastWebRight = webRight;
             _lastExtraBottomPx = _extraBottomPx;
 
             float insetLeft = Mathf.Max(sa.xMin, webLeft);

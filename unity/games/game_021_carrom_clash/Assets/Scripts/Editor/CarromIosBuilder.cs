@@ -44,7 +44,9 @@ namespace Emperor.CarromClash.Editor
             "uw77j35x4d.skadnetwork", "578prtvx9j.skadnetwork", "4dzt52r2t5.skadnetwork",
             "tl55sbb4fm.skadnetwork", "c3frkrj4fj.skadnetwork", "e5fvkxwrpn.skadnetwork",
             "8c4e2ghe7u.skadnetwork", "3rd42ekr43.skadnetwork", "97r2b46745.skadnetwork",
-            "3qcr597p9d.skadnetwork"
+            "3qcr597p9d.skadnetwork",
+            // Unity Ads Primary SKAdNetwork ID
+            "4468km3qt4.skadnetwork"
         };
 
         public static void ValidateIosComplianceOrThrow()
@@ -107,7 +109,7 @@ namespace Emperor.CarromClash.Editor
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
-            PlayerSettings.bundleVersion = "1.0.12";
+            PlayerSettings.bundleVersion = "1.0.15";
 
             string envBuildNum = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
             PlayerSettings.iOS.buildNumber = !string.IsNullOrWhiteSpace(envBuildNum)
@@ -184,7 +186,7 @@ namespace Emperor.CarromClash.Editor
             }
 
             // 2. Copy mandatory PrivacyInfo.xcprivacy into Xcode bundle root & normalize UnityFramework merged copy (prevents ITMS-91064)
-            string srcPrivacy = Path.GetFullPath(PrivacyManifestAssetPath);
+            string srcPrivacy = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "PrivacyInfo.xcprivacy"));
             if (File.Exists(srcPrivacy))
             {
                 string dstPrivacy = Path.Combine(pathToBuiltProject, "PrivacyInfo.xcprivacy");
@@ -263,17 +265,27 @@ namespace Emperor.CarromClash.Editor
             var querySchemes = root["LSApplicationQueriesSchemes"] != null ? root["LSApplicationQueriesSchemes"].AsArray() : root.CreateArray("LSApplicationQueriesSchemes");
             querySchemes.AddString("whatsapp");
 
-            // Official Google Mobile Ads + Mediation SKAdNetworkItems
+            // Official Google Mobile Ads + Mediation + Unity Ads SKAdNetworkItems (deduplicated)
             var skArray = root["SKAdNetworkItems"] != null ? root["SKAdNetworkItems"].AsArray() : root.CreateArray("SKAdNetworkItems");
+            var existingSkan = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in skArray.values)
+            {
+                var d = entry.AsDict();
+                if (d != null && d["SKAdNetworkIdentifier"] != null)
+                {
+                    existingSkan.Add(d["SKAdNetworkIdentifier"].AsString());
+                }
+            }
             foreach (string skId in GoogleSkAdNetworkIds)
             {
+                if (!existingSkan.Add(skId)) continue;
                 var skDict = skArray.AddDict();
                 skDict.SetString("SKAdNetworkIdentifier", skId);
             }
 
             plist.WriteToFile(plistPath);
 
-            // 5. Generate CocoaPods Podfile linking Google Mobile Ads + UMP cleanly into UnityFramework (zero duplicate symbols!)
+            // 5. Generate CocoaPods Podfile linking Google Mobile Ads + UMP + Unity Ads Fallback cleanly into UnityFramework (zero duplicate symbols!)
             string podfilePath = Path.Combine(pathToBuiltProject, "Podfile");
             string podfile = @"source 'https://cdn.cocoapods.org/'
 platform :ios, '15.0'
@@ -282,6 +294,7 @@ target 'UnityFramework' do
   use_frameworks! :linkage => :static
   pod 'Google-Mobile-Ads-SDK', '~> 11.13'
   pod 'GoogleUserMessagingPlatform', '~> 2.7'
+  pod 'UnityAds', '~> 4.22.0'
 end
 
 post_install do |installer|

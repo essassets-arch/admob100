@@ -118,7 +118,8 @@ $mergedReq = @(
     'android:icon="@mipmap/app_icon"'
 )
 $missingMerged = @($mergedReq | Where-Object { -not $mergedXml.Contains($_) })
-Record-Gate 11 "Merged Bundle Manifest Check" ($missingMerged.Count -eq 0) $(if ($missingMerged.Count -eq 0) { "6/6 merged manifest invariants verified" } else { "Missing: $($missingMerged -join ', ')" })
+$hasHwAccelFalse = $mergedXml.Contains('android:hardwareAccelerated="false"')
+Record-Gate 11 "Merged Bundle Manifest Check" ($missingMerged.Count -eq 0 -and -not $hasHwAccelFalse) $(if ($missingMerged.Count -eq 0 -and -not $hasHwAccelFalse) { "7/7 merged manifest invariants verified (hardwareAccelerated=true)" } else { "Missing: $($missingMerged -join ', ') | hwAccelFalse=$hasHwAccelFalse" })
 
 # Gate 12: jarsigner Signature Verification
 $jarsigner = "D:\Unity\Editors\6000.3.29f1\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK\bin\jarsigner.exe"

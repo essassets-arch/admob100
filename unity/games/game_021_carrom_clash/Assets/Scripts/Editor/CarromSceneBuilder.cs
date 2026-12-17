@@ -318,6 +318,12 @@ namespace Emperor.CarromClash.Editor
 
         private static void BakeStudioTmpFonts()
         {
+            CarromLocalizationFontBaker.BakeAllLanguageFonts();
+            return;
+        }
+
+        private static void BakeLegacySingleTmpFontsUnused()
+        {
             Directory.CreateDirectory("Assets/Resources/Fonts");
             BakeSingleTmpFont("Assets/Fonts/Outfit-Black.ttf", "Assets/Resources/Fonts/Outfit-Black SDF.asset");
             var bodyFont = BakeSingleTmpFont("Assets/Fonts/PlusJakartaSans-Bold.ttf", "Assets/Resources/Fonts/PlusJakartaSans-Bold SDF.asset");

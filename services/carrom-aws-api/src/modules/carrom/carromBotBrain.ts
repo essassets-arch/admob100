@@ -181,11 +181,21 @@ function evaluateCandidateWithPhysics(
   return { ok: true, bonus, pocketedOwn: ownCount > 0 || queenPocketed };
 }
 
-export function computeSmartBotShot(
+interface PreparedBotSetup {
+  immediate?: BotShotPlan;
+  seat: number;
+  team: number;
+  desiredKind: PieceKind | null;
+  cfg: { jitterDeg: number; minCosCut: number; useRebounds: boolean; physicsVerifyTopN: number };
+  targetCoins: PieceState[];
+  validSlides: Array<{ slideMicro: bigint; sx: number; sy: number }>;
+  candidates: CandidateShot[];
+}
+
+function prepareBotCandidates(
   state: CarromMatchState,
-  tier: BotDifficultyTier = 3,
-  rng: () => number = Math.random
-): BotShotPlan {
+  tier: BotDifficultyTier
+): PreparedBotSetup {
   const seat = state.activeSeat;
   const team = getTeamForSeat(seat, state.playerCount);
   const cfg = TIER_CONFIG[tier];
@@ -232,13 +242,22 @@ export function computeSmartBotShot(
     const dirY = isHorizontalBaseline ? -Number(sPos.y) : -Number(sPos.y) * 0.85;
     const aim = toAimMicro(dirX, dirY);
     return {
-      strikerSlideMicro: breakSlide,
-      aimDirXMicro: aim.x,
-      aimDirYMicro: aim.y,
-      powerMicro: 860_000n,
-      tier,
-      shotKind: "break",
-      predictedPocket: false,
+      immediate: {
+        strikerSlideMicro: breakSlide,
+        aimDirXMicro: aim.x,
+        aimDirYMicro: aim.y,
+        powerMicro: 860_000n,
+        tier,
+        shotKind: "break",
+        predictedPocket: false,
+      },
+      seat,
+      team,
+      desiredKind,
+      cfg,
+      targetCoins,
+      validSlides: [],
+      candidates: [],
     };
   }
 
@@ -276,7 +295,6 @@ export function computeSmartBotShot(
       const gx = cx - ux * IMPACT_DIST;
       const gy = cy - uy * IMPACT_DIST;
 
-      // Reject ghost-ball points outside board rails
       if (Math.abs(gx) > BOARD_BOUND || Math.abs(gy) > BOARD_BOUND) continue;
       if (!isLaneClear(state.pieces, coin.id, striker.id, cx, cy, px, py, laneClearCoin)) {
         continue;
@@ -297,7 +315,6 @@ export function computeSmartBotShot(
           continue;
         }
 
-        // Dynamic power scaled by total travel distance & cut sharpness
         const totalDistNorm = (s2gDist + c2pDist) / 1_300_000;
         const powerNorm = Math.max(0.38, Math.min(0.86, 0.34 + totalDistNorm * 0.44 + (1 - cosCut) * 0.22));
 
@@ -362,33 +379,23 @@ export function computeSmartBotShot(
   }
 
   candidates.sort((a, b) => b.score - a.score);
+  return { seat, team, desiredKind, cfg, targetCoins, validSlides, candidates };
+}
 
-  let chosen: CandidateShot | null = candidates[0] ?? null;
-  let verifiedPocket = false;
-
-  // 3. Deterministic Physics Verification (Tier 3–5): pick highest-value clean non-foul shot!
-  if (cfg.physicsVerifyTopN > 0 && candidates.length > 0) {
-    const inspectCount = Math.min(cfg.physicsVerifyTopN, candidates.length);
-    let bestCombined = -999_999;
-    for (let i = 0; i < inspectCount; i++) {
-      const cand = candidates[i];
-      const check = evaluateCandidateWithPhysics(state, seat, team, desiredKind, cand);
-      const total = cand.score + check.bonus;
-      if (total > bestCombined) {
-        bestCombined = total;
-        chosen = cand;
-        verifiedPocket = check.pocketedOwn;
-      }
-    }
-  }
-
-  // Fallback cluster nudge if every coin is completely buried
+function finalizeBotPlan(
+  state: CarromMatchState,
+  tier: BotDifficultyTier,
+  setup: PreparedBotSetup,
+  chosen: CandidateShot | null,
+  verifiedPocket: boolean,
+  rng: () => number
+): BotShotPlan {
   if (!chosen) {
-    const fallbackSlide = validSlides[Math.floor(validSlides.length / 2)]?.slideMicro ?? 0n;
-    const sPos = getStrikerBaselinePosition(seat, state.playerCount, fallbackSlide);
-    const c = targetCoins[0];
+    const fallbackSlide = setup.validSlides[Math.floor(setup.validSlides.length / 2)]?.slideMicro ?? 0n;
+    const sPos = getStrikerBaselinePosition(setup.seat, state.playerCount, fallbackSlide);
+    const c = setup.targetCoins[0];
     const aimX = c ? Number(c.x - sPos.x) : 0;
-    const aimY = c ? Number(c.y - sPos.y) : seat % 2 === 0 ? 1 : -1;
+    const aimY = c ? Number(c.y - sPos.y) : setup.seat % 2 === 0 ? 1 : -1;
     const aim = toAimMicro(aimX, aimY);
     return {
       strikerSlideMicro: fallbackSlide,
@@ -401,12 +408,10 @@ export function computeSmartBotShot(
     };
   }
 
-  // 4. Human-Like Controlled Angular Jitter (remote-tunable via CARROM_BOT_SKILL_SCALE)
   const envScale = Number(process.env.CARROM_BOT_SKILL_SCALE ?? "1");
   const skillScale = Number.isFinite(envScale) && envScale > 0.2 ? Math.min(2.0, envScale) : 1.0;
-  const maxJitterDeg = cfg.jitterDeg / skillScale;
-  // Triangular distribution centered near 0 feels much more human than flat uniform jitter
-  const triRand = (rng() + rng()) - 1.0; // [-1, +1]
+  const maxJitterDeg = setup.cfg.jitterDeg / skillScale;
+  const triRand = (rng() + rng()) - 1.0;
   const jitterRad = (triRand * maxJitterDeg * Math.PI) / 180;
   const jittered = rotateVector(chosen.aimX, chosen.aimY, jitterRad);
   const aimMicro = toAimMicro(jittered.x, jittered.y);
@@ -421,4 +426,86 @@ export function computeSmartBotShot(
     shotKind: chosen.shotKind,
     predictedPocket: verifiedPocket,
   };
+}
+
+export function computeSmartBotShot(
+  state: CarromMatchState,
+  tier: BotDifficultyTier = 3,
+  rng: () => number = Math.random
+): BotShotPlan {
+  const setup = prepareBotCandidates(state, tier);
+  if (setup.immediate) return setup.immediate;
+
+  let chosenClean: CandidateShot | null = null;
+  let chosenAny: CandidateShot | null = setup.candidates[0] ?? null;
+  let bestClean = -Infinity;
+  let bestAny = -Infinity;
+  let cleanPocket = false;
+  let anyPocket = false;
+
+  if (setup.cfg.physicsVerifyTopN > 0 && setup.candidates.length > 0) {
+    const inspectCount = Math.min(setup.cfg.physicsVerifyTopN, setup.candidates.length);
+    for (let i = 0; i < inspectCount; i++) {
+      const cand = setup.candidates[i];
+      const check = evaluateCandidateWithPhysics(state, setup.seat, setup.team, setup.desiredKind, cand);
+      const total = cand.score + check.bonus;
+      if (check.ok && total > bestClean) {
+        bestClean = total;
+        chosenClean = cand;
+        cleanPocket = check.pocketedOwn;
+      }
+      if (total > bestAny) {
+        bestAny = total;
+        chosenAny = cand;
+        anyPocket = check.pocketedOwn;
+      }
+    }
+  }
+
+  const chosen = chosenClean ?? (setup.cfg.physicsVerifyTopN > 0 && bestAny < -250 ? null : chosenAny);
+  const verifiedPocket = chosenClean ? cleanPocket : (chosen ? anyPocket : false);
+  return finalizeBotPlan(state, tier, setup, chosen, verifiedPocket, rng);
+}
+
+/** Event-loop-friendly bot planner: yields via setImmediate between physics lookaheads so parallel tables never stall. */
+export async function computeSmartBotShotAsync(
+  state: CarromMatchState,
+  tier: BotDifficultyTier = 3,
+  rng: () => number = Math.random
+): Promise<BotShotPlan> {
+  const setup = prepareBotCandidates(state, tier);
+  if (setup.immediate) return setup.immediate;
+
+  let chosenClean: CandidateShot | null = null;
+  let chosenAny: CandidateShot | null = setup.candidates[0] ?? null;
+  let bestClean = -Infinity;
+  let bestAny = -Infinity;
+  let cleanPocket = false;
+  let anyPocket = false;
+
+  if (setup.cfg.physicsVerifyTopN > 0 && setup.candidates.length > 0) {
+    const inspectCount = Math.min(setup.cfg.physicsVerifyTopN, setup.candidates.length);
+    for (let i = 0; i < inspectCount; i++) {
+      if (i > 0) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      const cand = setup.candidates[i];
+      const check = evaluateCandidateWithPhysics(state, setup.seat, setup.team, setup.desiredKind, cand);
+      const total = cand.score + check.bonus;
+      if (check.ok && total > bestClean) {
+        bestClean = total;
+        chosenClean = cand;
+        cleanPocket = check.pocketedOwn;
+      }
+      if (total > bestAny) {
+        bestAny = total;
+        chosenAny = cand;
+        anyPocket = check.pocketedOwn;
+      }
+    }
+  }
+
+  const chosen = chosenClean ?? (setup.cfg.physicsVerifyTopN > 0 && bestAny < -250 ? null : chosenAny);
+  const verifiedPocket = chosenClean ? cleanPocket : (chosen ? anyPocket : false);
+  return finalizeBotPlan(state, tier, setup, chosen, verifiedPocket, rng);
 }

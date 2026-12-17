@@ -34,7 +34,9 @@ namespace Emperor.Core
         public const string IosTestAppOpenId = "ca-app-pub-3940256099942544/5575463023";
 
 #if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern void EssIosAdMob_ConfigureUnityAdsFallback(string gameId, string bannerPlacement, string interPlacement, string rewardPlacement, bool testMode);
         [DllImport("__Internal")] private static extern void EssIosAdMob_Initialize(string unityObj, string bannerId, string interId, string rewardId, string appOpenId);
+        [DllImport("__Internal")] private static extern void EssIosAdMob_UpdateUnitIds(string bannerId, string interId, string rewardId, string appOpenId);
         [DllImport("__Internal")] private static extern void EssIosAdMob_SetBannerVisible(bool visible);
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsInterstitialReady();
         [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpInterstitial();
@@ -50,7 +52,6 @@ namespace Emperor.Core
 #endif
 
         private const string UniversalBridgeClass = "com.emperorsmartsolutions.core.EssAdMobBridge";
-        private const string LegacyCarromBridgeClass = "com.emperorsmartsolutions.carromclash.CarromAdMobBridge";
         private const string PrefFirstLaunchSeen = "ESS_AdMob_FirstLaunchSeen_V1";
         private const string PrefLifetimeMatches = "ESS_AdMob_LifetimeMatches_V1";
         private const string PrefLastAppOpenUtcSec = "ESS_AdMob_LastAppOpenUtcSec_V1";
@@ -81,8 +82,29 @@ namespace Emperor.Core
         private string _prodInterstitialUnitId = "";
         private string _prodRewardedUnitId = "";
         private string _prodAppOpenUnitId = "";
+        private string _unityGameId = "";
+        private string _unityBannerPlacement = "";
+        private string _unityInterstitialPlacement = "";
+        private string _unityRewardedPlacement = "";
+        private bool? _unityTestModeOverride = null;
+        private string _activeRewardedProvider = "admob";
         private Action<bool> _pendingRewardedCallback;
         private string _pendingRewardedPlacementId = "";
+        private bool _isRewardedInFlight = false;
+        private float _rewardedStartedAt = -999f;
+        private float _rewardedFocusReturnedAt = -999f;
+        private Action _pendingPrivacyClosedCallback;
+        private bool _nativeInitialized = false;
+        private float _consentInitStartedAt = -999f;
+        private bool _hasSentBannerVisible = false;
+        private bool _lastSentBannerVisible = false;
+        private string _pushedBannerUnitId = "";
+        private string _pushedInterstitialUnitId = "";
+        private string _pushedRewardedUnitId = "";
+        private string _pushedAppOpenUnitId = "";
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private AndroidJavaClass _cachedAndroidBridge;
+#endif
 
         private readonly HashSet<string> _allowedBannerScreens = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -111,6 +133,13 @@ namespace Emperor.Core
         public float PostRewardedSuppressionSec => postRewardedSuppressionSec;
         public float RewardedWinMultiplier { get; private set; } = 2f;
         public string LastResolvedUnitId { get; private set; } = "";
+        public bool HasUnityAdsFallbackConfigured => !string.IsNullOrWhiteSpace(_unityGameId);
+        public string UnityGameId => _unityGameId;
+        public string UnityBannerPlacement => _unityBannerPlacement;
+        public string UnityInterstitialPlacement => _unityInterstitialPlacement;
+        public string UnityRewardedPlacement => _unityRewardedPlacement;
+        public string LastImpressionFormat { get; private set; } = "";
+        public string LastRewardedProvider { get; private set; } = "admob";
 
         public bool IsLobbyBannerVisible
         {
@@ -133,6 +162,43 @@ namespace Emperor.Core
             }
             _lifetimeMatchesCompleted = Mathf.Max(0, PlayerPrefs.GetInt(PrefLifetimeMatches, 0));
             _dailyCountUtcDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        }
+
+        private void Update()
+        {
+#if !UNITY_EDITOR && (UNITY_ANDROID || UNITY_IOS)
+            if (!ConsentReady && _nativeInitialized && _consentInitStartedAt > 0f && (Time.realtimeSinceStartup - _consentInitStartedAt) >= 8f)
+            {
+                OnNativeAdsReady("1");
+            }
+#endif
+            if (_isRewardedInFlight)
+            {
+                float now = Time.realtimeSinceStartup;
+                bool focusTimedOut = _rewardedFocusReturnedAt > 0f && (now - _rewardedFocusReturnedAt) >= 3.0f;
+                bool overallTimedOut = (now - _rewardedStartedAt) >= 75.0f;
+                if (focusTimedOut || overallTimedOut)
+                {
+                    Debug.LogWarning("[Emperor.AdMobManager] Rewarded ad watchdog expired — releasing pending UI lock safely.");
+                    ResolvePendingRewarded(earned: false);
+                }
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus && _isRewardedInFlight && _rewardedFocusReturnedAt < 0f && (Time.realtimeSinceStartup - _rewardedStartedAt) >= 0.4f)
+            {
+                _rewardedFocusReturnedAt = Time.realtimeSinceStartup;
+            }
+        }
+
+        private void OnDestroy()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try { _cachedAndroidBridge?.Dispose(); } catch { }
+            _cachedAndroidBridge = null;
+#endif
         }
 
         public void SetAllowBottomBannerInGameplay(bool allow)
@@ -204,6 +270,63 @@ namespace Emperor.Core
             _prodAppOpenUnitId = appOpenUnitId ?? string.Empty;
         }
 
+        public void ConfigureUnityAdsFallback(
+            string gameId,
+            string bannerPlacement,
+            string interstitialPlacement,
+            string rewardedPlacement,
+            bool? forceTestMode = null)
+        {
+            _unityGameId = string.IsNullOrWhiteSpace(gameId) ? string.Empty : gameId.Trim();
+            _unityBannerPlacement = string.IsNullOrWhiteSpace(bannerPlacement) ? string.Empty : bannerPlacement.Trim();
+            _unityInterstitialPlacement = string.IsNullOrWhiteSpace(interstitialPlacement) ? string.Empty : interstitialPlacement.Trim();
+            _unityRewardedPlacement = string.IsNullOrWhiteSpace(rewardedPlacement) ? string.Empty : rewardedPlacement.Trim();
+            _unityTestModeOverride = forceTestMode;
+            PushUnityAdsFallbackConfigToNative();
+        }
+
+        public bool ResolveEffectiveUnityTestMode()
+        {
+            return _unityTestModeOverride ?? (Application.isEditor || Debug.isDebugBuild);
+        }
+
+        private void PushUnityAdsFallbackConfigToNative()
+        {
+            if (string.IsNullOrEmpty(_unityGameId)) return;
+            bool testMode = ResolveEffectiveUnityTestMode();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                var bridge = GetAndroidBridge();
+                bridge?.CallStatic(
+                    "configureUnityAdsFallback",
+                    _unityGameId,
+                    _unityBannerPlacement,
+                    _unityInterstitialPlacement,
+                    _unityRewardedPlacement,
+                    testMode);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native Android Unity Ads fallback config warning: {ex.Message}");
+            }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                EssIosAdMob_ConfigureUnityAdsFallback(
+                    _unityGameId,
+                    _unityBannerPlacement,
+                    _unityInterstitialPlacement,
+                    _unityRewardedPlacement,
+                    testMode);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native iOS Unity Ads fallback config warning: {ex.Message}");
+            }
+#endif
+        }
+
         /// <summary>
         /// Applies live policy pushed from ESS Master Super Admin (/v1/public/games/:gameId/bootstrap).
         /// Always keeps bannerInGameplay hard-locked false.
@@ -272,9 +395,46 @@ namespace Emperor.Core
                     PickProdUnit(units.interstitial, _prodInterstitialUnitId),
                     PickProdUnit(units.rewarded, _prodRewardedUnitId),
                     PickProdUnit(units.appOpen, _prodAppOpenUnitId));
+                PushUpdatedUnitIdsIfChanged();
             }
 
             UpdateNativeBannerVisibility();
+        }
+
+        private void PushUpdatedUnitIdsIfChanged()
+        {
+            if (!_nativeInitialized) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            string safeBanner = ResolveSafeUnitId(_prodBannerUnitId, AndroidTestBannerId);
+            string safeInter = ResolveSafeUnitId(_prodInterstitialUnitId, AndroidTestInterstitialId);
+            string safeReward = ResolveSafeUnitId(_prodRewardedUnitId, AndroidTestRewardedId);
+            string safeAppOpen = string.IsNullOrEmpty(_prodAppOpenUnitId) ? "" : ResolveSafeUnitId(_prodAppOpenUnitId, AndroidTestAppOpenId);
+            if (safeBanner == _pushedBannerUnitId && safeInter == _pushedInterstitialUnitId &&
+                safeReward == _pushedRewardedUnitId && safeAppOpen == _pushedAppOpenUnitId)
+            {
+                return;
+            }
+            _pushedBannerUnitId = safeBanner;
+            _pushedInterstitialUnitId = safeInter;
+            _pushedRewardedUnitId = safeReward;
+            _pushedAppOpenUnitId = safeAppOpen;
+            try { GetAndroidBridge()?.CallStatic("updateUnitIds", safeBanner, safeInter, safeReward, safeAppOpen); } catch { }
+#elif UNITY_IOS && !UNITY_EDITOR
+            string safeBanner = ResolveSafeUnitId(_prodBannerUnitId, IosTestBannerId);
+            string safeInter = ResolveSafeUnitId(_prodInterstitialUnitId, IosTestInterstitialId);
+            string safeReward = ResolveSafeUnitId(_prodRewardedUnitId, IosTestRewardedId);
+            string safeAppOpen = string.IsNullOrEmpty(_prodAppOpenUnitId) ? "" : ResolveSafeUnitId(_prodAppOpenUnitId, IosTestAppOpenId);
+            if (safeBanner == _pushedBannerUnitId && safeInter == _pushedInterstitialUnitId &&
+                safeReward == _pushedRewardedUnitId && safeAppOpen == _pushedAppOpenUnitId)
+            {
+                return;
+            }
+            _pushedBannerUnitId = safeBanner;
+            _pushedInterstitialUnitId = safeInter;
+            _pushedRewardedUnitId = safeReward;
+            _pushedAppOpenUnitId = safeAppOpen;
+            try { EssIosAdMob_UpdateUnitIds(safeBanner, safeInter, safeReward, safeAppOpen); } catch { }
+#endif
         }
 
         public bool IsPlacementEnabled(string placementId)
@@ -387,7 +547,9 @@ namespace Emperor.Core
         public void WarmUpInterstitialIfEligible()
         {
             if (!_masterAdsEnabled || _sessionInterstitialCount >= maxInterstitialsPerSession) return;
-#if UNITY_IOS && !UNITY_EDITOR
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try { GetAndroidBridge()?.CallStatic("warmUpInterstitial"); } catch { }
+#elif UNITY_IOS && !UNITY_EDITOR
             try { EssIosAdMob_WarmUpInterstitial(); } catch { }
 #endif
         }
@@ -395,29 +557,44 @@ namespace Emperor.Core
         public void WarmUpAppOpenIfEligible()
         {
             if (!_masterAdsEnabled || _isFirstLaunchSession) return;
-#if UNITY_IOS && !UNITY_EDITOR
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try { GetAndroidBridge()?.CallStatic("warmUpAppOpen"); } catch { }
+#elif UNITY_IOS && !UNITY_EDITOR
             try { EssIosAdMob_WarmUpAppOpen(); } catch { }
 #endif
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        private static AndroidJavaClass OpenAndroidBridge()
+        private AndroidJavaClass GetAndroidBridge()
         {
+            if (_cachedAndroidBridge != null) return _cachedAndroidBridge;
             try
             {
-                return new AndroidJavaClass(UniversalBridgeClass);
+                _cachedAndroidBridge = new AndroidJavaClass(UniversalBridgeClass);
             }
-            catch
+            catch (Exception ex)
             {
-                return new AndroidJavaClass(LegacyCarromBridgeClass);
+                Debug.LogWarning($"[Emperor.AdMobManager] Failed to load EssAdMobBridge: {ex.Message}");
+                _cachedAndroidBridge = null;
             }
+            return _cachedAndroidBridge;
         }
 #endif
 
-        private void UpdateNativeBannerVisibility()
+        private void UpdateNativeBannerVisibility(bool forcePush = false)
         {
             if (!_masterAdsEnabled)
             {
+                if (_lastSentBannerVisible || !_hasSentBannerVisible || forcePush)
+                {
+                    _lastSentBannerVisible = false;
+                    _hasSentBannerVisible = true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                    try { GetAndroidBridge()?.CallStatic("setBannerVisible", false); } catch { }
+#elif UNITY_IOS && !UNITY_EDITOR
+                    try { EssIosAdMob_SetBannerVisible(false); } catch { }
+#endif
+                }
                 if (CurrentBannerHeightPx > 0)
                 {
                     CurrentBannerHeightPx = 0;
@@ -426,13 +603,16 @@ namespace Emperor.Core
                 return;
             }
             bool showBanner = IsLobbyBannerVisible;
+            if (!forcePush && _hasSentBannerVisible && showBanner == _lastSentBannerVisible)
+            {
+                return;
+            }
+            _hasSentBannerVisible = true;
+            _lastSentBannerVisible = showBanner;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = OpenAndroidBridge())
-                {
-                    bridge.CallStatic("setBannerVisible", showBanner);
-                }
+                GetAndroidBridge()?.CallStatic("setBannerVisible", showBanner);
             }
             catch (Exception ex)
             {
@@ -451,7 +631,7 @@ namespace Emperor.Core
 
         public bool CanShowInterstitialNow(string placementId = "post_match_interstitial")
         {
-            if (!_masterAdsEnabled || IsGameplayActive) return false;
+            if (!_masterAdsEnabled || IsGameplayActive || _isRewardedInFlight) return false;
             if (!IsPlacementEnabled(placementId)) return false;
             float floor = Mathf.Max(90f, interstitialCooldownSec);
             if (_sessionInterstitialCount >= maxInterstitialsPerSession) return false;
@@ -461,10 +641,8 @@ namespace Emperor.Core
             bool ready = _isInterstitialPreloaded;
             try
             {
-                using (var bridge = OpenAndroidBridge())
-                {
-                    ready = bridge.CallStatic<bool>("isInterstitialReady");
-                }
+                var bridge = GetAndroidBridge();
+                if (bridge != null) ready = bridge.CallStatic<bool>("isInterstitialReady");
             }
             catch { }
             return ready && (now - _lastInterstitialShownAt >= floor);
@@ -479,15 +657,23 @@ namespace Emperor.Core
 
         public void InitializeConsentAndPreload(Action onReady = null)
         {
+#if UNITY_EDITOR || (!UNITY_ANDROID && !UNITY_IOS)
             ConsentReady = true;
+#else
+            ConsentReady = false;
+            _consentInitStartedAt = Time.realtimeSinceStartup;
+#endif
+            _nativeInitialized = true;
             _isInterstitialPreloaded = false;
             _isRewardedPreloaded = false;
             _isAppOpenPreloaded = false;
             if (!_masterAdsEnabled)
             {
+                ConsentReady = true;
                 onReady?.Invoke();
                 return;
             }
+            PushUnityAdsFallbackConfigToNative();
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
@@ -497,23 +683,21 @@ namespace Emperor.Core
                 string safeAppOpen = string.IsNullOrEmpty(_prodAppOpenUnitId)
                     ? ""
                     : ResolveSafeUnitId(_prodAppOpenUnitId, AndroidTestAppOpenId);
+                _pushedBannerUnitId = safeBanner;
+                _pushedInterstitialUnitId = safeInter;
+                _pushedRewardedUnitId = safeReward;
+                _pushedAppOpenUnitId = safeAppOpen;
                 using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
                 using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var bridge = OpenAndroidBridge())
                 {
-                    try
-                    {
-                        bridge.CallStatic("initializeWithAppOpen", activity, gameObject.name, safeBanner, safeInter, safeReward, safeAppOpen);
-                    }
-                    catch
-                    {
-                        bridge.CallStatic("initialize", activity, gameObject.name, safeBanner, safeInter, safeReward);
-                    }
+                    var bridge = GetAndroidBridge();
+                    bridge?.CallStatic("initializeWithAppOpen", activity, gameObject.name, safeBanner, safeInter, safeReward, safeAppOpen);
                 }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[Emperor.AdMobManager] Native Android init warning: {ex.Message}");
+                ConsentReady = true;
             }
 #elif UNITY_IOS && !UNITY_EDITOR
             try
@@ -524,11 +708,16 @@ namespace Emperor.Core
                 string safeAppOpen = string.IsNullOrEmpty(_prodAppOpenUnitId)
                     ? ""
                     : ResolveSafeUnitId(_prodAppOpenUnitId, IosTestAppOpenId);
+                _pushedBannerUnitId = safeBanner;
+                _pushedInterstitialUnitId = safeInter;
+                _pushedRewardedUnitId = safeReward;
+                _pushedAppOpenUnitId = safeAppOpen;
                 EssIosAdMob_Initialize(gameObject.name, safeBanner, safeInter, safeReward, safeAppOpen);
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"[Emperor.AdMobManager] Native iOS init warning: {ex.Message}");
+                ConsentReady = true;
             }
 #endif
             UpdateNativeBannerVisibility();
@@ -538,7 +727,8 @@ namespace Emperor.Core
         public void OnNativeAdsReady(string readyFlag)
         {
             ConsentReady = true;
-            UpdateNativeBannerVisibility();
+            _consentInitStartedAt = -999f;
+            UpdateNativeBannerVisibility(forcePush: true);
             if (!_isFirstLaunchSession) WarmUpAppOpenIfEligible();
             if (_lifetimeMatchesCompleted >= adFreeFirstNGames) WarmUpInterstitialIfEligible();
         }
@@ -554,24 +744,52 @@ namespace Emperor.Core
 
         public void OnNativeRewardedResult(string earnedFlag)
         {
-            bool earned = earnedFlag == "1";
+            ResolvePendingRewarded(earnedFlag == "1");
+        }
+
+        private void ResolvePendingRewarded(bool earned)
+        {
+            _isRewardedInFlight = false;
+            _rewardedStartedAt = -999f;
+            _rewardedFocusReturnedAt = -999f;
             string placement = string.IsNullOrEmpty(_pendingRewardedPlacementId) ? "rewarded" : _pendingRewardedPlacementId;
             _pendingRewardedPlacementId = "";
+            LastRewardedProvider = _activeRewardedProvider;
+            _activeRewardedProvider = "admob";
             if (earned)
             {
                 _lastRewardedCompletedAt = Time.realtimeSinceStartup;
                 RecordPlacementUse(placement);
-                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", placement);
+                string telemetryDetail = string.Equals(LastRewardedProvider, "unity_ads", StringComparison.Ordinal)
+                    ? $"unity_ads:{placement}"
+                    : placement;
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", telemetryDetail);
             }
             var cb = _pendingRewardedCallback;
             _pendingRewardedCallback = null;
             cb?.Invoke(earned);
         }
 
+        public void OnNativePrivacyOptionsClosed(string _)
+        {
+            var cb = _pendingPrivacyClosedCallback;
+            _pendingPrivacyClosedCallback = null;
+            cb?.Invoke();
+        }
+
         public void OnNativeAdImpression(string format)
         {
             if (!string.IsNullOrEmpty(format))
             {
+                LastImpressionFormat = format;
+                if (format.StartsWith("unity_ads:rewarded", StringComparison.OrdinalIgnoreCase))
+                {
+                    _activeRewardedProvider = "unity_ads";
+                }
+                else if (string.Equals(format, "rewarded", StringComparison.OrdinalIgnoreCase))
+                {
+                    _activeRewardedProvider = "admob";
+                }
                 OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", format);
             }
         }
@@ -581,10 +799,8 @@ namespace Emperor.Core
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = OpenAndroidBridge())
-                {
-                    return bridge.CallStatic<bool>("isPrivacyOptionsRequired");
-                }
+                var bridge = GetAndroidBridge();
+                return bridge != null && bridge.CallStatic<bool>("isPrivacyOptionsRequired");
             }
             catch { return false; }
 #elif UNITY_IOS && !UNITY_EDITOR
@@ -596,20 +812,32 @@ namespace Emperor.Core
 
         public void OpenPrivacyOptionsForm(Action onClosed = null)
         {
+            Debug.Log("[Emperor.AdMobManager] Opening UMP GDPR/CCPA Privacy Options Form.");
 #if UNITY_ANDROID && !UNITY_EDITOR
+            _pendingPrivacyClosedCallback = onClosed;
             try
             {
-                using (var bridge = OpenAndroidBridge())
+                var bridge = GetAndroidBridge();
+                if (bridge != null)
                 {
                     bridge.CallStatic("openPrivacyOptionsForm");
+                    return;
                 }
             }
             catch { }
+            OnNativePrivacyOptionsClosed("1");
 #elif UNITY_IOS && !UNITY_EDITOR
-            try { EssIosAdMob_OpenPrivacyOptionsForm(); } catch { }
-#endif
-            Debug.Log("[Emperor.AdMobManager] Opening UMP GDPR/CCPA Privacy Options Form.");
+            _pendingPrivacyClosedCallback = onClosed;
+            try
+            {
+                EssIosAdMob_OpenPrivacyOptionsForm();
+                return;
+            }
+            catch { }
+            OnNativePrivacyOptionsClosed("1");
+#else
             onClosed?.Invoke();
+#endif
         }
 
         /// <summary>
@@ -652,26 +880,27 @@ namespace Emperor.Core
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = OpenAndroidBridge())
-                {
-                    bridge.CallStatic("showInterstitial");
-                }
+                GetAndroidBridge()?.CallStatic("showInterstitial");
             }
             catch { }
 #elif UNITY_IOS && !UNITY_EDITOR
             try { EssIosAdMob_ShowInterstitial(); } catch { }
-#endif
+#else
             OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placementId);
+#endif
             return true;
         }
 
         public bool TryShowAppOpen(string placementId = "app_open_resume")
         {
-            if (!_masterAdsEnabled || _isFirstLaunchSession || IsGameplayActive || IsModalOverlayOpen) return false;
+            if (!_masterAdsEnabled || !ConsentReady || _isFirstLaunchSession || IsGameplayActive || IsModalOverlayOpen || _isRewardedInFlight) return false;
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastRewardedCompletedAt < Mathf.Max(postRewardedSuppressionSec, 90f)) return false;
+            if (now - _lastInterstitialShownAt < 30f) return false;
             if (!IsPlacementEnabled(placementId)) return false;
             ResolvePlacementUnitId(placementId, "APP_OPEN");
             float cooldownSec = Mathf.Max(1800f, appOpenCooldownHours * 3600f);
-            if (Time.realtimeSinceStartup - _lastAppOpenShownAt < cooldownSec) return false;
+            if (now - _lastAppOpenShownAt < cooldownSec) return false;
             long nowUtcSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (long.TryParse(PlayerPrefs.GetString(PrefLastAppOpenUtcSec, "0"), out long lastPersistedUtc) &&
                 lastPersistedUtc > 0 && (nowUtcSec - lastPersistedUtc) < (long)cooldownSec)
@@ -681,16 +910,14 @@ namespace Emperor.Core
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = OpenAndroidBridge())
-                {
-                    if (!bridge.CallStatic<bool>("isAppOpenReady")) return false;
-                    _lastAppOpenShownAt = Time.realtimeSinceStartup;
-                    PlayerPrefs.SetString(PrefLastAppOpenUtcSec, nowUtcSec.ToString());
-                    PlayerPrefs.Save();
-                    RecordPlacementUse(placementId);
-                    bridge.CallStatic("showAppOpen");
-                    return true;
-                }
+                var bridge = GetAndroidBridge();
+                if (bridge == null || !bridge.CallStatic<bool>("isAppOpenReady")) return false;
+                _lastAppOpenShownAt = Time.realtimeSinceStartup;
+                PlayerPrefs.SetString(PrefLastAppOpenUtcSec, nowUtcSec.ToString());
+                PlayerPrefs.Save();
+                RecordPlacementUse(placementId);
+                bridge.CallStatic("showAppOpen");
+                return true;
             }
             catch { return false; }
 #elif UNITY_IOS && !UNITY_EDITOR
@@ -724,7 +951,7 @@ namespace Emperor.Core
 
         public void ShowRewardedPlacement(string placementId, string ssvUserId, Action<bool> onComplete, string ssvCustomDataOverride = null)
         {
-            if (!IsPlacementEnabled(placementId))
+            if (_isRewardedInFlight || !IsPlacementEnabled(placementId))
             {
                 onComplete?.Invoke(false);
                 return;
@@ -737,7 +964,7 @@ namespace Emperor.Core
 
         public void ShowRewardedAd(Action<bool> onComplete, string ssvUserId, string ssvCustomData)
         {
-            if (!_masterAdsEnabled)
+            if (!_masterAdsEnabled || _isRewardedInFlight)
             {
                 onComplete?.Invoke(false);
                 return;
@@ -749,20 +976,23 @@ namespace Emperor.Core
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var bridge = OpenAndroidBridge())
+                var bridge = GetAndroidBridge();
+                if (bridge != null && bridge.CallStatic<bool>("isRewardedReady"))
                 {
-                    if (bridge.CallStatic<bool>("isRewardedReady"))
-                    {
-                        _pendingRewardedPlacementId = placement;
-                        _pendingRewardedCallback = onComplete;
-                        bridge.CallStatic("showRewardedWithSsv", ssvUserId ?? string.Empty, ssvCustomData ?? placement);
-                        return;
-                    }
-                    try { bridge.CallStatic("warmUpRewarded"); } catch { }
+                    _isRewardedInFlight = true;
+                    _rewardedStartedAt = Time.realtimeSinceStartup;
+                    _rewardedFocusReturnedAt = -999f;
+                    _pendingRewardedPlacementId = placement;
+                    _pendingRewardedCallback = onComplete;
+                    bridge.CallStatic("showRewardedWithSsv", ssvUserId ?? string.Empty, ssvCustomData ?? placement);
+                    return;
                 }
+                try { bridge?.CallStatic("warmUpRewarded"); } catch { }
             }
             catch (Exception ex)
             {
+                _isRewardedInFlight = false;
+                _pendingRewardedCallback = null;
                 Debug.LogWarning($"[Emperor.AdMobManager] Native rewarded show warning: {ex.Message}");
             }
 #elif UNITY_IOS && !UNITY_EDITOR
@@ -770,6 +1000,9 @@ namespace Emperor.Core
             {
                 if (EssIosAdMob_IsRewardedReady())
                 {
+                    _isRewardedInFlight = true;
+                    _rewardedStartedAt = Time.realtimeSinceStartup;
+                    _rewardedFocusReturnedAt = -999f;
                     _pendingRewardedPlacementId = placement;
                     _pendingRewardedCallback = onComplete;
                     EssIosAdMob_ShowRewardedWithSsv(ssvUserId ?? string.Empty, ssvCustomData ?? placement);
@@ -779,6 +1012,8 @@ namespace Emperor.Core
             }
             catch (Exception ex)
             {
+                _isRewardedInFlight = false;
+                _pendingRewardedCallback = null;
                 Debug.LogWarning($"[Emperor.AdMobManager] Native iOS rewarded show warning: {ex.Message}");
             }
 #endif

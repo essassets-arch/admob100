@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { buildCarromApp, type BuiltCarromServer } from "../app.js";
 import { loadEnv } from "../config/env.js";
+import { CarromMode, createStandardMatch } from "../engine/carromEngine.js";
 import { COSMETICS_CATALOG } from "../lib/cosmeticsCatalog.js";
+import { computeSmartBotShotAsync } from "../modules/carrom/carromBotBrain.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../../../..");
@@ -677,6 +679,98 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       // Over 16 independent rooms, both Seat 0 and Seat 1 MUST win opening breaks (prob of all-same = 1/32768)!
       expect(seenSeats.has(0)).toBe(true);
       expect(seenSeats.has(1)).toBe(true);
+    } finally {
+      c1.close();
+      c2.close();
+    }
+  });
+
+  it("async bot planner yields cleanly without blocking and double rapid JOIN_QUEUE never self-matches", async () => {
+    const state = createStandardMatch(CarromMode.ClassicQueen, 2);
+    state.shotCount = 1; // Non-break shot exercises candidate physics lookahead
+    const plan = await computeSmartBotShotAsync(state, 5, () => 0.5);
+    expect(Math.abs(Number(plan.strikerSlideMicro))).toBeLessThanOrEqual(1_000_000);
+    expect(Number(plan.powerMicro)).toBeGreaterThanOrEqual(320_000);
+
+    const soloAuth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-double-join-001", displayName: "DoubleJoiner", countryCode: "IN" },
+      })
+    ).json();
+
+    const c = await openWs(baseWs, soloAuth.accessToken);
+    try {
+      await c.nextOfType("WELCOME");
+      // Two immediate concurrent JOIN_QUEUE packets must NEVER pair the user with themselves!
+      c.send({ type: "JOIN_QUEUE", mode: "classic_queen", playerCount: 2, allowBotFallback: true });
+      c.send({ type: "JOIN_QUEUE", mode: "classic_queen", playerCount: 2, allowBotFallback: true });
+
+      const started = await c.nextOfType("MATCH_STARTED", 3000);
+      const seats = started.seats as Array<{ userId: string; isBot?: boolean }>;
+      expect(seats.length).toBe(2);
+      const humanIds = seats.filter((s) => !s.isBot).map((s) => s.userId);
+      expect(humanIds.length).toBe(1);
+      expect(seats.some((s) => s.isBot === true)).toBe(true);
+
+      // Submitting a shot AFTER match finished must emit explicit ROOM_EXPIRED (never silent hang)
+      c.send({ type: "FORFEIT" });
+      await c.nextOfType("MATCH_FINISHED");
+      c.send({
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 0,
+        aimDirYMicro: 1_000_000,
+        powerMicro: 500_000,
+        clientShotSeq: 7,
+      });
+      const expired = await c.nextOfType("ERROR");
+      expect(expired.code).toBe("ROOM_EXPIRED");
+    } finally {
+      c.close();
+    }
+  });
+
+  it("allows brief WS disconnect & reconnect on Victory podium without breaking REMATCH", async () => {
+    const p1Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-rematch-drop-p1", displayName: "DropHost", countryCode: "IN" },
+      })
+    ).json();
+    const p2Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-rematch-drop-p2", displayName: "DropGuest", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, p1Auth.accessToken);
+    let c2 = await openWs(baseWs, p2Auth.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+      c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 });
+      const created = await c1.nextOfType("ROOM_CREATED");
+      c2.send({ type: "JOIN_ROOM", roomCode: created.roomCode as string });
+      await Promise.all([c1.nextOfType("MATCH_STARTED"), c2.nextOfType("MATCH_STARTED")]);
+
+      c1.send({ type: "FORFEIT" });
+      await Promise.all([c1.nextOfType("MATCH_FINISHED"), c2.nextOfType("MATCH_FINISHED")]);
+
+      // Simulate transient mobile Wi-Fi drop for P2 while sitting on Victory screen, then quick reconnect
+      c2.close();
+      await new Promise((r) => setTimeout(r, 80));
+      c2 = await openWs(baseWs, p2Auth.accessToken);
+      await c2.nextOfType("WELCOME");
+
+      c1.send({ type: "REMATCH" });
+      const invite = await c2.nextOfType("REMATCH_INVITE", 3000);
+      expect(invite.fromName).toBe("DropHost");
+      c2.send({ type: "REMATCH" });
+      await Promise.all([c1.nextOfType("MATCH_STARTED"), c2.nextOfType("MATCH_STARTED")]);
     } finally {
       c1.close();
       c2.close();

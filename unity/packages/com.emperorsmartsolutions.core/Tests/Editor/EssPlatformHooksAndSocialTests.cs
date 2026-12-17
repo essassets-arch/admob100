@@ -272,5 +272,63 @@ namespace Emperor.Core.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void AdMobManager_UnityAdsFallbackConfig_ValidatesIdsTestModeAndNativeImpressionRouting()
+        {
+            var go = new GameObject("TestUnityFallbackMgr");
+            try
+            {
+                var mgr = go.AddComponent<AdMobManager>();
+                var events = new System.Collections.Generic.List<(string ev, string detail)>();
+                mgr.OnAdTelemetryEvent += (ev, detail) => events.Add((ev, detail));
+
+                mgr.ConfigureUnityAdsFallback("800536583", "Banner_Android", "Interstitial_Android", "Rewarded_Android");
+                Assert.IsTrue(mgr.HasUnityAdsFallbackConfigured);
+                Assert.AreEqual("800536583", mgr.UnityGameId);
+                Assert.AreEqual("Banner_Android", mgr.UnityBannerPlacement);
+                Assert.AreEqual("Interstitial_Android", mgr.UnityInterstitialPlacement);
+                Assert.AreEqual("Rewarded_Android", mgr.UnityRewardedPlacement);
+                Assert.IsTrue(mgr.ResolveEffectiveUnityTestMode(), "Editor/Debug must enforce Unity Ads testMode=true.");
+
+                mgr.InitializeConsentAndPreload();
+                mgr.OnNativeAdImpression("unity_ads:rewarded");
+                Assert.AreEqual("unity_ads:rewarded", mgr.LastImpressionFormat);
+                Assert.Contains(("AD_IMPRESSION", "unity_ads:rewarded"), events);
+
+                mgr.OnNativeRewardedResult("1");
+                Assert.AreEqual("unity_ads", mgr.LastRewardedProvider);
+                Assert.Contains(("AD_REWARDED_COMPLETE", "unity_ads:rewarded"), events);
+
+                mgr.OnNativeAdImpression("rewarded");
+                mgr.OnNativeRewardedResult("1");
+                Assert.AreEqual("admob", mgr.LastRewardedProvider);
+
+                // Kill-switch must disable both AdMob and Unity Ads fallback placements cleanly
+                mgr.ApplyRemotePolicy(new EssRemoteAdMobPolicyDto { enabled = false });
+                Assert.IsFalse(mgr.AdsEnabled);
+                Assert.IsFalse(mgr.CanShowInterstitialNow());
+                bool blockedEarned = true;
+                mgr.ShowRewardedPlacement("rewarded_double_coins", "u1", ok => blockedEarned = ok);
+                Assert.IsFalse(blockedEarned);
+
+                // Post-rewarded App Open suppression + privacy closed callback parity check
+                mgr.ApplyRemotePolicy(new EssRemoteAdMobPolicyDto { enabled = true });
+                mgr.InitializeConsentAndPreload();
+                bool privacyClosed = false;
+                mgr.OpenPrivacyOptionsForm(() => privacyClosed = true);
+                Assert.IsTrue(privacyClosed, "Editor OpenPrivacyOptionsForm must invoke callback cleanly.");
+
+                // Simulate rewarded completion -> App Open MUST remain suppressed right after rewarded
+                bool rewardedOk = false;
+                mgr.ShowRewardedPlacement("reward_double_coins", "u_sup", ok => rewardedOk = ok);
+                Assert.IsTrue(rewardedOk);
+                Assert.IsFalse(mgr.TryShowAppOpen("app_open_resume"), "TryShowAppOpen must stay suppressed during post-rewarded cooldown.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
     }
 }

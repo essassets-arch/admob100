@@ -1,0 +1,3 @@
+-keep class com.emperorsmartsolutions.** { *; }
+-keepclassmembers class com.emperorsmartsolutions.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod

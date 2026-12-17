@@ -477,8 +477,10 @@ namespace Emperor.Core
 
         private sealed class MiniJsonCodec : IDisposable
         {
+            private const int MaxDepth = 64;
             private StringReader _r;
-            private MiniJsonCodec(string json) { _r = new StringReader(json); }
+            private int _depth;
+            private MiniJsonCodec(string json) { _r = new StringReader(json ?? string.Empty); }
             public static object Deserialize(string json) { using (var p = new MiniJsonCodec(json)) return p.ReadValue(); }
             public void Dispose() { _r?.Dispose(); _r = null; }
             private void SkipWs() { while (_r.Peek() != -1 && char.IsWhiteSpace((char)_r.Peek())) _r.Read(); }
@@ -500,32 +502,42 @@ namespace Emperor.Core
             }
             private Dictionary<string, object> ReadObject()
             {
-                var d = new Dictionary<string, object>();
-                _r.Read();
-                while (true)
+                if (++_depth > MaxDepth) throw new FormatException("JSON nesting exceeds max depth");
+                try
                 {
-                    char c = PeekChar();
-                    if (c == '\0') throw new FormatException("Unterminated object");
-                    if (c == ',') { _r.Read(); continue; }
-                    if (c == '}') { _r.Read(); return d; }
-                    string k = ReadString();
-                    if (PeekChar() != ':') throw new FormatException("Expected ':'");
+                    var d = new Dictionary<string, object>();
                     _r.Read();
-                    d[k] = ReadValue();
+                    while (true)
+                    {
+                        char c = PeekChar();
+                        if (c == '\0') throw new FormatException("Unterminated object");
+                        if (c == ',') { _r.Read(); continue; }
+                        if (c == '}') { _r.Read(); return d; }
+                        string k = ReadString();
+                        if (PeekChar() != ':') throw new FormatException("Expected ':'");
+                        _r.Read();
+                        d[k] = ReadValue();
+                    }
                 }
+                finally { _depth--; }
             }
             private List<object> ReadArray()
             {
-                var l = new List<object>();
-                _r.Read();
-                while (true)
+                if (++_depth > MaxDepth) throw new FormatException("JSON nesting exceeds max depth");
+                try
                 {
-                    char c = PeekChar();
-                    if (c == '\0') throw new FormatException("Unterminated array");
-                    if (c == ',') { _r.Read(); continue; }
-                    if (c == ']') { _r.Read(); return l; }
-                    l.Add(ReadValue());
+                    var l = new List<object>();
+                    _r.Read();
+                    while (true)
+                    {
+                        char c = PeekChar();
+                        if (c == '\0') throw new FormatException("Unterminated array");
+                        if (c == ',') { _r.Read(); continue; }
+                        if (c == ']') { _r.Read(); return l; }
+                        l.Add(ReadValue());
+                    }
                 }
+                finally { _depth--; }
             }
             private string ReadWord()
             {
@@ -562,8 +574,15 @@ namespace Emperor.Core
                             case 't': sb.Append('\t'); break;
                             case 'u':
                                 var hex = new char[4];
-                                for (int i = 0; i < 4; i++) hex[i] = (char)_r.Read();
-                                sb.Append((char)Convert.ToInt32(new string(hex), 16));
+                                for (int i = 0; i < 4; i++)
+                                {
+                                    int chCode = _r.Read();
+                                    if (chCode == -1) throw new FormatException("Truncated \\u escape in JSON string");
+                                    hex[i] = (char)chCode;
+                                }
+                                if (!int.TryParse(new string(hex), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int codeUnit))
+                                    throw new FormatException("Invalid \\u hex escape in JSON string");
+                                sb.Append((char)codeUnit);
                                 break;
                         }
                     }

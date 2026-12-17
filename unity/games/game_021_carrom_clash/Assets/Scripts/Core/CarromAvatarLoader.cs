@@ -14,7 +14,9 @@ namespace Emperor.CarromClash.Core
     /// </summary>
     public static class CarromAvatarLoader
     {
+        private const int MaxRemoteSpriteCacheEntries = 48;
         private static readonly Dictionary<string, Sprite> RemoteSpriteCache = new Dictionary<string, Sprite>(32);
+        private static readonly Queue<string> RemoteSpriteFifo = new Queue<string>(48);
         private static readonly Dictionary<int, Sprite> DefaultCrestCache = new Dictionary<int, Sprite>(12);
         private static readonly Dictionary<int, Sprite> HollowRingCache = new Dictionary<int, Sprite>(4);
 
@@ -191,8 +193,11 @@ namespace Emperor.CarromClash.Core
                 yield return req.SendWebRequest();
                 if (req.result != UnityWebRequest.Result.Success)
                 {
-                    targetImage.sprite = GetDefaultCircularCrest(fallbackSeed);
-                    targetImage.color = Color.white;
+                    if (targetImage != null)
+                    {
+                        targetImage.sprite = GetDefaultCircularCrest(fallbackSeed);
+                        targetImage.color = Color.white;
+                    }
                     onComplete?.Invoke(false);
                     yield break;
                 }
@@ -200,8 +205,11 @@ namespace Emperor.CarromClash.Core
                 byte[] imgBytes = req.downloadHandler != null ? req.downloadHandler.data : null;
                 if (imgBytes == null || imgBytes.Length < 32)
                 {
-                    targetImage.sprite = GetDefaultCircularCrest(fallbackSeed);
-                    targetImage.color = Color.white;
+                    if (targetImage != null)
+                    {
+                        targetImage.sprite = GetDefaultCircularCrest(fallbackSeed);
+                        targetImage.color = Color.white;
+                    }
                     onComplete?.Invoke(false);
                     yield break;
                 }
@@ -210,14 +218,35 @@ namespace Emperor.CarromClash.Core
                 if (!raw.LoadImage(imgBytes, markNonReadable: false))
                 {
                     UnityEngine.Object.Destroy(raw);
-                    targetImage.sprite = GetDefaultCircularCrest(fallbackSeed);
-                    targetImage.color = Color.white;
+                    if (targetImage != null)
+                    {
+                        targetImage.sprite = GetDefaultCircularCrest(fallbackSeed);
+                        targetImage.color = Color.white;
+                    }
                     onComplete?.Invoke(false);
                     yield break;
                 }
 
                 Sprite circular = CreateCircularMaskedSprite(raw, 128);
                 UnityEngine.Object.Destroy(raw);
+                if (!RemoteSpriteCache.ContainsKey(url))
+                {
+                    while (RemoteSpriteCache.Count >= MaxRemoteSpriteCacheEntries && RemoteSpriteFifo.Count > 0)
+                    {
+                        string evictKey = RemoteSpriteFifo.Dequeue();
+                        if (RemoteSpriteCache.TryGetValue(evictKey, out Sprite oldSp))
+                        {
+                            RemoteSpriteCache.Remove(evictKey);
+                            if (oldSp != null)
+                            {
+                                var oldTex = oldSp.texture;
+                                UnityEngine.Object.Destroy(oldSp);
+                                if (oldTex != null) UnityEngine.Object.Destroy(oldTex);
+                            }
+                        }
+                    }
+                    RemoteSpriteFifo.Enqueue(url);
+                }
                 RemoteSpriteCache[url] = circular;
                 if (targetImage != null)
                 {

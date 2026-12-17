@@ -27,6 +27,7 @@ namespace Emperor.CarromClash
         private Material _sharedMat;
         private RectTransform _rt;
         private int _lastAspectBucket = -1;
+        private bool _configuredOnce = false;
 
         private static Material _baseMatCache;
         private static readonly Dictionary<string, Material> MaterialPool = new Dictionary<string, Material>(32);
@@ -81,6 +82,20 @@ namespace Emperor.CarromClash
             float spec = 0.16f,
             float sheen = 0f)
         {
+            if (_configuredOnce && (!Application.isPlaying || _sharedMat != null) &&
+                PackColor(topColor) == PackColor(top) &&
+                PackColor(bottomColor) == PackColor(bottom) &&
+                PackColor(borderColor) == PackColor(border) &&
+                PackColor(lipColor) == PackColor(lip) &&
+                Mathf.Approximately(cornerRadius, radius) &&
+                Mathf.Approximately(borderWidth, borderW) &&
+                Mathf.Approximately(lipHeight, lipH) &&
+                Mathf.Approximately(specular, spec) &&
+                Mathf.Approximately(sheenSpeed, sheen))
+            {
+                return;
+            }
+            _configuredOnce = true;
             topColor = top;
             bottomColor = bottom;
             borderColor = border;
@@ -170,9 +185,9 @@ namespace Emperor.CarromClash
             }
 
             _sharedMat = pooled;
-            _img.sprite = null;
-            _img.material = _sharedMat;
-            _img.color = Color.white;
+            if (_img.sprite != null) _img.sprite = null;
+            if (_img.material != _sharedMat) _img.material = _sharedMat;
+            if (_img.color != Color.white) _img.color = Color.white;
         }
 
         private static uint PackColor(Color c)

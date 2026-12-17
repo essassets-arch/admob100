@@ -23,6 +23,9 @@ namespace Emperor.CarromClash
         private float _targetIndex = 0f;
         private int _selectedIndex = 0;
         private bool _isDragging = false;
+        private bool _layoutDirty = true;
+        private float _lastViewportWidth = -1f;
+        private float _lastViewportHeight = -1f;
         private float _dragStartScroll = 0f;
         private float _dragStartLocalX = 0f;
         private float _lastDragDeltaX = 0f;
@@ -55,6 +58,7 @@ namespace Emperor.CarromClash
             var cg = cardRt.GetComponent<CanvasGroup>() ?? cardRt.gameObject.AddComponent<CanvasGroup>();
             _cards.Add(cardRt);
             _cardGroups.Add(cg);
+            _layoutDirty = true;
         }
 
         public void RegisterPaginationDot(Image dotImg)
@@ -110,13 +114,26 @@ namespace Emperor.CarromClash
         private void Update()
         {
             if (_cards.Count == 0 || _viewport == null) return;
-            if (!_isDragging)
+            float vw = _viewport.rect.width;
+            float vh = _viewport.rect.height;
+            if (!Mathf.Approximately(vw, _lastViewportWidth) || !Mathf.Approximately(vh, _lastViewportHeight))
+            {
+                _lastViewportWidth = vw;
+                _lastViewportHeight = vh;
+                _layoutDirty = true;
+            }
+            if (!_isDragging && !Mathf.Approximately(_scrollPos, _targetIndex))
             {
                 float next = Mathf.Lerp(_scrollPos, _targetIndex, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
                 if (Mathf.Abs(next - _targetIndex) < 0.0008f) next = _targetIndex;
                 _scrollPos = next;
+                _layoutDirty = true;
             }
-            UpdateVisualLayout();
+            if (_isDragging || _layoutDirty)
+            {
+                _layoutDirty = false;
+                UpdateVisualLayout();
+            }
         }
 
         public void UpdateVisualLayout()

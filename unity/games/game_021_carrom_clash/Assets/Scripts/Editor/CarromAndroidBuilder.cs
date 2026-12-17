@@ -151,8 +151,8 @@ namespace Emperor.CarromClash.Editor
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
-            PlayerSettings.bundleVersion = "1.0.13";
-            PlayerSettings.Android.bundleVersionCode = 14;
+            PlayerSettings.bundleVersion = "1.0.15";
+            PlayerSettings.Android.bundleVersionCode = 16;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.emperorsmartsolutions.carromclash");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
@@ -286,6 +286,20 @@ namespace Emperor.CarromClash.Editor
             string srcConfig = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "Android", "google-services.json"));
             string dstConfig = Path.Combine(launcherDir, "google-services.json");
             File.Copy(srcConfig, dstConfig, overwrite: true);
+
+            // Unity 6 forces android:hardwareAccelerated="false" on UnityPlayerGameActivity inside unityLibrary/src/main/AndroidManifest.xml,
+            // overriding <application android:hardwareAccelerated="true"> and forcing slow software rasterization for AdMob/Unity Banner WebViews.
+            string libManifest = Path.Combine(unityLibraryPath, "src", "main", "AndroidManifest.xml");
+            if (File.Exists(libManifest))
+            {
+                string libXml = File.ReadAllText(libManifest);
+                if (libXml.Contains("android:hardwareAccelerated=\"false\"", StringComparison.Ordinal))
+                {
+                    libXml = libXml.Replace("android:hardwareAccelerated=\"false\"", "android:hardwareAccelerated=\"true\"", StringComparison.Ordinal);
+                    File.WriteAllText(libManifest, libXml, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                    Debug.Log("[CarromClash] Restored android:hardwareAccelerated=\"true\" on UnityPlayerGameActivity in unityLibrary manifest.");
+                }
+            }
 
             string rootGradle = Path.Combine(gradleRoot, "build.gradle");
             string launcherGradle = Path.Combine(launcherDir, "build.gradle");

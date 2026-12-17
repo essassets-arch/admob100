@@ -12,24 +12,31 @@
 extern "C" void UnitySendMessage(const char *obj, const char *method, const char *msg);
 extern UIViewController *UnityGetGLViewController(void);
 
-static UIViewController *CarromTopViewController(void) {
-    UIViewController *root = UnityGetGLViewController();
-    if (!root) {
-        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-            if ([scene isKindOfClass:[UIWindowScene class]]) {
-                UIWindowScene *ws = (UIWindowScene *)scene;
-                for (UIWindow *w in ws.windows) {
-                    if (w.isKeyWindow && w.rootViewController) {
-                        root = w.rootViewController;
-                        break;
-                    }
-                }
+static UIWindow *CarromKeyWindow(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            UIWindowScene *ws = (UIWindowScene *)scene;
+            for (UIWindow *w in ws.windows) {
+                if (w.isKeyWindow) return w;
             }
-            if (root) break;
         }
     }
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            UIWindowScene *ws = (UIWindowScene *)scene;
+            if (ws.windows.firstObject) return ws.windows.firstObject;
+        }
+    }
+    return nil;
+}
+
+static UIViewController *CarromTopViewController(void) {
+    UIViewController *root = UnityGetGLViewController() ?: CarromKeyWindow().rootViewController;
     while (root.presentedViewController && !root.presentedViewController.isBeingDismissed) {
         root = root.presentedViewController;
+    }
+    if (root.presentedViewController && root.presentedViewController.isBeingDismissed) {
+        return nil;
     }
     return root;
 }
@@ -71,16 +78,19 @@ static NSString *CarromSafeString(const char *cstr) {
 
 - (ASPresentationAnchor)presentationAnchorForAuthorizationController:(ASAuthorizationController *)controller {
     UIViewController *vc = CarromTopViewController();
-    return vc.view.window ?: UIApplication.sharedApplication.windows.firstObject;
+    return vc.view.window ?: CarromKeyWindow();
 }
 
 - (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session {
     UIViewController *vc = CarromTopViewController();
-    return vc.view.window ?: UIApplication.sharedApplication.windows.firstObject;
+    return vc.view.window ?: CarromKeyWindow();
 }
 
 - (void)startSignInWithApple:(NSString *)unityObj {
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.authController != nil) {
+            return;
+        }
         self.unityObjectName = unityObj;
         ASAuthorizationAppleIDProvider *provider = [[ASAuthorizationAppleIDProvider alloc] init];
         ASAuthorizationAppleIDRequest *request = [provider createRequest];
@@ -125,14 +135,21 @@ static NSString *CarromSafeString(const char *cstr) {
             [self sendUnityMethod:@"OnNativeWebOAuthCallback" message:@"ERROR:INVALID_URL"];
             return;
         }
+        if (self.webAuthSession != nil) {
+            [self.webAuthSession cancel];
+            self.webAuthSession = nil;
+        }
         __weak typeof(self) weakSelf = self;
+        __block ASWebAuthenticationSession *createdSession = nil;
         ASWebAuthenticationSession *session = [[ASWebAuthenticationSession alloc]
             initWithURL:authUrl
       callbackURLScheme:(scheme.length > 0 ? scheme : @"carromclash")
       completionHandler:^(NSURL * _Nullable callbackURL, NSError * _Nullable error) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
-            strongSelf.webAuthSession = nil;
+            if (strongSelf.webAuthSession == createdSession) {
+                strongSelf.webAuthSession = nil;
+            }
             if (callbackURL && callbackURL.absoluteString.length > 0) {
                 [strongSelf sendUnityMethod:@"OnNativeWebOAuthCallback" message:callbackURL.absoluteString];
             } else {
@@ -140,6 +157,7 @@ static NSString *CarromSafeString(const char *cstr) {
                 [strongSelf sendUnityMethod:@"OnNativeWebOAuthCallback" message:[NSString stringWithFormat:@"ERROR:%@", errText]];
             }
         }];
+        createdSession = session;
         session.presentationContextProvider = self;
         session.prefersEphemeralWebBrowserSession = NO;
         self.webAuthSession = session;

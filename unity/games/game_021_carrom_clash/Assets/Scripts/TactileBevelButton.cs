@@ -22,17 +22,23 @@ namespace Emperor.CarromClash
 
         private void CaptureRest()
         {
-            if (_initialized) return;
-            _rt = GetComponent<RectTransform>();
-            if (_rt != null)
+            if (_rt == null) _rt = GetComponent<RectTransform>();
+            if (_rt != null && (!_initialized || (_restScale.x < 0.99f && _rt.localScale.x >= 0.99f)))
             {
                 _restPos = _rt.anchoredPosition;
-                _restScale = _rt.localScale;
+                // Guard against capturing a transient modal pop-in / carousel scale (< 0.98) permanently
+                _restScale = _rt.localScale.x < 0.98f ? Vector3.one : _rt.localScale;
                 _inLayoutGroup = _rt.parent != null && _rt.parent.GetComponent<UnityEngine.UI.LayoutGroup>() != null;
                 _initialized = true;
             }
-            if (_sound == null) _sound = FindFirstObjectByType<CarromSoundStudio>();
+            if (_sound == null && !_soundSearched)
+            {
+                _soundSearched = true;
+                _sound = FindFirstObjectByType<CarromSoundStudio>();
+            }
         }
+
+        private bool _soundSearched;
 
         private void OnDisable()
         {

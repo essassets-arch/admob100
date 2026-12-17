@@ -305,6 +305,9 @@ namespace Emperor.CarromClash
             }, onError));
         }
 
+        private bool _lastRefreshSucceeded = false;
+        private string _lastRefreshError = "";
+
         public void RefreshSession(
             string refreshToken,
             Action<CarromAuthResponseDto> onSuccess,
@@ -316,22 +319,69 @@ namespace Emperor.CarromClash
                 onError?.Invoke("No refresh token stored.");
                 return;
             }
-            string body = $"{{\"refreshToken\":\"{Escape(tok)}\"}}";
-            StartCoroutine(SendJsonRequest("POST", "/v1/auth/refresh", body, false, raw =>
+            StartCoroutine(RefreshSessionRoutine(tok, onSuccess, onError));
+        }
+
+        private IEnumerator RefreshSessionRoutine(
+            string tok,
+            Action<CarromAuthResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            if (_isRefreshing)
             {
-                var dto = JsonUtility.FromJson<CarromAuthResponseDto>(raw);
-                if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                float wait = 0f;
+                while (_isRefreshing && wait < 10.5f)
                 {
-                    AccessToken = dto.accessToken;
-                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
-                    OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
-                    onSuccess?.Invoke(dto);
+                    wait += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                if (_lastRefreshSucceeded && !string.IsNullOrEmpty(AccessToken))
+                {
+                    onSuccess?.Invoke(new CarromAuthResponseDto { accessToken = AccessToken, refreshToken = RefreshToken });
                 }
                 else
                 {
-                    onError?.Invoke("Malformed refresh response");
+                    onError?.Invoke(string.IsNullOrEmpty(_lastRefreshError) ? "Refresh session failed" : _lastRefreshError);
                 }
-            }, onError, allowRefreshRetry: false));
+                yield break;
+            }
+
+            _isRefreshing = true;
+            _lastRefreshSucceeded = false;
+            _lastRefreshError = "";
+            try
+            {
+                string body = $"{{\"refreshToken\":\"{Escape(tok)}\"}}";
+                string respRaw = null;
+                string respErr = null;
+                yield return SendJsonRequest("POST", "/v1/auth/refresh", body, false, r => respRaw = r, e => respErr = e, allowRefreshRetry: false);
+
+                if (respErr == null && !string.IsNullOrEmpty(respRaw))
+                {
+                    var dto = JsonUtility.FromJson<CarromAuthResponseDto>(respRaw);
+                    if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                    {
+                        AccessToken = dto.accessToken;
+                        if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
+                        _lastRefreshSucceeded = true;
+                        OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
+                        onSuccess?.Invoke(dto);
+                        yield break;
+                    }
+                    respErr = "Malformed refresh response";
+                }
+                _lastRefreshError = respErr ?? "Refresh failed";
+                if (_lastRefreshError.StartsWith("HTTP 401:", StringComparison.Ordinal) ||
+                    _lastRefreshError.StartsWith("HTTP 403:", StringComparison.Ordinal))
+                {
+                    AccessToken = string.Empty;
+                }
+                onError?.Invoke(_lastRefreshError);
+            }
+            finally
+            {
+                _isRefreshing = false;
+            }
         }
 
         public void LinkSocialProvider(
@@ -679,45 +729,63 @@ namespace Emperor.CarromClash
             if (_isRefreshing)
             {
                 float wait = 0f;
-                while (_isRefreshing && wait < 5f)
+                while (_isRefreshing && wait < 10.5f)
                 {
                     wait += Time.unscaledDeltaTime;
                     yield return null;
                 }
-                onDone?.Invoke(!string.IsNullOrEmpty(AccessToken));
+                onDone?.Invoke(!_isRefreshing && _lastRefreshSucceeded && !string.IsNullOrEmpty(AccessToken));
                 yield break;
             }
 
             _isRefreshing = true;
-            string body = $"{{\"refreshToken\":\"{Escape(RefreshToken)}\"}}";
-            using var req = new UnityWebRequest(BaseApiUrl + "/v1/auth/refresh", "POST");
-            req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
-            req.SetRequestHeader("Content-Type", "application/json");
-            req.downloadHandler = new DownloadHandlerBuffer();
-            req.timeout = 10;
-
-            yield return req.SendWebRequest();
-            _isRefreshing = false;
-
-            if (req.result == UnityWebRequest.Result.Success)
+            _lastRefreshSucceeded = false;
+            _lastRefreshError = "";
+            try
             {
-                var dto = JsonUtility.FromJson<CarromAuthResponseDto>(req.downloadHandler.text);
-                if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                string body = $"{{\"refreshToken\":\"{Escape(RefreshToken)}\"}}";
+                using var req = new UnityWebRequest(BaseApiUrl + "/v1/auth/refresh", "POST");
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
+                req.SetRequestHeader("Content-Type", "application/json");
+                req.downloadHandler = new DownloadHandlerBuffer();
+                req.timeout = 10;
+
+                yield return req.SendWebRequest();
+
+                if (req.result == UnityWebRequest.Result.Success)
                 {
-                    AccessToken = dto.accessToken;
-                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
-                    OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
-                    onDone?.Invoke(true);
-                    yield break;
+                    var dto = JsonUtility.FromJson<CarromAuthResponseDto>(req.downloadHandler.text);
+                    if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                    {
+                        AccessToken = dto.accessToken;
+                        if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
+                        _lastRefreshSucceeded = true;
+                        OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
+                        onDone?.Invoke(true);
+                        yield break;
+                    }
                 }
+                else if (req.responseCode == 401 || req.responseCode == 403)
+                {
+                    AccessToken = string.Empty;
+                }
+                _lastRefreshError = req.error ?? "Refresh failed";
+                onDone?.Invoke(false);
             }
-            onDone?.Invoke(false);
+            finally
+            {
+                _isRefreshing = false;
+            }
         }
 
         private static string Escape(string s)
         {
             if (string.IsNullOrEmpty(s)) return string.Empty;
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            return s.Replace("\\", "\\\\")
+                    .Replace("\"", "\\\"")
+                    .Replace("\r", "\\r")
+                    .Replace("\n", "\\n")
+                    .Replace("\t", "\\t");
         }
     }
 }

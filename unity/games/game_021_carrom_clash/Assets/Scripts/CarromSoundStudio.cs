@@ -94,9 +94,27 @@ namespace Emperor.CarromClash
             {
                 _ambienceSource.clip = _loungeAmbience;
 #if !UNITY_WEBGL || UNITY_EDITOR
+                if (_ambienceSource.clip.loadState == AudioDataLoadState.Unloaded)
+                {
+                    _ambienceSource.clip.LoadAudioData();
+                }
                 _ambienceSource.Play();
 #endif
             }
+        }
+
+        private System.Collections.IEnumerator Start()
+        {
+            // Stagger decoding the remaining SFX & meme clips across frames instead of blocking Awake on boot
+            foreach (AudioClip c in _deferredWarmClips)
+            {
+                if (c != null && c.loadState == AudioDataLoadState.Unloaded)
+                {
+                    c.LoadAudioData();
+                    yield return null;
+                }
+            }
+            _deferredWarmClips.Clear();
         }
 
         private static void ConfigureSource(AudioSource src)
@@ -105,26 +123,28 @@ namespace Emperor.CarromClash
             src.spatialBlend = 0f;
         }
 
+        private readonly System.Collections.Generic.List<AudioClip> _deferredWarmClips = new System.Collections.Generic.List<AudioClip>(24);
+
         private void LoadStudioWavLibrary()
         {
-            _uiWoodTap = LoadClip("Audio/sfx_ui_wood_tap");
-            _powderSlide = LoadClip("Audio/sfx_powder_slide");
-            _aimTick = LoadClip("Audio/sfx_aim_tick");
-            _strikerFlick = LoadClip("Audio/sfx_striker_flick");
-            _clackSoft = LoadClip("Audio/sfx_clack_soft");
-            _clackMid = LoadClip("Audio/sfx_clack_mid");
-            _clackHard = LoadClip("Audio/sfx_clack_hard");
-            _cushionSoft = LoadClip("Audio/sfx_rail_cushion_soft");
-            _cushionHard = LoadClip("Audio/sfx_rail_cushion_hard");
-            _pocket1 = LoadClip("Audio/sfx_pocket_drop_1");
-            _pocket2 = LoadClip("Audio/sfx_pocket_drop_2");
-            _queenSantoor = LoadClip("Audio/sfx_queen_santoor");
-            _foulKnock = LoadClip("Audio/sfx_foul_knock");
-            _kitBoxOpen = LoadClip("Audio/sfx_kitbox_open");
-            _victoryClub = LoadClip("Audio/sfx_victory_club");
-            _wheelTick = LoadClip("Audio/sfx_wheel_tick");
-            _coinClink = LoadClip("Audio/sfx_coin_fly_clink");
-            _loungeAmbience = LoadClip("Audio/amb_club_lounge_loop");
+            _uiWoodTap = LoadClip("Audio/sfx_ui_wood_tap", immediate: true);
+            _powderSlide = LoadClip("Audio/sfx_powder_slide", immediate: false);
+            _aimTick = LoadClip("Audio/sfx_aim_tick", immediate: false);
+            _strikerFlick = LoadClip("Audio/sfx_striker_flick", immediate: true);
+            _clackSoft = LoadClip("Audio/sfx_clack_soft", immediate: false);
+            _clackMid = LoadClip("Audio/sfx_clack_mid", immediate: false);
+            _clackHard = LoadClip("Audio/sfx_clack_hard", immediate: false);
+            _cushionSoft = LoadClip("Audio/sfx_rail_cushion_soft", immediate: false);
+            _cushionHard = LoadClip("Audio/sfx_rail_cushion_hard", immediate: false);
+            _pocket1 = LoadClip("Audio/sfx_pocket_drop_1", immediate: false);
+            _pocket2 = LoadClip("Audio/sfx_pocket_drop_2", immediate: false);
+            _queenSantoor = LoadClip("Audio/sfx_queen_santoor", immediate: false);
+            _foulKnock = LoadClip("Audio/sfx_foul_knock", immediate: false);
+            _kitBoxOpen = LoadClip("Audio/sfx_kitbox_open", immediate: false);
+            _victoryClub = LoadClip("Audio/sfx_victory_club", immediate: false);
+            _wheelTick = LoadClip("Audio/sfx_wheel_tick", immediate: false);
+            _coinClink = LoadClip("Audio/sfx_coin_fly_clink", immediate: false);
+            _loungeAmbience = LoadClip("Audio/amb_club_lounge_loop", immediate: false);
 
             string[] memeIds =
             {
@@ -137,17 +157,18 @@ namespace Emperor.CarromClash
             };
             for (int i = 0; i < memeIds.Length; i++)
             {
-                AudioClip clip = LoadClip("Audio/Memes/" + memeIds[i]);
+                AudioClip clip = LoadClip("Audio/Memes/" + memeIds[i], immediate: false);
                 if (clip != null) _voiceMemes[memeIds[i]] = clip;
             }
         }
 
-        private static AudioClip LoadClip(string resourcePath)
+        private AudioClip LoadClip(string resourcePath, bool immediate)
         {
             AudioClip clip = Resources.Load<AudioClip>(resourcePath);
             if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
             {
-                clip.LoadAudioData();
+                if (immediate) clip.LoadAudioData();
+                else _deferredWarmClips.Add(clip);
             }
             return clip;
         }
@@ -382,7 +403,7 @@ namespace Emperor.CarromClash
             if (_voiceSource == null) return;
             if (!_voiceMemes.TryGetValue(clipId, out AudioClip clip) || clip == null)
             {
-                clip = LoadClip("Audio/Memes/" + clipId);
+                clip = LoadClip("Audio/Memes/" + clipId, immediate: true);
                 if (clip != null) _voiceMemes[clipId] = clip;
             }
             if (clip == null) return;
@@ -431,24 +452,48 @@ namespace Emperor.CarromClash
         }
 #endif
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private AndroidJavaObject _cachedVibrator;
+        private bool _vibratorLookedUp;
+#endif
+
         public void TriggerHaptic(int strength)
         {
             if (VibrationMuted) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-                using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
-                using (var vibrator = activity.Call<AndroidJavaObject>("getSystemService", "vibrator"))
+                if (!_vibratorLookedUp)
                 {
-                    if (vibrator != null)
+                    _vibratorLookedUp = true;
+                    using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
                     {
-                        long ms = strength >= 2 ? 24L : 11L;
-                        vibrator.Call("vibrate", ms);
+                        if (activity != null)
+                        {
+                            _cachedVibrator = activity.Call<AndroidJavaObject>("getSystemService", "vibrator");
+                        }
                     }
                 }
+                if (_cachedVibrator != null)
+                {
+                    long ms = strength >= 2 ? 24L : 11L;
+                    _cachedVibrator.Call("vibrate", ms);
+                }
             }
-            catch { }
+            catch
+            {
+                _cachedVibrator = null;
+                _vibratorLookedUp = false;
+            }
+#endif
+        }
+
+        private void OnDestroy()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try { _cachedVibrator?.Dispose(); } catch { }
+            _cachedVibrator = null;
 #endif
         }
 

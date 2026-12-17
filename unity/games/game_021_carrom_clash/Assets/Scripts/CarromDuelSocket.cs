@@ -93,14 +93,18 @@ namespace Emperor.CarromClash
 #endif
 
         private readonly ConcurrentQueue<string> _incoming = new ConcurrentQueue<string>();
-        private static readonly float[] ReconnectBackoffSec = { 1f, 2f, 4f, 8f, 15f, 15f };
+        private static readonly float[] ReconnectBackoffSec = { 1f, 2f, 4f, 8f, 15f, 15f, 30f };
+        private const int MaxAutoReconnectAttempts = 16;
         private const float PingIntervalSec = 12f;
         private const float KeepaliveTimeoutSec = 28f;
+        private const int ConnectTimeoutMs = 10000;
+        private const int CloseTimeoutMs = 1500;
 
         private Func<string> _urlProvider;
         private string _lastUrl = string.Empty;
         private bool _manualDisconnect = false;
         private bool _reconnectPending = false;
+        private bool _connectingInProgress = false;
         private float _reconnectAtUnscaledTime = 0f;
         private int _reconnectAttempt = 0;
         private bool _sessionEstablished = false;
@@ -133,10 +137,19 @@ namespace Emperor.CarromClash
 
         public void Connect(string wsUrl)
         {
+            ConnectInternal(wsUrl, resetAttemptCounter: true);
+        }
+
+        private void ConnectInternal(string wsUrl, bool resetAttemptCounter)
+        {
             if (string.IsNullOrEmpty(wsUrl)) return;
             _manualDisconnect = false;
             _reconnectPending = false;
             _sessionEstablished = false;
+            if (resetAttemptCounter)
+            {
+                _reconnectAttempt = 0;
+            }
             _lastUrl = wsUrl;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
@@ -232,12 +245,15 @@ namespace Emperor.CarromClash
         private void HandleDrop(string reason, bool fatalClose)
         {
             _sessionEstablished = false;
+            _connectingInProgress = false;
             OnDisconnected?.Invoke(reason);
             if (_manualDisconnect || !AutoReconnectEnabled || fatalClose) return;
             if (_reconnectPending) return;
-            if (_reconnectAttempt >= ReconnectBackoffSec.Length) return;
+            if (_reconnectAttempt >= MaxAutoReconnectAttempts) return;
 
-            float delay = ReconnectBackoffSec[_reconnectAttempt++];
+            int idx = Math.Min(_reconnectAttempt, ReconnectBackoffSec.Length - 1);
+            float delay = ReconnectBackoffSec[idx];
+            _reconnectAttempt++;
             _reconnectPending = true;
             _reconnectAtUnscaledTime = Time.unscaledTime + delay;
             OnReconnecting?.Invoke(_reconnectAttempt);
@@ -249,6 +265,7 @@ namespace Emperor.CarromClash
             {
                 if (raw == "__CONNECTED__")
                 {
+                    _connectingInProgress = false;
                     _sessionEstablished = true;
                     _lastRxUnscaledTime = Time.unscaledTime;
                     _lastPingSentUnscaledTime = Time.unscaledTime;
@@ -293,13 +310,21 @@ namespace Emperor.CarromClash
                 }
             }
 
-            if (_reconnectPending && !_manualDisconnect && !IsConnected && Time.unscaledTime >= _reconnectAtUnscaledTime)
+            if (_reconnectPending && !_manualDisconnect && !IsConnected && !_connectingInProgress && Time.unscaledTime >= _reconnectAtUnscaledTime)
             {
-                _reconnectPending = false;
                 string targetUrl = _urlProvider != null ? _urlProvider() : _lastUrl;
                 if (!string.IsNullOrEmpty(targetUrl))
                 {
-                    Connect(targetUrl);
+                    _reconnectPending = false;
+                    ConnectInternal(targetUrl, resetAttemptCounter: false);
+                }
+                else if (_reconnectAttempt < MaxAutoReconnectAttempts)
+                {
+                    _reconnectAtUnscaledTime = Time.unscaledTime + 2f;
+                }
+                else
+                {
+                    _reconnectPending = false;
                 }
             }
         }
@@ -330,8 +355,15 @@ namespace Emperor.CarromClash
 
         private async void ConnectNativeAsync(string wsUrl)
         {
-            await DisconnectInternalAsync();
+            _connectingInProgress = true;
             int sessionId = Interlocked.Increment(ref _activeSessionId);
+            await DisconnectInternalAsync();
+            if (sessionId != Volatile.Read(ref _activeSessionId) || _manualDisconnect)
+            {
+                _connectingInProgress = false;
+                return;
+            }
+
             _outbox.Clear();
             while (_sendSignal.Wait(0)) { }
 
@@ -341,14 +373,24 @@ namespace Emperor.CarromClash
             _ws = ws;
             try
             {
-                await ws.ConnectAsync(new Uri(wsUrl), cts.Token);
+                using (var connectTimeoutCts = new CancellationTokenSource(ConnectTimeoutMs))
+                using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, connectTimeoutCts.Token))
+                {
+                    await ws.ConnectAsync(new Uri(wsUrl), linkedCts.Token);
+                }
+                if (sessionId != Volatile.Read(ref _activeSessionId) || cts.IsCancellationRequested)
+                {
+                    try { ws.Dispose(); } catch { }
+                    return;
+                }
                 _incoming.Enqueue("__CONNECTED__");
                 _ = Task.Run(() => ReceiveLoopAsync(ws, sessionId, cts.Token));
                 _ = Task.Run(() => SendLoopAsync(ws, sessionId, cts.Token));
             }
             catch (Exception ex)
             {
-                if (!cts.IsCancellationRequested)
+                _connectingInProgress = false;
+                if (sessionId == Volatile.Read(ref _activeSessionId) && !cts.IsCancellationRequested)
                 {
                     EnqueueDropOnce(sessionId, ex.Message, fatal: false);
                 }
@@ -382,13 +424,15 @@ namespace Emperor.CarromClash
 
         private async void ForceKeepaliveDropAsync()
         {
-            int sessionId = _activeSessionId;
-            await DisconnectInternalAsync();
+            int sessionId = Volatile.Read(ref _activeSessionId);
             EnqueueDropOnce(sessionId, "Keepalive timeout", fatal: false);
+            await DisconnectInternalAsync();
         }
 
         private async void DisconnectNativeAsync()
         {
+            Interlocked.Increment(ref _activeSessionId);
+            _connectingInProgress = false;
             await DisconnectInternalAsync();
         }
 
@@ -439,14 +483,20 @@ namespace Emperor.CarromClash
                 oldCts?.Cancel();
                 if (oldWs != null && oldWs.State == WebSocketState.Open)
                 {
-                    await oldWs.CloseAsync(WebSocketCloseStatus.NormalClosure, "Client closed", CancellationToken.None);
+                    using (var closeCts = new CancellationTokenSource(CloseTimeoutMs))
+                    {
+                        await oldWs.CloseAsync(WebSocketCloseStatus.NormalClosure, "Client closed", closeCts.Token);
+                    }
                 }
             }
-            catch { }
+            catch
+            {
+                try { oldWs?.Abort(); } catch { }
+            }
             finally
             {
-                oldWs?.Dispose();
-                oldCts?.Dispose();
+                try { oldWs?.Dispose(); } catch { }
+                try { oldCts?.Dispose(); } catch { }
             }
         }
 #endif

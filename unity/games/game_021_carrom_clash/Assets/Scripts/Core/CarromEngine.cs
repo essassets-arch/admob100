@@ -507,6 +507,23 @@ namespace Emperor.CarromClash.Core
                     if (IsStrikerPositionClear(state, p.X, p.Y)) return minus;
                 }
             }
+            // Fine sweep fallback for tightly packed baselines where 25k gaps miss a legal pocket window
+            const long fineStep = 2_500L;
+            for (long k = 1L; k <= 800L; k++)
+            {
+                long plus = clamped + k * fineStep;
+                if (plus <= SCALE)
+                {
+                    Vec2Micro p = GetStrikerBaselinePosition(seat, state.PlayerCount, plus);
+                    if (IsStrikerPositionClear(state, p.X, p.Y)) return plus;
+                }
+                long minus = clamped - k * fineStep;
+                if (minus >= -SCALE)
+                {
+                    Vec2Micro p = GetStrikerBaselinePosition(seat, state.PlayerCount, minus);
+                    if (IsStrikerPositionClear(state, p.X, p.Y)) return minus;
+                }
+            }
             return clamped;
         }
 
@@ -545,7 +562,7 @@ namespace Emperor.CarromClash.Core
             }
 
             const long ringStep = 26_000L;
-            for (long ring = 1L; ring <= 16L; ring++)
+            for (long ring = 1L; ring <= 32L; ring++)
             {
                 long r = ring * ringStep;
                 for (int dir = 0; dir < 12; dir++)

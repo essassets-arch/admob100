@@ -248,6 +248,74 @@ namespace Emperor.Core.UI
             }
         }
 
+        private EssSocialHudLocalization _loc = EssSocialHudLocalization.DefaultEnglish;
+        private ITextPreprocessor _textPreprocessor;
+        private TMP_Text _headTitleLabel;
+        private TMP_Text _reportBtnLabel;
+        private TMP_Text _inputPlaceholderLabel;
+        private TMP_Text _sendBtnLabel;
+        private TMP_Text _prevPackBtnLabel;
+        private TMP_Text _nextPackBtnLabel;
+        private readonly Button[] _quickButtons = new Button[6];
+        private readonly TMP_Text[] _quickLabels = new TMP_Text[6];
+        private readonly string[] _quickMessages = new string[6];
+        private readonly TMP_Text[] _giftLabels = new TMP_Text[3];
+
+        public void ApplyLocalization(EssSocialHudLocalization loc, ITextPreprocessor preprocessor = null)
+        {
+            _loc = loc ?? EssSocialHudLocalization.DefaultEnglish;
+            if (preprocessor != null) _textPreprocessor = preprocessor;
+
+            if (_textPreprocessor != null && transform != null)
+            {
+                foreach (var tmp in GetComponentsInChildren<TMP_Text>(true))
+                {
+                    if (tmp != null)
+                    {
+                        tmp.textPreprocessor = _textPreprocessor;
+                        tmp.isRightToLeftText = false;
+                        tmp.SetAllDirty();
+                    }
+                }
+            }
+
+            if (_headTitleLabel != null) _headTitleLabel.text = _loc.ClubChatTitle;
+            if (_reportBtnLabel != null) _reportBtnLabel.text = _loc.ReportButton;
+            if (_tabLabels[0] != null) _tabLabels[0].text = _loc.TabQuickChat;
+            if (_tabLabels[1] != null) _tabLabels[1].text = _loc.TabVoicePacks;
+            if (_tabLabels[2] != null) _tabLabels[2].text = _loc.TabGifts;
+            if (_inputPlaceholderLabel != null) _inputPlaceholderLabel.text = _loc.InputPlaceholder;
+            if (_sendBtnLabel != null) _sendBtnLabel.text = _loc.SendButton;
+            if (_prevPackBtnLabel != null) _prevPackBtnLabel.text = _loc.PrevButton;
+            if (_nextPackBtnLabel != null) _nextPackBtnLabel.text = _loc.NextButton;
+
+            if (_loc.QuickChatLabels != null)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    if (i >= _loc.QuickChatLabels.Length || string.IsNullOrEmpty(_loc.QuickChatLabels[i])) continue;
+                    _quickMessages[i] = _loc.QuickChatLabels[i];
+                    if (_quickLabels[i] != null) _quickLabels[i].text = _quickMessages[i];
+                }
+            }
+
+            if (_engine != null)
+            {
+                for (int i = 0; i < Math.Min(3, _engine.GiftCatalog.Count); i++)
+                {
+                    if (_giftLabels[i] == null) continue;
+                    var gift = _engine.GiftCatalog[i];
+                    string gLabel = (_loc.GiftNames != null && i < _loc.GiftNames.Length && !string.IsNullOrEmpty(_loc.GiftNames[i])) ? _loc.GiftNames[i] : gift.label;
+                    _giftLabels[i].text = $"{gLabel}\n<color=#E0B96A>{gift.coinCost} {_loc.CoinsUnit}</color>";
+                }
+            }
+
+            RefreshToggleBadge();
+            RefreshControlLabels();
+            RefreshFeedText();
+            RefreshAudioSlotPage();
+        }
+
         private void ShowFloatingToast(string msg, bool showGiftIcon)
         {
             if (_toastPill == null || _toastText == null) return;
@@ -260,14 +328,14 @@ namespace Emperor.Core.UI
         private void RefreshToggleBadge()
         {
             if (_toggleBtnLabel == null) return;
-            _toggleBtnLabel.text = _unreadCount > 0 ? $"CHAT ({_unreadCount})" : "CHAT";
+            _toggleBtnLabel.text = _unreadCount > 0 ? $"{_loc.ChatBadge} ({_unreadCount})" : _loc.ChatBadge;
         }
 
         private void RefreshControlLabels()
         {
             if (_engine == null) return;
             if (_muteBtnLabel != null)
-                _muteBtnLabel.text = _engine.IsSenderMuted(_opponentId) ? "UNMUTE" : "MUTE";
+                _muteBtnLabel.text = _engine.IsSenderMuted(_opponentId) ? _loc.UnmuteButton : _loc.MuteButton;
             if (_chatInput != null)
                 _chatInput.interactable = !_engine.IsUnder13SafeChat;
         }
@@ -277,7 +345,7 @@ namespace Emperor.Core.UI
             if (_feedText == null || _engine == null) return;
             if (_engine.History.Count == 0)
             {
-                _feedText.text = "Tap a Quick Chat or send a club greeting below.";
+                _feedText.text = _loc.EmptyFeedPrompt;
                 _feedText.color = _theme.TextMuted;
                 return;
             }
@@ -311,7 +379,7 @@ namespace Emperor.Core.UI
             }
 
             if (_audioPagerRow != null) _audioPagerRow.SetActive(pageCount > 1);
-            if (_audioPageLabel != null) _audioPageLabel.text = $"PACK {_audioPageIndex + 1} / {pageCount}";
+            if (_audioPageLabel != null) _audioPageLabel.text = $"{_loc.PackWord} {_audioPageIndex + 1} / {pageCount}";
         }
 
         private void HandleLocalQuickOrChat(string raw, bool isQuick)
@@ -319,12 +387,12 @@ namespace Emperor.Core.UI
             if (_engine == null) return;
             if (!_engine.TryPrepareChatSend(raw, isQuick, Time.unscaledTime, out string clean, out string reject))
             {
-                ShowFloatingToast($"BLOCKED: {reject.Replace('_', ' ')}", false);
+                ShowFloatingToast($"{_loc.BlockedPrefix}: {reject.Replace('_', ' ')}", false);
                 return;
             }
             _engine.RecordEntry("self", _localPlayerName, clean, isQuick ? "quick" : "chat");
             RefreshFeedText();
-            ShowFloatingToast($"YOU: {clean}", false);
+            ShowFloatingToast($"{_loc.YouPrefix}: {clean}", false);
             OnSendChatRequested?.Invoke(clean, isQuick);
         }
 
@@ -333,12 +401,12 @@ namespace Emperor.Core.UI
             if (_engine == null || string.IsNullOrEmpty(clipId)) return;
             if (!_engine.TryTriggerAudioMeme(clipId, Time.unscaledTime, out var slot, out string reject))
             {
-                ShowFloatingToast($"VOICE: {reject.Replace('_', ' ')}", false);
+                ShowFloatingToast($"{_loc.VoicePrefix}: {reject.Replace('_', ' ')}", false);
                 return;
             }
-            _engine.RecordEntry("self", _localPlayerName, $"Voice: {slot.title}", "audio");
+            _engine.RecordEntry("self", _localPlayerName, $"{_loc.VoiceWord}: {slot.title}", "audio");
             RefreshFeedText();
-            ShowFloatingToast($"PLAYED: {slot.title.ToUpperInvariant()}", false);
+            ShowFloatingToast($"{_loc.PlayedPrefix}: {slot.title.ToUpperInvariant()}", false);
             OnPlayLocalAudioClip?.Invoke(slot.clipId);
             OnSendAudioMemeRequested?.Invoke(slot.clipId);
         }
@@ -348,12 +416,12 @@ namespace Emperor.Core.UI
             if (_engine == null) return;
             if (!_engine.TryTriggerGift(giftId, Time.unscaledTime, out var gift, out string reject))
             {
-                ShowFloatingToast($"GIFT: {reject.Replace('_', ' ')}", false);
+                ShowFloatingToast($"{_loc.GiftPrefix}: {reject.Replace('_', ' ')}", false);
                 return;
             }
-            _engine.RecordEntry("self", _localPlayerName, $"Sent Gift: {gift.label}", "gift");
+            _engine.RecordEntry("self", _localPlayerName, $"{_loc.SentGiftPrefix}: {gift.label}", "gift");
             RefreshFeedText();
-            ShowFloatingToast($"SENT {gift.label.ToUpperInvariant()} TO TABLE!", true);
+            ShowFloatingToast(string.Format(_loc.SentToTableFormat, gift.label.ToUpperInvariant()), true);
             OnSendGiftRequested?.Invoke(gift.giftId);
         }
 
@@ -441,21 +509,21 @@ namespace Emperor.Core.UI
 
             // 4a. Clean Uncluttered Header Row (CLUB CHAT + MUTE + REPORT + Perfect Circular X)
             var head = MakeRoundedPanel(drawerInner.transform, "DrawerHead", new Vector2(0.025f, 0.848f), new Vector2(0.975f, 0.972f), headerSurface, raycast: false);
-            MakeText(head.transform, "HeadTitle", "CLUB CHAT", _fontDisplay, 24, _theme.Accent, TextAlignmentOptions.MidlineLeft, new Vector2(0.04f, 0.05f), new Vector2(0.45f, 0.95f), autoSize: true, minSize: 17, maxSize: 24);
+            _headTitleLabel = MakeText(head.transform, "HeadTitle", _loc.ClubChatTitle, _fontDisplay, 24, _theme.Accent, TextAlignmentOptions.MidlineLeft, new Vector2(0.04f, 0.05f), new Vector2(0.45f, 0.95f), autoSize: true, minSize: 17, maxSize: 24);
 
-            MakeRoundedButton(head.transform, "MuteBtn", "MUTE", chipBg, _theme.TextPrimary, 15, new Vector2(0.46f, 0.16f), new Vector2(0.635f, 0.84f), () =>
+            MakeRoundedButton(head.transform, "MuteBtn", _loc.MuteButton, chipBg, _theme.TextPrimary, 15, new Vector2(0.46f, 0.16f), new Vector2(0.635f, 0.84f), () =>
             {
                 bool muted = _engine.ToggleMuteSender(_opponentId);
                 RefreshControlLabels();
-                ShowFloatingToast(muted ? "OPPONENT MUTED" : "OPPONENT UNMUTED", false);
+                ShowFloatingToast(muted ? _loc.OpponentMuted : _loc.OpponentUnmuted, false);
             }, out _muteBtnLabel);
 
-            MakeRoundedButton(head.transform, "ReportBtn", "REPORT", _theme.Danger, Color.white, 15, new Vector2(0.655f, 0.16f), new Vector2(0.835f, 0.84f), () =>
+            MakeRoundedButton(head.transform, "ReportBtn", _loc.ReportButton, _theme.Danger, Color.white, 15, new Vector2(0.655f, 0.16f), new Vector2(0.835f, 0.84f), () =>
             {
                 var snap = _engine.BuildReportSnapshot(_activeRoomId, _opponentId, "in_match_report");
                 OnReportSubmitted?.Invoke(snap);
-                ShowFloatingToast($"REPORT FILED ({snap.last15Messages.Count} MSGS)", false);
-            }, out _);
+                ShowFloatingToast(string.Format(_loc.ReportFiledFormat, snap.last15Messages.Count), false);
+            }, out _reportBtnLabel);
 
             // Perfectly Circular 1:1 Close X Button pinned cleanly to far right (NO AspectRatioFitter centering override!)
             var closeGo = new GameObject("CloseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
@@ -493,7 +561,7 @@ namespace Emperor.Core.UI
 
             // 4c. Sleek Segmented Pill Tabs (QUICK CHAT default -> VOICE PACKS -> 3D GIFTS)
             var tabStrip = MakeRoundedPanel(drawerInner.transform, "TabStrip", new Vector2(0.025f, 0.568f), new Vector2(0.975f, 0.672f), subtleTrack, raycast: false);
-            string[] tabTitles = { "QUICK CHAT", "VOICE PACKS", "3D GIFTS" };
+            string[] tabTitles = { _loc.TabQuickChat, _loc.TabVoicePacks, _loc.TabGifts };
             for (int t = 0; t < 3; t++)
             {
                 int captured = t;
@@ -507,14 +575,18 @@ namespace Emperor.Core.UI
             _quickTabRoot = MakeContainer(drawerInner.transform, "QuickTab", new Vector2(0.025f, 0.028f), new Vector2(0.975f, 0.546f));
             for (int i = 0; i < Math.Min(6, _engine.QuickChatPresets.Length); i++)
             {
-                string preset = _engine.QuickChatPresets[i];
+                int capturedIdx = i;
+                string preset = (_loc.QuickChatLabels != null && i < _loc.QuickChatLabels.Length && !string.IsNullOrEmpty(_loc.QuickChatLabels[i]))
+                    ? _loc.QuickChatLabels[i]
+                    : _engine.QuickChatPresets[i];
+                _quickMessages[i] = preset;
                 int col = i % 2;
                 int row = i / 2;
                 float x0 = col == 0 ? 0f : 0.512f;
                 float y1 = 0.99f - row * 0.245f;
                 float y0 = y1 - 0.215f;
-                MakeRoundedButton(_quickTabRoot.transform, $"Quick_{i}", preset, chipBg, _theme.TextPrimary, 17,
-                    new Vector2(x0, y0), new Vector2(x0 + 0.488f, y1), () => HandleLocalQuickOrChat(preset, isQuick: true), out _);
+                _quickButtons[i] = MakeRoundedButton(_quickTabRoot.transform, $"Quick_{i}", preset, chipBg, _theme.TextPrimary, 17,
+                    new Vector2(x0, y0), new Vector2(x0 + 0.488f, y1), () => HandleLocalQuickOrChat(_quickMessages[capturedIdx], isQuick: true), out _quickLabels[i]);
             }
 
             // Clean rounded message input + Emerald SEND pill
@@ -522,7 +594,8 @@ namespace Emperor.Core.UI
             _chatInput = inpBg.AddComponent<TMP_InputField>();
             var textArea = MakeContainer(inpBg.transform, "TextArea", new Vector2(0.045f, 0.10f), new Vector2(0.955f, 0.90f));
             textArea.AddComponent<RectMask2D>();
-            var ph = MakeText(textArea.transform, "Placeholder", "Write a friendly message...", _fontBody, 17, _theme.TextMuted, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one, autoSize: false);
+            var ph = MakeText(textArea.transform, "Placeholder", _loc.InputPlaceholder, _fontBody, 17, _theme.TextMuted, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one, autoSize: false);
+            _inputPlaceholderLabel = ph;
             var txt = MakeText(textArea.transform, "Text", "", _fontBody, 18, _theme.TextPrimary, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one, autoSize: false);
             _chatInput.textViewport = textArea.GetComponent<RectTransform>();
             _chatInput.textComponent = txt;
@@ -530,13 +603,13 @@ namespace Emperor.Core.UI
             _chatInput.characterLimit = 120;
             _chatInput.targetGraphic = inpBg.GetComponent<Image>();
 
-            MakeRoundedButton(_quickTabRoot.transform, "SendBtn", "SEND", _theme.AccentSecondary, Color.white, 18, new Vector2(0.775f, 0.01f), new Vector2(1f, 0.225f), () =>
+            MakeRoundedButton(_quickTabRoot.transform, "SendBtn", _loc.SendButton, _theme.AccentSecondary, Color.white, 18, new Vector2(0.775f, 0.01f), new Vector2(1f, 0.225f), () =>
             {
                 if (_chatInput == null) return;
                 string v = _chatInput.text;
                 _chatInput.text = "";
                 HandleLocalQuickOrChat(v, isQuick: false);
-            }, out _);
+            }, out _sendBtnLabel);
 
             // 4e. Tab 1: Clean Paged 2x3 Studio Voice Pack Cards (6 roomy cards per page — ZERO text overlap!)
             _audioTabRoot = MakeContainer(drawerInner.transform, "AudioTab", new Vector2(0.025f, 0.028f), new Vector2(0.975f, 0.546f));
@@ -554,18 +627,18 @@ namespace Emperor.Core.UI
                 _audioSlotLabels[i] = aLbl;
             }
             _audioPagerRow = MakeContainer(_audioTabRoot.transform, "AudioPager", new Vector2(0f, 0.01f), new Vector2(1f, 0.205f));
-            MakeRoundedButton(_audioPagerRow.transform, "PrevPackBtn", "< PREV", subtleTrack, _theme.TextPrimary, 16, new Vector2(0f, 0.05f), new Vector2(0.28f, 0.95f), () =>
+            MakeRoundedButton(_audioPagerRow.transform, "PrevPackBtn", _loc.PrevButton, subtleTrack, _theme.TextPrimary, 16, new Vector2(0f, 0.05f), new Vector2(0.28f, 0.95f), () =>
             {
                 _audioPageIndex = Math.Max(0, _audioPageIndex - 1);
                 RefreshAudioSlotPage();
-            }, out _);
+            }, out _prevPackBtnLabel);
             _audioPageLabel = MakeText(_audioPagerRow.transform, "PackPageTxt", "PACK 1 / 2", _fontMono, 16, _theme.Accent, TextAlignmentOptions.Center, new Vector2(0.30f, 0.05f), new Vector2(0.70f, 0.95f), autoSize: false);
-            MakeRoundedButton(_audioPagerRow.transform, "NextPackBtn", "NEXT >", subtleTrack, _theme.TextPrimary, 16, new Vector2(0.72f, 0.05f), new Vector2(1f, 0.95f), () =>
+            MakeRoundedButton(_audioPagerRow.transform, "NextPackBtn", _loc.NextButton, subtleTrack, _theme.TextPrimary, 16, new Vector2(0.72f, 0.05f), new Vector2(1f, 0.95f), () =>
             {
                 int pageCount = Math.Max(1, (_engine.ApprovedAudioSlots.Count + 5) / 6);
                 _audioPageIndex = Math.Min(pageCount - 1, _audioPageIndex + 1);
                 RefreshAudioSlotPage();
-            }, out _);
+            }, out _nextPackBtnLabel);
 
             // 4f. Tab 2: 3 Luxury Rounded 3D Table Gift Cards
             _giftTabRoot = MakeContainer(drawerInner.transform, "GiftTab", new Vector2(0.025f, 0.028f), new Vector2(0.975f, 0.546f));
@@ -574,8 +647,9 @@ namespace Emperor.Core.UI
                 var gift = _engine.GiftCatalog[i];
                 float x0 = i * 0.340f;
                 string gid = gift.giftId;
-                var btn = MakeRoundedButton(_giftTabRoot.transform, $"Gift_{i}", $"{gift.label}\n<color=#E0B96A>{gift.coinCost} COINS</color>", chipBg, _theme.TextPrimary, 16,
+                var btn = MakeRoundedButton(_giftTabRoot.transform, $"Gift_{i}", $"{gift.label}\n<color=#E0B96A>{gift.coinCost} {_loc.CoinsUnit}</color>", chipBg, _theme.TextPrimary, 16,
                     new Vector2(x0, 0.08f), new Vector2(x0 + 0.320f, 0.94f), () => HandleLocalGift(gid), out TMP_Text gLbl);
+                _giftLabels[i] = gLbl;
                 if (!string.IsNullOrEmpty(gift.iconResourcePath))
                 {
                     Sprite sp = Resources.Load<Sprite>(gift.iconResourcePath);
@@ -664,6 +738,7 @@ namespace Emperor.Core.UI
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
             var t = go.GetComponent<TextMeshProUGUI>();
+            if (_textPreprocessor != null) t.textPreprocessor = _textPreprocessor;
             t.text = content;
             t.font = font;
             t.fontSize = size;
@@ -751,5 +826,39 @@ namespace Emperor.Core.UI
             Vector4 border = new Vector4(r, r, r, r);
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
         }
+    }
+
+    public sealed class EssSocialHudLocalization
+    {
+        public static readonly EssSocialHudLocalization DefaultEnglish = new EssSocialHudLocalization();
+
+        public string ChatBadge = "CHAT";
+        public string ClubChatTitle = "CLUB CHAT";
+        public string MuteButton = "MUTE";
+        public string UnmuteButton = "UNMUTE";
+        public string ReportButton = "REPORT";
+        public string OpponentMuted = "OPPONENT MUTED";
+        public string OpponentUnmuted = "OPPONENT UNMUTED";
+        public string ReportFiledFormat = "REPORT FILED ({0} MSGS)";
+        public string EmptyFeedPrompt = "Tap a Quick Chat or send a club greeting below.";
+        public string TabQuickChat = "QUICK CHAT";
+        public string TabVoicePacks = "VOICE PACKS";
+        public string TabGifts = "3D GIFTS";
+        public string InputPlaceholder = "Write a friendly message...";
+        public string SendButton = "SEND";
+        public string PrevButton = "< PREV";
+        public string NextButton = "NEXT >";
+        public string PackWord = "PACK";
+        public string CoinsUnit = "COINS";
+        public string BlockedPrefix = "BLOCKED";
+        public string YouPrefix = "YOU";
+        public string VoicePrefix = "VOICE";
+        public string VoiceWord = "Voice";
+        public string PlayedPrefix = "PLAYED";
+        public string GiftPrefix = "GIFT";
+        public string SentGiftPrefix = "Sent Gift";
+        public string SentToTableFormat = "SENT {0} TO TABLE!";
+        public string[] QuickChatLabels = null;
+        public string[] GiftNames = null;
     }
 }

@@ -71,6 +71,7 @@ namespace Emperor.CarromClash
         public bool completedFirstBreak = false;
         public List<string> linkedProviders = new List<string>();
         public EssDailyHooksSaveData dailyHooks = new EssDailyHooksSaveData();
+        public string languageCode = "";
         public string accessToken = "";
         public string refreshToken = "";
     }
@@ -91,6 +92,7 @@ namespace Emperor.CarromClash
     public static class CarromSaveStore
     {
         private const string PrefsKey = "emperor.carrom_clash.save.v2";
+        private static string _lastSavedJson;
 
         public static CarromSaveData CreateFresh()
         {
@@ -131,6 +133,11 @@ namespace Emperor.CarromClash
             if (data == null) return;
             EnsureDefaults(data);
             string json = JsonUtility.ToJson(data);
+            if (string.Equals(json, _lastSavedJson, StringComparison.Ordinal) && PlayerPrefs.HasKey(PrefsKey))
+            {
+                return;
+            }
+            _lastSavedJson = json;
             PlayerPrefs.SetString(PrefsKey, json);
             PlayerPrefs.Save();
         }
@@ -226,7 +233,18 @@ namespace Emperor.CarromClash
             if (d.sagaProgress == null) d.sagaProgress = new List<CarromSagaEntry>();
             if (d.linkedProviders == null) d.linkedProviders = new List<string>();
             if (d.dailyHooks == null) d.dailyHooks = new EssDailyHooksSaveData();
+            d.languageCode = NormalizeLanguageCodeOrEmpty(d.languageCode);
             d.aimSensitivity = NormalizeAimSensitivity(d.aimSensitivity);
+        }
+
+        public static string NormalizeLanguageCodeOrEmpty(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            string clean = raw.Trim().ToLowerInvariant();
+            if (clean == "en" || clean == "hi" || clean == "es" || clean == "pt" ||
+                clean == "fr" || clean == "id" || clean == "tr" || clean == "ar")
+                return clean;
+            return string.Empty;
         }
 
         public static string NormalizeAimSensitivity(string raw)

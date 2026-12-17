@@ -25,6 +25,10 @@ namespace Emperor.CarromClash
         private CarromSoundStudio _sound;
 
         private bool _isSpinning;
+        private readonly TMP_Text[] _wedgeMainLabels = new TMP_Text[8];
+        private readonly TMP_Text[] _wedgeSubLabels = new TMP_Text[8];
+        private readonly EssSpinnerSegment[] _wedgeSegments = new EssSpinnerSegment[8];
+        private TMP_Text _hubSpinLabel;
         private float _currentWheelAngle = 0f;
         private float _flapperAngle = 0f;
         private float _flapperVel = 0f;
@@ -35,6 +39,32 @@ namespace Emperor.CarromClash
         private Sprite _pointerSprite;
 
         public bool IsSpinning => _isSpinning;
+
+        public void ApplyLocalization(string spinLabel, string jackpotLabel, string chestLabel, string coinsLabel, string oneKeyLabel, string keysFormat, ITextPreprocessor preprocessor = null)
+        {
+            if (_hubSpinLabel != null)
+            {
+                if (preprocessor != null) _hubSpinLabel.textPreprocessor = preprocessor;
+                _hubSpinLabel.text = spinLabel;
+            }
+            for (int i = 0; i < _wedgeSegments.Length; i++)
+            {
+                var seg = _wedgeSegments[i];
+                if (string.IsNullOrEmpty(seg.Id) && seg.Coins == 0 && seg.GoldenKeys == 0) continue;
+                bool isJackpot = seg.Coins >= 1000;
+                bool isKey = seg.GoldenKeys > 0 && !isJackpot;
+                if (_wedgeMainLabels[i] != null)
+                {
+                    if (preprocessor != null) _wedgeMainLabels[i].textPreprocessor = preprocessor;
+                    _wedgeMainLabels[i].text = isJackpot ? "1,500" : isKey ? (seg.GoldenKeys == 1 ? oneKeyLabel : string.Format(keysFormat, seg.GoldenKeys)) : $"+{seg.Coins}";
+                }
+                if (_wedgeSubLabels[i] != null)
+                {
+                    if (preprocessor != null) _wedgeSubLabels[i].textPreprocessor = preprocessor;
+                    _wedgeSubLabels[i].text = isJackpot ? jackpotLabel : isKey ? chestLabel : coinsLabel;
+                }
+            }
+        }
         public RectTransform WheelRect => _wheelRotator;
         public Button CenterSpinButton => _centerSpinBtn;
 
@@ -118,6 +148,8 @@ namespace Emperor.CarromClash
                 tmp.alignment = TextAlignmentOptions.Center;
                 tmp.color = isJackpot ? new Color(0.17f, 0.08f, 0.00f, 1f) : Color.white;
                 tmp.raycastTarget = false;
+                if (i < _wedgeMainLabels.Length) _wedgeMainLabels[i] = tmp;
+                if (i < _wedgeSegments.Length) _wedgeSegments[i] = seg;
 
                 var subGo = new GameObject("PrizeSub", typeof(RectTransform), typeof(TextMeshProUGUI));
                 subGo.transform.SetParent(slotGo.transform, false);
@@ -133,6 +165,7 @@ namespace Emperor.CarromClash
                 stmp.alignment = TextAlignmentOptions.Center;
                 stmp.color = isJackpot ? new Color(0.24f, 0.11f, 0.01f, 0.90f) : new Color(0.95f, 0.98f, 1f, 0.86f);
                 stmp.raycastTarget = false;
+                if (i < _wedgeSubLabels.Length) _wedgeSubLabels[i] = stmp;
             }
 
             // CLICKABLE 3D Sculpted Golden Center SPIN Button (Fixes non-rolling hub bug!)
@@ -141,7 +174,8 @@ namespace Emperor.CarromClash
             var hrt = hubGo.GetComponent<RectTransform>();
             hrt.anchorMin = new Vector2(0.39f, 0.35f);
             hrt.anchorMax = new Vector2(0.61f, 0.57f);
-            hrt.offsetMin = Vector2.zero; hrt.offsetMax = Vector2.zero;
+            hrt.offsetMin = Vector2.zero;
+            hrt.offsetMax = Vector2.zero;
             var hubImg = hubGo.GetComponent<Image>();
             hubImg.sprite = BuildBrassHubSprite(160);
             hubImg.preserveAspect = true;
@@ -166,6 +200,7 @@ namespace Emperor.CarromClash
             htmp.alignment = TextAlignmentOptions.Center;
             htmp.color = new Color(0.17f, 0.08f, 0.00f, 1f);
             htmp.raycastTarget = false;
+            _hubSpinLabel = htmp;
 
             // Articulated Spring-Loaded Ruby & Gold Top Flapper Pointer (pivots from top brass hinge!)
             var ptrGo = new GameObject("TopFlapperPointer", typeof(RectTransform), typeof(Image));
@@ -212,6 +247,20 @@ namespace Emperor.CarromClash
         {
             if (_isSpinning || _wheelRotator == null) return;
             StartCoroutine(SpinRoutine(outcome, onComplete));
+        }
+
+        private void OnDisable()
+        {
+            StopAllCoroutines();
+            _isSpinning = false;
+            _flapperVel = 0f;
+            _flapperAngle = 0f;
+        }
+
+        private void OnDestroy()
+        {
+            if (_wheelTex != null) { Destroy(_wheelTex); _wheelTex = null; }
+            if (_pointerTex != null) { Destroy(_pointerTex); _pointerTex = null; }
         }
 
         private void Update()

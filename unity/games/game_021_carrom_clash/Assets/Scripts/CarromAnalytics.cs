@@ -55,10 +55,17 @@ namespace Emperor.CarromClash
         public static void LogAdEvent(string eventType, string formatOrPlacement)
         {
             string mappedEvent = MapAdEventName(eventType);
-            string detail = SanitizeIdentifier(formatOrPlacement, "unknown");
+            string raw = formatOrPlacement ?? "";
+            string adPlatform = "admob";
+            if (raw.StartsWith("unity_ads:", StringComparison.OrdinalIgnoreCase))
+            {
+                adPlatform = "unity_ads";
+                raw = raw.Substring("unity_ads:".Length);
+            }
+            string detail = SanitizeIdentifier(raw, "unknown");
             string json = string.Equals(mappedEvent, "ad_impression", StringComparison.Ordinal)
-                ? $"{{\"ad_platform\":\"admob\",\"ad_format\":\"{EscapeJson(detail)}\"}}"
-                : $"{{\"ad_platform\":\"admob\",\"placement\":\"{EscapeJson(detail)}\"}}";
+                ? $"{{\"ad_platform\":\"{adPlatform}\",\"ad_format\":\"{EscapeJson(detail)}\"}}"
+                : $"{{\"ad_platform\":\"{adPlatform}\",\"placement\":\"{EscapeJson(detail)}\"}}";
             LogEvent(mappedEvent, json);
         }
 
@@ -188,21 +195,28 @@ namespace Emperor.CarromClash
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
+        private static AndroidJavaClass _cachedUnityPlayer;
+        private static AndroidJavaClass _cachedBridge;
+
         private static void InvokeBridge(string methodName, params object[] args)
         {
             try
             {
-                using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-                using var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+                if (_cachedUnityPlayer == null)
+                    _cachedUnityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = _cachedUnityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
                 if (activity == null) return;
-                using var bridge = new AndroidJavaClass(BridgeClass);
+                if (_cachedBridge == null)
+                    _cachedBridge = new AndroidJavaClass(BridgeClass);
                 object[] fullArgs = new object[args.Length + 1];
                 fullArgs[0] = activity;
                 for (int i = 0; i < args.Length; i++) fullArgs[i + 1] = args[i];
-                bridge.CallStatic(methodName, fullArgs);
+                _cachedBridge.CallStatic(methodName, fullArgs);
             }
             catch (Exception ex)
             {
+                _cachedUnityPlayer = null;
+                _cachedBridge = null;
                 Debug.LogWarning($"[CarromAnalytics] Bridge call '{methodName}' skipped: {ex.Message}");
             }
         }

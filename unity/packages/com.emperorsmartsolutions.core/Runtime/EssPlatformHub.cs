@@ -111,7 +111,7 @@ namespace Emperor.Core
 
         private void OnApplicationPause(bool paused)
         {
-            if (!paused && IsBootstrapped && AdMob != null)
+            if (!paused && IsBootstrapped && AdMob != null && !AdMob.IsGameplayActive && !AdMob.IsModalOverlayOpen)
             {
                 AdMob.TryShowAppOpen("app_open_resume");
             }

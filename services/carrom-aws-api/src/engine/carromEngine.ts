@@ -432,6 +432,19 @@ export function findNearestValidStrikerSlide(
       if (isStrikerPositionClear(state, p.x, p.y)) return minus;
     }
   }
+  const fineStep = 2_500n;
+  for (let k = 1n; k <= 800n; k++) {
+    const plus = clamped + k * fineStep;
+    if (plus <= SCALE) {
+      const p = getStrikerBaselinePosition(seat, state.playerCount, plus);
+      if (isStrikerPositionClear(state, p.x, p.y)) return plus;
+    }
+    const minus = clamped - k * fineStep;
+    if (minus >= -SCALE) {
+      const p = getStrikerBaselinePosition(seat, state.playerCount, minus);
+      if (isStrikerPositionClear(state, p.x, p.y)) return minus;
+    }
+  }
   return clamped;
 }
 
@@ -466,7 +479,7 @@ function placePieceAtCenterSpiral(pieces: PieceState[], piece: PieceState): void
   }
 
   const ringStep = 26_000n;
-  for (let ring = 1n; ring <= 16n; ring++) {
+  for (let ring = 1n; ring <= 32n; ring++) {
     const r = ring * ringStep;
     for (let dir = 0; dir < 12; dir++) {
       const cx = mulFix(r, COS12[dir]);

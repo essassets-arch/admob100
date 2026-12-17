@@ -29,4 +29,12 @@ MonoBehaviour:
   iosInterstitialUnitId: ca-app-pub-9661048212416719/6459305283
   iosRewardedUnitId: ca-app-pub-9661048212416719/8199762365
   iosAppOpenUnitId: ca-app-pub-9661048212416719/2679842373
+  androidUnityAdsGameId: 800536583
+  androidUnityAdsBannerPlacement: Banner_Android
+  androidUnityAdsInterstitialPlacement: Interstitial_Android
+  androidUnityAdsRewardedPlacement: Rewarded_Android
+  iosUnityAdsGameId: 800536591
+  iosUnityAdsBannerPlacement: Banner_iOS
+  iosUnityAdsInterstitialPlacement: Interstitial_iOS
+  iosUnityAdsRewardedPlacement: Rewarded_iOS
   googleWebClientId: 186676048596-cjr8b1a61ggrdtn7fhi0511a2lteaelj.apps.googleusercontent.com
