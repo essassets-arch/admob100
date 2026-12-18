@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1015_VersionCode16_IosBuild6_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1016_VersionCode17_IosBuild6_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(16, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.15 Android release requires versionCode 16.");
-            Assert.AreEqual(6, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.15 iOS release requires build number 6.");
+            Assert.AreEqual(17, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.16 Android release requires versionCode 17.");
+            Assert.AreEqual(6, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.15/v1.0.16 iOS release keeps build number 6.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1263,6 +1263,80 @@ namespace Emperor.CarromClash.Tests
             string socketSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromDuelSocket.cs"));
             Assert.IsTrue(socketSrc.Contains("EnqueueDropOnce") && socketSrc.Contains("ConnectTimeoutMs") && socketSrc.Contains("CloseTimeoutMs"),
                 "CarromDuelSocket.cs must bound ConnectAsync/CloseAsync and invoke EnqueueDropOnce before teardown on keepalive expiry.");
+        }
+
+        [Test]
+        public void OnlineTour_CityCardAndPeekSnap_AndCenteredBoardLaunch_AndDragThreshold()
+        {
+            Assert.GreaterOrEqual(CarromClashApp.ComputeScaledDragThresholdPx(440f), 28, "High-DPI mobile drag threshold must absorb natural thumb jitter.");
+            Assert.GreaterOrEqual(CarromClashApp.ComputeScaledDragThresholdPx(0f), 24, "Fallback DPI drag threshold must stay safe >= 24px.");
+
+            var rootGo = new GameObject("CarouselTest", typeof(RectTransform));
+            try
+            {
+                var rt = rootGo.GetComponent<RectTransform>();
+                rt.sizeDelta = new Vector2(1080f, 960f);
+                var carousel = rootGo.AddComponent<CarromSwipeCarousel>();
+                carousel.Initialize(rt);
+
+                var cardObjects = new List<GameObject>();
+                for (int i = 0; i < 6; i++)
+                {
+                    var card = new GameObject($"Card_{i}", typeof(RectTransform));
+                    card.transform.SetParent(rt, false);
+                    carousel.RegisterCard(card.GetComponent<RectTransform>());
+                    cardObjects.Add(card);
+                }
+
+                carousel.SnapTo(0, instant: true);
+                Assert.IsTrue(cardObjects[0].GetComponent<CanvasGroup>().blocksRaycasts, "Centered card must receive clicks.");
+                Assert.IsTrue(cardObjects[1].GetComponent<CanvasGroup>().blocksRaycasts, "Peeking neighbor card must remain clickable to snap.");
+
+                int launchedIdx = -1;
+                carousel.OnCenteredCardClicked += idx => launchedIdx = idx;
+
+                // Tapping peeking card 1 snaps to card 1 cleanly without prematurely launching
+                carousel.NotifyCardTapped(1);
+                Assert.AreEqual(1, carousel.SelectedIndex, "Tapping peeking city card must focus that city.");
+                Assert.AreEqual(-1, launchedIdx, "Tapping unfocused peeking card must snap rather than immediately launch.");
+
+                // Tapping now-centered card 1 triggers match launch
+                carousel.NotifyCardTapped(1);
+                Assert.AreEqual(1, launchedIdx, "Tapping centered city card/board must launch match.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(rootGo);
+            }
+
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(appSrc.Contains("_tourStatusBanner") && appSrc.Contains("ShowTourStatus"), "Tour screen must surface visible status messages directly.");
+            Assert.IsTrue(appSrc.Contains("_pendingAutoQueueOnConnect") && appSrc.Contains("RecoverSessionAndReconnectWs"), "Online city play must auto-refresh/connect WS and auto-queue.");
+            Assert.IsTrue(appSrc.Contains("OnCenteredCardClicked") && appSrc.Contains("NotifyCardTapped"), "Tour city cards must trigger carousel tap navigation & launch.");
+        }
+
+        [Test]
+        public void DuelSocket_Close4001AuthExpired_SeparatesFromFatal4002And4003()
+        {
+            CarromDuelSocket.ClassifyCloseReason("Closed (4001) Invalid or expired token", out bool fatal4001, out bool exp4001);
+            Assert.IsFalse(fatal4001, "4001 expired JWT must NOT be permanently fatal.");
+            Assert.IsTrue(exp4001, "4001 expired JWT must signal auth expiry recovery.");
+
+            CarromDuelSocket.ClassifyCloseReason("Closed (4001) Missing access token", out bool fatalMissing, out bool expMissing);
+            Assert.IsFalse(fatalMissing);
+            Assert.IsTrue(expMissing);
+
+            CarromDuelSocket.ClassifyCloseReason("Closed (4001) Account inactive or erased", out bool fatalErased, out bool expErased);
+            Assert.IsTrue(fatalErased, "Erased account must remain fatal.");
+            Assert.IsFalse(expErased);
+
+            CarromDuelSocket.ClassifyCloseReason("Closed (4002) Replaced by new session", out bool fatal4002, out bool exp4002);
+            Assert.IsTrue(fatal4002, "Session replacement must remain fatal.");
+            Assert.IsFalse(exp4002);
+
+            CarromDuelSocket.ClassifyCloseReason("Closed (4003) Account globally banned", out bool fatal4003, out bool exp4003);
+            Assert.IsTrue(fatal4003, "Global ban must remain fatal.");
+            Assert.IsFalse(exp4003);
         }
     }
 }

@@ -1,0 +1,21 @@
+{
+  "name": "Emperor.BlockGridZen.Push.Editor",
+  "rootNamespace": "Emperor.BlockGridZen.Push.Editor",
+  "references": [
+    "ESS.MultiGameNotifications",
+    "ESS.MultiGameNotifications.Editor",
+    "Emperor.BlockGridZen",
+    "Emperor.BlockGridZen.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

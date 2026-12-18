@@ -112,6 +112,7 @@ namespace Emperor.CarromClash
         private float _lastPingSentUnscaledTime = 0f;
 
         public bool AutoReconnectEnabled { get; set; } = true;
+        public bool IsConnecting => _connectingInProgress;
 
         public bool IsConnected
         {
@@ -129,6 +130,7 @@ namespace Emperor.CarromClash
         public event Action<string, string> OnMessage;
         public event Action<string> OnDisconnected;
         public event Action<int> OnReconnecting;
+        public event Action<string> OnAuthExpired;
 
         public void SetUrlProvider(Func<string> urlProvider)
         {
@@ -232,22 +234,45 @@ namespace Emperor.CarromClash
             HandleDrop(reason, fatalClose: IsFatalCloseReason(reason));
         }
 
-        private static bool IsFatalCloseReason(string reason)
+        private static bool IsAuthExpiredCloseReason(string reason)
         {
             if (string.IsNullOrEmpty(reason)) return false;
             return reason.Contains("4001", StringComparison.Ordinal)
-                || reason.Contains("4002", StringComparison.Ordinal)
+                || reason.Contains("expired", StringComparison.OrdinalIgnoreCase)
+                || reason.Contains("Missing access token", StringComparison.OrdinalIgnoreCase)
+                || reason.Contains("Invalid or expired token", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsFatalCloseReason(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) return false;
+            return reason.Contains("4002", StringComparison.Ordinal)
                 || reason.Contains("4003", StringComparison.Ordinal)
                 || reason.Contains("erased", StringComparison.OrdinalIgnoreCase)
-                || reason.Contains("banned", StringComparison.OrdinalIgnoreCase);
+                || reason.Contains("banned", StringComparison.OrdinalIgnoreCase)
+                || reason.Contains("suspended", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static void ClassifyCloseReason(string reason, out bool fatalClose, out bool authExpired)
+        {
+            fatalClose = IsFatalCloseReason(reason);
+            authExpired = !fatalClose && IsAuthExpiredCloseReason(reason);
         }
 
         private void HandleDrop(string reason, bool fatalClose)
         {
             _sessionEstablished = false;
             _connectingInProgress = false;
+            ClassifyCloseReason(reason, out bool computedFatal, out bool authExpired);
+            bool effectiveFatal = fatalClose || computedFatal;
             OnDisconnected?.Invoke(reason);
-            if (_manualDisconnect || !AutoReconnectEnabled || fatalClose) return;
+            if (_manualDisconnect || !AutoReconnectEnabled || effectiveFatal) return;
+            if (authExpired && OnAuthExpired != null)
+            {
+                _reconnectPending = false;
+                OnAuthExpired.Invoke(reason);
+                return;
+            }
             if (_reconnectPending) return;
             if (_reconnectAttempt >= MaxAutoReconnectAttempts) return;
 
@@ -452,8 +477,9 @@ namespace Emperor.CarromClash
                         if (res.MessageType == WebSocketMessageType.Close)
                         {
                             int code = (int)(res.CloseStatus ?? WebSocketCloseStatus.NormalClosure);
-                            bool fatal = code == 4001 || code == 4002 || code == 4003;
-                            EnqueueDropOnce(sessionId, $"Closed ({code}) {res.CloseStatusDescription}", fatal);
+                            string closeReason = $"Closed ({code}) {res.CloseStatusDescription}";
+                            ClassifyCloseReason(closeReason, out bool fatal, out _);
+                            EnqueueDropOnce(sessionId, closeReason, fatal);
                             return;
                         }
                         sb.Append(Encoding.UTF8.GetString(buf, 0, res.Count));

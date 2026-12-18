@@ -29,14 +29,17 @@ namespace Emperor.CarromClash
         private float _dragStartScroll = 0f;
         private float _dragStartLocalX = 0f;
         private float _lastDragDeltaX = 0f;
+        private float _lastDragEndUnscaledTime = -10f;
 
         private const float CardWidthFraction = 0.76f;
         private const float CardGapFraction = 0.032f;
 
         public int SelectedIndex => _selectedIndex;
         public int Count => _cards.Count;
+        public bool IsDragging => _isDragging;
 
         public event Action<int> OnSelectedIndexChanged;
+        public event Action<int> OnCenteredCardClicked;
 
         public void Initialize(RectTransform viewport)
         {
@@ -55,7 +58,8 @@ namespace Emperor.CarromClash
             cardRt.anchorMin = new Vector2(0.5f, 0.5f);
             cardRt.anchorMax = new Vector2(0.5f, 0.5f);
             cardRt.pivot = new Vector2(0.5f, 0.5f);
-            var cg = cardRt.GetComponent<CanvasGroup>() ?? cardRt.gameObject.AddComponent<CanvasGroup>();
+            var cg = cardRt.GetComponent<CanvasGroup>();
+            if (cg == null) cg = cardRt.gameObject.AddComponent<CanvasGroup>();
             _cards.Add(cardRt);
             _cardGroups.Add(cg);
             _layoutDirty = true;
@@ -77,6 +81,23 @@ namespace Emperor.CarromClash
             UpdateVisualLayout();
             UpdateDotIndicators();
             if (changed) OnSelectedIndexChanged?.Invoke(_selectedIndex);
+        }
+
+        public bool ShouldIgnoreTap()
+        {
+            return _isDragging || (Time.unscaledTime - _lastDragEndUnscaledTime) < 0.14f;
+        }
+
+        public void NotifyCardTapped(int index)
+        {
+            if (_cards.Count == 0 || ShouldIgnoreTap()) return;
+            int clamped = Mathf.Clamp(index, 0, _cards.Count - 1);
+            if (clamped != _selectedIndex)
+            {
+                SnapTo(clamped, instant: false);
+                return;
+            }
+            OnCenteredCardClicked?.Invoke(clamped);
         }
 
         public void OnBeginDrag(PointerEventData eventData)
@@ -104,6 +125,7 @@ namespace Emperor.CarromClash
         {
             if (!_isDragging) return;
             _isDragging = false;
+            _lastDragEndUnscaledTime = Time.unscaledTime;
             float bias = 0f;
             if (_lastDragDeltaX < -10f) bias = 0.36f;
             else if (_lastDragDeltaX > 10f) bias = -0.36f;
@@ -158,7 +180,7 @@ namespace Emperor.CarromClash
                 if (i < _cardGroups.Count && _cardGroups[i] != null)
                 {
                     _cardGroups[i].alpha = Mathf.Lerp(1.0f, 0.62f, Mathf.Clamp01(absDist));
-                    _cardGroups[i].blocksRaycasts = absDist < 0.45f;
+                    _cardGroups[i].blocksRaycasts = absDist < 1.35f;
                 }
             }
         }

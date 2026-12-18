@@ -436,6 +436,14 @@ namespace Emperor.CarromClash
         private RectTransform _tourCoinPillRect;
         private CarromSwipeCarousel _citySwipeCarousel;
         private readonly StudioCardSurface[] _tourModeSurfaces = new StudioCardSurface[4];
+        private GameObject _tourStatusBanner;
+        private StudioCardSurface _tourStatusSurface;
+        private TMP_Text _tourStatusText;
+        private float _tourStatusHideAtUnscaledTime = -1f;
+        private bool _pendingAutoQueueOnConnect = false;
+        private float _pendingQueueConnectStartedAt = -1f;
+        private bool _vsQueueAcked = false;
+        private const float PendingWsConnectTimeoutSec = 12f;
 
         // Live VS Matchmaking Stage & Private Friend Table Refs
         private TMP_Text _vsHeaderText;
@@ -787,6 +795,7 @@ namespace Emperor.CarromClash
                 };
             }
 
+            ConfigureEventSystemDragThreshold();
             BuildAllScreens();
             WireWebSocketHandlers();
             RefreshAllHudLabels();
@@ -889,9 +898,12 @@ namespace Emperor.CarromClash
             yield return CaptureFrame(outDir, "21_delete_account_confirm.png");
             SetModalVisible(_deleteAccountModal, false);
 
-            // 3. City Club Tour
+            // 3. City Club Tour + Visible Tour Status Banner QA
             ShowScreen("tour");
             yield return CaptureFrame(outDir, "03_city_club_tour.png");
+            ShowTourStatus(CarromLocalization.Tf("tour_locked_toast_fmt", CarromLocalization.GetClubName("delhi", "DELHI DURBAR"), 3), isError: true);
+            yield return CaptureFrame(outDir, "03b_tour_locked_banner.png");
+            if (_tourStatusBanner != null) _tourStatusBanner.SetActive(false);
 
             // 4. High-Pulse Live VS Matchmaking
             _vsIsPublicSearch = true;
@@ -1093,6 +1105,7 @@ namespace Emperor.CarromClash
                 _backgroundedAtRealtime = Time.realtimeSinceStartup;
                 return;
             }
+            ConfigureEventSystemDragThreshold();
             UpdateScreenWakeLock();
             float awaySec = _backgroundedAtRealtime > 0f ? (Time.realtimeSinceStartup - _backgroundedAtRealtime) : 0f;
             _backgroundedAtRealtime = -1f;
@@ -1110,10 +1123,30 @@ namespace Emperor.CarromClash
                 {
                     _ws.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
                 }
-                else if (_aws != null && !_aws.IsOnlineAuthenticated)
+                else
                 {
-                    AuthenticateSilently();
+                    RecoverSessionAndReconnectWs(forceTokenRefresh: awaySec >= 60f);
                 }
+            }
+            else if ((_activeScreenId == "tour" || _activeScreenId == "vs" || _activeScreenId == "lobby") &&
+                     _ws != null && !_ws.IsConnected && !_ws.IsConnecting)
+            {
+                RecoverSessionAndReconnectWs(forceTokenRefresh: awaySec >= 600f);
+            }
+        }
+
+        public static int ComputeScaledDragThresholdPx(float dpi)
+        {
+            float scale = dpi > 0f ? (dpi / 160f) : 2.5f;
+            return Mathf.Clamp(Mathf.RoundToInt(18f * scale), 24, 56);
+        }
+
+        private void ConfigureEventSystemDragThreshold()
+        {
+            var es = EventSystem.current != null ? EventSystem.current : FindFirstObjectByType<EventSystem>();
+            if (es != null)
+            {
+                es.pixelDragThreshold = ComputeScaledDragThresholdPx(Screen.dpi);
             }
         }
 
@@ -1411,6 +1444,42 @@ namespace Emperor.CarromClash
                     if (_vsP2Init != null) _vsP2Init.gameObject.SetActive(reelPortrait == null);
                     _sound?.PlayMatchmakingTick();
                 }
+
+                if (_pendingAutoQueueOnConnect)
+                {
+                    if (_ws != null && _ws.IsConnected && !string.IsNullOrEmpty(_pendingVsClubId))
+                    {
+                        _pendingAutoQueueOnConnect = false;
+                        _pendingQueueConnectStartedAt = -1f;
+                        if (_vsStatusText != null) _vsStatusText.text = CarromLocalization.T("vs_fair_rules");
+                        _ws.SendJson($"{{\"type\":\"JOIN_QUEUE\",\"mode\":\"{_pendingVsModeWire}\",\"playerCount\":{_selectedPlayerCount},\"clubId\":\"{_pendingVsClubId}\",\"allowBotFallback\":true}}");
+                    }
+                    else if (_cloudAccountRequiresSignIn && (_aws == null || !_aws.IsOnlineAuthenticated))
+                    {
+                        _pendingAutoQueueOnConnect = false;
+                        _pendingQueueConnectStartedAt = -1f;
+                        _vsIsPublicSearch = false;
+                        ShowScreen("tour");
+                        ShowTourStatus(CarromLocalization.T("toast_cloud_requires_signin"), isError: true);
+                        _sound?.PlayFoul();
+                    }
+                    else if (_pendingQueueConnectStartedAt > 0f && (Time.unscaledTime - _pendingQueueConnectStartedAt) >= PendingWsConnectTimeoutSec)
+                    {
+                        _pendingAutoQueueOnConnect = false;
+                        _pendingQueueConnectStartedAt = -1f;
+                        _vsIsPublicSearch = false;
+                        ShowScreen("tour");
+                        ShowTourStatus(CarromLocalization.T("tour_connect_failed"), isError: true);
+                        _sound?.PlayFoul();
+                    }
+                }
+            }
+
+            if (_tourStatusBanner != null && _tourStatusBanner.activeSelf &&
+                _tourStatusHideAtUnscaledTime > 0f && Time.unscaledTime >= _tourStatusHideAtUnscaledTime)
+            {
+                _tourStatusBanner.SetActive(false);
+                _tourStatusHideAtUnscaledTime = -1f;
             }
 
             if (_lobbyScreen != null && _lobbyScreen.activeSelf && _heroTableBreathRect != null)
@@ -1526,6 +1595,57 @@ namespace Emperor.CarromClash
             }, _ => { });
         }
 
+        private bool _recoveringWsSession = false;
+
+        private void RecoverSessionAndReconnectWs(bool forceTokenRefresh = false)
+        {
+            if (_aws == null || _ws == null) return;
+            if (!forceTokenRefresh && _aws.IsOnlineAuthenticated)
+            {
+                if (!_ws.IsConnected && !_ws.IsConnecting)
+                {
+                    _ws.Connect(_aws.GetWebSocketUrl());
+                }
+                return;
+            }
+            if (_recoveringWsSession) return;
+            if (!string.IsNullOrEmpty(_save.refreshToken))
+            {
+                _recoveringWsSession = true;
+                _aws.RefreshSession(_save.refreshToken, auth =>
+                {
+                    _recoveringWsSession = false;
+                    _save.accessToken = auth.accessToken;
+                    if (!string.IsNullOrEmpty(auth.refreshToken)) _save.refreshToken = auth.refreshToken;
+                    if (auth.player != null) ApplyServerPlayerDto(auth.player);
+                    else CarromSaveStore.Save(_save);
+                    _cloudAccountRequiresSignIn = false;
+                    if (_ws != null && !_ws.IsConnected) _ws.Connect(_aws.GetWebSocketUrl());
+                }, err =>
+                {
+                    _recoveringWsSession = false;
+                    bool invalidRefresh = !string.IsNullOrEmpty(err) &&
+                        (err.Contains("401", StringComparison.Ordinal) || err.Contains("403", StringComparison.Ordinal));
+                    if (invalidRefresh)
+                    {
+                        _save.refreshToken = "";
+                        _save.accessToken = "";
+                        _aws.ClearSessionTokens();
+                        CarromSaveStore.Save(_save);
+                        AuthenticateSilently();
+                    }
+                    else if (forceTokenRefresh && _aws.IsOnlineAuthenticated && _ws != null && !_ws.IsConnected && !_ws.IsConnecting)
+                    {
+                        _ws.Connect(_aws.GetWebSocketUrl());
+                    }
+                });
+            }
+            else
+            {
+                AuthenticateSilently();
+            }
+        }
+
         private void ApplyServerPlayerDto(CarromPlayerDto dto)
         {
             if (dto == null) return;
@@ -1594,14 +1714,29 @@ namespace Emperor.CarromClash
             if (_ws == null) return;
             _ws.SetUrlProvider(() => _aws != null && _aws.IsOnlineAuthenticated ? _aws.GetWebSocketUrl() : string.Empty);
             _ws.OnMessage += HandleWsMessage;
+            _ws.OnAuthExpired += _ =>
+            {
+                if (_aws != null)
+                {
+                    RecoverSessionAndReconnectWs(forceTokenRefresh: true);
+                }
+            };
             _ws.OnConnected += () =>
             {
+                if (_tourStatusBanner != null && _tourScreen != null && _tourScreen.activeSelf && !_pendingAutoQueueOnConnect)
+                {
+                    _tourStatusBanner.SetActive(false);
+                    _tourStatusHideAtUnscaledTime = -1f;
+                }
                 if (_isOnlineMatch && _matchState != null && !_matchState.IsFinished)
                 {
                     _ws.SendRejoinRoom();
                 }
                 else if (_vsScreen != null && _vsScreen.activeSelf && _vsIsPublicSearch && !_vsMatchLocked && !string.IsNullOrEmpty(_pendingVsClubId))
                 {
+                    _pendingAutoQueueOnConnect = false;
+                    _pendingQueueConnectStartedAt = -1f;
+                    if (_vsStatusText != null) _vsStatusText.text = CarromLocalization.T("vs_fair_rules");
                     _ws.SendJson($"{{\"type\":\"JOIN_QUEUE\",\"mode\":\"{_pendingVsModeWire}\",\"playerCount\":{_selectedPlayerCount},\"clubId\":\"{_pendingVsClubId}\",\"allowBotFallback\":true}}");
                 }
             };
@@ -1616,6 +1751,15 @@ namespace Emperor.CarromClash
         private void HandleWsMessage(string type, string rawJson)
         {
             if (type == "PONG") return;
+
+            if (type == "QUEUE_JOINED")
+            {
+                _pendingAutoQueueOnConnect = false;
+                _pendingQueueConnectStartedAt = -1f;
+                _vsQueueAcked = true;
+                if (_vsStatusText != null) _vsStatusText.text = CarromLocalization.T("vs_fair_rules");
+                return;
+            }
 
             if (type == "ROOM_CREATED")
             {
@@ -1633,6 +1777,9 @@ namespace Emperor.CarromClash
             else if (type == "MATCH_STARTED")
             {
                 var dto = JsonUtility.FromJson<WsMatchStartedDto>(rawJson);
+                _pendingAutoQueueOnConnect = false;
+                _pendingQueueConnectStartedAt = -1f;
+                _vsQueueAcked = true;
                 _isOnlineMatch = true;
                 _activeRoomCode = dto.roomCode ?? "";
                 _activeMatchIsPrivateFree = !string.IsNullOrEmpty(dto.roomCode) || dto.entryCoins <= 0 || string.IsNullOrEmpty(dto.clubId);
@@ -1885,6 +2032,8 @@ namespace Emperor.CarromClash
                 }
                 if (err != null && (err.code == "CLUB_LEVEL_LOCKED" || err.code == "INSUFFICIENT_COINS" || err.code == "RATE_LIMITED"))
                 {
+                    _pendingAutoQueueOnConnect = false;
+                    _pendingQueueConnectStartedAt = -1f;
                     _localShotInFlight = false;
                     _vsIsPublicSearch = false;
                     if (err.requiredCoins > 0)
@@ -2245,6 +2394,7 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             _isPassAndPlay = false;
             _isVsBotOffline = false;
+            _selectedClubIndex = Mathf.Clamp(_selectedClubIndex, 0, CityClubs.Length - 1);
             CityClubDef club = CityClubs[_selectedClubIndex];
             string modeWire = _selectedMode == CarromMode.DiscPool ? "disc_pool" : _selectedMode == CarromMode.Freestyle ? "freestyle" : "classic_queen";
 
@@ -2252,7 +2402,9 @@ namespace Emperor.CarromClash
             if (gate == ClubGateStatus.LockedLevel)
             {
                 _sound?.PlayFoul();
-                ShowLobbyToast(CarromLocalization.Tf("unlocks_lv_fmt", reqLevel));
+                string lockMsg = CarromLocalization.Tf("tour_locked_toast_fmt", CarromLocalization.GetClubName(club.Id, club.Name), reqLevel);
+                ShowTourStatus(lockMsg, isError: true);
+                ShowLobbyToast(lockMsg);
                 return;
             }
             if (gate == ClubGateStatus.InsufficientCoins)
@@ -2262,59 +2414,73 @@ namespace Emperor.CarromClash
                 return;
             }
 
-            if (_ws != null && _ws.IsConnected)
+            if (_cloudAccountRequiresSignIn && (_aws == null || !_aws.IsOnlineAuthenticated))
             {
-                _activeMatchClubIndex = _selectedClubIndex;
-                _activeMatchIsPrivateFree = false;
-                _pendingVsModeWire = modeWire;
-                _pendingVsClubId = club.Id;
+                ShowTourStatus(CarromLocalization.T("toast_cloud_requires_signin"), isError: true);
+                OpenSocialConnectModal();
+                return;
+            }
 
-                _vsIsPublicSearch = true;
-                _vsMatchLocked = false;
-                _vsSearchElapsed = 0f;
-                _lastVsTimerTenth = -1;
-                _vsReelTickTimer = 0f;
-                string vsModeStr = _selectedPlayerCount == 4
-                    ? CarromLocalization.T("mode_2v2")
-                    : (_selectedMode == CarromMode.DiscPool ? CarromLocalization.T("mode_disc_pool") : (_selectedMode == CarromMode.Freestyle ? CarromLocalization.T("mode_freestyle") : CarromLocalization.T("mode_classic")));
-                if (_vsHeaderText != null) _vsHeaderText.text = $"{CarromLocalization.GetClubName(club.Id, club.Name)} · {vsModeStr.ToUpperInvariant()}";
-                if (_vsPlayer1Text != null) _vsPlayer1Text.text = _save.displayName;
-                if (_vsP1MetaText != null) _vsP1MetaText.text = CarromLocalization.Tf("vs_p1_meta_fmt", _save.playerLevel, _save.eloRating.ToString("N0"));
-                if (_vsP1Init != null) _vsP1Init.text = ExtractMonogram(_save.displayName, "P1");
-                if (_vsP1AvatarImg != null)
+            bool wsReady = _ws != null && _ws.IsConnected;
+            _activeMatchClubIndex = _selectedClubIndex;
+            _activeMatchIsPrivateFree = false;
+            _pendingVsModeWire = modeWire;
+            _pendingVsClubId = club.Id;
+
+            _vsIsPublicSearch = true;
+            _vsMatchLocked = false;
+            _vsQueueAcked = false;
+            _vsSearchElapsed = 0f;
+            _lastVsTimerTenth = -1;
+            _vsReelTickTimer = 0f;
+            string vsModeStr = _selectedPlayerCount == 4
+                ? CarromLocalization.T("mode_2v2")
+                : (_selectedMode == CarromMode.DiscPool ? CarromLocalization.T("mode_disc_pool") : (_selectedMode == CarromMode.Freestyle ? CarromLocalization.T("mode_freestyle") : CarromLocalization.T("mode_classic")));
+            if (_vsHeaderText != null) _vsHeaderText.text = $"{CarromLocalization.GetClubName(club.Id, club.Name)} · {vsModeStr.ToUpperInvariant()}";
+            if (_vsPlayer1Text != null) _vsPlayer1Text.text = _save.displayName;
+            if (_vsP1MetaText != null) _vsP1MetaText.text = CarromLocalization.Tf("vs_p1_meta_fmt", _save.playerLevel, _save.eloRating.ToString("N0"));
+            if (_vsP1Init != null) _vsP1Init.text = ExtractMonogram(_save.displayName, "P1");
+            if (_vsP1AvatarImg != null)
+            {
+                if (CarromAvatarLoader.IsTrustedAvatarUrl(_save.avatarUrl))
                 {
-                    if (CarromAvatarLoader.IsTrustedAvatarUrl(_save.avatarUrl))
+                    StartCoroutine(CarromAvatarLoader.LoadCircularAvatarRoutine(_save.avatarUrl, _vsP1AvatarImg, 1, ok =>
                     {
-                        StartCoroutine(CarromAvatarLoader.LoadCircularAvatarRoutine(_save.avatarUrl, _vsP1AvatarImg, 1, ok =>
-                        {
-                            if (_vsP1Init != null) _vsP1Init.gameObject.SetActive(!ok);
-                        }));
-                    }
-                    else
-                    {
-                        Sprite p1Portrait = LoadCharacterPortrait(0);
-                        _vsP1AvatarImg.sprite = p1Portrait ?? CarromAvatarLoader.GetDefaultCircularCrest(1);
-                        if (_vsP1Init != null) _vsP1Init.gameObject.SetActive(p1Portrait == null);
-                    }
+                        if (_vsP1Init != null) _vsP1Init.gameObject.SetActive(!ok);
+                    }));
                 }
-                if (_vsPlayer2Text != null) _vsPlayer2Text.text = CarromLocalization.T("vs_scanning");
-                if (_vsP2MetaText != null) _vsP2MetaText.text = CarromLocalization.T("vs_rival_meta");
-                if (_vsP2ReelImg != null) _vsP2ReelImg.sprite = LoadCharacterPortrait(1) ?? CarromAvatarLoader.GetDefaultCircularCrest(0);
-                if (_vsP2Init != null) _vsP2Init.gameObject.SetActive(false);
-                if (_vsPotAmountText != null) _vsPotAmountText.text = $"{club.PrizeCoins:N0}";
-                if (_vsSearchTimerText != null) _vsSearchTimerText.text = CarromLocalization.Tf("vs_searching_fmt", "0.0");
-                if (_vsStatusText != null) _vsStatusText.text = CarromLocalization.T("vs_fair_rules");
-                ShowScreen("vs");
+                else
+                {
+                    Sprite p1Portrait = LoadCharacterPortrait(0);
+                    _vsP1AvatarImg.sprite = p1Portrait ?? CarromAvatarLoader.GetDefaultCircularCrest(1);
+                    if (_vsP1Init != null) _vsP1Init.gameObject.SetActive(p1Portrait == null);
+                }
+            }
+            if (_vsPlayer2Text != null) _vsPlayer2Text.text = CarromLocalization.T("vs_scanning");
+            if (_vsP2MetaText != null) _vsP2MetaText.text = CarromLocalization.T("vs_rival_meta");
+            if (_vsP2ReelImg != null) _vsP2ReelImg.sprite = LoadCharacterPortrait(1) ?? CarromAvatarLoader.GetDefaultCircularCrest(0);
+            if (_vsP2Init != null) _vsP2Init.gameObject.SetActive(false);
+            if (_vsPotAmountText != null) _vsPotAmountText.text = $"{club.PrizeCoins:N0}";
+            if (_vsSearchTimerText != null) _vsSearchTimerText.text = CarromLocalization.Tf("vs_searching_fmt", "0.0");
+            if (_vsStatusText != null)
+            {
+                _vsStatusText.text = wsReady
+                    ? CarromLocalization.T("vs_fair_rules")
+                    : CarromLocalization.T("tour_connecting_vs");
+            }
+            ShowScreen("vs");
+
+            if (wsReady)
+            {
+                _pendingAutoQueueOnConnect = false;
+                _pendingQueueConnectStartedAt = -1f;
                 _ws.SendJson($"{{\"type\":\"JOIN_QUEUE\",\"mode\":\"{modeWire}\",\"playerCount\":{_selectedPlayerCount},\"clubId\":\"{club.Id}\",\"allowBotFallback\":true}}");
             }
             else
             {
-                _sound?.PlayFoul();
-                if (_aws != null && _ws != null && _aws.IsOnlineAuthenticated)
-                {
-                    _ws.Connect(_aws.GetWebSocketUrl());
-                }
-                ShowLobbyToast("CONNECTING TO LIVE CLUB ARENA · TAP PLAY AGAIN OR USE OFFLINE MODE");
+                _pendingAutoQueueOnConnect = true;
+                _pendingQueueConnectStartedAt = Time.unscaledTime;
+                RecoverSessionAndReconnectWs(forceTokenRefresh: _aws != null && _aws.IsOnlineAuthenticated && (_ws == null || !_ws.IsConnecting));
             }
         }
 
@@ -2516,7 +2682,7 @@ namespace Emperor.CarromClash
             if (_ws == null || !_ws.IsConnected)
             {
                 SetPrivateModalStatus("CONNECTING TO CLUB LOUNGE... TRY AGAIN IN 1S", isError: true);
-                AuthenticateSilently();
+                RecoverSessionAndReconnectWs(forceTokenRefresh: _aws != null && _aws.IsOnlineAuthenticated && (_ws == null || !_ws.IsConnecting));
                 return;
             }
             SetPrivateModalStatus("CREATING PRIVATE TABLE...", isError: false);
@@ -2538,7 +2704,7 @@ namespace Emperor.CarromClash
             if (_ws == null || !_ws.IsConnected)
             {
                 SetPrivateModalStatus("OFFLINE — CANNOT JOIN REMOTE TABLE", isError: true);
-                AuthenticateSilently();
+                RecoverSessionAndReconnectWs(forceTokenRefresh: _aws != null && _aws.IsOnlineAuthenticated && (_ws == null || !_ws.IsConnecting));
                 return;
             }
             SetPrivateModalStatus($"JOINING {code}...", isError: false);
@@ -3947,6 +4113,14 @@ namespace Emperor.CarromClash
                 if (_vsLockLaunchCo != null) { StopCoroutine(_vsLockLaunchCo); _vsLockLaunchCo = null; }
                 _vsMatchLocked = false;
                 _vsIsPublicSearch = false;
+                _pendingAutoQueueOnConnect = false;
+                _pendingQueueConnectStartedAt = -1f;
+                _vsQueueAcked = false;
+            }
+            if (id != "tour" && _tourStatusBanner != null)
+            {
+                _tourStatusBanner.SetActive(false);
+                _tourStatusHideAtUnscaledTime = -1f;
             }
             _lobbyScreen.SetActive(id == "lobby");
             _tourScreen.SetActive(id == "tour");
@@ -4160,6 +4334,33 @@ namespace Emperor.CarromClash
         private void ShowLobbyToast(string msg)
         {
             if (_lobbyStatusToast != null) _lobbyStatusToast.text = msg;
+            if (!string.IsNullOrEmpty(msg) && _tourScreen != null && _tourScreen.activeSelf)
+            {
+                ShowTourStatus(msg, isError: false);
+            }
+        }
+
+        private void ShowTourStatus(string msg, bool isError = false, float durationSec = 3.5f)
+        {
+            if (_tourStatusBanner == null || _tourStatusText == null) return;
+            if (string.IsNullOrWhiteSpace(msg))
+            {
+                _tourStatusBanner.SetActive(false);
+                _tourStatusHideAtUnscaledTime = -1f;
+                return;
+            }
+            _tourStatusText.text = msg;
+            _tourStatusText.color = isError ? ColCrimsonSoftText : ColGold;
+            if (_tourStatusSurface != null)
+            {
+                Color top = isError ? new Color(0.45f, 0.08f, 0.16f, 0.96f) : ColCardWarmTop;
+                Color bot = isError ? new Color(0.24f, 0.04f, 0.09f, 0.98f) : ColBgDeep;
+                Color border = isError ? ColCrimson : ColBorderBrass;
+                _tourStatusSurface.Configure(top, bot, border, border, 0.36f, 0.011f, 0f, 0.14f, 0f);
+            }
+            _tourStatusBanner.SetActive(true);
+            _tourStatusBanner.transform.SetAsLastSibling();
+            _tourStatusHideAtUnscaledTime = Time.unscaledTime + Mathf.Max(1.2f, durationSec);
         }
 
         // ==================== UI BUILDER (DARK WARM HERITAGE CLUB LOUNGE) ====================
@@ -5636,12 +5837,21 @@ namespace Emperor.CarromClash
                 _selectedClubIndex = idx;
                 if (_lobbyHeroClubBadge != null) _lobbyHeroClubBadge.text = ResolveHeroClubBadgeLabel(idx, _save.playerLevel, _save.coins);
             };
+            _citySwipeCarousel.OnCenteredCardClicked += idx =>
+            {
+                _selectedClubIndex = idx;
+                StartSelectedCityClubMatch();
+            };
 
             for (int i = 0; i < CityClubs.Length; i++)
             {
                 int capturedIdx = i;
                 CityClubDef c = CityClubs[i];
                 var cardGo = CreateStudioCard($"SwipeClubCard_{i}", viewportGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), ColCardWarmTop, ColCardBot, ColBorderBrass, 0.09f);
+                var cardBtn = cardGo.AddComponent<Button>();
+                cardBtn.transition = Selectable.Transition.None;
+                cardBtn.targetGraphic = cardGo.GetComponent<Image>();
+                cardBtn.onClick.AddListener(() => _citySwipeCarousel.NotifyCardTapped(capturedIdx));
 
                 // Top Illustrated City Landmark Postcard Banner clipped cleanly to smooth rounded corners!
                 var bannerFrame = new GameObject("ArenaBannerFrame", typeof(RectTransform), typeof(Image), typeof(Mask));
@@ -5696,6 +5906,7 @@ namespace Emperor.CarromClash
 
                 // Radiant Royal Navy & Gold Entry / Prize Pot Ribbon
                 var stakesCard = CreateStudioCard("StakesBar", cardGo.transform, new Vector2(0.055f, 0.188f), new Vector2(0.945f, 0.328f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
+                stakesCard.GetComponent<Image>().raycastTarget = false;
                 var entryK = CreateText("EntryK", stakesCard.transform, CarromLocalization.T("entry_fee"), _fontMono, 15, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.02f, 0.58f), new Vector2(0.48f, 0.92f));
                 entryK.enableAutoSizing = true; entryK.fontSizeMin = 11f; entryK.fontSizeMax = 15f;
                 BindLoc(entryK, "entry_fee");
@@ -5710,7 +5921,9 @@ namespace Emperor.CarromClash
                 var playClubBtn = CreateTactileButton($"PlayClubBtn_{i}", cardGo.transform, CarromLocalization.Tf("play_club_fmt", CarromLocalization.GetClubShortName(c.Id, c.ShortName).ToUpperInvariant()), "",
                     new Vector2(0.055f, 0.036f), new Vector2(0.945f, 0.164f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 34, 0.12f, 0.72f, () =>
                     {
+                        if (_citySwipeCarousel != null && _citySwipeCarousel.ShouldIgnoreTap()) return;
                         _selectedClubIndex = capturedIdx;
+                        _citySwipeCarousel?.SnapTo(capturedIdx, instant: true);
                         StartSelectedCityClubMatch();
                     });
                 _clubPlayBtnSurfaces[i] = playClubBtn.GetComponent<StudioCardSurface>();
@@ -5753,6 +5966,15 @@ namespace Emperor.CarromClash
             BindBtnLoc(CreateIconTactileButton("TourPrivateBar", root, CarromLocalization.T("tour_private_bar"), CarromLocalization.T("tour_private_bar_sub"),
                 new Vector2(0.04f, 0.026f), new Vector2(0.96f, 0.114f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 23, 0.10f, 0f,
                 "Icons3D/icon_friends_club_3d", OpenPrivateRoomModal), "tour_private_bar", "tour_private_bar_sub");
+
+            // Non-blocking floating status pill for Tour (locked levels, connecting, auth prompts — never silent!)
+            _tourStatusBanner = CreateStudioCard("TourStatusBanner", root, new Vector2(0.06f, 0.774f), new Vector2(0.94f, 0.826f), ColCardWarmTop, ColBgDeep, ColBorderBrass, 0.36f);
+            _tourStatusSurface = _tourStatusBanner.GetComponent<StudioCardSurface>();
+            var tourBannerImg = _tourStatusBanner.GetComponent<Image>();
+            if (tourBannerImg != null) tourBannerImg.raycastTarget = false;
+            _tourStatusText = CreateText("TourStatusText", _tourStatusBanner.transform, "", _fontDisplay, 18, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.94f));
+            _tourStatusText.enableAutoSizing = true; _tourStatusText.fontSizeMin = 12f; _tourStatusText.fontSizeMax = 18f;
+            _tourStatusBanner.SetActive(false);
         }
 
         private void SelectTourMode(int idx)
@@ -5858,6 +6080,9 @@ namespace Emperor.CarromClash
                 if (_vsLockLaunchCo != null) { StopCoroutine(_vsLockLaunchCo); _vsLockLaunchCo = null; }
                 _vsMatchLocked = false;
                 _vsIsPublicSearch = false;
+                _pendingAutoQueueOnConnect = false;
+                _pendingQueueConnectStartedAt = -1f;
+                _vsQueueAcked = false;
                 _ws?.SendJson("{\"type\":\"LEAVE_QUEUE\"}");
                 ShowScreen("tour");
             });
@@ -5947,6 +6172,9 @@ namespace Emperor.CarromClash
                     if (_vsLockLaunchCo != null) { StopCoroutine(_vsLockLaunchCo); _vsLockLaunchCo = null; }
                     _vsMatchLocked = false;
                     _vsIsPublicSearch = false;
+                    _pendingAutoQueueOnConnect = false;
+                    _pendingQueueConnectStartedAt = -1f;
+                    _vsQueueAcked = false;
                     _ws?.SendJson("{\"type\":\"LEAVE_QUEUE\"}");
                     ShowScreen("tour");
                 }), "vs_cancel");
