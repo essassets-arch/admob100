@@ -20,12 +20,12 @@ namespace Emperor.NonogramDuel
     {
         public const string ProductionApiHost = "https://nonogram.emperorsmartsolutions.com";
         public const string PlatformGameId = "inkclash_001";
-        public const string AndroidVersionName = "2.2.3";
-        public const int CurrentAndroidVersionCode = 8;
+        public const string AndroidVersionName = "2.2.5";
+        public const int CurrentAndroidVersionCode = 10;
 
         /// <summary>
-        /// v2.2.3 ships with Google Play-linked Ready AdMob App ID (pub-9661048212416719~1335674414)
-        /// + UMP EEA/UK GDPR Consent + ESS Central Push Notifications (FID + Play Integrity App Check) + Live ESS AWS Master Super Admin policy control. Zero banners in gameplay.
+        /// v2.2.5 (versionCode 10) ships with Google Play-linked Ready AdMob App ID (pub-9661048212416719~1335674414)
+        /// + UMP EEA/UK GDPR Consent + ESS Central Push Notifications (FID + Play Integrity App Check + one-time Android 13+ permission prompt) + Live ESS AWS Master Super Admin policy control. Zero banners in gameplay.
         /// </summary>
         public const bool AdsEnabledInRelease = true;
 

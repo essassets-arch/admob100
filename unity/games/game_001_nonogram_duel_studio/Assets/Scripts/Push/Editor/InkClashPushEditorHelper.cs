@@ -55,7 +55,7 @@ namespace ESS.GamePush.Editor
             asset.ProviderPreference = ESSPushProviderPreference.NativeAndroidFidBridge;
             asset.EnablePlayIntegrityAppCheck = true;
             asset.AllowDebugAppCheckInDevBuilds = false;
-            asset.PermissionPromptMode = ESSPermissionPromptMode.ManualOnly;
+            asset.PermissionPromptMode = ESSPermissionPromptMode.PromptOnceOnFirstInit;
             asset.DefaultChannelId = "emperor_duel_alerts";
             asset.DefaultChannelName = "InkClash Alerts";
             asset.DefaultChannelDescription = "Daily rewards, events, and updates for InkClash: Nonogram Duel.";
