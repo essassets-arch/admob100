@@ -6,6 +6,12 @@
       "source": "local",
       "dependencies": {}
     },
+    "com.ess.multigame-notifications": {
+      "version": "file:../../../../../../push-admin/packages/com.ess.multigame-notifications",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.unity.2d.sprite": {
       "version": "1.0.0",
       "depth": 0,
