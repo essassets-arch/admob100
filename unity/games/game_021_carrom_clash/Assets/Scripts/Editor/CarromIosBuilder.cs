@@ -89,9 +89,20 @@ namespace Emperor.CarromClash.Editor
             }
             if (cfg.iosBannerUnitId.Contains("3940256099942544", StringComparison.Ordinal) ||
                 cfg.iosInterstitialUnitId.Contains("3940256099942544", StringComparison.Ordinal) ||
-                cfg.iosRewardedUnitId.Contains("3940256099942544", StringComparison.Ordinal))
+                cfg.iosRewardedUnitId.Contains("3940256099942544", StringComparison.Ordinal) ||
+                cfg.iosAppOpenUnitId.Contains("3940256099942544", StringComparison.Ordinal))
             {
                 throw new Exception("iOS compliance guard failed — Google TEST AdMob Unit ID cannot ship to App Store!");
+            }
+            if (!string.Equals(cfg.iosUnityAdsGameId, "800536591", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosUnityAdsBannerPlacement, "Banner_iOS", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosUnityAdsInterstitialPlacement, "Interstitial_iOS", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosUnityAdsRewardedPlacement, "Rewarded_iOS", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosUnityAdsBiddingBannerPlacement, "BP_Banner_iOS", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosUnityAdsBiddingInterstitialPlacement, "BP_Interstitial_iOS", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosUnityAdsBiddingRewardedPlacement, "BP_Rewarded_iOS", StringComparison.Ordinal))
+            {
+                throw new Exception("iOS compliance guard failed — CarromBuildConfig iOS Unity Ads / Bidding placement IDs mismatch expected 800536591 setup.");
             }
         }
 
@@ -109,7 +120,11 @@ namespace Emperor.CarromClash.Editor
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
-            PlayerSettings.bundleVersion = "1.0.15";
+
+            string envBundleVer = Environment.GetEnvironmentVariable("IOS_BUNDLE_VERSION");
+            PlayerSettings.bundleVersion = !string.IsNullOrWhiteSpace(envBundleVer)
+                ? envBundleVer.Trim()
+                : "1.0.17";
 
             string envBuildNum = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
             PlayerSettings.iOS.buildNumber = !string.IsNullOrWhiteSpace(envBuildNum)
@@ -285,16 +300,17 @@ namespace Emperor.CarromClash.Editor
 
             plist.WriteToFile(plistPath);
 
-            // 5. Generate CocoaPods Podfile linking Google Mobile Ads + UMP + Unity Ads Fallback cleanly into UnityFramework (zero duplicate symbols!)
+            // 5. Generate CocoaPods Podfile linking Google Mobile Ads 13.x + UMP + Unity Ads 4.22.0 Fallback + Unity Bidding Mediation Adapter 4.22.0.0 cleanly into UnityFramework
             string podfilePath = Path.Combine(pathToBuiltProject, "Podfile");
             string podfile = @"source 'https://cdn.cocoapods.org/'
 platform :ios, '15.0'
 
 target 'UnityFramework' do
   use_frameworks! :linkage => :static
-  pod 'Google-Mobile-Ads-SDK', '~> 11.13'
+  pod 'Google-Mobile-Ads-SDK', '~> 13.3'
   pod 'GoogleUserMessagingPlatform', '~> 2.7'
-  pod 'UnityAds', '~> 4.22.0'
+  pod 'UnityAds', '4.22.0'
+  pod 'GoogleMobileAdsMediationUnity', '4.22.0.0'
 end
 
 post_install do |installer|

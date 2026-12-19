@@ -33,7 +33,11 @@ namespace Emperor.CarromClash.Editor
                 "android:name=\"unityplayer.UnityActivity\"",
                 "android:hardwareAccelerated=\"true\"",
                 "com.google.android.gms.ads.APPLICATION_ID",
-                "ca-app-pub-9661048212416719~5335114277"
+                "ca-app-pub-9661048212416719~5335114277",
+                "android.permission.POST_NOTIFICATIONS",
+                "firebase_messaging_installation_id_enabled",
+                "ess_carrom_alerts",
+                "com.ess.notifications.ESSFirebaseMessagingService"
             };
             foreach (string token in requiredTokens)
             {
@@ -102,7 +106,7 @@ namespace Emperor.CarromClash.Editor
             string googleServicesPath = Path.Combine(androidDir, "google-services.json");
             if (!File.Exists(googleServicesPath))
             {
-                string vaultBackup = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ess-vault", "carrom_google-services.json");
+                string vaultBackup = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ess-vault", "push-firebase", "per-game", "carrom_clash", "google-services.json");
                 if (File.Exists(vaultBackup))
                 {
                     File.Copy(vaultBackup, googleServicesPath, overwrite: true);
@@ -118,6 +122,11 @@ namespace Emperor.CarromClash.Editor
             {
                 throw new Exception("google-services.json package_name mismatch — expected com.emperorsmartsolutions.carromclash");
             }
+            if (!gsJson.Contains("\"ess-multigame-notifications\"", StringComparison.Ordinal) ||
+                !gsJson.Contains("\"1:403886749307:android:ee1e52da3229272296d4de\"", StringComparison.Ordinal))
+            {
+                throw new Exception("google-services.json must target central ESS-MULTIGAME-NOTIFICATIONS app 1:403886749307:android:ee1e52da3229272296d4de.");
+            }
 
             string baseTpl = Path.Combine(androidDir, "baseProjectTemplate.gradle");
             string launcherTpl = Path.Combine(androidDir, "launcherTemplate.gradle");
@@ -130,9 +139,17 @@ namespace Emperor.CarromClash.Editor
             {
                 throw new Exception("launcherTemplate.gradle missing apply plugin: 'com.google.gms.google-services'.");
             }
-            if (!File.Exists(mainTpl) || !File.ReadAllText(mainTpl).Contains("firebase-analytics", StringComparison.Ordinal))
+            string mainTxt = File.Exists(mainTpl) ? File.ReadAllText(mainTpl) : string.Empty;
+            if (!mainTxt.Contains("firebase-analytics", StringComparison.Ordinal) ||
+                !mainTxt.Contains("firebase-messaging", StringComparison.Ordinal) ||
+                !mainTxt.Contains("firebase-appcheck-playintegrity", StringComparison.Ordinal))
             {
-                throw new Exception("mainTemplate.gradle missing firebase-analytics dependency.");
+                throw new Exception("mainTemplate.gradle must declare firebase-analytics, firebase-messaging, and firebase-appcheck-playintegrity.");
+            }
+            if (!mainTxt.Contains("com.unity3d.ads:unity-ads", StringComparison.Ordinal) ||
+                !mainTxt.Contains("com.google.ads.mediation:unity", StringComparison.Ordinal))
+            {
+                throw new Exception("mainTemplate.gradle must declare com.unity3d.ads:unity-ads and com.google.ads.mediation:unity.");
             }
         }
 
@@ -151,8 +168,8 @@ namespace Emperor.CarromClash.Editor
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
-            PlayerSettings.bundleVersion = "1.0.16";
-            PlayerSettings.Android.bundleVersionCode = 17;
+            PlayerSettings.bundleVersion = "1.0.17";
+            PlayerSettings.Android.bundleVersionCode = 18;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.emperorsmartsolutions.carromclash");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;

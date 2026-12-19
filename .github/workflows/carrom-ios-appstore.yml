@@ -14,11 +14,15 @@ on:
       xcode_release_tag:
         description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
         required: false
-        default: "ios-xcode-v1.0.15-b6"
+        default: "ios-xcode-v1.0.17-b7"
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "6"
+        default: "7"
+      bundle_version:
+        description: "iOS CFBundleShortVersionString marketing version"
+        required: false
+        default: "1.0.17"
       upload_to_testflight:
         description: "Upload signed .ipa directly to App Store Connect / TestFlight"
         required: true
@@ -134,8 +138,9 @@ jobs:
           grep -q "NSUserTrackingUsageDescription" "$IOS_ROOT/Info.plist"
           ! grep -q "3940256099942544" "$IOS_ROOT/Info.plist"
 
-          # Ensure CFBundleVersion matches requested build_number
+          # Ensure CFBundleVersion & CFBundleShortVersionString match requested inputs
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.event.inputs.build_number }}" "$IOS_ROOT/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ github.event.inputs.bundle_version }}" "$IOS_ROOT/Info.plist"
 
           # Normalize app & UnityFramework PrivacyInfo.xcprivacy per Apple TN3181 (prevents ITMS-91064)
           python3 - "$IOS_ROOT/PrivacyInfo.xcprivacy" "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy" <<'PYEOF'
@@ -186,7 +191,7 @@ jobs:
           fi
           echo "Validated Xcode project at $IOS_ROOT (CFBundleVersion=${{ github.event.inputs.build_number }})"
 
-      - name: Install CocoaPods Dependencies (Google Mobile Ads + UMP)
+      - name: Install CocoaPods Dependencies (Google Mobile Ads + UMP + Unity Mediation)
         working-directory: ${{ env.IOS_ROOT }}
         run: |
           set -euo pipefail
@@ -381,7 +386,7 @@ jobs:
       - name: Upload Signed IPA Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CarromClash-iOS-v1.0.15-b${{ github.event.inputs.build_number }}
+          name: CarromClash-iOS-v${{ github.event.inputs.bundle_version }}-b${{ github.event.inputs.build_number }}
           path: ${{ env.IPA_FILE }}
           retention-days: 14
 

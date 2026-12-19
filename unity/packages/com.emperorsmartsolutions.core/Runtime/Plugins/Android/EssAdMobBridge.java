@@ -1040,8 +1040,16 @@ public final class EssAdMobBridge {
         }
     }
 
+    private static void syncUnityMediationTestMode() {
+        try {
+            Class<?> adapterCls = Class.forName("com.google.ads.mediation.unity.UnityMediationAdapter");
+            adapterCls.getMethod("setTestMode", boolean.class).invoke(null, sUnityTestMode);
+        } catch (Throwable ignored) {}
+    }
+
     private static void syncUnityAdsPrivacy(final Activity activity) {
         if (!isActivityAlive(activity) || !isUnityAdsSdkPresent()) return;
+        syncUnityMediationTestMode();
         boolean consentGranted = resolveTcfPrivacyConsent(activity);
         try {
             Class<?> unityAdsCls = Class.forName("com.unity3d.ads.UnityAds");

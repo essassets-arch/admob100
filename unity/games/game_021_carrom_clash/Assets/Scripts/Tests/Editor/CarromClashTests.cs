@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1016_VersionCode17_IosBuild6_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1017_VersionCode18_IosBuild7_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(17, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.16 Android release requires versionCode 17.");
-            Assert.AreEqual(6, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.15/v1.0.16 iOS release keeps build number 6.");
+            Assert.AreEqual(18, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.17 Android release requires versionCode 18.");
+            Assert.AreEqual(7, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.17 iOS release requires build number 7.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -931,7 +931,32 @@ namespace Emperor.CarromClash.Tests
             Assert.IsFalse(baseTpl.Contains("allprojects"), "baseProjectTemplate.gradle must not add allprojects repositories (PREFER_SETTINGS).");
             Assert.IsTrue(launcherTpl.Contains("apply plugin: 'com.google.gms.google-services'"), "launcherTemplate.gradle must apply google-services.");
             Assert.IsTrue(mainTpl.Contains("firebase-analytics"), "mainTemplate.gradle must declare firebase-analytics.");
+            Assert.IsTrue(mainTpl.Contains("firebase-messaging"), "mainTemplate.gradle must declare firebase-messaging.");
+            Assert.IsTrue(mainTpl.Contains("firebase-appcheck-playintegrity"), "mainTemplate.gradle must declare firebase-appcheck-playintegrity.");
             Assert.IsTrue(bridgeJava.Contains("FirebaseAnalytics.getInstance"), "CarromFirebaseAnalyticsBridge.java must resolve FirebaseAnalytics.");
+
+            string gsPath = Path.Combine(androidDir, "google-services.json");
+            Assert.IsTrue(File.Exists(gsPath), "Assets/Plugins/Android/google-services.json must exist.");
+            string gsJson = File.ReadAllText(gsPath);
+            Assert.IsTrue(gsJson.Contains("\"ess-multigame-notifications\""), "google-services.json must target ess-multigame-notifications.");
+            Assert.IsTrue(gsJson.Contains("\"1:403886749307:android:ee1e52da3229272296d4de\""), "google-services.json must carry Carrom Clash Firebase App ID.");
+            Assert.IsFalse(gsJson.Contains("BEGIN PRIVATE KEY"), "google-services.json must never contain a private key.");
+
+            string manifest = File.ReadAllText(Path.Combine(androidDir, "AndroidManifest.xml"));
+            Assert.IsTrue(manifest.Contains("android.permission.POST_NOTIFICATIONS"), "AndroidManifest.xml must declare POST_NOTIFICATIONS.");
+            Assert.IsTrue(manifest.Contains("firebase_messaging_installation_id_enabled"), "AndroidManifest.xml must enable FID mode.");
+            Assert.IsTrue(manifest.Contains("ess_carrom_alerts"), "AndroidManifest.xml must declare default notification channel ess_carrom_alerts.");
+            Assert.IsTrue(manifest.Contains("com.ess.notifications.ESSFirebaseMessagingService"), "AndroidManifest.xml must register ESSFirebaseMessagingService.");
+            Assert.IsTrue(manifest.Contains("carromclash") && manifest.Contains("oauth"), "AndroidManifest.xml must preserve OAuth deep-link filter.");
+
+            string proguard = File.ReadAllText(Path.Combine(androidDir, "proguard-user.txt"));
+            Assert.IsTrue(proguard.Contains("com.ess.notifications.ESSAndroidNotificationBridge"), "proguard-user.txt must keep ESSAndroidNotificationBridge.");
+            Assert.IsTrue(proguard.Contains("PlayIntegrityAppCheckProviderFactory"), "proguard-user.txt must keep PlayIntegrityAppCheckProviderFactory.");
+
+            string bootstrap = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Push", "ESSGamePushBootstrap.cs"));
+            Assert.IsTrue(bootstrap.Contains("https://push-api.emperorsmartsolutions.com"), "Bootstrap must target production Push API URL.");
+            Assert.IsTrue(bootstrap.Contains("carromclash://oauth"), "Bootstrap must preserve carromclash://oauth non-push route.");
+            Assert.IsTrue(bootstrap.Contains("PromptOnceOnFirstInit"), "Bootstrap must configure one-time Android 13+ permission prompt.");
         }
 
         [Test]
@@ -943,10 +968,23 @@ namespace Emperor.CarromClash.Tests
             Assert.AreEqual("Banner_Android", cfg.androidUnityAdsBannerPlacement);
             Assert.AreEqual("Interstitial_Android", cfg.androidUnityAdsInterstitialPlacement);
             Assert.AreEqual("Rewarded_Android", cfg.androidUnityAdsRewardedPlacement);
+            Assert.AreEqual("BP_Banner_Android", cfg.androidUnityAdsBiddingBannerPlacement);
+            Assert.AreEqual("BP_Interstitial_Android", cfg.androidUnityAdsBiddingInterstitialPlacement);
+            Assert.AreEqual("BP_Rewarded_Android", cfg.androidUnityAdsBiddingRewardedPlacement);
+
+            string mainTplMed = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle"));
+            Assert.IsTrue(mainTplMed.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must keep Unity Ads 4.22.0.");
+            Assert.IsTrue(mainTplMed.Contains("com.google.ads.mediation:unity:4.22.0.0"), "mainTemplate.gradle must declare Unity Mediation Adapter 4.22.0.0.");
+
+            string proguardMed = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "proguard-user.txt"));
+            Assert.IsTrue(proguardMed.Contains("com.google.ads.mediation.unity.**"), "proguard-user.txt must keep UnityMediationAdapter classes.");
             Assert.AreEqual("800536591", cfg.iosUnityAdsGameId);
             Assert.AreEqual("Banner_iOS", cfg.iosUnityAdsBannerPlacement);
             Assert.AreEqual("Interstitial_iOS", cfg.iosUnityAdsInterstitialPlacement);
             Assert.AreEqual("Rewarded_iOS", cfg.iosUnityAdsRewardedPlacement);
+            Assert.AreEqual("BP_Banner_iOS", cfg.iosUnityAdsBiddingBannerPlacement);
+            Assert.AreEqual("BP_Interstitial_iOS", cfg.iosUnityAdsBiddingInterstitialPlacement);
+            Assert.AreEqual("BP_Rewarded_iOS", cfg.iosUnityAdsBiddingRewardedPlacement);
 
             // Verify analytics logs distinguish Unity Ads fallback vs AdMob cleanly
             var analyticsSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromAnalytics.cs"));
@@ -961,7 +999,10 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("pod 'UnityAds', '~> 4.22.0'"), "CarromIosBuilder must include UnityAds CocoaPod for future iOS builds.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.17\""), "CarromIosBuilder must target marketing version 1.0.17.");
+            Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
+            Assert.IsTrue(iosBuilder.Contains("pod 'UnityAds', '4.22.0'"), "CarromIosBuilder must pin UnityAds 4.22.0 for iOS mediation parity.");
+            Assert.IsTrue(iosBuilder.Contains("pod 'GoogleMobileAdsMediationUnity', '4.22.0.0'"), "CarromIosBuilder must include Unity Mediation adapter 4.22.0.0 for iOS bidding.");
             Assert.IsTrue(iosBuilder.Contains("4468km3qt4.skadnetwork"), "CarromIosBuilder must declare Unity Ads SKAdNetwork ID.");
 
             string pkgPluginsRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins"));
@@ -974,6 +1015,8 @@ namespace Emperor.CarromClash.Tests
 
             string iosBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "iOS", "EssAdMobBridge.mm"));
             Assert.IsTrue(iosBridge.Contains("EssIosAdMob_ConfigureUnityAdsFallback"));
+            Assert.IsTrue(iosBridge.Contains("syncUnityMediationTestMode"));
+            Assert.IsTrue(iosBridge.Contains("GADMediationAdapterUnity"));
             Assert.IsTrue(iosBridge.Contains("tryShowUnityRewardedFallbackFromViewController"));
             Assert.IsTrue(iosBridge.Contains("tryShowUnityInterstitialFallbackFromViewController"));
             Assert.IsTrue(iosBridge.Contains("loadUnityBannerFallbackIfEligible"));

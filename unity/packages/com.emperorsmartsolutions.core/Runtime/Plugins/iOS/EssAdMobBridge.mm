@@ -8,6 +8,7 @@
 #import <UIKit/UIKit.h>
 #import <AppTrackingTransparency/AppTrackingTransparency.h>
 #import <AdSupport/AdSupport.h>
+#import <objc/message.h>
 
 #if __has_include(<GoogleMobileAds/GoogleMobileAds.h>)
 #import <GoogleMobileAds/GoogleMobileAds.h>
@@ -29,6 +30,13 @@
 #define ESS_HAS_UNITY_ADS_SDK 1
 #else
 #define ESS_HAS_UNITY_ADS_SDK 0
+#endif
+
+#if __has_include(<UnityAdapter/GADMediationAdapterUnity.h>)
+#import <UnityAdapter/GADMediationAdapterUnity.h>
+#define ESS_HAS_UNITY_MEDIATION_ADAPTER 1
+#else
+#define ESS_HAS_UNITY_MEDIATION_ADAPTER 0
 #endif
 
 extern "C" void UnitySendMessage(const char *obj, const char *method, const char *msg);
@@ -229,6 +237,7 @@ static NSString *EssSafeString(const char *cstr) {
         self.unityInterstitialPlacement = interPlacement ?: @"";
         self.unityRewardedPlacement = rewardPlacement ?: @"";
         self.unityTestMode = testMode;
+        [self syncUnityMediationTestMode];
         if (self.adsStarted && self.unityGameId.length > 0) {
             [self startUnityAdsIfConfigured];
         }
@@ -932,7 +941,20 @@ static NSString *EssSafeString(const char *cstr) {
 
 #pragma mark - Unity Ads Direct SDK Fallback Waterfall
 
+- (void)syncUnityMediationTestMode {
+#if ESS_HAS_UNITY_MEDIATION_ADAPTER
+    GADMediationAdapterUnity.testMode = self.unityTestMode;
+#else
+    Class adapterCls = NSClassFromString(@"GADMediationAdapterUnity");
+    SEL setSel = NSSelectorFromString(@"setTestMode:");
+    if (adapterCls && [adapterCls respondsToSelector:setSel]) {
+        ((void (*)(Class, SEL, BOOL))objc_msgSend)(adapterCls, setSel, self.unityTestMode);
+    }
+#endif
+}
+
 - (void)syncUnityAdsPrivacy {
+    [self syncUnityMediationTestMode];
 #if ESS_HAS_UNITY_ADS_SDK
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSInteger gdprApplies = [defaults integerForKey:@"IABTCF_gdprApplies"];

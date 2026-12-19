@@ -1,0 +1,16 @@
+{
+  "name": "Emperor.CarromClash.Push",
+  "rootNamespace": "Emperor.CarromClash.Push",
+  "references": [
+    "ESS.MultiGameNotifications"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

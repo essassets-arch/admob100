@@ -17,8 +17,8 @@ namespace Emperor.CarromClash
     [CreateAssetMenu(fileName = "CarromBuildConfig", menuName = "Emperor/Carrom Clash Build Config")]
     public class CarromBuildConfig : ScriptableObject
     {
-        public const int CurrentAndroidVersionCode = 17;
-        public const int CurrentIosBuildNumber = 6;
+        public const int CurrentAndroidVersionCode = 18;
+        public const int CurrentIosBuildNumber = 7;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
@@ -42,16 +42,22 @@ namespace Emperor.CarromClash
         public string iosRewardedUnitId = "ca-app-pub-9661048212416719/8199762365";
         public string iosAppOpenUnitId = "ca-app-pub-9661048212416719/2679842373";
 
-        // Verified Unity Ads Fallback IDs (Direct SDK Waterfall when AdMob fails / no-fill)
+        // Verified Unity Ads Fallback IDs (Direct SDK Waterfall when AdMob fails / no-fill + Mediation Bidding IDs)
         public string androidUnityAdsGameId = "800536583";
         public string androidUnityAdsBannerPlacement = "Banner_Android";
         public string androidUnityAdsInterstitialPlacement = "Interstitial_Android";
         public string androidUnityAdsRewardedPlacement = "Rewarded_Android";
+        public string androidUnityAdsBiddingBannerPlacement = "BP_Banner_Android";
+        public string androidUnityAdsBiddingInterstitialPlacement = "BP_Interstitial_Android";
+        public string androidUnityAdsBiddingRewardedPlacement = "BP_Rewarded_Android";
 
         public string iosUnityAdsGameId = "800536591";
         public string iosUnityAdsBannerPlacement = "Banner_iOS";
         public string iosUnityAdsInterstitialPlacement = "Interstitial_iOS";
         public string iosUnityAdsRewardedPlacement = "Rewarded_iOS";
+        public string iosUnityAdsBiddingBannerPlacement = "BP_Banner_iOS";
+        public string iosUnityAdsBiddingInterstitialPlacement = "BP_Interstitial_iOS";
+        public string iosUnityAdsBiddingRewardedPlacement = "BP_Rewarded_iOS";
 
         // Public Google OAuth 2.0 Web Server Client ID (used by Android Credential Manager as serverClientId)
         public string googleWebClientId = "186676048596-cjr8b1a61ggrdtn7fhi0511a2lteaelj.apps.googleusercontent.com";
