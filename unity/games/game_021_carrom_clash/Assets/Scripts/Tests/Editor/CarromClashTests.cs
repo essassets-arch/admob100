@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1017_VersionCode18_IosBuild7_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1018_VersionCode19_IosBuild7_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(18, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.17 Android release requires versionCode 18.");
-            Assert.AreEqual(7, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.17 iOS release requires build number 7.");
+            Assert.AreEqual(19, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.18 Android release requires versionCode 19.");
+            Assert.AreEqual(7, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.17/v1.0.18 iOS release keeps build number 7.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -805,6 +805,38 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/8391334054"), "Carrom manifest must include verified iOS Banner unit ID.");
             Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/6459305283"), "Carrom manifest must include verified iOS Interstitial unit ID.");
             Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/2679842373"), "Carrom manifest must include verified iOS App Open unit ID.");
+        }
+
+        [Test]
+        public void MandatoryUpdate_ServerAndPlayStoreTriggers_AndBridgeContracts_Enforced()
+        {
+            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 18, 7, false, 0, isIos: false));
+            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 19, 7, true, 19, isIos: false), "Equal Play versionCode must never loop-block.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 7, 18, 7, false, 0, isIos: false), "Backend minSupportedVersionCode > installed must force update.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 18, 7, true, 20, isIos: false), "Play Store availableVersionCode > installed must force update automatically.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 18, 7, true, 0, isIos: false), "In-progress Play update must resume mandatory flow.");
+            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(17, 7, 18, 7, true, 20, isIos: true), "iOS gate must evaluate minSupportedIosBuildNumber strictly.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 7, 18, 8, false, 0, isIos: true));
+
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(appSrc.Contains("ForceUpdCancelBtn"), "Mandatory popup must include Cancel button.");
+            Assert.IsTrue(appSrc.Contains("ExitAppFromForceUpdate"), "Cancel / Back must exit cleanly.");
+            Assert.IsTrue(appSrc.Contains("StartMandatoryStoreUpdate"), "Update button must trigger Play update / store redirect.");
+            Assert.IsTrue(appSrc.Contains("OnPlayUpdateAvailabilityResult"), "Must handle Play Core async update check.");
+
+            string bridgePath = Path.Combine(Application.dataPath, "Plugins", "Android", "CarromAppUpdateBridge.java");
+            Assert.IsTrue(File.Exists(bridgePath), $"Missing CarromAppUpdateBridge.java at {bridgePath}");
+            string bridgeSrc = File.ReadAllText(bridgePath);
+            Assert.IsTrue(bridgeSrc.Contains("AppUpdateManagerFactory"));
+            Assert.IsTrue(bridgeSrc.Contains("AppUpdateType.IMMEDIATE"));
+            Assert.IsTrue(bridgeSrc.Contains("startUpdateFlowForResult"));
+            Assert.IsTrue(bridgeSrc.Contains("market://details?id="));
+            Assert.IsTrue(bridgeSrc.Contains("finishAndRemoveTask"));
+
+            string mainTpl = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle"));
+            Assert.IsTrue(mainTpl.Contains("com.google.android.play:app-update:2.1.0"));
+            string proguard = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "proguard-user.txt"));
+            Assert.IsTrue(proguard.Contains("com.google.android.play.core.appupdate.**"));
         }
 
         [Test]

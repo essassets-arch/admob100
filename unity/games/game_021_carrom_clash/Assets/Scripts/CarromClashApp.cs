@@ -605,6 +605,13 @@ namespace Emperor.CarromClash
         private string _hudRivalDisplayName = "Rival";
         private GameObject _forceUpdateModal;
         private TMP_Text _forceUpdateBodyText;
+        private bool _isCheckingForceUpdate;
+        private bool _playStoreUpdateAvailable;
+        private int _playStoreAvailableVersionCode;
+        private int _serverMinVersionCode;
+        private int _serverMinIosBuild;
+        private string _serverForceUpdateMessage = "";
+        private bool _mandatoryUpdateFlowLaunched;
 #if UNITY_IOS
         private string _forceUpdateStoreUrl = "https://carrom.emperorsmartsolutions.com";
 #else
@@ -825,7 +832,7 @@ namespace Emperor.CarromClash
 #endif
             if (!isQaRun)
             {
-                StartCoroutine(CheckForceUpdateGateRoutine());
+                TriggerMandatoryUpdateCheck(includePlayStoreNative: true);
             }
             if (!string.IsNullOrEmpty(Application.absoluteURL) && Application.absoluteURL.StartsWith("carromclash://oauth", StringComparison.OrdinalIgnoreCase))
             {
@@ -1065,6 +1072,13 @@ namespace Emperor.CarromClash
 
             ApplyLanguageToEntireUi("en");
             ShowScreen("lobby");
+            if (_forceUpdateModal != null)
+            {
+                _forceUpdateModal.transform.SetAsLastSibling();
+                SetModalVisible(_forceUpdateModal, true);
+                yield return CaptureFrame(outDir, "30_mandatory_update_modal.png");
+                SetModalVisible(_forceUpdateModal, false);
+            }
 
             Application.Quit(0);
         }
@@ -1109,6 +1123,12 @@ namespace Emperor.CarromClash
             UpdateScreenWakeLock();
             float awaySec = _backgroundedAtRealtime > 0f ? (Time.realtimeSinceStartup - _backgroundedAtRealtime) : 0f;
             _backgroundedAtRealtime = -1f;
+            bool forceOpen = _forceUpdateModal != null && _forceUpdateModal.activeSelf;
+            if (forceOpen || _mandatoryUpdateFlowLaunched || (_activeScreenId != "play" && awaySec >= 20f))
+            {
+                _mandatoryUpdateFlowLaunched = false;
+                TriggerMandatoryUpdateCheck(includePlayStoreNative: true);
+            }
             if (!string.IsNullOrEmpty(_pendingOAuthSessionId) && !_isPollingOAuth)
             {
                 StartCoroutine(PollPendingOAuthSessionCoroutine());
@@ -1255,6 +1275,16 @@ namespace Emperor.CarromClash
 
         private void Update()
         {
+            if (_forceUpdateModal != null && _forceUpdateModal.activeSelf)
+            {
+#if ENABLE_LEGACY_INPUT_MANAGER
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    ExitAppFromForceUpdate();
+                }
+#endif
+                return;
+            }
             if (_playScreen != null && _playScreen.activeSelf && _matchState != null && !_matchState.IsFinished && !_tabletop3D.IsAnimating)
             {
                 bool p1Active = _matchState.ActiveSeat == _localSeat;
@@ -5358,10 +5388,13 @@ namespace Emperor.CarromClash
         {
             Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
             _forceUpdateModal = CreateStudioCard("ForceUpdateBlockingModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.03f, 0.07f, 0.96f), new Color(0.01f, 0.01f, 0.03f, 0.99f), Color.clear, 0f);
-            var card = CreateStudioCard("ForceUpdateCard", _forceUpdateModal.transform, new Vector2(0.06f, 0.25f), new Vector2(0.94f, 0.75f), ColCardTop, ColCardBot, ColGold, 0.12f);
-            CreateArtImage("ForceUpdCrest", card.transform, "Icons3D/icon_club_crest", new Vector2(0.36f, 0.72f), new Vector2(0.64f, 0.94f));
-            var forceTitle = CreateText("ForceUpdTitle", card.transform, CarromLocalization.T("force_upd_title"), _fontDisplay, 40, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.56f), new Vector2(0.95f, 0.72f));
-            forceTitle.enableAutoSizing = true; forceTitle.fontSizeMin = 24f; forceTitle.fontSizeMax = 40f;
+            var blockerImg = _forceUpdateModal.GetComponent<Image>();
+            if (blockerImg != null) blockerImg.raycastTarget = true;
+
+            var card = CreateStudioCard("ForceUpdateCard", _forceUpdateModal.transform, new Vector2(0.06f, 0.24f), new Vector2(0.94f, 0.76f), ColCardTop, ColCardBot, ColGold, 0.12f);
+            CreateArtImage("ForceUpdCrest", card.transform, "Icons3D/icon_club_crest", new Vector2(0.37f, 0.73f), new Vector2(0.63f, 0.93f));
+            var forceTitle = CreateText("ForceUpdTitle", card.transform, CarromLocalization.T("force_upd_title"), _fontDisplay, 38, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.58f), new Vector2(0.95f, 0.72f));
+            forceTitle.enableAutoSizing = true; forceTitle.fontSizeMin = 22f; forceTitle.fontSizeMax = 38f;
             BindLoc(forceTitle, "force_upd_title");
 #if UNITY_IOS
             string forceBodyKey = "force_upd_body_ios";
@@ -5370,49 +5403,203 @@ namespace Emperor.CarromClash
             string forceBodyKey = "force_upd_body_play";
             string forceBtnKey = "force_upd_btn_play";
 #endif
-            _forceUpdateBodyText = CreateText("ForceUpdBody", card.transform, CarromLocalization.T(forceBodyKey), _fontDisplay, 22, ColInk, TextAlignmentOptions.Center, new Vector2(0.07f, 0.30f), new Vector2(0.93f, 0.56f));
+            _forceUpdateBodyText = CreateText("ForceUpdBody", card.transform, CarromLocalization.T(forceBodyKey), _fontDisplay, 22, ColInk, TextAlignmentOptions.Center, new Vector2(0.07f, 0.34f), new Vector2(0.93f, 0.57f));
             _forceUpdateBodyText.textWrappingMode = TextWrappingModes.Normal;
             _forceUpdateBodyText.enableAutoSizing = true; _forceUpdateBodyText.fontSizeMin = 14f; _forceUpdateBodyText.fontSizeMax = 22f;
             BindLoc(_forceUpdateBodyText, forceBodyKey);
-            BindBtnLoc(CreateTactileButton("ForceUpdPlayBtn", card.transform, CarromLocalization.T(forceBtnKey), CarromLocalization.T("force_upd_sub"), new Vector2(0.07f, 0.09f), new Vector2(0.93f, 0.27f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 28, 0.10f, 0.65f, () =>
-            {
-                _sound?.PlayTap();
-                Application.OpenURL(_forceUpdateStoreUrl);
-            }), forceBtnKey, "force_upd_sub");
+
+            BindBtnLoc(CreateTactileButton("ForceUpdCancelBtn", card.transform, CarromLocalization.T("common_cancel"), "", new Vector2(0.06f, 0.15f), new Vector2(0.43f, 0.30f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 22, 0.08f, 0f, ExitAppFromForceUpdate), "common_cancel");
+            BindBtnLoc(CreateTactileButton("ForceUpdPlayBtn", card.transform, CarromLocalization.T(forceBtnKey), "", new Vector2(0.46f, 0.15f), new Vector2(0.94f, 0.30f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 22, 0.10f, 0.65f, StartMandatoryStoreUpdate), forceBtnKey);
+
+            var subLbl = CreateText("ForceUpdSub", card.transform, CarromLocalization.T("force_upd_sub"), _fontDisplay, 14, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.13f));
+            subLbl.enableAutoSizing = true; subLbl.fontSizeMin = 11f; subLbl.fontSizeMax = 15f;
+            BindLoc(subLbl, "force_upd_sub");
             _forceUpdateModal.SetActive(false);
+        }
+
+        public static bool ShouldForceMandatoryUpdate(
+            int currentVersionCode,
+            int currentIosBuildNumber,
+            int minSupportedVersionCode,
+            int minSupportedIosBuildNumber,
+            bool playStoreUpdateAvailable,
+            int playStoreAvailableVersionCode,
+            bool isIos)
+        {
+            if (isIos)
+            {
+                return minSupportedIosBuildNumber > currentIosBuildNumber;
+            }
+            if (minSupportedVersionCode > currentVersionCode)
+            {
+                return true;
+            }
+            return playStoreUpdateAvailable && (playStoreAvailableVersionCode <= 0 || playStoreAvailableVersionCode > currentVersionCode);
+        }
+
+        private void TriggerMandatoryUpdateCheck(bool includePlayStoreNative)
+        {
+            if (!_isCheckingForceUpdate)
+            {
+                StartCoroutine(CheckForceUpdateGateRoutine());
+            }
+            if (includePlayStoreNative)
+            {
+                CheckPlayStoreNativeUpdate();
+            }
+        }
+
+        private void CheckPlayStoreNativeUpdate()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carrom.CarromAppUpdateBridge"))
+                {
+                    bridge.CallStatic("checkForPlayUpdate", gameObject.name);
+                }
+            }
+            catch
+            {
+                // Non-Play or test runtimes safely rely on server /v1/config/version.
+            }
+#endif
+        }
+
+        public void OnPlayUpdateAvailabilityResult(string payload)
+        {
+            bool available = false;
+            int availVer = 0;
+            if (!string.IsNullOrEmpty(payload) && payload.StartsWith("AVAILABLE:", StringComparison.Ordinal))
+            {
+                string[] parts = payload.Split(':');
+                if (parts.Length >= 2) int.TryParse(parts[1], out availVer);
+                available = true;
+            }
+            else if (string.Equals(payload, "NONE", StringComparison.Ordinal))
+            {
+                available = false;
+                availVer = 0;
+            }
+            else
+            {
+                // Ignore transient Play Core errors cleanly while retaining existing evaluation.
+                EvaluateAndApplyMandatoryUpdateModal();
+                return;
+            }
+
+            _playStoreUpdateAvailable = available;
+            _playStoreAvailableVersionCode = availVer;
+            EvaluateAndApplyMandatoryUpdateModal();
+        }
+
+        public void OnPlayUpdateStoreFallback(string storeUrl)
+        {
+            string url = !string.IsNullOrEmpty(storeUrl) ? storeUrl : _forceUpdateStoreUrl;
+            Application.OpenURL(url);
+        }
+
+        private void StartMandatoryStoreUpdate()
+        {
+            _sound?.PlayTap();
+            _mandatoryUpdateFlowLaunched = true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carrom.CarromAppUpdateBridge"))
+                {
+                    bridge.CallStatic("startImmediateUpdateOrOpenPlayStore", gameObject.name, _forceUpdateStoreUrl);
+                    return;
+                }
+            }
+            catch
+            {
+                // Fall back to direct URL open below.
+            }
+#endif
+            Application.OpenURL(_forceUpdateStoreUrl);
+        }
+
+        private void ExitAppFromForceUpdate()
+        {
+            _sound?.PlayTap();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var bridge = new AndroidJavaClass("com.emperorsmartsolutions.carrom.CarromAppUpdateBridge"))
+                {
+                    bridge.CallStatic("exitApplicationCleanly");
+                }
+            }
+            catch
+            {
+                // Ignore bridge exception and let Application.Quit close cleanly.
+            }
+#endif
+            Application.Quit(0);
+        }
+
+        private void EvaluateAndApplyMandatoryUpdateModal()
+        {
+#if UNITY_IOS
+            const bool isIos = true;
+#else
+            const bool isIos = false;
+#endif
+            bool requiresUpdate = ShouldForceMandatoryUpdate(
+                CarromBuildConfig.CurrentAndroidVersionCode,
+                CarromBuildConfig.CurrentIosBuildNumber,
+                _serverMinVersionCode,
+                _serverMinIosBuild,
+                _playStoreUpdateAvailable,
+                _playStoreAvailableVersionCode,
+                isIos);
+
+            if (!requiresUpdate || _forceUpdateModal == null) return;
+
+            if (_forceUpdateBodyText != null && !string.IsNullOrEmpty(_serverForceUpdateMessage) && _serverMinVersionCode > CarromBuildConfig.CurrentAndroidVersionCode)
+            {
+                _forceUpdateBodyText.text = _serverForceUpdateMessage;
+            }
+            _pendingAutoQueueOnConnect = false;
+            _forceUpdateModal.transform.SetAsLastSibling();
+            if (!_forceUpdateModal.activeSelf)
+            {
+                SetModalVisible(_forceUpdateModal, true);
+            }
+            _adMob?.SetModalOverlayOpen(true);
         }
 
         private System.Collections.IEnumerator CheckForceUpdateGateRoutine()
         {
-            var cfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
-            string baseUrl = cfg != null ? cfg.ResolveBaseApiUrl(Application.absoluteURL) : "https://carrom.emperorsmartsolutions.com";
-            string url = $"{baseUrl}/v1/config/version";
-            using (var req = UnityEngine.Networking.UnityWebRequest.Get(url))
+            if (_isCheckingForceUpdate) yield break;
+            _isCheckingForceUpdate = true;
+            try
             {
-                req.timeout = 6;
-                yield return req.SendWebRequest();
-                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) yield break;
-                var dto = JsonUtility.FromJson<ForceUpdateConfigDto>(req.downloadHandler.text);
-                if (dto == null) yield break;
-#if UNITY_IOS
-                if (!string.IsNullOrEmpty(dto.appStoreUrl)) _forceUpdateStoreUrl = dto.appStoreUrl;
-                bool requiresUpdate = dto.minSupportedIosBuildNumber > CarromBuildConfig.CurrentIosBuildNumber;
-#else
-                if (!string.IsNullOrEmpty(dto.playStoreUrl)) _forceUpdateStoreUrl = dto.playStoreUrl;
-                bool requiresUpdate = dto.minSupportedVersionCode > CarromBuildConfig.CurrentAndroidVersionCode;
-#endif
-                if (requiresUpdate)
+                var cfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
+                string baseUrl = cfg != null ? cfg.ResolveBaseApiUrl(Application.absoluteURL) : "https://carrom.emperorsmartsolutions.com";
+                string url = $"{baseUrl}/v1/config/version";
+                using (var req = UnityEngine.Networking.UnityWebRequest.Get(url))
                 {
-                    if (_forceUpdateBodyText != null && !string.IsNullOrEmpty(dto.message))
-                    {
-                        _forceUpdateBodyText.text = dto.message;
-                    }
-                    if (_forceUpdateModal != null)
-                    {
-                        _forceUpdateModal.transform.SetAsLastSibling();
-                        SetModalVisible(_forceUpdateModal, true);
-                    }
+                    req.timeout = 6;
+                    yield return req.SendWebRequest();
+                    if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) yield break;
+                    var dto = JsonUtility.FromJson<ForceUpdateConfigDto>(req.downloadHandler.text);
+                    if (dto == null) yield break;
+#if UNITY_IOS
+                    if (!string.IsNullOrEmpty(dto.appStoreUrl)) _forceUpdateStoreUrl = dto.appStoreUrl;
+#else
+                    if (!string.IsNullOrEmpty(dto.playStoreUrl)) _forceUpdateStoreUrl = dto.playStoreUrl;
+#endif
+                    _serverMinVersionCode = dto.minSupportedVersionCode;
+                    _serverMinIosBuild = dto.minSupportedIosBuildNumber;
+                    if (!string.IsNullOrEmpty(dto.message)) _serverForceUpdateMessage = dto.message;
+                    EvaluateAndApplyMandatoryUpdateModal();
                 }
+            }
+            finally
+            {
+                _isCheckingForceUpdate = false;
             }
         }
 

@@ -151,6 +151,10 @@ namespace Emperor.CarromClash.Editor
             {
                 throw new Exception("mainTemplate.gradle must declare com.unity3d.ads:unity-ads and com.google.ads.mediation:unity.");
             }
+            if (!mainTxt.Contains("com.google.android.play:app-update", StringComparison.Ordinal))
+            {
+                throw new Exception("mainTemplate.gradle must declare com.google.android.play:app-update for mandatory Play updates.");
+            }
         }
 
         private static void ConfigureCommonAndroidSettings(bool releaseAab)
@@ -168,8 +172,8 @@ namespace Emperor.CarromClash.Editor
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
-            PlayerSettings.bundleVersion = "1.0.17";
-            PlayerSettings.Android.bundleVersionCode = 18;
+            PlayerSettings.bundleVersion = "1.0.18";
+            PlayerSettings.Android.bundleVersionCode = 19;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.emperorsmartsolutions.carromclash");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;

@@ -37,6 +37,10 @@
     public static *** getInstance();
 }
 
+# Preserve Google Play In-App Updates API
+-keep class com.google.android.play.core.appupdate.** { *; }
+-keep class com.google.android.play.core.install.** { *; }
+
 # Preserve Google AdMob Unity Ads Mediation Adapter + Unity Ads SDK (Bidding + Waterfall fallback)
 -keep class com.google.ads.mediation.unity.** { *; }
 -keep class com.unity3d.ads.** { *; }
