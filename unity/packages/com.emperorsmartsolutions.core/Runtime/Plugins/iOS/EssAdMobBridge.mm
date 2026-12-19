@@ -426,7 +426,9 @@ static NSString *EssSafeString(const char *cstr) {
                     [strongSelf setupAdaptiveBannerIfNeeded];
                     [strongSelf requestBannerLoadIfEligible];
                 }
+                [strongSelf loadInterstitial];
                 [strongSelf loadRewarded];
+                [strongSelf loadAppOpen];
                 [strongSelf updateBannerVisibility];
                 [strongSelf sendUnityMethod:@"OnNativeAdsReady" message:@"1"];
             });
@@ -517,7 +519,7 @@ static NSString *EssSafeString(const char *cstr) {
                 self.unityBannerRetryAttempt = 0;
             }
             [self requestBannerLoadIfEligible];
-            if (!self.bannerLoaded && (self.bannerUnitId.length == 0 || self.bannerFailed)) {
+            if (!self.bannerLoaded && (self.bannerUnitId.length == 0 || self.bannerFailed || (self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) >= 10.0))) {
                 [self loadUnityBannerFallbackIfEligible];
             }
         }
@@ -1200,7 +1202,9 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)loadUnityBannerFallbackIfEligible {
 #if ESS_HAS_UNITY_ADS_SDK
     if (!self.unityInitialized || self.unityBannerPlacement.length == 0) return;
-    if (self.bannerLoaded || self.unityBannerAd != nil || self.unityBannerLoading) return;
+    if (self.bannerLoaded || self.unityBannerAd != nil) return;
+    NSTimeInterval nowBanner = [[NSDate date] timeIntervalSince1970];
+    if (self.unityBannerLoading && (nowBanner - self.lastUnityBannerLoadAt) < 15.0) return;
     UIViewController *rootVc = EssRootUnityViewController();
     if (!rootVc || !rootVc.view) return;
 

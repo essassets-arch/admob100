@@ -33,7 +33,7 @@
     "ANTI_CHEAT"
   ],
   "defaultBible": {
-    "bibleVersion": 3,
+    "bibleVersion": 4,
     "playModes": {
       "offlinePassAndPlay1v1": true,
       "offlinePassAndPlay2v2": true,
@@ -91,16 +91,16 @@
     },
     "admob": {
       "enabled": true,
-      "adFreeFirstNGames": 2,
+      "adFreeFirstNGames": 1,
       "adFreeFirstHours": 0,
-      "interstitialCooldownSec": 150,
+      "interstitialCooldownSec": 120,
       "interstitialEveryNMatches": 1,
-      "maxInterstitialsPerSession": 6,
-      "suppressInterstitialAfterRewardedSec": 120,
+      "maxInterstitialsPerSession": 8,
+      "suppressInterstitialAfterRewardedSec": 60,
       "rewardedWinMultiplier": 2,
       "bannerInGameplay": false,
       "bannerAllowedScreens": ["LOBBY", "LEAGUES", "SHOP"],
-      "appOpenCooldownHours": 2,
+      "appOpenCooldownHours": 1,
       "skipAppOpenOnFirstLaunch": true,
       "androidUnitIds": {
         "rewarded": "ca-app-pub-9661048212416719/9463603533",
@@ -130,8 +130,8 @@
           "label": "Warm App Resume Open Ad",
           "enabled": true,
           "format": "app_open",
-          "dailyCap": 6,
-          "cooldownSec": 7200,
+          "dailyCap": 10,
+          "cooldownSec": 3600,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -141,7 +141,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 150,
+          "cooldownSec": 120,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },

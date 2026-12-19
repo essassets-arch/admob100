@@ -663,6 +663,7 @@ namespace Emperor.CarromClash
         private bool _lastMatchQueenCovered = false;
         private string _lastOnlineMatchId = "";
         private float _backgroundedAtRealtime = -1f;
+        private float _matchStartedAtRealtime = -1f;
         private bool _isQaCaptureActive = false;
         private readonly Dictionary<GameObject, Coroutine> _modalAnimCoroutines = new Dictionary<GameObject, Coroutine>(8);
         private Coroutine _vicCoinsRollCo;
@@ -1149,7 +1150,7 @@ namespace Emperor.CarromClash
             {
                 StartCoroutine(PollPendingOAuthSessionCoroutine());
             }
-            else if (awaySec >= 25f && _activeScreenId != "play" && _activeScreenId != "vs" && !IsAnyModalOpen())
+            else if (awaySec >= 8f && _activeScreenId != "play" && _activeScreenId != "vs" && !IsAnyModalOpen())
             {
                 _adMob?.TryShowAppOpen("app_open_resume");
             }
@@ -1300,6 +1301,10 @@ namespace Emperor.CarromClash
                 }
 #endif
                 return;
+            }
+            if (_activeScreenId == "lobby" && !IsAnyModalOpen() && _adMob != null && _adMob.HasColdStartAppOpenPending)
+            {
+                _adMob.TryShowColdStartAppOpenIfReady("app_open_resume");
             }
             if (_playScreen != null && _playScreen.activeSelf && _matchState != null && !_matchState.IsFinished && !_tabletop3D.IsAnimating)
             {
@@ -2772,6 +2777,7 @@ namespace Emperor.CarromClash
         private void StartGameplayView(string p1Name, string p2Name, string boardOverrideId, bool runIntroCountdown = true, bool preservePendingFinish = false)
         {
             ShowScreen("play");
+            _matchStartedAtRealtime = Time.realtimeSinceStartup;
             StopMatchIntroCountdown();
             if (_matchFinishTransitionCo != null) { StopCoroutine(_matchFinishTransitionCo); _matchFinishTransitionCo = null; }
             if (!preservePendingFinish) _pendingMatchFinishedDto = null;
@@ -7458,11 +7464,13 @@ namespace Emperor.CarromClash
             BindBtnLoc(CreateTactileButton("ConfirmLeaveBtn", card.transform, CarromLocalization.T("leave_forfeit"), "", new Vector2(0.52f, 0.09f), new Vector2(0.94f, 0.28f), ColCrimson, new Color(0.45f, 0.06f, 0.14f, 1f), new Color(0.30f, 0.03f, 0.09f, 1f), Color.white, 24, 0.09f, 0f, () =>
             {
                 _sound?.PlayTap();
+                bool playedEnoughForAd = _matchStartedAtRealtime > 0f && (Time.realtimeSinceStartup - _matchStartedAtRealtime) >= 15f;
                 SetModalVisible(_leaveConfirmModal, false);
                 if (_isOnlineMatch && _ws != null && _ws.IsConnected) _ws.SendJson("{\"type\":\"FORFEIT\"}");
                 _pendingRemoteShots.Clear();
                 _localShotInFlight = false;
                 ShowScreen("lobby");
+                if (playedEnoughForAd) _adMob?.RecordCompletedMatchAndTryShowInterstitial("post_match_interstitial");
             }), "leave_forfeit");
             _leaveConfirmModal.SetActive(false);
         }
@@ -7472,8 +7480,10 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             if (!_isOnlineMatch)
             {
+                bool playedEnoughForAd = _matchStartedAtRealtime > 0f && (Time.realtimeSinceStartup - _matchStartedAtRealtime) >= 15f;
                 // Offline practice / Trick shots exit cleanly without penalty
                 ShowScreen("lobby");
+                if (playedEnoughForAd) _adMob?.RecordCompletedMatchAndTryShowInterstitial("post_match_interstitial");
                 return;
             }
             if (_leaveConfirmBodyText != null)

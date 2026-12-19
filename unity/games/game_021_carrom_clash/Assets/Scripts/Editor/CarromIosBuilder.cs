@@ -28,6 +28,7 @@ namespace Emperor.CarromClash.Editor
 
         private static readonly string[] GoogleSkAdNetworkIds =
         {
+            // Google Mobile Ads Official SKAdNetwork IDs
             "cstr6suwn9.skadnetwork", "4fzdc2evr5.skadnetwork", "2fnua5tdw4.skadnetwork",
             "ydx93a7ass.skadnetwork", "p78axxw29g.skadnetwork", "v72qych5uu.skadnetwork",
             "ludvb6z3bs.skadnetwork", "cp8zw746q7.skadnetwork", "3sh42y64q3.skadnetwork",
@@ -45,8 +46,21 @@ namespace Emperor.CarromClash.Editor
             "tl55sbb4fm.skadnetwork", "c3frkrj4fj.skadnetwork", "e5fvkxwrpn.skadnetwork",
             "8c4e2ghe7u.skadnetwork", "3rd42ekr43.skadnetwork", "97r2b46745.skadnetwork",
             "3qcr597p9d.skadnetwork",
-            // Unity Ads Primary SKAdNetwork ID
-            "4468km3qt4.skadnetwork"
+            // Unity Ads Primary + Official Partner SKAdNetwork IDs (skan.mz.unity3d.com/v3/partner/skadnetworks.plist.json)
+            "4468km3qt4.skadnetwork", "238da6jt44.skadnetwork", "294l99pt4k.skadnetwork",
+            "32z4fx6l9h.skadnetwork", "424m5254lk.skadnetwork", "488r3q3dtq.skadnetwork",
+            "4pfyvq9l8r.skadnetwork", "4w7y6s5ca2.skadnetwork", "5a6flpkh64.skadnetwork",
+            "5f5u5tfb26.skadnetwork", "5l3tpt7t6e.skadnetwork", "5lm9lj6jb7.skadnetwork",
+            "5tjdwbrq8w.skadnetwork", "6yxyv74ff7.skadnetwork", "77y3x8wds4.skadnetwork",
+            "9nlqeag3gk.skadnetwork", "9rd848q2bz.skadnetwork", "a8cz6cu7e5.skadnetwork",
+            "av6w8kgt66.skadnetwork", "f73kdq92p3.skadnetwork", "f7s53z58qe.skadnetwork",
+            "feyaarzu9v.skadnetwork", "g6gcrrvk4p.skadnetwork", "glqzh8vgby.skadnetwork",
+            "k6y4y55b64.skadnetwork", "lr83yxwka7.skadnetwork", "m8dbw4sv7c.skadnetwork",
+            "mj797d8u6f.skadnetwork", "mp6xlyr22a.skadnetwork", "mqn7fxpca7.skadnetwork",
+            "n9x2a789qt.skadnetwork", "prcb7njmu6.skadnetwork", "pwa73g5rt2.skadnetwork",
+            "v79kvwwj4g.skadnetwork", "vhf287vqwu.skadnetwork", "w9q455wk68.skadnetwork",
+            "wg4vff78zm.skadnetwork", "x44k69ngh6.skadnetwork", "xga6mpmplv.skadnetwork",
+            "zmvfpc5aq8.skadnetwork", "zq492l623r.skadnetwork"
         };
 
         public static void ValidateIosComplianceOrThrow()
@@ -124,7 +138,7 @@ namespace Emperor.CarromClash.Editor
             string envBundleVer = Environment.GetEnvironmentVariable("IOS_BUNDLE_VERSION");
             PlayerSettings.bundleVersion = !string.IsNullOrWhiteSpace(envBundleVer)
                 ? envBundleVer.Trim()
-                : "1.0.18";
+                : "1.0.19";
 
             string envBuildNum = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
             PlayerSettings.iOS.buildNumber = !string.IsNullOrWhiteSpace(envBuildNum)

@@ -450,6 +450,9 @@ public final class EssAdMobBridge {
             if (sBannerContainer.getVisibility() != targetVis) {
                 sBannerContainer.setVisibility(targetVis);
             }
+            if (showAdMob) {
+                try { sBannerContainer.bringToFront(); } catch (Throwable ignored) {}
+            }
         }
         if (sBannerView != null) {
             try {
@@ -461,6 +464,9 @@ public final class EssAdMobBridge {
             int targetVis = showUnity ? View.VISIBLE : View.GONE;
             if (sUnityBannerContainer.getVisibility() != targetVis) {
                 sUnityBannerContainer.setVisibility(targetVis);
+            }
+            if (showUnity) {
+                try { sUnityBannerContainer.bringToFront(); } catch (Throwable ignored) {}
             }
         }
     }
@@ -602,7 +608,7 @@ public final class EssAdMobBridge {
                         if (sUnityBannerRetryAttempt >= RETRY_BACKOFF_MS.length && (now - sLastUnityBannerAttemptMs) >= RETRY_COOLDOWN_RESET_MS) {
                             sUnityBannerRetryAttempt = 0;
                         }
-                        if (sBannerUnitId.isEmpty() || sAdMobBannerFailed || sBannerRetryAttempt > 0) {
+                        if (sBannerUnitId.isEmpty() || sAdMobBannerFailed || sBannerRetryAttempt > 0 || (sLastBannerAttemptMs > 0L && (now - sLastBannerAttemptMs) >= 10000L)) {
                             preloadUnityBannerIfEligible(sActivity);
                         }
                     }

@@ -56,14 +56,16 @@ namespace Emperor.Core
         private const string PrefLifetimeMatches = "ESS_AdMob_LifetimeMatches_V1";
         private const string PrefLastAppOpenUtcSec = "ESS_AdMob_LastAppOpenUtcSec_V1";
 
-        [Header("Balanced High-ARPDAU Policy (Option A)")]
+        [Header("Balanced High-ARPDAU Policy (Option A — Max Safe Visibility)")]
         [SerializeField] private float interstitialCooldownSec = 120f;
-        [SerializeField] private float postRewardedSuppressionSec = 90f;
+        [SerializeField] private float postRewardedSuppressionSec = 60f;
         [SerializeField] private int maxInterstitialsPerSession = 8;
         [SerializeField] private int matchesPerInterstitial = 1;
         [SerializeField] private int adFreeFirstNGames = 1;
-        [SerializeField] private int appOpenCooldownHours = 2;
+        [SerializeField] private int appOpenCooldownHours = 1;
         [SerializeField] private bool allowBottomBannerInGameplay = false;
+        private const float RewardedTapWaitTimeoutSec = 3.5f;
+        private const float ColdStartAppOpenWindowSec = 8.0f;
 
         private bool _masterAdsEnabled = true;
         private float _lastInterstitialShownAt = -9999f;
@@ -91,6 +93,10 @@ namespace Emperor.Core
         private Action<bool> _pendingRewardedCallback;
         private string _pendingRewardedPlacementId = "";
         private bool _isRewardedInFlight = false;
+        private bool _isWaitingForRewardedLoad = false;
+        private Coroutine _rewardedWaitCoroutine;
+        private bool _coldStartAppOpenPending = false;
+        private float _consentReadyAtRealtime = -1f;
         private float _rewardedStartedAt = -999f;
         private float _rewardedFocusReturnedAt = -999f;
         private Action _pendingPrivacyClosedCallback;
@@ -138,6 +144,8 @@ namespace Emperor.Core
         public string UnityBannerPlacement => _unityBannerPlacement;
         public string UnityInterstitialPlacement => _unityInterstitialPlacement;
         public string UnityRewardedPlacement => _unityRewardedPlacement;
+        public bool HasColdStartAppOpenPending => _coldStartAppOpenPending && !_isFirstLaunchSession;
+        public bool IsRewardedBusy => _isRewardedInFlight || _isWaitingForRewardedLoad;
         public string LastImpressionFormat { get; private set; } = "";
         public string LastRewardedProvider { get; private set; } = "admob";
 
@@ -160,6 +168,7 @@ namespace Emperor.Core
                 PlayerPrefs.SetInt(PrefFirstLaunchSeen, 1);
                 PlayerPrefs.Save();
             }
+            _coldStartAppOpenPending = !_isFirstLaunchSession;
             _lifetimeMatchesCompleted = Mathf.Max(0, PlayerPrefs.GetInt(PrefLifetimeMatches, 0));
             _dailyCountUtcDate = DateTime.UtcNow.ToString("yyyy-MM-dd");
         }
@@ -172,6 +181,11 @@ namespace Emperor.Core
                 OnNativeAdsReady("1");
             }
 #endif
+            if (_coldStartAppOpenPending && ConsentReady && _consentReadyAtRealtime > 0f &&
+                (Time.realtimeSinceStartup - _consentReadyAtRealtime) >= ColdStartAppOpenWindowSec)
+            {
+                _coldStartAppOpenPending = false;
+            }
             if (_isRewardedInFlight)
             {
                 float now = Time.realtimeSinceStartup;
@@ -195,6 +209,12 @@ namespace Emperor.Core
 
         private void OnDestroy()
         {
+            if (_rewardedWaitCoroutine != null)
+            {
+                StopCoroutine(_rewardedWaitCoroutine);
+                _rewardedWaitCoroutine = null;
+            }
+            _isWaitingForRewardedLoad = false;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try { _cachedAndroidBridge?.Dispose(); } catch { }
             _cachedAndroidBridge = null;
@@ -728,9 +748,10 @@ namespace Emperor.Core
         {
             ConsentReady = true;
             _consentInitStartedAt = -999f;
+            _consentReadyAtRealtime = Time.realtimeSinceStartup;
             UpdateNativeBannerVisibility(forcePush: true);
             if (!_isFirstLaunchSession) WarmUpAppOpenIfEligible();
-            if (_lifetimeMatchesCompleted >= adFreeFirstNGames) WarmUpInterstitialIfEligible();
+            WarmUpInterstitialIfEligible();
         }
 
         public void OnNativeBannerHeightPx(string pxStr)
@@ -891,6 +912,22 @@ namespace Emperor.Core
             return true;
         }
 
+        public bool TryShowColdStartAppOpenIfReady(string placementId = "app_open_resume")
+        {
+            if (!_coldStartAppOpenPending || !ConsentReady) return false;
+            if (_consentReadyAtRealtime > 0f && (Time.realtimeSinceStartup - _consentReadyAtRealtime) >= ColdStartAppOpenWindowSec)
+            {
+                _coldStartAppOpenPending = false;
+                return false;
+            }
+            bool shown = TryShowAppOpen(placementId);
+            if (shown)
+            {
+                _coldStartAppOpenPending = false;
+            }
+            return shown;
+        }
+
         public bool TryShowAppOpen(string placementId = "app_open_resume")
         {
             if (!_masterAdsEnabled || !ConsentReady || _isFirstLaunchSession || IsGameplayActive || IsModalOverlayOpen || _isRewardedInFlight) return false;
@@ -951,7 +988,7 @@ namespace Emperor.Core
 
         public void ShowRewardedPlacement(string placementId, string ssvUserId, Action<bool> onComplete, string ssvCustomDataOverride = null)
         {
-            if (_isRewardedInFlight || !IsPlacementEnabled(placementId))
+            if (_isRewardedInFlight || _isWaitingForRewardedLoad || !IsPlacementEnabled(placementId))
             {
                 onComplete?.Invoke(false);
                 return;
@@ -964,7 +1001,7 @@ namespace Emperor.Core
 
         public void ShowRewardedAd(Action<bool> onComplete, string ssvUserId, string ssvCustomData)
         {
-            if (!_masterAdsEnabled || _isRewardedInFlight)
+            if (!_masterAdsEnabled || _isRewardedInFlight || _isWaitingForRewardedLoad)
             {
                 onComplete?.Invoke(false);
                 return;
@@ -988,10 +1025,18 @@ namespace Emperor.Core
                     return;
                 }
                 try { bridge?.CallStatic("warmUpRewarded"); } catch { }
+                if (bridge != null && isActiveAndEnabled)
+                {
+                    _isWaitingForRewardedLoad = true;
+                    _pendingRewardedPlacementId = placement;
+                    _rewardedWaitCoroutine = StartCoroutine(WaitAndShowRewardedRoutine(placement, ssvUserId ?? string.Empty, ssvCustomData ?? placement, onComplete));
+                    return;
+                }
             }
             catch (Exception ex)
             {
                 _isRewardedInFlight = false;
+                _isWaitingForRewardedLoad = false;
                 _pendingRewardedCallback = null;
                 Debug.LogWarning($"[Emperor.AdMobManager] Native rewarded show warning: {ex.Message}");
             }
@@ -1009,10 +1054,18 @@ namespace Emperor.Core
                     return;
                 }
                 try { EssIosAdMob_WarmUpRewarded(); } catch { }
+                if (isActiveAndEnabled)
+                {
+                    _isWaitingForRewardedLoad = true;
+                    _pendingRewardedPlacementId = placement;
+                    _rewardedWaitCoroutine = StartCoroutine(WaitAndShowRewardedRoutine(placement, ssvUserId ?? string.Empty, ssvCustomData ?? placement, onComplete));
+                    return;
+                }
             }
             catch (Exception ex)
             {
                 _isRewardedInFlight = false;
+                _isWaitingForRewardedLoad = false;
                 _pendingRewardedCallback = null;
                 Debug.LogWarning($"[Emperor.AdMobManager] Native iOS rewarded show warning: {ex.Message}");
             }
@@ -1037,6 +1090,54 @@ namespace Emperor.Core
             }
             _pendingRewardedPlacementId = "";
             onComplete?.Invoke(simulated);
+        }
+
+        private System.Collections.IEnumerator WaitAndShowRewardedRoutine(string placement, string ssvUserId, string ssvCustomData, Action<bool> onComplete)
+        {
+            float deadline = Time.realtimeSinceStartup + RewardedTapWaitTimeoutSec;
+            try
+            {
+                while (Time.realtimeSinceStartup < deadline)
+                {
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    if (!_masterAdsEnabled) break;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                    var bridge = GetAndroidBridge();
+                    if (bridge != null && bridge.CallStatic<bool>("isRewardedReady"))
+                    {
+                        _isWaitingForRewardedLoad = false;
+                        _rewardedWaitCoroutine = null;
+                        _isRewardedInFlight = true;
+                        _rewardedStartedAt = Time.realtimeSinceStartup;
+                        _rewardedFocusReturnedAt = -999f;
+                        _pendingRewardedPlacementId = placement;
+                        _pendingRewardedCallback = onComplete;
+                        bridge.CallStatic("showRewardedWithSsv", ssvUserId, ssvCustomData);
+                        yield break;
+                    }
+#elif UNITY_IOS && !UNITY_EDITOR
+                    if (EssIosAdMob_IsRewardedReady())
+                    {
+                        _isWaitingForRewardedLoad = false;
+                        _rewardedWaitCoroutine = null;
+                        _isRewardedInFlight = true;
+                        _rewardedStartedAt = Time.realtimeSinceStartup;
+                        _rewardedFocusReturnedAt = -999f;
+                        _pendingRewardedPlacementId = placement;
+                        _pendingRewardedCallback = onComplete;
+                        EssIosAdMob_ShowRewardedWithSsv(ssvUserId, ssvCustomData);
+                        yield break;
+                    }
+#endif
+                }
+            }
+            finally
+            {
+                _isWaitingForRewardedLoad = false;
+                _rewardedWaitCoroutine = null;
+            }
+            _pendingRewardedPlacementId = "";
+            onComplete?.Invoke(false);
         }
     }
 }

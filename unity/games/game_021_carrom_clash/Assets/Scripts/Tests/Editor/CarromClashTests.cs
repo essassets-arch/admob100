@@ -200,7 +200,7 @@ namespace Emperor.CarromClash.Tests
                 var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
                 mgr.InitializeConsentAndPreload();
                 Assert.GreaterOrEqual(mgr.InterstitialCooldownSec, 120f, "Option A requires >= 120s interstitial cooldown.");
-                Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 90f, "Option A requires >= 90s post-rewarded suppression.");
+                Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 60f, "Requires >= 60s post-rewarded suppression.");
                 Assert.AreEqual(1, mgr.AdFreeFirstNGames, "Skip Match 1 only so Match 2+ can monetize cleanly.");
 
                 // Lobby visible when idle; strictly hidden in gameplay OR whenever any modal is open!
@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1018_VersionCode19_IosBuild8_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1019_VersionCode20_IosBuild9_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(19, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.18 Android release requires versionCode 19.");
-            Assert.AreEqual(8, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.18 iOS release requires build number 8.");
+            Assert.AreEqual(20, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.19 Android release requires versionCode 20.");
+            Assert.AreEqual(9, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.19 iOS release requires build number 9.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1039,7 +1039,9 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.18\""), "CarromIosBuilder must target marketing version 1.0.18.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.19\""), "CarromIosBuilder must target marketing version 1.0.19.");
+            Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
+                "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
             Assert.IsTrue(iosBuilder.Contains("pod 'UnityAds', '4.22.0'"), "CarromIosBuilder must pin UnityAds 4.22.0 for iOS mediation parity.");
             Assert.IsTrue(iosBuilder.Contains("pod 'GoogleMobileAdsMediationUnity', '4.22.0.0'"), "CarromIosBuilder must include Unity Mediation adapter 4.22.0.0 for iOS bidding.");
@@ -1057,9 +1059,18 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(iosBridge.Contains("EssIosAdMob_ConfigureUnityAdsFallback"));
             Assert.IsTrue(iosBridge.Contains("syncUnityMediationTestMode"));
             Assert.IsTrue(iosBridge.Contains("GADMediationAdapterUnity"));
+            Assert.IsTrue(iosBridge.Contains("[strongSelf loadInterstitial];") && iosBridge.Contains("[strongSelf loadAppOpen];"),
+                "iOS EssAdMobBridge.mm must preload Interstitial and App Open alongside Rewarded on GMA init.");
             Assert.IsTrue(iosBridge.Contains("tryShowUnityRewardedFallbackFromViewController"));
             Assert.IsTrue(iosBridge.Contains("tryShowUnityInterstitialFallbackFromViewController"));
             Assert.IsTrue(iosBridge.Contains("loadUnityBannerFallbackIfEligible"));
+
+            string admobMgrSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "AdMobManager.cs")));
+            Assert.IsTrue(admobMgrSrc.Contains("WaitAndShowRewardedRoutine") && admobMgrSrc.Contains("TryShowColdStartAppOpenIfReady"),
+                "AdMobManager must support 3.5s Rewarded load wait and 2nd+ cold-launch App Open.");
+
+            Assert.IsTrue(appSrc.Contains("awaySec >= 8f") && appSrc.Contains("TryShowColdStartAppOpenIfReady") && appSrc.Contains("playedEnoughForAd"),
+                "CarromClashApp must enable 8s App Open resume, 2nd+ cold launch App Open, and early-exit interstitial after >=15s.");
         }
 
         [Test]

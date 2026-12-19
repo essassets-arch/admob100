@@ -10,6 +10,7 @@ import { TokenService } from "./modules/auth/tokenService.js";
 import { AuthoritativeCarromHub, registerCarromWsRoutes } from "./modules/carrom/carromGateway.js";
 import { registerLeaderboardRoutes } from "./modules/leaderboard/leaderboardRoutes.js";
 import { registerLiveOpsRoutes } from "./modules/liveops/liveopsRoutes.js";
+import { CARROM_APP_ADS_TXT } from "./modules/appAdsTxt.js";
 import type { AdMobSsvVerifier } from "./modules/progression/admobSsvService.js";
 import { registerProgressionRoutes } from "./modules/progression/progressionRoutes.js";
 import type { ICarromStore } from "./store/dataStore.js";
@@ -183,12 +184,12 @@ export async function buildCarromApp(
   registerLeaderboardRoutes(app, store);
   registerCarromWsRoutes(app, env, store, tokens, hub);
 
-  // Google AdMob & Google Play Store mandatory public compliance endpoints
+  // Google AdMob & Unity Ads mandatory public compliance endpoints
   app.get("/app-ads.txt", async (_req, reply) => {
     reply
       .header("Content-Type", "text/plain; charset=utf-8")
       .header("Cache-Control", "public, max-age=3600")
-      .send("google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0\n");
+      .send(CARROM_APP_ADS_TXT);
   });
 
   app.get("/privacy", async (_req, reply) => {
