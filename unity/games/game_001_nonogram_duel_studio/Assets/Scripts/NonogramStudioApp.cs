@@ -466,6 +466,7 @@ namespace Emperor.NonogramDuel
         private ViralShareCardRenderer _shareRenderer;
         private InkClashDuelSocket _ws;
         private InkClashPushAndDeepLink _pushDeepLink;
+        private InkClashMandatoryUpdateController _mandatoryUpdate;
         private UaTelemetryAdapter _ua;
         private INativeAuthProvider _nativeAuth;
         private EssPlatformCoreClient _coreClient;
@@ -475,6 +476,8 @@ namespace Emperor.NonogramDuel
         private GameObject _offlinePickerModal;
         private GameObject _spinnerModal;
         private GameObject _bucketModal;
+        private GameObject _mandatoryUpdateModal;
+        private TMP_Text _mandatoryUpdateVersionText;
         private GameObject _debugGeometryOverlay;
         private RectTransform _spinnerWheelRect;
         private TMP_Text _spinnerStatusText;
@@ -601,11 +604,29 @@ namespace Emperor.NonogramDuel
                 _adMob = adGo.AddComponent<AdMobManager>();
             }
             _adPolicy = FindFirstObjectByType<InkClashAdPolicyController>();
+#if UNITY_IOS && !UNITY_EDITOR
+            _adMob.ConfigureProductionUnitIds(
+                InkClashBuildConfig.IosBannerUnitId,
+                InkClashBuildConfig.IosInterstitialUnitId,
+                InkClashBuildConfig.IosRewardedUnitId,
+                InkClashBuildConfig.IosAppOpenUnitId);
+            _adMob.ConfigureUnityAdsFallback(
+                InkClashBuildConfig.IosUnityAdsGameId,
+                InkClashBuildConfig.IosUnityAdsBannerPlacement,
+                InkClashBuildConfig.IosUnityAdsInterstitialPlacement,
+                InkClashBuildConfig.IosUnityAdsRewardedPlacement);
+#else
             _adMob.ConfigureProductionUnitIds(
                 InkClashBuildConfig.AndroidBannerUnitId,
                 InkClashBuildConfig.AndroidInterstitialUnitId,
                 InkClashBuildConfig.AndroidRewardedUnitId,
                 InkClashBuildConfig.AndroidAppOpenUnitId);
+            _adMob.ConfigureUnityAdsFallback(
+                InkClashBuildConfig.AndroidUnityAdsGameId,
+                InkClashBuildConfig.AndroidUnityAdsBannerPlacement,
+                InkClashBuildConfig.AndroidUnityAdsInterstitialPlacement,
+                InkClashBuildConfig.AndroidUnityAdsRewardedPlacement);
+#endif
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.SetMasterAdsEnabled(InkClashBuildConfig.AdsEnabledInRelease);
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
@@ -626,6 +647,17 @@ namespace Emperor.NonogramDuel
             _shareRenderer = FindFirstObjectByType<ViralShareCardRenderer>();
             _ws = FindFirstObjectByType<InkClashDuelSocket>();
             _pushDeepLink = FindFirstObjectByType<InkClashPushAndDeepLink>();
+            _mandatoryUpdate = FindFirstObjectByType<InkClashMandatoryUpdateController>();
+            if (_mandatoryUpdate == null)
+            {
+                var updGo = new GameObject(InkClashMandatoryUpdateController.DefaultGameObjectName, typeof(InkClashMandatoryUpdateController));
+                _mandatoryUpdate = updGo.GetComponent<InkClashMandatoryUpdateController>();
+            }
+            _mandatoryUpdate.OnMandatoryUpdateRequired += ShowMandatoryUpdateModal;
+            if (_mandatoryUpdate.IsMandatoryUpdateRequired)
+            {
+                ShowMandatoryUpdateModal(_mandatoryUpdate.RequiredVersionLabel);
+            }
             _ua = FindFirstObjectByType<UaTelemetryAdapter>();
             _nativeAuth = NativeAuthProviderFactory.CreateDefault();
             _coreClient = FindFirstObjectByType<EssPlatformCoreClient>();
@@ -731,6 +763,11 @@ namespace Emperor.NonogramDuel
                 _aws.RequestLiveOpsBootstrap(resp =>
                 {
                     _ota?.ApplyBootstrapResponse(resp, Application.version, autoFetchRemoteCatalog: false);
+                    if (_ota != null && _ota.RequiresStoreBinaryUpdate)
+                    {
+                        _ota.HideProgressOverlay();
+                        _mandatoryUpdate?.NotifyServerUpdateRequired(_ota.ActiveManifest != null ? _ota.ActiveManifest.minBinaryVersion : string.Empty);
+                    }
                     if (resp != null)
                     {
                         if (resp.admobPolicy != null) _adPolicy?.ApplyRemotePolicy(resp.admobPolicy);
@@ -779,6 +816,10 @@ namespace Emperor.NonogramDuel
             if (_pushDeepLink != null)
             {
                 _pushDeepLink.OnRoomDeepLinkReceived -= HandleRoomDeepLinkActivated;
+            }
+            if (_mandatoryUpdate != null)
+            {
+                _mandatoryUpdate.OnMandatoryUpdateRequired -= ShowMandatoryUpdateModal;
             }
         }
 
@@ -1208,7 +1249,8 @@ namespace Emperor.NonogramDuel
                                 (profileAuthOverlay != null && profileAuthOverlay.activeSelf) ||
                                 (victoryOverlay != null && victoryOverlay.activeSelf) ||
                                 (_spinnerModal != null && _spinnerModal.activeSelf) ||
-                                (_bucketModal != null && _bucketModal.activeSelf);
+                                (_bucketModal != null && _bucketModal.activeSelf) ||
+                                (_mandatoryUpdateModal != null && _mandatoryUpdateModal.activeSelf);
                 if (!inActiveMatch && !anyModal && (_adPolicy == null || !_adPolicy.IsInAdFreeHoneymoon))
                 {
                     _adMob?.TryShowAppOpen("app_open_resume");
@@ -2434,7 +2476,24 @@ namespace Emperor.NonogramDuel
 
         private void ConfigurePlatformAuthAndAccountDeletionUi()
         {
-#if !(UNITY_IOS || UNITY_EDITOR)
+#if UNITY_IOS && !UNITY_EDITOR
+            // Apple App Store Guideline 4.8 & 2.1: keep native Sign in with Apple prominent & hide unbundled 3rd-party auth buttons
+            if (authGoogleButton != null)
+            {
+                var googleRt = authGoogleButton.GetComponent<RectTransform>();
+                authGoogleButton.gameObject.SetActive(false);
+                if (authAppleButton != null && googleRt != null)
+                {
+                    var appleRt = authAppleButton.GetComponent<RectTransform>();
+                    if (appleRt != null)
+                    {
+                        appleRt.anchorMin = new Vector2(googleRt.anchorMin.x, appleRt.anchorMin.y);
+                    }
+                }
+            }
+            if (authFacebookButton != null) authFacebookButton.gameObject.SetActive(false);
+            if (authSnapchatButton != null) authSnapchatButton.gameObject.SetActive(false);
+#elif !(UNITY_IOS || UNITY_EDITOR)
             // Sign in with Apple is iOS-only: never show a non-functional Apple button on Android.
             if (authAppleButton != null)
             {
@@ -5063,7 +5122,27 @@ namespace Emperor.NonogramDuel
 
         private static Sprite LoadCharacterSprite(string charId) => Resources.Load<Sprite>($"Art/Characters/{charId}");
         private static Sprite LoadTileSprite(string skinId) => Resources.Load<Sprite>($"Art/Tiles/{skinId}");
-        private static void SetActiveSafe(GameObject go, bool active) { if (go != null) go.SetActive(active); }
+        private void SetActiveSafe(GameObject go, bool active)
+        {
+            if (go == null) return;
+            go.SetActive(active);
+            if (_adMob != null &&
+                (go == dailyModalOverlay || go == profileAuthOverlay || go == victoryOverlay ||
+                 go == _spinnerModal || go == _bucketModal || go == _onlinePickerModal || go == _offlinePickerModal ||
+                 go == _mandatoryUpdateModal))
+            {
+                bool anyModalOpen =
+                    (dailyModalOverlay != null && dailyModalOverlay.activeSelf) ||
+                    (profileAuthOverlay != null && profileAuthOverlay.activeSelf) ||
+                    (victoryOverlay != null && victoryOverlay.activeSelf) ||
+                    (_spinnerModal != null && _spinnerModal.activeSelf) ||
+                    (_bucketModal != null && _bucketModal.activeSelf) ||
+                    (_onlinePickerModal != null && _onlinePickerModal.activeSelf) ||
+                    (_offlinePickerModal != null && _offlinePickerModal.activeSelf) ||
+                    (_mandatoryUpdateModal != null && _mandatoryUpdateModal.activeSelf);
+                _adMob.SetModalOverlayOpen(anyModalOpen);
+            }
+        }
         private static void ClearChildren(Transform parent) { for (int i = parent.childCount - 1; i >= 0; i--) Destroy(parent.GetChild(i).gameObject); }
 
         private static void StretchFull(RectTransform rt, float pad)
@@ -5349,6 +5428,133 @@ namespace Emperor.NonogramDuel
             CreateRuntimeBtn(card.transform, "VsBot", "PRACTICE vs AI SOLVER BOT", new Color(0.16f, 0.20f, 0.28f), sumi, hinoki, Color.white, 24, new Vector2(0.06f, 0.220f), new Vector2(0.94f, 0.335f), StartOfflineVsBotPractice);
             CreateRuntimeBtn(card.transform, "SagaBtn", "1,050 KYOTO SAGA MAP", new Color(0.10f, 0.64f, 0.44f), new Color(0.04f, 0.46f, 0.32f), hinoki, Color.white, 20, new Vector2(0.06f, 0.095f), new Vector2(0.64f, 0.195f), () => { SetActiveSafe(_offlinePickerModal, false); ShowSagaMapScreen(); });
             CreateRuntimeBtn(card.transform, "CloseBtn", "CLOSE", washiBot, washiTop, hinoki, sumi, 20, new Vector2(0.67f, 0.095f), new Vector2(0.94f, 0.195f), () => SetActiveSafe(_offlinePickerModal, false));
+            root.SetActive(false);
+        }
+
+        public void ShowMandatoryUpdateModal(string availableVersionHint)
+        {
+            if (_mandatoryUpdateModal == null)
+            {
+                BuildWashiMandatoryUpdateModal();
+            }
+            if (_mandatoryUpdateVersionText != null)
+            {
+                string installed = string.IsNullOrWhiteSpace(Application.version)
+                    ? InkClashBuildConfig.AndroidVersionName
+                    : Application.version;
+                string target = string.IsNullOrWhiteSpace(availableVersionHint)
+                    ? "NEW UPDATE READY"
+                    : availableVersionHint.ToUpperInvariant();
+                _mandatoryUpdateVersionText.text = $"INSTALLED v{installed} -> {target}";
+            }
+            _matchRunning = false;
+            _ota?.HideProgressOverlay();
+            _adMob?.SetModalOverlayOpen(true);
+            SetActiveSafe(_mandatoryUpdateModal, true);
+            _mandatoryUpdateModal.transform.SetAsLastSibling();
+        }
+
+        private void BuildWashiMandatoryUpdateModal()
+        {
+            var root = new GameObject(
+                "WashiMandatoryUpdateModal",
+                typeof(RectTransform),
+                typeof(Canvas),
+                typeof(GraphicRaycaster),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            root.transform.SetParent(transform, false);
+            StretchFull(root.GetComponent<RectTransform>(), 0f);
+            var modalCanvas = root.GetComponent<Canvas>();
+            modalCanvas.overrideSorting = true;
+            modalCanvas.sortingOrder = 999;
+            var backdrop = root.GetComponent<Image>();
+            backdrop.color = new Color(0.055f, 0.075f, 0.125f, 0.90f);
+            backdrop.raycastTarget = true;
+            _mandatoryUpdateModal = root;
+
+            Color washiTop = new Color(0.961f, 0.937f, 0.886f);
+            Color washiBot = new Color(0.918f, 0.878f, 0.800f);
+            Color hinoki = new Color(0.769f, 0.604f, 0.424f);
+            Color sumi = new Color(0.086f, 0.106f, 0.149f);
+            Color emeraldTop = new Color(0.082f, 0.635f, 0.420f);
+            Color emeraldBot = new Color(0.043f, 0.455f, 0.302f);
+            Color crimsonTop = new Color(0.839f, 0.200f, 0.267f);
+            Color crimsonBot = new Color(0.620f, 0.110f, 0.170f);
+
+            var card = CreateRuntimeWashiCard(
+                root.transform,
+                "MandatoryUpdateCard",
+                new Vector2(0.07f, 0.25f),
+                new Vector2(0.93f, 0.75f),
+                washiTop,
+                washiBot,
+                hinoki,
+                0.08f);
+
+            CreateRuntimeIcon(card.transform, "UpdateIcon3D", "Art/Icons/icon_crown_kintsugi", new Vector2(0.36f, 0.72f), new Vector2(0.64f, 0.94f));
+            CreateRuntimeText(card.transform, "Title", "UPDATE REQUIRED", 38, _fontDisplay, sumi, TextAlignmentOptions.Center, new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.72f));
+            _mandatoryUpdateVersionText = CreateRuntimeText(
+                card.transform,
+                "VersionBadge",
+                $"INSTALLED v{InkClashBuildConfig.AndroidVersionName} -> NEW UPDATE READY",
+                17,
+                _fontMono,
+                new Color(0.118f, 0.251f, 0.686f),
+                TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.52f),
+                new Vector2(0.94f, 0.60f));
+
+#if UNITY_IOS
+            string messageCopy = "A newer version of InkClash is available. Please update now to continue playing.";
+#else
+            string messageCopy = "A newer version of InkClash is available on Google Play. Please update now to continue playing.";
+#endif
+            CreateRuntimeText(
+                card.transform,
+                "BodyCopy",
+                messageCopy,
+                22,
+                _fontBody,
+                new Color(0.22f, 0.24f, 0.29f),
+                TextAlignmentOptions.Center,
+                new Vector2(0.08f, 0.34f),
+                new Vector2(0.92f, 0.51f));
+
+            CreateRuntimeBtn(
+                card.transform,
+                "UpdateNowBtn",
+                "UPDATE NOW",
+                emeraldTop,
+                emeraldBot,
+                hinoki,
+                Color.white,
+                26,
+                new Vector2(0.08f, 0.19f),
+                new Vector2(0.92f, 0.31f),
+                () =>
+                {
+                    NonogramSoundStudio.Instance?.PlayUiPop(1.08f);
+                    _mandatoryUpdate?.TriggerStoreUpdate();
+                });
+
+            CreateRuntimeBtn(
+                card.transform,
+                "CancelExitBtn",
+                "CANCEL",
+                crimsonTop,
+                crimsonBot,
+                hinoki,
+                Color.white,
+                22,
+                new Vector2(0.08f, 0.06f),
+                new Vector2(0.92f, 0.165f),
+                () =>
+                {
+                    NonogramSoundStudio.Instance?.PlayMistakeKnock();
+                    _mandatoryUpdate?.CancelAndExitApp();
+                });
+
             root.SetActive(false);
         }
 

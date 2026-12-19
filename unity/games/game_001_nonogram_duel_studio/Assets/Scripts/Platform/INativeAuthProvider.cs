@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace Emperor.NonogramDuel
@@ -30,7 +31,7 @@ namespace Emperor.NonogramDuel
     {
         public static INativeAuthProvider CreateDefault()
         {
-#if INKCLASH_NATIVE_SDK
+#if INKCLASH_NATIVE_SDK || (UNITY_IOS && !UNITY_EDITOR)
             return new NativeGoogleAppleAuthBridge();
 #elif DEVELOPMENT_BUILD || UNITY_EDITOR
             return new DevFallbackAuthProvider();
@@ -39,6 +40,56 @@ namespace Emperor.NonogramDuel
 #endif
         }
     }
+
+#if UNITY_IOS && !UNITY_EDITOR
+    internal sealed class InkClashAppleSignInReceiver : MonoBehaviour
+    {
+        public const string ReceiverObjectName = "InkClashAppleSignInReceiver";
+        private Action<NativeAuthTokenResult> _pendingCallback;
+        private string _pendingDisplayName = "Emperor Pro";
+
+        public static InkClashAppleSignInReceiver EnsureInstance()
+        {
+            var existing = FindFirstObjectByType<InkClashAppleSignInReceiver>();
+            if (existing != null) return existing;
+            var go = new GameObject(ReceiverObjectName);
+            DontDestroyOnLoad(go);
+            return go.AddComponent<InkClashAppleSignInReceiver>();
+        }
+
+        public void BeginSignIn(string fallbackDisplayName, Action<NativeAuthTokenResult> onComplete)
+        {
+            _pendingDisplayName = string.IsNullOrWhiteSpace(fallbackDisplayName) ? "Emperor Pro" : fallbackDisplayName.Trim();
+            _pendingCallback = onComplete;
+        }
+
+        public void OnNativeAppleSignInToken(string idToken)
+        {
+            var cb = _pendingCallback;
+            _pendingCallback = null;
+            cb?.Invoke(new NativeAuthTokenResult
+            {
+                Success = !string.IsNullOrWhiteSpace(idToken),
+                Provider = "apple",
+                IdToken = idToken ?? string.Empty,
+                DisplayName = _pendingDisplayName,
+                ErrorMessage = string.IsNullOrWhiteSpace(idToken) ? "Apple Sign-In did not return a valid token." : string.Empty
+            });
+        }
+
+        public void OnNativeAppleSignInError(string errorMessage)
+        {
+            var cb = _pendingCallback;
+            _pendingCallback = null;
+            cb?.Invoke(new NativeAuthTokenResult
+            {
+                Success = false,
+                Provider = "apple",
+                ErrorMessage = string.IsNullOrWhiteSpace(errorMessage) ? "Sign in with Apple was cancelled." : errorMessage
+            });
+        }
+    }
+#endif
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
     /// <summary>
@@ -101,12 +152,16 @@ namespace Emperor.NonogramDuel
 #endif
 
     /// <summary>
-    /// Production Native OAuth Bridge for Android Credential Manager (Google Sign-In) & iOS Sign in with Apple.
-    /// Never mints `dev-*` tokens. Flip on the `INKCLASH_NATIVE_SDK` scripting define symbol when bundling
-    /// Google Play Services / Apple AuthenticationServices plugins in Codemagic store builds.
+    /// Production Native OAuth Bridge for Android Credential Manager (Google Sign-In) & iOS Sign in with Apple
+    /// (ASAuthorizationAppleIDProvider via InkClashIosAuthBridge.mm). Never mints `dev-*` tokens.
     /// </summary>
     public sealed class NativeGoogleAppleAuthBridge : INativeAuthProvider
     {
+#if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern void InkClashIos_StartSignInWithApple(string unityCallbackObject);
+#endif
+
         public string ProviderLabel => "NativeGoogleAppleAuthBridge";
         public bool SupportsDevFallbackTokens => false;
 
@@ -137,7 +192,7 @@ namespace Emperor.NonogramDuel
                 {
                     Success = false,
                     Provider = "google",
-                    ErrorMessage = $"Native Google Sign-In unavailable: {ex.Message}"
+                    ErrorMessage = $"Sign-in unavailable: {ex.Message}"
                 });
                 return;
             }
@@ -146,28 +201,38 @@ namespace Emperor.NonogramDuel
             {
                 Success = false,
                 Provider = "google",
-                ErrorMessage = "Native Google Credential Manager requires a store build with INKCLASH_NATIVE_SDK enabled."
+                ErrorMessage = "Google Sign-In is currently unavailable on this device."
             });
         }
 
         public void RequestAppleIdToken(string deviceId, string fallbackDisplayName, Action<NativeAuthTokenResult> onComplete)
         {
-#if INKCLASH_NATIVE_SDK && UNITY_IOS && !UNITY_EDITOR
-            // Apple ASAuthorizationAppleIDProvider native callback attaches here when INKCLASH_NATIVE_SDK is enabled in Xcode.
+#if UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                var receiver = InkClashAppleSignInReceiver.EnsureInstance();
+                receiver.BeginSignIn(fallbackDisplayName, onComplete);
+                InkClashIos_StartSignInWithApple(InkClashAppleSignInReceiver.ReceiverObjectName);
+                return;
+            }
+            catch (Exception ex)
+            {
+                onComplete?.Invoke(new NativeAuthTokenResult
+                {
+                    Success = false,
+                    Provider = "apple",
+                    ErrorMessage = $"Sign in with Apple unavailable: {ex.Message}"
+                });
+                return;
+            }
+#else
             onComplete?.Invoke(new NativeAuthTokenResult
             {
                 Success = false,
                 Provider = "apple",
-                ErrorMessage = "Waiting for native Sign in with Apple entitlement callback."
+                ErrorMessage = "Sign in with Apple is available on iOS devices."
             });
-            return;
 #endif
-            onComplete?.Invoke(new NativeAuthTokenResult
-            {
-                Success = false,
-                Provider = "apple",
-                ErrorMessage = "Sign in with Apple requires an iOS store build with INKCLASH_NATIVE_SDK enabled."
-            });
         }
 
         public void RequestFacebookIdToken(string deviceId, string fallbackDisplayName, Action<NativeAuthTokenResult> onComplete)
@@ -176,7 +241,7 @@ namespace Emperor.NonogramDuel
             {
                 Success = false,
                 Provider = "facebook",
-                ErrorMessage = "Facebook Limited Login OIDC requires a native store build with INKCLASH_NATIVE_SDK enabled."
+                ErrorMessage = "Facebook sign-in is currently unavailable."
             });
         }
 
@@ -186,7 +251,7 @@ namespace Emperor.NonogramDuel
             {
                 Success = false,
                 Provider = "snapchat",
-                ErrorMessage = "Snapchat OAuth 2.0 + PKCE requires a store build with INKCLASH_NATIVE_SDK enabled."
+                ErrorMessage = "Snapchat sign-in is currently unavailable."
             });
         }
     }

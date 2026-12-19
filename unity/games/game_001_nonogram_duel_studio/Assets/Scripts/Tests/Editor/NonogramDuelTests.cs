@@ -722,18 +722,52 @@ namespace Emperor.NonogramDuel.Tests
         }
 
         [Test]
-        public void AndroidReleaseV225_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
+        public void AndroidReleaseV227_ManifestGameActivity_ProductionAdMob_UnityFallback_MandatoryUpdate_AndIconsPresent()
         {
-            Assert.AreEqual("2.2.5", InkClashBuildConfig.AndroidVersionName);
-            Assert.AreEqual(10, InkClashBuildConfig.CurrentAndroidVersionCode);
+            Assert.AreEqual("2.2.7", InkClashBuildConfig.AndroidVersionName);
+            Assert.AreEqual(12, InkClashBuildConfig.CurrentAndroidVersionCode);
             Assert.AreEqual("inkclash_001", InkClashBuildConfig.PlatformGameId);
-            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.5 ships with UX-safe Play-linked production AdMob enabled.");
+            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.7 ships with UX-safe Play-linked production AdMob + Unity Ads fallback enabled.");
             Assert.AreEqual("ca-app-pub-9661048212416719~1335674414", InkClashBuildConfig.AndroidAdMobAppId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/2075703147", InkClashBuildConfig.AndroidBannerUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/8462303044", InkClashBuildConfig.AndroidInterstitialUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/6957649683", InkClashBuildConfig.AndroidRewardedUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/5644568015", InkClashBuildConfig.AndroidAppOpenUnitId);
+            Assert.AreEqual("800543724", InkClashBuildConfig.AndroidUnityAdsGameId);
+            Assert.AreEqual("BP_Banner_Android", InkClashBuildConfig.AndroidUnityAdsBannerPlacement);
+            Assert.AreEqual("BP_Interstitial_Android", InkClashBuildConfig.AndroidUnityAdsInterstitialPlacement);
+            Assert.AreEqual("BP_Rewarded_Android", InkClashBuildConfig.AndroidUnityAdsRewardedPlacement);
             Assert.AreEqual("https://nonogram.emperorsmartsolutions.com", InkClashBuildConfig.ProductionApiHost);
             Assert.IsFalse(InkClashBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidRewardedUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidAppOpenUnitId.Contains("3940256099942544"));
+
+            // Verify AdMobManager accepts InkClash AdMob + Unity Ads fallback configuration cleanly
+            var adGo = new GameObject("InkClashAdMobTest");
+            try
+            {
+                var adMob = adGo.AddComponent<Emperor.Core.AdMobManager>();
+                adMob.ConfigureProductionUnitIds(
+                    InkClashBuildConfig.AndroidBannerUnitId,
+                    InkClashBuildConfig.AndroidInterstitialUnitId,
+                    InkClashBuildConfig.AndroidRewardedUnitId,
+                    InkClashBuildConfig.AndroidAppOpenUnitId);
+                adMob.ConfigureUnityAdsFallback(
+                    InkClashBuildConfig.AndroidUnityAdsGameId,
+                    InkClashBuildConfig.AndroidUnityAdsBannerPlacement,
+                    InkClashBuildConfig.AndroidUnityAdsInterstitialPlacement,
+                    InkClashBuildConfig.AndroidUnityAdsRewardedPlacement);
+                Assert.IsTrue(adMob.HasUnityAdsFallbackConfigured);
+                Assert.AreEqual("800543724", adMob.UnityGameId);
+                Assert.AreEqual("BP_Banner_Android", adMob.UnityBannerPlacement);
+                Assert.AreEqual("BP_Interstitial_Android", adMob.UnityInterstitialPlacement);
+                Assert.AreEqual("BP_Rewarded_Android", adMob.UnityRewardedPlacement);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(adGo);
+            }
 
             // Pre-build hard guards must pass cleanly
             NonogramAndroidBuilder.ValidateAndroidManifestOrThrow();
@@ -745,12 +779,103 @@ namespace Emperor.NonogramDuel.Tests
             Assert.IsTrue(xml.Contains("android:value=\"game\""), "Unity 6 lib_name=game required");
             Assert.IsTrue(xml.Contains(InkClashBuildConfig.AndroidAdMobAppId), "Production AdMob APPLICATION_ID required");
             Assert.IsTrue(xml.Contains("com.google.android.gms.permission.AD_ID"), "AD_ID permission required for AdMob");
-            Assert.IsFalse(xml.Contains("tools:node=\"remove\""), "v2.2.0 with Ads ON must not strip AD_ID or MobileAdsInitProvider");
+            Assert.IsTrue(xml.Contains("android.permission.POST_NOTIFICATIONS"), "POST_NOTIFICATIONS permission required");
+            Assert.IsTrue(xml.Contains("firebase_messaging_installation_id_enabled"), "Firebase FID mode required");
+            Assert.IsTrue(xml.Contains("emperor_duel_alerts"), "Branded InkClash notification channel must stay preserved");
+            Assert.IsTrue(xml.Contains("com.ess.notifications.ESSFirebaseMessagingService"), "ESSFirebaseMessagingService required");
+            Assert.IsFalse(xml.Contains("tools:node=\"remove\""), "v2.2.7 with Ads ON must not strip AD_ID or MobileAdsInitProvider");
             Assert.IsFalse(xml.Contains("ca-app-pub-3940256099942544"), "Google Test AdMob ID must never appear in AndroidManifest.xml");
 
+            string mainGradlePath = Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle");
+            string gradle = File.ReadAllText(mainGradlePath);
+            Assert.IsTrue(gradle.Contains("com.google.android.gms:play-services-ads:25.5.0"), "AdMob SDK 25.5.0 required for Unity Mediation 4.22.0.0 parity");
+            Assert.IsTrue(gradle.Contains("com.google.android.ump:user-messaging-platform:3.1.0"), "UMP SDK 3.1.0 required");
+            Assert.IsTrue(gradle.Contains("com.unity3d.ads:unity-ads:4.22.0"), "Unity Ads SDK 4.22.0 required for fallback waterfall & bidding");
+            Assert.IsTrue(gradle.Contains("com.google.ads.mediation:unity:4.22.0.0"), "Google AdMob Unity Mediation Adapter 4.22.0.0 required");
+            Assert.IsTrue(gradle.Contains("com.google.android.play:app-update:2.1.0"), "Google Play In-App Updates SDK 2.1.0 required for mandatory updates");
+            Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-bom:35.3.0"), "Firebase BoM 35.3.0 required");
+            Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-messaging"), "Firebase Messaging required");
+            Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-appcheck-playintegrity"), "Play Integrity App Check required");
+
+            Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Plugins", "Android", "InkClashPlayUpdateBridge.java")), "Native Play update bridge required");
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_launcher_icon_512.png")));
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_adaptive_bg_432.png")));
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_adaptive_fg_432.png")));
+        }
+
+        [Test]
+        public void MandatoryUpdateController_DualTrigger_DecisionAndJsonParsing_WorksCleanly()
+        {
+            Assert.IsFalse(InkClashMandatoryUpdateController.ShouldEnforceMandatoryUpdate(false, 12, 0, false));
+            Assert.IsFalse(InkClashMandatoryUpdateController.ShouldEnforceMandatoryUpdate(true, 12, 12, false));
+            Assert.IsTrue(InkClashMandatoryUpdateController.ShouldEnforceMandatoryUpdate(true, 12, 13, false));
+            Assert.IsTrue(InkClashMandatoryUpdateController.ShouldEnforceMandatoryUpdate(false, 12, 0, true));
+            Assert.AreEqual(
+                "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.nonogramduelstudio",
+                InkClashMandatoryUpdateController.BuildAndroidStoreFallbackUrl("com.emperorsmartsolutions.nonogramduelstudio"));
+
+            var go = new GameObject("MandatoryUpdateUnitTest");
+            try
+            {
+                var ctrl = go.AddComponent<InkClashMandatoryUpdateController>();
+                string observedLabel = null;
+                ctrl.OnMandatoryUpdateRequired += lbl => observedLabel = lbl;
+
+                // Same version code must NOT block
+                ctrl.ApplyNativeCheckJson("{\"updateAvailable\":true,\"availableVersionCode\":12,\"immediateAllowed\":true,\"inProgress\":false}", 12);
+                Assert.IsFalse(ctrl.IsMandatoryUpdateRequired);
+                Assert.IsNull(observedLabel);
+
+                // Higher Play Store versionCode MUST trigger mandatory update
+                ctrl.ApplyNativeCheckJson("{\"updateAvailable\":true,\"availableVersionCode\":13,\"immediateAllowed\":true,\"inProgress\":false}", 12);
+                Assert.IsTrue(ctrl.IsMandatoryUpdateRequired);
+                Assert.AreEqual(13, ctrl.AvailablePlayVersionCode);
+                Assert.IsTrue(ctrl.PlayImmediateUpdateAllowed);
+                Assert.AreEqual("Build 13", observedLabel);
+
+                // Malformed JSON must not throw or crash
+                ctrl.ApplyNativeCheckJson("{invalid-json", 12);
+                Assert.IsTrue(ctrl.IsMandatoryUpdateRequired);
+
+                // Server minBinaryVersion trigger must also work independently
+                var go2 = new GameObject("MandatoryUpdateServerTest");
+                try
+                {
+                    var ctrl2 = go2.AddComponent<InkClashMandatoryUpdateController>();
+                    string srvLabel = null;
+                    ctrl2.OnMandatoryUpdateRequired += lbl => srvLabel = lbl;
+                    ctrl2.NotifyServerUpdateRequired("2.3.0");
+                    Assert.IsTrue(ctrl2.IsMandatoryUpdateRequired);
+                    Assert.AreEqual("v2.3.0", srvLabel);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(go2);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void IosAppStoreV10_Compliance_PrivacyInfo_AdMob_UnityFallback_AndOpaqueIcon()
+        {
+            Assert.AreEqual("1.0", InkClashBuildConfig.IosVersionName);
+            Assert.AreEqual(1, InkClashBuildConfig.CurrentIosBuildNumber);
+            Assert.AreEqual("6849505401", InkClashBuildConfig.IosAppStoreId);
+            Assert.AreEqual("ca-app-pub-9661048212416719~3290244711", InkClashBuildConfig.IosAdMobAppId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/8350999701", InkClashBuildConfig.IosBannerUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/1569968934", InkClashBuildConfig.IosInterstitialUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/9014857456", InkClashBuildConfig.IosRewardedUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/4004560581", InkClashBuildConfig.IosAppOpenUnitId);
+            Assert.AreEqual("800543768", InkClashBuildConfig.IosUnityAdsGameId);
+            Assert.AreEqual("BP_Banner_iOS", InkClashBuildConfig.IosUnityAdsBannerPlacement);
+            Assert.AreEqual("BP_Interstitial_iOS", InkClashBuildConfig.IosUnityAdsInterstitialPlacement);
+            Assert.AreEqual("BP_Rewarded_iOS", InkClashBuildConfig.IosUnityAdsRewardedPlacement);
+
+            InkClashIosPostProcess.ValidateIosComplianceOrThrow();
         }
     }
 }

@@ -1337,7 +1337,15 @@ public final class EssAdMobBridge {
             Class<?> listenerCls = Class.forName("com.unity3d.services.banners.BannerView$IListener");
 
             DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-            Object bannerSize = sizeCls.getMethod("getDynamicSize", Context.class).invoke(null, activity);
+            Object bannerSize;
+            try {
+                bannerSize = sizeCls.getMethod("getDynamicSize", Context.class).invoke(null, activity);
+            } catch (Throwable ignored) {
+                bannerSize = null;
+            }
+            if (bannerSize == null) {
+                bannerSize = sizeCls.getConstructor(int.class, int.class).newInstance(320, 50);
+            }
             int hDp = 50;
             try {
                 Object hObj = sizeCls.getMethod("getHeight").invoke(bannerSize);
@@ -1345,7 +1353,12 @@ public final class EssAdMobBridge {
             } catch (Throwable ignored) {}
             sUnityBannerHeightPx = Math.max((int) Math.ceil(hDp * dm.density), (int) Math.ceil(54f * dm.density));
 
-            Constructor<?> ctor = bannerCls.getConstructor(Context.class, String.class, sizeCls);
+            Constructor<?> ctor;
+            try {
+                ctor = bannerCls.getConstructor(Activity.class, String.class, sizeCls);
+            } catch (NoSuchMethodException nsme) {
+                ctor = bannerCls.getConstructor(Context.class, String.class, sizeCls);
+            }
             View bannerView = (View) ctor.newInstance(activity, sUnityBannerPlacement, bannerSize);
 
             Object listener = createCallbackProxy(listenerCls, (name, args) -> {

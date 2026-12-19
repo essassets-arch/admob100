@@ -1,0 +1,330 @@
+name: InkClash iOS App Store Build & TestFlight Upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      xcode_release_tag:
+        description: "GitHub Release tag containing inkclash-ios-xcode.tar.gz"
+        required: true
+        default: "inkclash-ios-xcode-v1.0-b1"
+      build_number:
+        description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
+        required: true
+        default: "1"
+      bundle_version:
+        description: "iOS CFBundleShortVersionString marketing version"
+        required: true
+        default: "1.0"
+      upload_to_testflight:
+        description: "Upload signed .ipa directly to App Store Connect / TestFlight"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  sign-and-upload-ios:
+    name: CocoaPods, Xcode 26 Archive & App Store Upload (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    env:
+      BUNDLE_ID: com.emperorsmartsolutions.nonogramduelstudio
+
+    steps:
+      - name: Select Xcode 26 (iOS 26 SDK)
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos
+
+      - name: Download Exported Xcode Project (Private GitHub Release Asset)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.xcode_release_tag }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "inkclash-ios-xcode.tar.gz" --dir "$RUNNER_TEMP"
+          ls -lh "$RUNNER_TEMP/inkclash-ios-xcode.tar.gz"
+
+      - name: Extract & Validate Exported Xcode Project
+        run: |
+          set -euo pipefail
+          XCODE_DIR="$RUNNER_TEMP/xcode_ios"
+          mkdir -p "$XCODE_DIR"
+          tar -xzf "$RUNNER_TEMP/inkclash-ios-xcode.tar.gz" -C "$XCODE_DIR"
+          if [ -d "$XCODE_DIR/iOS" ]; then
+            IOS_ROOT="$XCODE_DIR/iOS"
+          else
+            IOS_ROOT="$XCODE_DIR"
+          fi
+          echo "IOS_ROOT=$IOS_ROOT" >> "$GITHUB_ENV"
+
+          # Hard compliance assertions before spending archive time
+          test -f "$IOS_ROOT/Info.plist"
+          test -f "$IOS_ROOT/Podfile"
+          test -f "$IOS_ROOT/PrivacyInfo.xcprivacy"
+          grep -q "ca-app-pub-9661048212416719~3290244711" "$IOS_ROOT/Info.plist"
+          grep -q "NSUserTrackingUsageDescription" "$IOS_ROOT/Info.plist"
+          ! grep -q "3940256099942544" "$IOS_ROOT/Info.plist"
+
+          # Ensure CFBundleVersion & CFBundleShortVersionString match requested inputs
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.event.inputs.build_number }}" "$IOS_ROOT/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ github.event.inputs.bundle_version }}" "$IOS_ROOT/Info.plist"
+
+          # Normalize app & UnityFramework PrivacyInfo.xcprivacy per Apple TN3181 (prevents ITMS-91064)
+          python3 - "$IOS_ROOT/PrivacyInfo.xcprivacy" "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy" <<'PYEOF'
+          import os, plistlib, sys
+
+          for path in sys.argv[1:]:
+              if not os.path.exists(path):
+                  continue
+              with open(path, "rb") as f:
+                  data = plistlib.load(f)
+              data["NSPrivacyTracking"] = False
+              data.pop("NSPrivacyTrackingDomains", None)
+              for item in data.get("NSPrivacyCollectedDataTypes", []):
+                  if isinstance(item, dict):
+                      item["NSPrivacyCollectedDataTypeTracking"] = False
+                      purposes = item.get("NSPrivacyCollectedDataTypePurposes", [])
+                      if isinstance(purposes, list):
+                          item["NSPrivacyCollectedDataTypePurposes"] = [
+                              p for p in purposes if p != "NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising"
+                          ]
+              dedup = {}
+              for api in data.get("NSPrivacyAccessedAPITypes", []):
+                  cat = api.get("NSPrivacyAccessedAPIType")
+                  if not cat:
+                      continue
+                  reasons = dedup.setdefault(cat, [])
+                  for r in api.get("NSPrivacyAccessedAPITypeReasons", []):
+                      if r not in reasons:
+                          reasons.append(r)
+              if dedup:
+                  data["NSPrivacyAccessedAPITypes"] = [
+                      {"NSPrivacyAccessedAPIType": k, "NSPrivacyAccessedAPITypeReasons": v}
+                      for k, v in dedup.items()
+                  ]
+              with open(path, "wb") as f:
+                  plistlib.dump(data, f, fmt=plistlib.FMT_XML, sort_keys=False)
+              assert data.get("NSPrivacyTracking") is False, f"{path}: NSPrivacyTracking must be False"
+              assert "NSPrivacyTrackingDomains" not in data, f"{path}: NSPrivacyTrackingDomains must be omitted"
+              print(f"Normalized & validated {path} (API categories: {len(data.get('NSPrivacyAccessedAPITypes', []))})")
+          PYEOF
+
+          plutil -lint "$IOS_ROOT/PrivacyInfo.xcprivacy"
+          if [ -f "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy" ]; then
+            plutil -lint "$IOS_ROOT/UnityFramework/PrivacyInfo.xcprivacy"
+          fi
+          echo "Validated Xcode project at $IOS_ROOT (CFBundleVersion=${{ github.event.inputs.build_number }})"
+
+      - name: Install CocoaPods Dependencies (Google Mobile Ads + UMP + Unity Ads & Mediation)
+        working-directory: ${{ env.IOS_ROOT }}
+        run: |
+          set -euo pipefail
+          pod --version
+          pod install --repo-update
+          ls -la Unity-iPhone.xcworkspace
+
+      - name: Configure Ephemeral Apple Distribution Keychain & Provisioning Profile
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_PROVISION_PROFILE_INKCLASH_BASE64: ${{ secrets.APPLE_PROVISION_PROFILE_INKCLASH_BASE64 }}
+        run: |
+          set -euo pipefail
+          CERT_PATH="$RUNNER_TEMP/apple_dist.p12"
+          PROFILE_PATH="$RUNNER_TEMP/inkclash_appstore.mobileprovision"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 16)"
+
+          echo -n "$APPLE_CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          echo -n "$APPLE_PROVISION_PROFILE_INKCLASH_BASE64" | base64 --decode > "$PROFILE_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+
+          SIGN_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' '/1\)/ {print $2; exit}')
+          if [ -z "$SIGN_IDENTITY" ]; then
+            echo "ERROR: No valid codesigning identity found in ephemeral keychain!"
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
+          echo "Auto-detected signing identity: $SIGN_IDENTITY"
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$(security cms -D -i "$PROFILE_PATH")")
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          echo "Installed provisioning profile: $PROFILE_NAME ($PROFILE_UUID)"
+
+      - name: Patch Unity-iPhone Target Signing & Archive Signed IPA (App Store Connect)
+        working-directory: ${{ env.IOS_ROOT }}
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          ARCHIVE_PATH="$RUNNER_TEMP/InkClash.xcarchive"
+          EXPORT_DIR="$RUNNER_TEMP/ExportIpa"
+          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
+
+          SWIFT_LIB_DIR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
+          echo "Using SWIFT_LIB_DIR=$SWIFT_LIB_DIR"
+          ls -la "$SWIFT_LIB_DIR"/libswiftCompatibility*.a || true
+          export SWIFT_LIB_DIR
+
+          ruby -rxcodeproj -e '
+            proj = Xcodeproj::Project.open("Unity-iPhone.xcodeproj")
+            attrs = (proj.root_object.attributes["TargetAttributes"] ||= {})
+            swift_dir = ENV["SWIFT_LIB_DIR"]
+            proj.targets.each do |t|
+              if t.name == "Unity-iPhone" || t.name == "UnityFramework"
+                (attrs[t.uuid] ||= {})["ProvisioningStyle"] = "Manual"
+                attrs[t.uuid]["DevelopmentTeam"] = ENV["APPLE_TEAM_ID"]
+              end
+              t.build_configurations.each do |cfg|
+                cfg.build_settings["DEVELOPMENT_TEAM"] = ENV["APPLE_TEAM_ID"]
+                cfg.build_settings["SWIFT_VERSION"] = "5.0"
+                cfg.build_settings["ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES"] = "YES"
+                lsp = cfg.build_settings["LIBRARY_SEARCH_PATHS"]
+                lsp = lsp.is_a?(Array) ? lsp.dup : (lsp ? [lsp] : ["$(inherited)"])
+                lsp << "\"#{swift_dir}\"" unless lsp.any? { |p| p.include?(swift_dir) }
+                lsp << "/usr/lib/swift" unless lsp.include?("/usr/lib/swift")
+                cfg.build_settings["LIBRARY_SEARCH_PATHS"] = lsp
+                if t.name == "Unity-iPhone"
+                  cfg.build_settings["CODE_SIGN_STYLE"] = "Manual"
+                  cfg.build_settings["CODE_SIGN_IDENTITY"] = ENV["SIGN_IDENTITY"]
+                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = ENV["SIGN_IDENTITY"]
+                  cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV["PROFILE_NAME"]
+                  cfg.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["BUNDLE_ID"]
+                elsif t.name == "UnityFramework"
+                  cfg.build_settings["CODE_SIGN_STYLE"] = "Manual"
+                  cfg.build_settings["PROVISIONING_PROFILE_SPECIFIER"] = ""
+                  cfg.build_settings["PROVISIONING_PROFILE"] = ""
+                  cfg.build_settings["CODE_SIGN_IDENTITY"] = ENV["SIGN_IDENTITY"]
+                  cfg.build_settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = ENV["SIGN_IDENTITY"]
+                end
+              end
+            end
+            proj.save
+            puts "Patched Unity-iPhone & UnityFramework signing + Swift libs cleanly for team #{ENV["APPLE_TEAM_ID"]}"
+          '
+
+          cat > "$EXPORT_PLIST" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild \
+            -workspace Unity-iPhone.xcworkspace \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            archive
+
+          # Post-archive TN3181 / ITMS-91064 audit across EVERY PrivacyInfo.xcprivacy inside InkClash.app
+          python3 - "$ARCHIVE_PATH/Products/Applications" <<'PYEOF'
+          import os, plistlib, sys
+          root = sys.argv[1]
+          found = 0
+          for dirpath, _, filenames in os.walk(root):
+              for fn in filenames:
+                  if fn != "PrivacyInfo.xcprivacy":
+                      continue
+                  full = os.path.join(dirpath, fn)
+                  found += 1
+                  with open(full, "rb") as f:
+                      d = plistlib.load(f)
+                  tracking = d.get("NSPrivacyTracking")
+                  domains = d.get("NSPrivacyTrackingDomains")
+                  rel = os.path.relpath(full, root)
+                  print(f"ARCHIVE_PRIVACY_AUDIT: {rel} -> NSPrivacyTracking={tracking} domains={domains}")
+                  if domains is not None:
+                      if len(domains) > 0 and tracking is not True:
+                          raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: non-empty domains with tracking={tracking}")
+                      if len(domains) == 0 and tracking is True:
+                          raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with empty domains")
+                  elif tracking is True:
+                      raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with missing domains")
+          assert found >= 2, f"Expected >=2 PrivacyInfo.xcprivacy manifests in archive, found {found}"
+          print(f"POST-ARCHIVE PRIVACY AUDIT PASSED ({found} manifests verified)")
+          PYEOF
+
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist "$EXPORT_PLIST"
+
+          IPA_FILE=$(find "$EXPORT_DIR" -name "*.ipa" | head -n 1)
+          echo "IPA_FILE=$IPA_FILE" >> "$GITHUB_ENV"
+          ls -lh "$IPA_FILE"
+
+      - name: Upload Signed IPA to App Store Connect / TestFlight
+        if: ${{ github.event.inputs.upload_to_testflight == 'true' }}
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_API_KEY_ID}.p8"
+          echo -n "$ASC_API_KEY_P8_BASE64" | base64 --decode > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+          xcrun altool --upload-app \
+            -f "$IPA_FILE" \
+            -t ios \
+            --apiKey "$ASC_API_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID"
+
+          rm -f "$KEY_PATH"
+
+      - name: Upload Signed IPA Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: InkClash-iOS-v${{ github.event.inputs.bundle_version }}-b${{ github.event.inputs.build_number }}
+          path: ${{ env.IPA_FILE }}
+          retention-days: 14
+
+      - name: Cleanup Ephemeral Keychain & Signing Secrets
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+          rm -f "$RUNNER_TEMP/apple_dist.p12" "$RUNNER_TEMP/inkclash_appstore.mobileprovision"
+          rm -rf "$HOME/.appstoreconnect/private_keys"

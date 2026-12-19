@@ -30,10 +30,17 @@ namespace Emperor.NonogramDuel.Editor
 
             string xml = File.ReadAllText(manifestPath);
             string updated = InjectDeepLinkIntentFilters(xml);
+            // Unity 6 forces android:hardwareAccelerated="false" on UnityPlayerGameActivity inside unityLibrary/src/main/AndroidManifest.xml,
+            // overriding <application android:hardwareAccelerated="true"> and breaking GPU WebView rendering for AdMob/Unity Ads banners.
+            if (updated.Contains("android:hardwareAccelerated=\"false\"", StringComparison.Ordinal))
+            {
+                updated = updated.Replace("android:hardwareAccelerated=\"false\"", "android:hardwareAccelerated=\"true\"", StringComparison.Ordinal);
+                Debug.Log("[InkClash Android] Restored android:hardwareAccelerated=\"true\" on UnityPlayerGameActivity in unityLibrary manifest.");
+            }
             if (!string.Equals(xml, updated, StringComparison.Ordinal))
             {
-                File.WriteAllText(manifestPath, updated);
-                Debug.Log($"[InkClash Android] Injected App Links (https://{DeepLinkHost}/r/) & inkclash:// deep-link intent-filters into {manifestPath}");
+                File.WriteAllText(manifestPath, updated, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                Debug.Log($"[InkClash Android] Updated unityLibrary manifest ({manifestPath}) with App Links, inkclash://, and hardwareAccelerated=true");
             }
         }
 

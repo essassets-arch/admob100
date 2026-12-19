@@ -20,12 +20,15 @@ namespace Emperor.NonogramDuel
     {
         public const string ProductionApiHost = "https://nonogram.emperorsmartsolutions.com";
         public const string PlatformGameId = "inkclash_001";
-        public const string AndroidVersionName = "2.2.5";
-        public const int CurrentAndroidVersionCode = 10;
+        public const string AndroidVersionName = "2.2.7";
+        public const int CurrentAndroidVersionCode = 12;
 
         /// <summary>
-        /// v2.2.5 (versionCode 10) ships with Google Play-linked Ready AdMob App ID (pub-9661048212416719~1335674414)
-        /// + UMP EEA/UK GDPR Consent + ESS Central Push Notifications (FID + Play Integrity App Check + one-time Android 13+ permission prompt) + Live ESS AWS Master Super Admin policy control. Zero banners in gameplay.
+        /// v2.2.7 (versionCode 12) ships with Google Play-linked Ready AdMob App ID (pub-9661048212416719~1335674414)
+        /// + Unity Ads Bidding Mediation &amp; Direct SDK Fallback (Game ID 800543724)
+        /// + Google Play Mandatory In-App Update Gate (UPDATE NOW -> Play Store update / CANCEL -> Exit App)
+        /// + UMP EEA/UK GDPR Consent + ESS Central Push Notifications (FID + Play Integrity App Check + one-time Android 13+ permission prompt)
+        /// + Live ESS AWS Master Super Admin policy control. Zero banners in gameplay.
         /// </summary>
         public const bool AdsEnabledInRelease = true;
 
@@ -34,6 +37,28 @@ namespace Emperor.NonogramDuel
         public const string AndroidInterstitialUnitId = "ca-app-pub-9661048212416719/8462303044";
         public const string AndroidRewardedUnitId = "ca-app-pub-9661048212416719/6957649683";
         public const string AndroidAppOpenUnitId = "ca-app-pub-9661048212416719/5644568015";
+
+        // Public Unity Ads Android identifiers (AdMob Bidding Mediation + Direct SDK Fallback; Stats API Key stays strictly server-side)
+        public const string AndroidUnityAdsGameId = "800543724";
+        public const string AndroidUnityAdsBannerPlacement = "BP_Banner_Android";
+        public const string AndroidUnityAdsInterstitialPlacement = "BP_Interstitial_Android";
+        public const string AndroidUnityAdsRewardedPlacement = "BP_Rewarded_Android";
+
+        // Apple App Store (iOS) Production Release Identifiers (App ID 6849505401)
+        public const string IosVersionName = "1.0";
+        public const int CurrentIosBuildNumber = 1;
+        public const string IosAppStoreId = "6849505401";
+        public const string IosAdMobAppId = "ca-app-pub-9661048212416719~3290244711";
+        public const string IosBannerUnitId = "ca-app-pub-9661048212416719/8350999701";
+        public const string IosInterstitialUnitId = "ca-app-pub-9661048212416719/1569968934";
+        public const string IosRewardedUnitId = "ca-app-pub-9661048212416719/9014857456";
+        public const string IosAppOpenUnitId = "ca-app-pub-9661048212416719/4004560581";
+
+        // Public Unity Ads iOS identifiers (AdMob Bidding Mediation + Direct SDK Fallback; Stats API Key stays strictly server-side)
+        public const string IosUnityAdsGameId = "800543768";
+        public const string IosUnityAdsBannerPlacement = "BP_Banner_iOS";
+        public const string IosUnityAdsInterstitialPlacement = "BP_Interstitial_iOS";
+        public const string IosUnityAdsRewardedPlacement = "BP_Rewarded_iOS";
 
         [Header("Active Environment (Auto-Promoted to Prod on Release Native Builds)")]
         public InkClashEnvironment activeEnvironment = InkClashEnvironment.Dev;
