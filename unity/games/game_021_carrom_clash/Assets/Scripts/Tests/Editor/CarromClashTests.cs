@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1018_VersionCode19_IosBuild7_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1018_VersionCode19_IosBuild8_AndRefreshTokenStrippedFromBackup()
         {
             Assert.AreEqual(19, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.18 Android release requires versionCode 19.");
-            Assert.AreEqual(7, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.17/v1.0.18 iOS release keeps build number 7.");
+            Assert.AreEqual(8, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.18 iOS release requires build number 8.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -810,19 +810,27 @@ namespace Emperor.CarromClash.Tests
         [Test]
         public void MandatoryUpdate_ServerAndPlayStoreTriggers_AndBridgeContracts_Enforced()
         {
-            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 18, 7, false, 0, isIos: false));
-            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 19, 7, true, 19, isIos: false), "Equal Play versionCode must never loop-block.");
-            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 7, 18, 7, false, 0, isIos: false), "Backend minSupportedVersionCode > installed must force update.");
-            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 18, 7, true, 20, isIos: false), "Play Store availableVersionCode > installed must force update automatically.");
-            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(19, 7, 18, 7, true, 0, isIos: false), "In-progress Play update must resume mandatory flow.");
-            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(17, 7, 18, 7, true, 20, isIos: true), "iOS gate must evaluate minSupportedIosBuildNumber strictly.");
-            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 7, 18, 8, false, 0, isIos: true));
+            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(19, 8, 18, 8, false, 0, isIos: false));
+            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(19, 8, 19, 8, true, 19, isIos: false), "Equal Play versionCode must never loop-block.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 8, false, 0, isIos: false), "Backend minSupportedVersionCode > installed must force update.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(19, 8, 18, 8, true, 20, isIos: false), "Play Store availableVersionCode > installed must force update automatically.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(19, 8, 18, 8, true, 0, isIos: false), "In-progress Play update must resume mandatory flow.");
+            Assert.IsFalse(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 8, true, 20, isIos: true), "iOS gate must ignore Android versions and equal iOS builds.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 9, false, 0, isIos: true), "Backend minSupportedIosBuildNumber > installed must force iOS update.");
+            Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 8, false, 0, isIos: true, iosAppStoreUpdateAvailable: true), "App Store live lookup newer version must force iOS update automatically.");
+
+            Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.19", "1.0.18"), 0);
+            Assert.AreEqual(0, CarromClashApp.CompareSemanticVersions("1.0.18", "1.0.18"));
+            Assert.Less(CarromClashApp.CompareSemanticVersions("1.0.15", "1.0.18"), 0);
+            Assert.AreEqual(CarromClashApp.CanonicalIosAppStoreUrl, CarromClashApp.ResolveIosAppStoreUrl("https://carrom.emperorsmartsolutions.com"));
+            Assert.AreEqual("https://apps.apple.com/us/app/carrom-clash-club-tour/id6843290784", CarromClashApp.ResolveIosAppStoreUrl("https://apps.apple.com/us/app/carrom-clash-club-tour/id6843290784"));
 
             string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
             Assert.IsTrue(appSrc.Contains("ForceUpdCancelBtn"), "Mandatory popup must include Cancel button.");
             Assert.IsTrue(appSrc.Contains("ExitAppFromForceUpdate"), "Cancel / Back must exit cleanly.");
             Assert.IsTrue(appSrc.Contains("StartMandatoryStoreUpdate"), "Update button must trigger Play update / store redirect.");
             Assert.IsTrue(appSrc.Contains("OnPlayUpdateAvailabilityResult"), "Must handle Play Core async update check.");
+            Assert.IsTrue(appSrc.Contains("CheckIosAppStoreLookupRoutine"), "Must handle iOS App Store lookup update check.");
 
             string bridgePath = Path.Combine(Application.dataPath, "Plugins", "Android", "CarromAppUpdateBridge.java");
             Assert.IsTrue(File.Exists(bridgePath), $"Missing CarromAppUpdateBridge.java at {bridgePath}");
@@ -1031,7 +1039,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.17\""), "CarromIosBuilder must target marketing version 1.0.17.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.18\""), "CarromIosBuilder must target marketing version 1.0.18.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
             Assert.IsTrue(iosBuilder.Contains("pod 'UnityAds', '4.22.0'"), "CarromIosBuilder must pin UnityAds 4.22.0 for iOS mediation parity.");
             Assert.IsTrue(iosBuilder.Contains("pod 'GoogleMobileAdsMediationUnity', '4.22.0.0'"), "CarromIosBuilder must include Unity Mediation adapter 4.22.0.0 for iOS bidding.");

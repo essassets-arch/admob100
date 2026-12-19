@@ -148,6 +148,20 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
+    public class ItunesLookupResultDto
+    {
+        public string version;
+        public string trackViewUrl;
+    }
+
+    [Serializable]
+    public class ItunesLookupResponseDto
+    {
+        public int resultCount;
+        public ItunesLookupResultDto[] results;
+    }
+
+    [Serializable]
     public class WsEmoteDto { public int seat; public string emote; }
 
     [Serializable]
@@ -606,14 +620,16 @@ namespace Emperor.CarromClash
         private GameObject _forceUpdateModal;
         private TMP_Text _forceUpdateBodyText;
         private bool _isCheckingForceUpdate;
+        private bool _isCheckingIosStore;
         private bool _playStoreUpdateAvailable;
         private int _playStoreAvailableVersionCode;
+        private bool _iosAppStoreUpdateAvailable;
         private int _serverMinVersionCode;
         private int _serverMinIosBuild;
         private string _serverForceUpdateMessage = "";
         private bool _mandatoryUpdateFlowLaunched;
 #if UNITY_IOS
-        private string _forceUpdateStoreUrl = "https://carrom.emperorsmartsolutions.com";
+        private string _forceUpdateStoreUrl = "https://apps.apple.com/app/id6843290784";
 #else
         private string _forceUpdateStoreUrl = "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
 #endif
@@ -5417,6 +5433,37 @@ namespace Emperor.CarromClash
             _forceUpdateModal.SetActive(false);
         }
 
+        public const string CanonicalIosAppStoreUrl = "https://apps.apple.com/app/id6843290784";
+
+        public static string ResolveIosAppStoreUrl(string serverAppStoreUrl)
+        {
+            if (!string.IsNullOrWhiteSpace(serverAppStoreUrl) &&
+                (serverAppStoreUrl.IndexOf("apps.apple.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 serverAppStoreUrl.StartsWith("itms-apps:", StringComparison.OrdinalIgnoreCase)))
+            {
+                return serverAppStoreUrl.Trim();
+            }
+            return CanonicalIosAppStoreUrl;
+        }
+
+        public static int CompareSemanticVersions(string a, string b)
+        {
+            if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) return 0;
+            string[] pa = a.Trim().Split('.');
+            string[] pb = b.Trim().Split('.');
+            int maxLen = Math.Max(pa.Length, pb.Length);
+            for (int i = 0; i < maxLen; i++)
+            {
+                int va = 0;
+                int vb = 0;
+                if (i < pa.Length && !int.TryParse(pa[i].Trim(), out va)) return 0;
+                if (i < pb.Length && !int.TryParse(pb[i].Trim(), out vb)) return 0;
+                if (va > vb) return 1;
+                if (va < vb) return -1;
+            }
+            return 0;
+        }
+
         public static bool ShouldForceMandatoryUpdate(
             int currentVersionCode,
             int currentIosBuildNumber,
@@ -5424,11 +5471,12 @@ namespace Emperor.CarromClash
             int minSupportedIosBuildNumber,
             bool playStoreUpdateAvailable,
             int playStoreAvailableVersionCode,
-            bool isIos)
+            bool isIos,
+            bool iosAppStoreUpdateAvailable = false)
         {
             if (isIos)
             {
-                return minSupportedIosBuildNumber > currentIosBuildNumber;
+                return minSupportedIosBuildNumber > currentIosBuildNumber || iosAppStoreUpdateAvailable;
             }
             if (minSupportedVersionCode > currentVersionCode)
             {
@@ -5446,6 +5494,46 @@ namespace Emperor.CarromClash
             if (includePlayStoreNative)
             {
                 CheckPlayStoreNativeUpdate();
+                CheckIosAppStoreUpdate();
+            }
+        }
+
+        private void CheckIosAppStoreUpdate()
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            if (!_isCheckingIosStore)
+            {
+                StartCoroutine(CheckIosAppStoreLookupRoutine());
+            }
+#endif
+        }
+
+        private System.Collections.IEnumerator CheckIosAppStoreLookupRoutine()
+        {
+            if (_isCheckingIosStore) yield break;
+            _isCheckingIosStore = true;
+            try
+            {
+                using (var req = UnityEngine.Networking.UnityWebRequest.Get("https://itunes.apple.com/lookup?id=6843290784"))
+                {
+                    req.timeout = 5;
+                    yield return req.SendWebRequest();
+                    if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) yield break;
+                    var lookup = JsonUtility.FromJson<ItunesLookupResponseDto>(req.downloadHandler.text);
+                    if (lookup == null || lookup.results == null || lookup.results.Length == 0) yield break;
+                    var entry = lookup.results[0];
+                    if (entry == null) yield break;
+                    if (!string.IsNullOrEmpty(entry.trackViewUrl))
+                    {
+                        _forceUpdateStoreUrl = ResolveIosAppStoreUrl(entry.trackViewUrl);
+                    }
+                    _iosAppStoreUpdateAvailable = CompareSemanticVersions(entry.version, Application.version) > 0;
+                    EvaluateAndApplyMandatoryUpdateModal();
+                }
+            }
+            finally
+            {
+                _isCheckingIosStore = false;
             }
         }
 
@@ -5553,11 +5641,15 @@ namespace Emperor.CarromClash
                 _serverMinIosBuild,
                 _playStoreUpdateAvailable,
                 _playStoreAvailableVersionCode,
-                isIos);
+                isIos,
+                _iosAppStoreUpdateAvailable);
 
             if (!requiresUpdate || _forceUpdateModal == null) return;
 
-            if (_forceUpdateBodyText != null && !string.IsNullOrEmpty(_serverForceUpdateMessage) && _serverMinVersionCode > CarromBuildConfig.CurrentAndroidVersionCode)
+            bool triggeredByServer = isIos
+                ? (_serverMinIosBuild > CarromBuildConfig.CurrentIosBuildNumber)
+                : (_serverMinVersionCode > CarromBuildConfig.CurrentAndroidVersionCode);
+            if (_forceUpdateBodyText != null && !string.IsNullOrEmpty(_serverForceUpdateMessage) && triggeredByServer)
             {
                 _forceUpdateBodyText.text = _serverForceUpdateMessage;
             }
@@ -5587,7 +5679,7 @@ namespace Emperor.CarromClash
                     var dto = JsonUtility.FromJson<ForceUpdateConfigDto>(req.downloadHandler.text);
                     if (dto == null) yield break;
 #if UNITY_IOS
-                    if (!string.IsNullOrEmpty(dto.appStoreUrl)) _forceUpdateStoreUrl = dto.appStoreUrl;
+                    _forceUpdateStoreUrl = ResolveIosAppStoreUrl(dto.appStoreUrl);
 #else
                     if (!string.IsNullOrEmpty(dto.playStoreUrl)) _forceUpdateStoreUrl = dto.playStoreUrl;
 #endif
