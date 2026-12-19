@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1019_VersionCode20_IosBuild9_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1020Ios_Build10_AndAndroid20_AndRefreshTokenStrippedFromBackup()
         {
             Assert.AreEqual(20, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.19 Android release requires versionCode 20.");
-            Assert.AreEqual(9, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.19 iOS release requires build number 9.");
+            Assert.AreEqual(10, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.20 iOS release requires build number 10.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -819,6 +819,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 9, false, 0, isIos: true), "Backend minSupportedIosBuildNumber > installed must force iOS update.");
             Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 8, false, 0, isIos: true, iosAppStoreUpdateAvailable: true), "App Store live lookup newer version must force iOS update automatically.");
 
+            Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.20", "1.0.19"), 0);
             Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.19", "1.0.18"), 0);
             Assert.AreEqual(0, CarromClashApp.CompareSemanticVersions("1.0.18", "1.0.18"));
             Assert.Less(CarromClashApp.CompareSemanticVersions("1.0.15", "1.0.18"), 0);
@@ -1039,7 +1040,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.19\""), "CarromIosBuilder must target marketing version 1.0.19.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.20\""), "CarromIosBuilder must target marketing version 1.0.20.");
             Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
                 "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
