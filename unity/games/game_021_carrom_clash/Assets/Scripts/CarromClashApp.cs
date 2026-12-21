@@ -4056,6 +4056,15 @@ namespace Emperor.CarromClash
             _adMob?.RecordCompletedMatchAndTryShowInterstitial();
         }
 
+        private void TryShowActionInterstitial(string placementId)
+        {
+            if (_adMob == null) return;
+            if (!_adMob.TryShowPreloadedInterstitial(placementId))
+            {
+                _adMob.WarmUpInterstitialIfEligible();
+            }
+        }
+
         // ==================== SCREEN NAVIGATION & MODAL BANNER GUARD ====================
 
         private string _activeScreenId = "lobby";
@@ -4655,17 +4664,26 @@ namespace Emperor.CarromClash
                 {
                     _sound?.PlayTap();
                     ShowScreen("tour");
+                    TryShowActionInterstitial("interstitial_lobby_play_online");
                 });
             BindBtnLoc(onlineBtn, "lobby_play_online", "lobby_play_online_sub");
 
             var offBtn = CreateIconTactileButton("PlayOfflineBtn", root, CarromLocalization.T("lobby_play_offline"), CarromLocalization.T("lobby_play_offline_sub"),
                 new Vector2(0.045f, 0.146f), new Vector2(0.488f, 0.246f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 26, 0.12f, 0f,
-                "Icons3D/icon_offline_passplay", OpenOfflinePickerModal);
+                "Icons3D/icon_offline_passplay", () =>
+                {
+                    OpenOfflinePickerModal();
+                    TryShowActionInterstitial("interstitial_lobby_play_offline");
+                });
             BindBtnLoc(offBtn, "lobby_play_offline", "lobby_play_offline_sub");
 
             var privBtn = CreateIconTactileButton("ModePrivate", root, CarromLocalization.T("lobby_private_table"), CarromLocalization.T("lobby_private_table_sub"),
                 new Vector2(0.512f, 0.146f), new Vector2(0.955f, 0.246f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 26, 0.12f, 0f,
-                "Icons3D/icon_friends_club_3d", OpenPrivateRoomModal);
+                "Icons3D/icon_friends_club_3d", () =>
+                {
+                    OpenPrivateRoomModal();
+                    TryShowActionInterstitial("interstitial_lobby_private_table");
+                });
             BindBtnLoc(privBtn, "lobby_private_table", "lobby_private_table_sub");
 
             _lobbyStatusToast = CreateText("LobbyToast", root, "", _fontDisplay, 19, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.098f), new Vector2(0.95f, 0.136f));
@@ -4864,6 +4882,7 @@ namespace Emperor.CarromClash
                     if (res?.player != null) ApplyServerPlayerDto(res.player);
                     _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoinsOnline, _save.coins, 18);
                     ShowLobbyToast($"GOLDEN KEY VAULT OPENED: +{res.coinsAwarded} COINS, +{res.xpAwarded} XP!");
+                    TryShowActionInterstitial("interstitial_golden_key_vault");
                 }, err =>
                 {
                     _sound?.PlayTap();
@@ -4885,6 +4904,7 @@ namespace Emperor.CarromClash
             RefreshAllHudLabels();
             _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prev, _save.coins, 18);
             ShowLobbyToast($"GOLDEN KEY VAULT OPENED: +{coinsAwarded} COINS, +{xpAwarded} XP!");
+            TryShowActionInterstitial("interstitial_golden_key_vault");
         }
 
         private void BuildOfflinePickerModal()
@@ -5051,6 +5071,7 @@ namespace Emperor.CarromClash
                         {
                             _coinFlyVfx.PlayCoinBurst(wheelCenterPos, _lobbyCoinPillRect, _lobbyCoinsText, prevCoinsOnline, _save.coins, won.CoinsAwarded >= 500 ? 18 : 12);
                         }
+                        if (!viaRewardedAd) TryShowActionInterstitial("interstitial_lucky_wheel_free");
                     });
                 }, err =>
                 {
@@ -5100,6 +5121,7 @@ namespace Emperor.CarromClash
                 {
                     RefreshAllHudLabels();
                 }
+                if (!viaRewardedAd) TryShowActionInterstitial("interstitial_lucky_wheel_free");
             });
         }
 
@@ -5166,6 +5188,7 @@ namespace Emperor.CarromClash
                         : CarromLocalization.Tf("bucket_collected_fmt", res.coinsAwarded);
                     ShowLobbyToast(CarromLocalization.Tf("bucket_collected_fmt", res.coinsAwarded));
                     _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.55f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevOnline, _save.coins, 14);
+                    if (!doubled) TryShowActionInterstitial("interstitial_coin_bucket_collect");
                 }, err =>
                 {
                     _sound?.PlayTap();
@@ -5191,6 +5214,7 @@ namespace Emperor.CarromClash
                 : CarromLocalization.Tf("bucket_collected_fmt", localRes.CoinsAwarded);
             ShowLobbyToast(CarromLocalization.Tf("bucket_collected_fmt", localRes.CoinsAwarded));
             _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.55f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 14);
+            if (!doubled) TryShowActionInterstitial("interstitial_coin_bucket_collect");
         }
 
         private void BuildChestsVaultModal()
@@ -7193,6 +7217,7 @@ namespace Emperor.CarromClash
                     string shieldNote = res.freezeShieldUsed ? " (SHIELD SAVED STREAK!)" : res.freezesAwarded > 0 ? " + 1 SHIELD!" : "";
                     ShowLobbyToast($"DAY {res.streakDay} STREAK: +{res.coinsAwarded} COINS{shieldNote}");
                     _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 16);
+                    if (!doubled) TryShowActionInterstitial("interstitial_daily_streak_claim");
                 }, err =>
                 {
                     _sound?.PlayFoul();
@@ -7215,6 +7240,7 @@ namespace Emperor.CarromClash
             RefreshDailyStreakUi();
             ShowLobbyToast($"DAY {nextDay} STREAK: +{coins} COINS!");
             _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 16);
+            if (!doubled) TryShowActionInterstitial("interstitial_daily_streak_claim");
         }
 
         private CarromDailyMissionDto[] GetActiveDailyMissions()
