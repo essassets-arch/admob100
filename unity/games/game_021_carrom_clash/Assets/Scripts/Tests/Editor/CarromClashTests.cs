@@ -381,9 +381,9 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1020Ios_Build10_AndAndroid20_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1020_Android21_IosBuild10_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(20, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.19 Android release requires versionCode 20.");
+            Assert.AreEqual(21, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.20 Android release requires versionCode 21.");
             Assert.AreEqual(10, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.20 iOS release requires build number 10.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";

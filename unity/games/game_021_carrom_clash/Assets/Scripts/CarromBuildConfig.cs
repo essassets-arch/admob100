@@ -17,7 +17,7 @@ namespace Emperor.CarromClash
     [CreateAssetMenu(fileName = "CarromBuildConfig", menuName = "Emperor/Carrom Clash Build Config")]
     public class CarromBuildConfig : ScriptableObject
     {
-        public const int CurrentAndroidVersionCode = 20;
+        public const int CurrentAndroidVersionCode = 21;
         public const int CurrentIosBuildNumber = 10;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
