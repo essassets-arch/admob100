@@ -18,7 +18,7 @@ namespace Emperor.CarromClash
     public class CarromBuildConfig : ScriptableObject
     {
         public const int CurrentAndroidVersionCode = 22;
-        public const int CurrentIosBuildNumber = 11;
+        public const int CurrentIosBuildNumber = 12;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
