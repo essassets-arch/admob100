@@ -388,6 +388,7 @@ namespace Emperor.CarromClash
         private Image _setLanguageIcon;
         private TMP_Text _setAccountBtnLabel;
         private TMP_Text _offlineBotTierSubLabel;
+        private bool _isStartingVsBotAfterAd;
         private bool _cloudAccountRequiresSignIn;
 
         // Showcase Armory Hero Stage Refs (Carrom Pool-Style Stage + 2-Col Rarity Grid)
@@ -2582,9 +2583,11 @@ namespace Emperor.CarromClash
             else if (_hudToastText != null) _hudToastText.text = "";
         }
 
-        private void StartOfflineVsBot()
+        private void StartOfflineVsBot() => StartOfflineVsBotInternal(playTap: true);
+
+        private void StartOfflineVsBotInternal(bool playTap)
         {
-            _sound?.PlayTap();
+            if (playTap) _sound?.PlayTap();
             SetModalVisible(_offlinePickerModal, false);
             _isOnlineMatch = false;
             _isPassAndPlay = false;
@@ -2608,6 +2611,45 @@ namespace Emperor.CarromClash
             }
             else if (_hudToastText != null) _hudToastText.text = $"VS {bot.DisplayName.ToUpperInvariant()} · {bot.CityClub.ToUpperInvariant()}";
             // Coin-toss result is announced inside the 3-2-1 countdown; a bot breaking first only moves AFTER "BREAK!".
+        }
+
+        private void LaunchOfflineVsBotWithInterstitial()
+        {
+            if (_isStartingVsBotAfterAd) return;
+            SetModalVisible(_offlinePickerModal, false);
+            if (_adMob == null)
+            {
+                StartOfflineVsBotInternal(playTap: true);
+                return;
+            }
+            _isStartingVsBotAfterAd = true;
+            bool adStarted = false;
+            adStarted = _adMob.ShowInterstitialThen("interstitial_lobby_play_computer", () =>
+            {
+                _isStartingVsBotAfterAd = false;
+                StartOfflineVsBotInternal(playTap: !adStarted);
+            });
+            if (adStarted)
+            {
+                _sound?.PlayTap();
+            }
+        }
+
+        private void CycleOfflineBotDifficulty()
+        {
+            _sound?.PlayTap();
+            _offlineBotTier = _offlineBotTier == CarromBotTier.Casual
+                ? CarromBotTier.ClubRegular
+                : (_offlineBotTier == CarromBotTier.ClubRegular ? CarromBotTier.Grandmaster : CarromBotTier.Casual);
+            RefreshOfflineBotTierUi();
+        }
+
+        private void RefreshOfflineBotTierUi()
+        {
+            string tierText = CarromLocalization.T(BotDifficultyLocKey(_offlineBotTier));
+            string kickerText = CarromLocalization.T("offline_bot_level_kicker");
+            if (_offlineBotTierLabel != null) _offlineBotTierLabel.text = tierText;
+            if (_offlineBotTierSubLabel != null) _offlineBotTierSubLabel.text = kickerText;
         }
 
         public static string ExtractPrivateCodeSuffix(string rawInput)
@@ -4612,16 +4654,16 @@ namespace Emperor.CarromClash
             BuildQuickStripTile(root, "KitVaultIcon", "Icons3D/icon_chest_gold", "strip_chests", new Vector2(0.739f, 0.836f), new Vector2(0.960f, 0.902f), OpenChestsVaultModal, out _lobbyKeysBadgeText, out _chestsRedDot);
 
             // 3. ILLUMINATED ROYAL HERO STAGE WITH RADIANT GOLDEN HALO + PROCEDURAL CARROM BOARD
-            CreateText("HeroBrand", root, "CARROM CLASH", _fontDisplay, 60, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.750f), new Vector2(0.96f, 0.824f));
-            var clubChipGo = CreateStudioCard("HeroClubChip", root, new Vector2(0.18f, 0.710f), new Vector2(0.82f, 0.748f), ColCardBot, ColBgDeep, ColBorderBrass, 0.48f);
+            CreateText("HeroBrand", root, "CARROM CLASH", _fontDisplay, 58, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.754f), new Vector2(0.96f, 0.824f));
+            var clubChipGo = CreateStudioCard("HeroClubChip", root, new Vector2(0.18f, 0.714f), new Vector2(0.82f, 0.750f), ColCardBot, ColBgDeep, ColBorderBrass, 0.48f);
             clubChipGo.GetComponent<Image>().raycastTarget = false;
             _lobbyHeroClubBadge = CreateText("HeroClubBadge", clubChipGo.transform, ResolveHeroClubBadgeLabel(_selectedClubIndex, _save.playerLevel, _save.coins), _fontDisplay, 19, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
 
             var spotGo = new GameObject("HeroStageSpotlight", typeof(RectTransform), typeof(Image));
             spotGo.transform.SetParent(root, false);
             var spotRt = spotGo.GetComponent<RectTransform>();
-            spotRt.anchorMin = new Vector2(0.04f, 0.362f);
-            spotRt.anchorMax = new Vector2(0.96f, 0.744f);
+            spotRt.anchorMin = new Vector2(0.04f, 0.402f);
+            spotRt.anchorMax = new Vector2(0.96f, 0.746f);
             spotRt.offsetMin = Vector2.zero;
             spotRt.offsetMax = Vector2.zero;
             var spotImg = spotGo.GetComponent<Image>();
@@ -4632,8 +4674,8 @@ namespace Emperor.CarromClash
             var shadowGo = new GameObject("HeroBoardShadowPlatter", typeof(RectTransform), typeof(Image));
             shadowGo.transform.SetParent(root, false);
             var shadowRt = shadowGo.GetComponent<RectTransform>();
-            shadowRt.anchorMin = new Vector2(0.11f, 0.376f);
-            shadowRt.anchorMax = new Vector2(0.89f, 0.686f);
+            shadowRt.anchorMin = new Vector2(0.11f, 0.410f);
+            shadowRt.anchorMax = new Vector2(0.89f, 0.692f);
             shadowRt.offsetMin = Vector2.zero;
             shadowRt.offsetMax = Vector2.zero;
             var shadowImg = shadowGo.GetComponent<Image>();
@@ -4644,7 +4686,7 @@ namespace Emperor.CarromClash
             var heroImgGo = new GameObject("HeroProceduralCarromBoard", typeof(RectTransform), typeof(Image));
             heroImgGo.transform.SetParent(root, false);
             var hrt = heroImgGo.GetComponent<RectTransform>();
-            hrt.anchorMin = new Vector2(0.14f, 0.398f);
+            hrt.anchorMin = new Vector2(0.14f, 0.422f);
             hrt.anchorMax = new Vector2(0.86f, 0.706f);
             hrt.offsetMin = Vector2.zero;
             hrt.offsetMax = Vector2.zero;
@@ -4659,7 +4701,7 @@ namespace Emperor.CarromClash
 
             // 4. JUICY 3D ROYAL ARCADE ACTION DECK (3D Sculpted Badges — ZERO flat wireframe icons!)
             var onlineBtn = CreateIconTactileButton("PlayOnlineHeroBtn", root, CarromLocalization.T("lobby_play_online"), CarromLocalization.T("lobby_play_online_sub"),
-                new Vector2(0.045f, 0.264f), new Vector2(0.955f, 0.376f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 40, 0.13f, 0.75f,
+                new Vector2(0.045f, 0.310f), new Vector2(0.955f, 0.410f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 38, 0.12f, 0.75f,
                 "Icons3D/icon_play_online_3d", () =>
                 {
                     _sound?.PlayTap();
@@ -4668,17 +4710,31 @@ namespace Emperor.CarromClash
                 });
             BindBtnLoc(onlineBtn, "lobby_play_online", "lobby_play_online_sub");
 
-            var offBtn = CreateIconTactileButton("PlayOfflineBtn", root, CarromLocalization.T("lobby_play_offline"), CarromLocalization.T("lobby_play_offline_sub"),
-                new Vector2(0.045f, 0.146f), new Vector2(0.488f, 0.246f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 26, 0.12f, 0f,
+            // Dedicated 1-Tap Offline vs Computer Bot Card directly below PLAY ONLINE
+            Color cpuTop = new Color(0.098f, 0.455f, 0.905f, 1f);
+            Color cpuBot = new Color(0.047f, 0.243f, 0.635f, 1f);
+            Color cpuLip = new Color(0.031f, 0.165f, 0.440f, 1f);
+            var vsCpuBtn = CreateIconTactileButton("PlayVsComputerBtn", root, CarromLocalization.T("lobby_vs_computer"), CarromLocalization.T("lobby_vs_computer_sub"),
+                new Vector2(0.045f, 0.218f), new Vector2(0.955f, 0.300f), cpuTop, cpuBot, cpuLip, Color.white, 30, 0.10f, 0.25f,
+                "Icons3D/icon_vs_clash_emblem", LaunchOfflineVsBotWithInterstitial);
+            BindBtnLoc(vsCpuBtn, "lobby_vs_computer", "lobby_vs_computer_sub");
+            var vsCpuSubTmp = vsCpuBtn.transform.Find("Sub")?.GetComponent<TMP_Text>();
+            if (vsCpuSubTmp != null)
+            {
+                vsCpuSubTmp.color = new Color(0.90f, 0.95f, 1f, 0.96f);
+            }
+
+            var offBtn = CreateIconTactileButton("PlayOfflineBtn", root, CarromLocalization.T("lobby_pass_play"), CarromLocalization.T("lobby_pass_play_sub"),
+                new Vector2(0.045f, 0.130f), new Vector2(0.488f, 0.208f), ColCardWarmTop, ColCardWarmBot, ColBorderBrass, ColInk, 24, 0.10f, 0f,
                 "Icons3D/icon_offline_passplay", () =>
                 {
                     OpenOfflinePickerModal();
                     TryShowActionInterstitial("interstitial_lobby_play_offline");
                 });
-            BindBtnLoc(offBtn, "lobby_play_offline", "lobby_play_offline_sub");
+            BindBtnLoc(offBtn, "lobby_pass_play", "lobby_pass_play_sub");
 
             var privBtn = CreateIconTactileButton("ModePrivate", root, CarromLocalization.T("lobby_private_table"), CarromLocalization.T("lobby_private_table_sub"),
-                new Vector2(0.512f, 0.146f), new Vector2(0.955f, 0.246f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 26, 0.12f, 0f,
+                new Vector2(0.512f, 0.130f), new Vector2(0.955f, 0.208f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 24, 0.10f, 0f,
                 "Icons3D/icon_friends_club_3d", () =>
                 {
                     OpenPrivateRoomModal();
@@ -4686,7 +4742,7 @@ namespace Emperor.CarromClash
                 });
             BindBtnLoc(privBtn, "lobby_private_table", "lobby_private_table_sub");
 
-            _lobbyStatusToast = CreateText("LobbyToast", root, "", _fontDisplay, 19, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.098f), new Vector2(0.95f, 0.136f));
+            _lobbyStatusToast = CreateText("LobbyToast", root, "", _fontDisplay, 18, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.090f), new Vector2(0.95f, 0.124f));
         }
 
         private void BuildQuickStripTile(
@@ -4924,18 +4980,8 @@ namespace Emperor.CarromClash
 
             BindBtnLoc(CreateTactileButton("PassPlay1v1Btn", card.transform, CarromLocalization.T("offline_pass_play_1v1"), CarromLocalization.T("offline_pass_play_1v1_sub"), new Vector2(0.06f, 0.49f), new Vector2(0.94f, 0.605f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 26, 0.10f, 0f, () => StartOfflinePassAndPlay(2)), "offline_pass_play_1v1", "offline_pass_play_1v1_sub");
             BindBtnLoc(CreateTactileButton("PassPlay2v2Btn", card.transform, CarromLocalization.T("offline_pass_play_2v2"), CarromLocalization.T("offline_pass_play_2v2_sub"), new Vector2(0.06f, 0.355f), new Vector2(0.94f, 0.470f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 25, 0.10f, 0f, () => StartOfflinePassAndPlay(4)), "offline_pass_play_2v2", "offline_pass_play_2v2_sub");
-            BindBtnLoc(CreateTactileButton("OfflineBotBtn", card.transform, CarromLocalization.T("offline_vs_bot"), CarromLocalization.T("offline_vs_bot_sub"), new Vector2(0.06f, 0.220f), new Vector2(0.68f, 0.335f), ColCardWarmTop, ColCardWarmBot, ColBorderBrass, ColInk, 23, 0.08f, 0f, StartOfflineVsBot), "offline_vs_bot", "offline_vs_bot_sub");
-            var botTierBtn = CreateTactileButton("OfflineBotTierBtn", card.transform, CarromLocalization.T(BotDifficultyLocKey(_offlineBotTier)), CarromLocalization.T("offline_bot_level_kicker"), new Vector2(0.70f, 0.220f), new Vector2(0.94f, 0.335f), ColBaizeTop, ColBaizeBot, ColEmeraldBright, Color.white, 21, 0.08f, 0f, () =>
-            {
-                _sound?.PlayTap();
-                _offlineBotTier = _offlineBotTier == CarromBotTier.Casual
-                    ? CarromBotTier.ClubRegular
-                    : (_offlineBotTier == CarromBotTier.ClubRegular ? CarromBotTier.Grandmaster : CarromBotTier.Casual);
-                if (_offlineBotTierLabel != null)
-                {
-                    _offlineBotTierLabel.text = CarromLocalization.T(BotDifficultyLocKey(_offlineBotTier));
-                }
-            });
+            BindBtnLoc(CreateTactileButton("OfflineBotBtn", card.transform, CarromLocalization.T("offline_vs_bot"), CarromLocalization.T("offline_vs_bot_sub"), new Vector2(0.06f, 0.220f), new Vector2(0.68f, 0.335f), ColCardWarmTop, ColCardWarmBot, ColBorderBrass, ColInk, 23, 0.08f, 0f, LaunchOfflineVsBotWithInterstitial), "offline_vs_bot", "offline_vs_bot_sub");
+            var botTierBtn = CreateTactileButton("OfflineBotTierBtn", card.transform, CarromLocalization.T(BotDifficultyLocKey(_offlineBotTier)), CarromLocalization.T("offline_bot_level_kicker"), new Vector2(0.70f, 0.220f), new Vector2(0.94f, 0.335f), ColBaizeTop, ColBaizeBot, ColEmeraldBright, Color.white, 21, 0.08f, 0f, CycleOfflineBotDifficulty);
             _offlineBotTierLabel = botTierBtn.transform.Find("Title")?.GetComponent<TMP_Text>();
             if (_offlineBotTierLabel != null)
             {
@@ -6907,14 +6953,7 @@ namespace Emperor.CarromClash
                 ApplyDirectionalAlignment(entry.Text, entry.LtrAlign);
             }
 
-            if (_offlineBotTierLabel != null)
-            {
-                _offlineBotTierLabel.text = CarromLocalization.T(BotDifficultyLocKey(_offlineBotTier));
-            }
-            if (_offlineBotTierSubLabel != null)
-            {
-                _offlineBotTierSubLabel.text = CarromLocalization.T("offline_bot_level_kicker");
-            }
+            RefreshOfflineBotTierUi();
 
             if (_luckyWheelView != null)
             {

@@ -336,6 +336,14 @@ public final class EssAdMobBridge {
         }
     }
 
+    private static void emitInterstitialClosed() {
+        try {
+            UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativeInterstitialClosed", "1");
+        } catch (Throwable t) {
+            Log.w(TAG, "emitInterstitialClosed failed: " + t.getMessage());
+        }
+    }
+
     private static void emitOnNativeAdsReady() {
         try {
             UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativeAdsReady", "1");
@@ -689,9 +697,14 @@ public final class EssAdMobBridge {
     }
 
     public static void showInterstitial() {
-        if (!isActivityAlive(sActivity)) return;
+        if (!isActivityAlive(sActivity)) {
+            emitInterstitialClosed();
+            return;
+        }
         if (sInterstitial == null) {
-            showUnityInterstitialFallback();
+            if (!showUnityInterstitialFallback()) {
+                emitInterstitialClosed();
+            }
             sActivity.runOnUiThread(() -> {
                 if (!isActivityAlive(sActivity)) return;
                 maybeRetryUnityAdsInit(sActivity);
@@ -704,7 +717,10 @@ public final class EssAdMobBridge {
         sInterstitial = null;
         sActivity.runOnUiThread(() -> {
             try {
-                if (!isActivityAlive(sActivity)) return;
+                if (!isActivityAlive(sActivity)) {
+                    emitInterstitialClosed();
+                    return;
+                }
                 ad.setFullScreenContentCallback(new FullScreenContentCallback() {
                     @Override
                     public void onAdImpression() {
@@ -714,6 +730,7 @@ public final class EssAdMobBridge {
                     @Override
                     public void onAdDismissedFullScreenContent() {
                         sInterstitialRetryAttempt = 0;
+                        emitInterstitialClosed();
                         preloadInterstitial(sActivity);
                     }
 
@@ -721,14 +738,18 @@ public final class EssAdMobBridge {
                     public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
                         Log.w(TAG, "AdMob interstitial show failed (" + adError.getMessage() + ") — trying Unity Ads fallback");
                         preloadInterstitial(sActivity);
-                        showUnityInterstitialFallback();
+                        if (!showUnityInterstitialFallback()) {
+                            emitInterstitialClosed();
+                        }
                     }
                 });
                 ad.show(sActivity);
             } catch (Throwable t) {
                 Log.w(TAG, "showInterstitial warning: " + t.getMessage());
                 preloadInterstitial(sActivity);
-                showUnityInterstitialFallback();
+                if (!showUnityInterstitialFallback()) {
+                    emitInterstitialClosed();
+                }
             }
         });
     }
@@ -1236,7 +1257,10 @@ public final class EssAdMobBridge {
         sUnityInterstitialReady = false;
         sActivity.runOnUiThread(() -> {
             try {
-                if (!isActivityAlive(sActivity)) return;
+                if (!isActivityAlive(sActivity)) {
+                    emitInterstitialClosed();
+                    return;
+                }
                 Class<?> unityAdsCls = Class.forName("com.unity3d.ads.UnityAds");
                 Class<?> showListenerCls = Class.forName("com.unity3d.ads.IUnityAdsShowListener");
                 Object showListener = createCallbackProxy(showListenerCls, (name, args) -> {
@@ -1245,6 +1269,7 @@ public final class EssAdMobBridge {
                     } else if ("onUnityAdsShowComplete".equals(name) || "onUnityAdsShowFailure".equals(name)) {
                         MAIN_HANDLER.post(() -> {
                             sUnityInterstitialRetryAttempt = 0;
+                            emitInterstitialClosed();
                             preloadUnityInterstitial(sActivity);
                         });
                     }
@@ -1253,6 +1278,7 @@ public final class EssAdMobBridge {
                         .invoke(null, sActivity, sUnityInterstitialPlacement, showListener);
             } catch (Throwable t) {
                 Log.w(TAG, "Unity Interstitial fallback show warning: " + t.getMessage());
+                emitInterstitialClosed();
                 preloadUnityInterstitial(sActivity);
             }
         });

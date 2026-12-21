@@ -95,6 +95,10 @@ namespace Emperor.Core
         private bool _isRewardedInFlight = false;
         private bool _isWaitingForRewardedLoad = false;
         private Coroutine _rewardedWaitCoroutine;
+        private Action _pendingInterstitialClosedCallback;
+        private bool _isInterstitialInFlight = false;
+        private float _interstitialStartedAt = -999f;
+        private float _interstitialFocusReturnedAt = -999f;
         private bool _coldStartAppOpenPending = false;
         private float _consentReadyAtRealtime = -1f;
         private float _rewardedStartedAt = -999f;
@@ -197,6 +201,17 @@ namespace Emperor.Core
                     ResolvePendingRewarded(earned: false);
                 }
             }
+            if (_isInterstitialInFlight)
+            {
+                float now = Time.realtimeSinceStartup;
+                bool focusTimedOut = _interstitialFocusReturnedAt > 0f && (now - _interstitialFocusReturnedAt) >= 1.5f;
+                bool overallTimedOut = (now - _interstitialStartedAt) >= 60.0f;
+                if (focusTimedOut || overallTimedOut)
+                {
+                    Debug.LogWarning("[Emperor.AdMobManager] Interstitial ad watchdog expired — continuing cleanly.");
+                    ResolvePendingInterstitial();
+                }
+            }
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -204,6 +219,10 @@ namespace Emperor.Core
             if (hasFocus && _isRewardedInFlight && _rewardedFocusReturnedAt < 0f && (Time.realtimeSinceStartup - _rewardedStartedAt) >= 0.4f)
             {
                 _rewardedFocusReturnedAt = Time.realtimeSinceStartup;
+            }
+            if (hasFocus && _isInterstitialInFlight && _interstitialFocusReturnedAt < 0f && (Time.realtimeSinceStartup - _interstitialStartedAt) >= 0.4f)
+            {
+                _interstitialFocusReturnedAt = Time.realtimeSinceStartup;
             }
         }
 
@@ -798,6 +817,21 @@ namespace Emperor.Core
             cb?.Invoke();
         }
 
+        public void OnNativeInterstitialClosed(string _)
+        {
+            ResolvePendingInterstitial();
+        }
+
+        private void ResolvePendingInterstitial()
+        {
+            _isInterstitialInFlight = false;
+            _interstitialStartedAt = -999f;
+            _interstitialFocusReturnedAt = -999f;
+            var cb = _pendingInterstitialClosedCallback;
+            _pendingInterstitialClosedCallback = null;
+            cb?.Invoke();
+        }
+
         public void OnNativeAdImpression(string format)
         {
             if (!string.IsNullOrEmpty(format))
@@ -910,6 +944,38 @@ namespace Emperor.Core
             OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placementId);
 #endif
             return true;
+        }
+
+        /// <summary>
+        /// Shows a preloaded AdMob / Unity fallback interstitial if eligible, then runs <paramref name="onClosed"/>
+        /// once dismissed (or immediately if no interstitial is ready or cooldown is active).
+        /// Returns true when a native full-screen interstitial was launched asynchronously.
+        /// </summary>
+        public bool ShowInterstitialThen(string placementId, Action onClosed)
+        {
+            if (_isInterstitialInFlight) return true;
+            if (!CanShowInterstitialNow(placementId))
+            {
+                WarmUpInterstitialIfEligible();
+                onClosed?.Invoke();
+                return false;
+            }
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            _isInterstitialInFlight = true;
+            _interstitialStartedAt = Time.realtimeSinceStartup;
+            _interstitialFocusReturnedAt = -999f;
+            _pendingInterstitialClosedCallback = onClosed;
+            if (!TryShowPreloadedInterstitial(placementId))
+            {
+                ResolvePendingInterstitial();
+                return false;
+            }
+            return true;
+#else
+            TryShowPreloadedInterstitial(placementId);
+            onClosed?.Invoke();
+            return false;
+#endif
         }
 
         public bool TryShowColdStartAppOpenIfReady(string placementId = "app_open_resume")

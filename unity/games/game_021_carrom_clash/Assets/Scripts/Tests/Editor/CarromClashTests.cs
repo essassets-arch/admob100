@@ -381,9 +381,9 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1021Ios_Build11_AndAndroid21_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1021_Android22_IosBuild11_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(21, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.20 Android release requires versionCode 21.");
+            Assert.AreEqual(22, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.21 Android release requires versionCode 22.");
             Assert.AreEqual(11, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.21 iOS release requires build number 11.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
@@ -1433,6 +1433,94 @@ namespace Emperor.CarromClash.Tests
             CarromDuelSocket.ClassifyCloseReason("Closed (4003) Account globally banned", out bool fatal4003, out bool exp4003);
             Assert.IsTrue(fatal4003, "Global ban must remain fatal.");
             Assert.IsFalse(exp4003);
+        }
+
+        [Test]
+        public void LobbyHomepage_PlayVsComputerCard_PositionedBelowPlayOnline_WithoutTierPill()
+        {
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(appSrc.Contains("\"PlayVsComputerBtn\""),
+                "Homepage must include dedicated PlayVsComputerBtn.");
+            Assert.IsFalse(appSrc.Contains("\"HomeBotTierBtn\""),
+                "Homepage PlayVsComputerBtn must remain a clean card with no AI level pill.");
+            Assert.IsTrue(appSrc.Contains("LaunchOfflineVsBotWithInterstitial"),
+                "Homepage PlayVsComputerBtn must route through LaunchOfflineVsBotWithInterstitial.");
+            Assert.IsTrue(appSrc.Contains("interstitial_lobby_play_computer"),
+                "PlayVsComputerBtn must fire dedicated interstitial_lobby_play_computer placement.");
+            Assert.IsTrue(appSrc.Contains("CycleOfflineBotDifficulty") && appSrc.Contains("RefreshOfflineBotTierUi"),
+                "OfflinePickerModal difficulty selector must still share CycleOfflineBotDifficulty & RefreshOfflineBotTierUi.");
+            Assert.IsTrue(appSrc.Contains("lobby_vs_computer") && appSrc.Contains("lobby_pass_play"),
+                "Lobby action cards must use localized lobby_vs_computer and lobby_pass_play keys.");
+
+            string i18nSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Resources", "Localization", "carrom_i18n.json"));
+            Assert.IsTrue(i18nSrc.Contains("\"lobby_vs_computer\": \"PLAY VS COMPUTER\""), "English key lobby_vs_computer missing.");
+            Assert.IsTrue(i18nSrc.Contains("\"lobby_pass_play\": \"PASS & PLAY\""), "English key lobby_pass_play missing.");
+
+            // Verify native Android & iOS bridges notify Unity when an interstitial closes or falls through
+            string pkgPluginsRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins"));
+            string androidBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "Android", "EssAdMobBridge.java"));
+            Assert.IsTrue(androidBridge.Contains("emitInterstitialClosed") && androidBridge.Contains("OnNativeInterstitialClosed"),
+                "Android EssAdMobBridge must notify Unity on interstitial dismiss/failure.");
+
+            string iosBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "iOS", "EssAdMobBridge.mm"));
+            Assert.IsTrue(iosBridge.Contains("OnNativeInterstitialClosed"),
+                "iOS EssAdMobBridge.mm must notify Unity on interstitial dismiss/failure.");
+        }
+
+        [Test]
+        public void AdMobManager_ShowInterstitialThen_FiresBeforeBoardStart_RespectsCooldown_AndCallsDoneCallback()
+        {
+            var go = new GameObject("TestAdMobInterstitialThen");
+            try
+            {
+                var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
+                mgr.InitializeConsentAndPreload();
+                mgr.SetScreenContext(Emperor.Core.EssAdScreen.Lobby);
+
+                // Case 1: Not preloaded -> starts immediately without delay and fires zero impression
+                int startedCount = 0;
+                var firedPlacements = new List<string>();
+                mgr.OnAdTelemetryEvent += (evt, detail) =>
+                {
+                    if (evt == "AD_IMPRESSION") firedPlacements.Add(detail);
+                };
+
+                bool asyncWait1 = mgr.ShowInterstitialThen("interstitial_lobby_play_computer", () => startedCount++);
+                Assert.IsFalse(asyncWait1);
+                Assert.AreEqual(1, startedCount, "When no interstitial is ready, callback must execute immediately.");
+                Assert.AreEqual(0, firedPlacements.Count);
+
+                // Case 2: Preloaded on Lobby -> fires interstitial impression BEFORE callback runs
+                var preloadField = typeof(Emperor.Core.AdMobManager).GetField("_isInterstitialPreloaded", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(preloadField, "Missing _isInterstitialPreloaded field on AdMobManager.");
+                preloadField.SetValue(mgr, true);
+
+                mgr.ShowInterstitialThen("interstitial_lobby_play_computer", () => startedCount++);
+                Assert.AreEqual(2, startedCount, "Editor path should execute callback right after simulated interstitial impression.");
+                Assert.AreEqual(1, firedPlacements.Count);
+                Assert.AreEqual("interstitial_lobby_play_computer", firedPlacements[0]);
+
+                // Case 3: Immediately tapping again within cooldown -> respects global cooldown & still starts match immediately
+                preloadField.SetValue(mgr, true);
+                mgr.ShowInterstitialThen("interstitial_lobby_play_computer", () => startedCount++);
+                Assert.AreEqual(3, startedCount);
+                Assert.AreEqual(1, firedPlacements.Count, "Cooldown must prevent back-to-back interstitial impressions.");
+
+                // Case 4: OnNativeInterstitialClosed safely drains pending callback if triggered asynchronously
+                var cbField = typeof(Emperor.Core.AdMobManager).GetField("_pendingInterstitialClosedCallback", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var inflightField = typeof(Emperor.Core.AdMobManager).GetField("_isInterstitialInFlight", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(cbField);
+                Assert.IsNotNull(inflightField);
+                inflightField.SetValue(mgr, true);
+                cbField.SetValue(mgr, (System.Action)(() => startedCount++));
+                mgr.OnNativeInterstitialClosed("1");
+                Assert.AreEqual(4, startedCount);
+                Assert.IsFalse((bool)inflightField.GetValue(mgr));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
     }
 }

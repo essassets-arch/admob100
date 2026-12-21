@@ -733,13 +733,22 @@ static NSString *EssSafeString(const char *cstr) {
 
 - (void)showInterstitial {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.rewardedInFlight) return;
+        if (self.rewardedInFlight) {
+            [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
+            return;
+        }
         UIViewController *vc = EssTopViewController();
-        if (!vc) return;
+        if (!vc) {
+            [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
+            return;
+        }
         if (!self.interstitialAd) {
             [self maybeRetryUnityAdsInit];
-            [self tryShowUnityInterstitialFallbackFromViewController:vc];
+            BOOL fbShown = [self tryShowUnityInterstitialFallbackFromViewController:vc];
             [self loadInterstitial];
+            if (!fbShown) {
+                [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
+            }
             return;
         }
         GADInterstitialAd *ad = self.interstitialAd;
@@ -915,6 +924,7 @@ static NSString *EssSafeString(const char *cstr) {
         if (!self.appOpenAd) [self loadAppOpen];
     } else {
         self.interstitialRetryAttempt = 0;
+        [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"1"];
         if (!self.interstitialAd) [self loadInterstitial];
     }
 }
@@ -935,8 +945,9 @@ static NSString *EssSafeString(const char *cstr) {
         [self loadAppOpen];
     } else {
         [self loadInterstitial];
-        if (vc) {
-            [self tryShowUnityInterstitialFallbackFromViewController:vc];
+        BOOL fbShown = vc ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
+        if (!fbShown) {
+            [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
         }
     }
 }
@@ -1124,6 +1135,7 @@ static NSString *EssSafeString(const char *cstr) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (strongSelf) {
                 strongSelf.unityInterstitialRetryAttempt = 0;
+                [strongSelf sendUnityMethod:@"OnNativeInterstitialClosed" message:@"1"];
                 [strongSelf loadUnityInterstitial];
             }
         });
