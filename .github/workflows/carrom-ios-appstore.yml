@@ -14,15 +14,15 @@ on:
       xcode_release_tag:
         description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
         required: false
-        default: "ios-xcode-v1.0.20-b10"
+        default: "ios-xcode-v1.0.21-b11"
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "10"
+        default: "11"
       bundle_version:
         description: "iOS CFBundleShortVersionString marketing version"
         required: false
-        default: "1.0.20"
+        default: "1.0.21"
       upload_to_testflight:
         description: "Upload signed .ipa directly to App Store Connect / TestFlight"
         required: true
