@@ -45,7 +45,7 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
-    public class WsRoomCreatedDto { public string roomId; public string roomCode; public string mode; public int playerCount; }
+    public class WsRoomCreatedDto { public string roomId; public string roomCode; public string mode; public int playerCount; public WsSeatDto[] seats; }
 
     [Serializable]
     public class WsMatchStartedDto { public string roomId; public string roomCode; public string clubId; public int entryCoins; public int prizeCoins; public string mode; public int playerCount; public int firstTurnSeat; public int turnDurationMs; public int turnRemainingMs; public int introCountdownMs; public string matchSeed; public WsSeatDto[] seats; public WsStateDto state; }
@@ -54,7 +54,7 @@ namespace Emperor.CarromClash
     public class WsAimPreviewDto { public int seat; public long strikerSlideMicro; public long aimDirXMicro; public long aimDirYMicro; public long powerMicro; }
 
     [Serializable]
-    public class WsSeatDto { public int seat; public int team; public string userId; public string displayName; public int eloRating; public string equippedStrikerId; public bool isBot; }
+    public class WsSeatDto { public int seat; public int team; public string userId; public string displayName; public int eloRating; public string equippedStrikerId; public bool isBot; public bool open; }
 
     [Serializable]
     public class WsShotCmdDto
@@ -519,6 +519,26 @@ namespace Emperor.CarromClash
         private TMP_Text _privModalTitle;
         private TMP_Text _privConfigSummaryText;
         private TMP_Text _privSetupRuleNote;
+        private readonly WsSeatDto[] _activeRoomSeats = new WsSeatDto[4];
+        private GameObject _privWaitingRoomView;
+        private TMP_Text _privWaitCodeText;
+        private TMP_Text _privWaitMetaText;
+        private TMP_Text _privWaitCountPillText;
+        private TMP_Text _privWaitStatusText;
+        private GameObject _privWaitStartBotsBtnGo;
+        private TMP_Text _privWaitStartBotsLabel;
+        private RectTransform _privWaitLeaveBtnRect;
+        private readonly RectTransform[] _privWaitSeatRects = new RectTransform[4];
+        private readonly StudioCardSurface[] _privWaitSeatSurfaces = new StudioCardSurface[4];
+        private readonly StudioCardSurface[] _privWaitSeatBadgeSurfaces = new StudioCardSurface[4];
+        private readonly TMP_Text[] _privWaitSeatBadges = new TMP_Text[4];
+        private readonly TMP_Text[] _privWaitSeatNames = new TMP_Text[4];
+        private readonly TMP_Text[] _privWaitSeatRoles = new TMP_Text[4];
+        private readonly TMP_Text[] _privWaitSeatTags = new TMP_Text[4];
+        private readonly RectTransform[] _privWaitSeatBadgeRects = new RectTransform[4];
+        private readonly RectTransform[] _privWaitSeatNameRects = new RectTransform[4];
+        private readonly RectTransform[] _privWaitSeatRoleRects = new RectTransform[4];
+        private readonly RectTransform[] _privWaitSeatTagRects = new RectTransform[4];
         private bool _vsIsPublicSearch = false;
         private bool _vsMatchLocked = false;
         private float _vsSearchElapsed = 0f;
@@ -2008,15 +2028,22 @@ namespace Emperor.CarromClash
                 _pendingPrivateStartedAt = -1f;
                 _activeRoomIsWaitingHost = true;
                 _privateAutoStartSentForRoom = false;
-                _activeRoomWireCount = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
-                _activeRoomHumanTarget = _activeRoomWireCount;
-                _activeRoomSeatedCount = 1;
-                _activeRoomCode = dto.roomCode ?? "";
+                if (dto != null)
+                {
+                    if (dto.mode == "disc_pool") _privateMode = CarromMode.DiscPool;
+                    else if (dto.mode == "freestyle") _privateMode = CarromMode.Freestyle;
+                    else if (dto.mode == "classic_queen") _privateMode = CarromMode.ClassicQueen;
+                }
+                int wireCount = dto != null ? (dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2)) : ResolvePrivateWirePlayerCount(_privatePlayerPreset);
+                _activeRoomWireCount = wireCount;
+                _activeRoomHumanTarget = wireCount;
+                _activeRoomCode = dto != null && dto.roomCode != null ? dto.roomCode : "";
+                ApplyPrivateWaitingRoomSeats(dto != null ? dto.seats : null, wireCount, ensureSelfSeat0: true);
                 if (_vsRoomCodeText != null) _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
                 SetPrivateModalStep(false);
                 RefreshPrivateModalControls();
                 RefreshPrivateModalRoomStateUi();
-                string waitMsg = CarromLocalization.Tf("priv_waiting_friends_fmt", _activeRoomCode, 1, _activeRoomHumanTarget);
+                string waitMsg = FormatPrivateWaitingStatus(_activeRoomCode, Mathf.Max(1, _activeRoomSeatedCount), _activeRoomHumanTarget);
                 if (_vsStatusText != null) _vsStatusText.text = waitMsg;
                 SetPrivateModalStatus(waitMsg, isError: false);
                 if (_privateRoomModal != null)
@@ -2034,25 +2061,28 @@ namespace Emperor.CarromClash
                         _activeRoomCode = dto.roomCode;
                         if (_vsRoomCodeText != null) _vsRoomCodeText.text = _activeRoomCode;
                     }
-                    int seated = 0;
-                    if (dto.seats != null)
-                    {
-                        for (int i = 0; i < dto.seats.Length; i++)
-                        {
-                            if (dto.seats[i] != null && !string.IsNullOrEmpty(dto.seats[i].userId)) seated++;
-                        }
-                    }
+                    if (dto.mode == "disc_pool") _privateMode = CarromMode.DiscPool;
+                    else if (dto.mode == "freestyle") _privateMode = CarromMode.Freestyle;
+                    else if (dto.mode == "classic_queen") _privateMode = CarromMode.ClassicQueen;
                     int wireTarget = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
                     _activeRoomWireCount = wireTarget;
-                    _activeRoomSeatedCount = seated;
                     _activeRoomHumanTarget = wireTarget;
+                    ApplyPrivateWaitingRoomSeats(dto.seats, wireTarget, ensureSelfSeat0: false);
+                    if (!_activeRoomIsWaitingHost && !string.IsNullOrEmpty(_save.userId) && dto.seats != null && dto.seats.Length > 0 && dto.seats[0] != null && dto.seats[0].userId == _save.userId)
+                    {
+                        _activeRoomIsWaitingHost = true;
+                    }
+                    if (_privateRoomModal != null && _privateRoomModal.activeSelf && _activeRoomSeatedCount > 0 && !string.IsNullOrEmpty(_activeRoomCode))
+                    {
+                        SetPrivateModalStep(false);
+                    }
                     RefreshPrivateModalRoomStateUi();
 
-                    if (_privateRoomModal != null && _privateRoomModal.activeSelf && seated > 0)
+                    if (_privateRoomModal != null && _privateRoomModal.activeSelf && _activeRoomSeatedCount > 0)
                     {
-                        string msg = seated >= wireTarget
+                        string msg = _activeRoomSeatedCount >= wireTarget
                             ? "ALL PLAYERS JOINED · STARTING MATCH..."
-                            : CarromLocalization.Tf("priv_waiting_friends_fmt", _activeRoomCode, seated, wireTarget);
+                            : FormatPrivateWaitingStatus(_activeRoomCode, _activeRoomSeatedCount, wireTarget);
                         SetPrivateModalStatus(msg, isError: false);
                     }
                 }
@@ -2067,6 +2097,7 @@ namespace Emperor.CarromClash
                 _activeRoomIsWaitingHost = false;
                 _privateAutoStartSentForRoom = false;
                 _activeRoomSeatedCount = 0;
+                Array.Clear(_activeRoomSeats, 0, _activeRoomSeats.Length);
                 _vsQueueAcked = true;
                 _isOnlineMatch = true;
                 _activeRoomCode = dto.roomCode ?? "";
@@ -2371,13 +2402,14 @@ namespace Emperor.CarromClash
             {
                 var err = JsonUtility.FromJson<WsErrorDto>(rawJson);
                 if (err != null && _privateRoomModal != null && _privateRoomModal.activeSelf &&
-                    (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED"))
+                    (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED" || err.code == "NO_BOTS_IN_3P" || err.code == "NOT_HOST" || err.code == "SEATS_OPEN"))
                 {
                     _pendingPrivateAction = 0;
                     _pendingPrivateStartedAt = -1f;
                     if (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE")
                     {
-                        _activeRoomIsWaitingHost = false;
+                        ClearPrivateWaitingRoomState();
+                        SetPrivateModalView("main");
                     }
                     string pMsg = !string.IsNullOrEmpty(err.message) ? err.message.ToUpperInvariant() : err.code;
                     SetPrivateModalStatus(pMsg, isError: true);
@@ -2577,6 +2609,14 @@ namespace Emperor.CarromClash
             else if (type == "OPPONENT_LEFT")
             {
                 var leftDto = JsonUtility.FromJson<WsReconnectDto>(rawJson);
+                if (_privateRoomModal != null && _privateRoomModal.activeSelf && HasActiveWaitingRoom() && !_isOnlineMatch)
+                {
+                    string leftWho = leftDto != null && !string.IsNullOrEmpty(leftDto.displayName)
+                        ? leftDto.displayName.ToUpperInvariant()
+                        : "FRIEND";
+                    SetPrivateModalStatus($"{leftWho} LEFT · SEAT OPEN FOR ANOTHER PLAYER", isError: false);
+                    return;
+                }
                 SetModalVisible(_rematchInviteModal, false);
                 _opponentLeftVictory = true;
                 if (_vicSubtitleText != null) _vicSubtitleText.text = "OPPONENT LEFT TABLE · FIND NEW MATCH NOW";
@@ -3138,14 +3178,25 @@ namespace Emperor.CarromClash
 
         private void SetPrivateModalStatus(string message, bool isError)
         {
+            string safeMsg = message ?? "";
             if (_privateModalStatusText != null)
             {
-                _privateModalStatusText.text = message ?? "";
+                _privateModalStatusText.text = safeMsg;
                 _privateModalStatusText.color = isError ? ColCrimsonSoftText : ColEmeraldBright;
             }
-            if (_vsStatusText != null && !string.IsNullOrEmpty(message))
+            if (_privWaitStatusText != null)
             {
-                _vsStatusText.text = message;
+                _privWaitStatusText.text = safeMsg;
+                _privWaitStatusText.color = isError ? ColCrimsonSoftText : ColEmeraldBright;
+            }
+            if (_privSetupRuleNote != null && _privCreateSetupView != null && _privCreateSetupView.activeSelf && !string.IsNullOrEmpty(safeMsg))
+            {
+                _privSetupRuleNote.text = safeMsg;
+                _privSetupRuleNote.color = isError ? ColCrimsonSoftText : ColGold;
+            }
+            if (_vsStatusText != null && !string.IsNullOrEmpty(safeMsg))
+            {
+                _vsStatusText.text = safeMsg;
             }
         }
 
@@ -3198,40 +3249,204 @@ namespace Emperor.CarromClash
             return CarromLocalization.T("mode_classic").ToUpperInvariant();
         }
 
-        private void SetPrivateModalStep(bool showSetup)
+        public static string ResolvePrivateModalViewMode(bool showCreateSetup, bool hasActiveWaitingRoom)
         {
-            if (_privMainView != null) _privMainView.SetActive(!showSetup);
+            if (showCreateSetup) return "setup";
+            return hasActiveWaitingRoom ? "waiting" : "main";
+        }
+
+        public static void ComputePrivateWaitSeatAnchors(int seatIndex, int wireCount, out Vector2 anchorMin, out Vector2 anchorMax)
+        {
+            int idx = Mathf.Clamp(seatIndex, 0, 3);
+            if (wireCount == 4)
+            {
+                // 2v2 Teams: Team A (Seats 0 & 2) on Left column, Team B (Seats 1 & 3) on Right column
+                bool isRightCol = (idx % 2) == 1;
+                bool isTopRow = idx < 2;
+                float xMin = isRightCol ? 0.515f : 0.00f;
+                float xMax = isRightCol ? 1.00f : 0.485f;
+                float yMin = isTopRow ? 0.52f : 0.02f;
+                float yMax = isTopRow ? 0.98f : 0.48f;
+                anchorMin = new Vector2(xMin, yMin);
+                anchorMax = new Vector2(xMax, yMax);
+                return;
+            }
+            if (wireCount == 3)
+            {
+                int slot = Mathf.Clamp(idx, 0, 2);
+                float[] yMins = { 0.68f, 0.35f, 0.02f };
+                float[] yMaxs = { 0.98f, 0.65f, 0.32f };
+                anchorMin = new Vector2(0.00f, yMins[slot]);
+                anchorMax = new Vector2(1.00f, yMaxs[slot]);
+                return;
+            }
+            int pair = Mathf.Clamp(idx, 0, 1);
+            anchorMin = new Vector2(0.00f, pair == 0 ? 0.52f : 0.04f);
+            anchorMax = new Vector2(1.00f, pair == 0 ? 0.96f : 0.48f);
+        }
+
+        public static void FormatPrivateWaitSeatDisplay(
+            WsSeatDto seat,
+            int seatIndex,
+            int wireCount,
+            string localUserId,
+            string roomCode,
+            out bool occupied,
+            out string badge,
+            out string title,
+            out string subtitle,
+            out string tag)
+        {
+            occupied = seat != null && !string.IsNullOrEmpty(seat.userId);
+            if (wireCount == 4)
+            {
+                tag = (seatIndex % 2 == 0) ? "TEAM A" : "TEAM B";
+            }
+            else if (wireCount == 3)
+            {
+                tag = occupied ? $"SEAT {seatIndex + 1}" : "OPEN";
+            }
+            else
+            {
+                tag = occupied ? (seatIndex == 0 ? "HOST" : "RIVAL") : "OPEN";
+            }
+
+            if (occupied)
+            {
+                string rawName = string.IsNullOrWhiteSpace(seat.displayName) ? $"PLAYER {seatIndex + 1}" : seat.displayName.Trim().ToUpperInvariant();
+                char ch = 'P';
+                for (int i = 0; i < rawName.Length; i++)
+                {
+                    if (char.IsLetterOrDigit(rawName[i])) { ch = rawName[i]; break; }
+                }
+                badge = ch.ToString();
+                title = rawName;
+                bool isSelf = !string.IsNullOrEmpty(localUserId) && seat.userId == localUserId;
+                if (seat.isBot) subtitle = "CLUB BOT · READY";
+                else if (seatIndex == 0 && isSelf) subtitle = "YOU · HOST · READY";
+                else if (seatIndex == 0) subtitle = "TABLE HOST · READY";
+                else if (isSelf) subtitle = "YOU · JOINED";
+                else subtitle = "FRIEND · JOINED";
+            }
+            else
+            {
+                badge = "?";
+                title = $"SEAT {seatIndex + 1} · WAITING";
+                subtitle = string.IsNullOrEmpty(roomCode) ? "WAITING FOR PLAYER..." : $"WAITING FOR FRIEND · {roomCode}";
+            }
+        }
+
+        private string FormatPrivateWaitingStatus(string roomCode, int seated, int target)
+        {
+            string codeStr = string.IsNullOrEmpty(roomCode) ? "CAR-XXXX" : roomCode;
+            int remaining = Mathf.Max(0, target - seated);
+            if (remaining <= 0) return "ALL PLAYERS JOINED · STARTING MATCH...";
+            if (target == 3)
+            {
+                string noun = remaining == 1 ? "FRIEND" : "FRIENDS";
+                return $"WAITING FOR {remaining} {noun} ({seated}/3) · AUTO-STARTS AT 3/3";
+            }
+            if (target == 4)
+            {
+                return $"TABLE {codeStr} ({seated}/4) · WAIT OR TAP START + BOT";
+            }
+            return $"WAITING FOR FRIEND ({seated}/2) · SHARE {codeStr}";
+        }
+
+        private bool HasActiveWaitingRoom()
+        {
+            return !string.IsNullOrEmpty(_activeRoomCode) && (_activeRoomIsWaitingHost || _activeRoomSeatedCount > 0);
+        }
+
+        private void ClearPrivateWaitingRoomState()
+        {
+            _activeRoomIsWaitingHost = false;
+            _privateAutoStartSentForRoom = false;
+            _activeRoomSeatedCount = 0;
+            _activeRoomCode = "";
+            Array.Clear(_activeRoomSeats, 0, _activeRoomSeats.Length);
+            if (_vsRoomCodeText != null) _vsRoomCodeText.text = "CAR-XXXX";
+        }
+
+        private void ApplyPrivateWaitingRoomSeats(WsSeatDto[] seats, int wireTarget, bool ensureSelfSeat0)
+        {
+            Array.Clear(_activeRoomSeats, 0, _activeRoomSeats.Length);
+            int seated = 0;
+            if (seats != null)
+            {
+                for (int i = 0; i < seats.Length; i++)
+                {
+                    var s = seats[i];
+                    if (s == null || s.open || string.IsNullOrEmpty(s.userId)) continue;
+                    int slot = (s.seat >= 0 && s.seat < 4) ? s.seat : i;
+                    if (slot >= 0 && slot < 4)
+                    {
+                        _activeRoomSeats[slot] = s;
+                    }
+                }
+            }
+            if (ensureSelfSeat0 && (_activeRoomSeats[0] == null || string.IsNullOrEmpty(_activeRoomSeats[0].userId)))
+            {
+                _activeRoomSeats[0] = new WsSeatDto
+                {
+                    seat = 0,
+                    team = 0,
+                    userId = string.IsNullOrEmpty(_save.userId) ? "local-host" : _save.userId,
+                    displayName = string.IsNullOrEmpty(_save.displayName) ? "YOU" : _save.displayName,
+                    isBot = false
+                };
+            }
+            for (int i = 0; i < Mathf.Min(4, wireTarget); i++)
+            {
+                if (_activeRoomSeats[i] != null && !string.IsNullOrEmpty(_activeRoomSeats[i].userId)) seated++;
+            }
+            _activeRoomSeatedCount = ensureSelfSeat0 ? Mathf.Max(1, seated) : seated;
+        }
+
+        private void SetPrivateModalView(string viewMode)
+        {
+            bool showSetup = viewMode == "setup";
+            bool showWait = viewMode == "waiting";
+            bool showMain = !showSetup && !showWait;
+            if (_privMainView != null) _privMainView.SetActive(showMain);
             if (_privCreateSetupView != null) _privCreateSetupView.SetActive(showSetup);
+            if (_privWaitingRoomView != null) _privWaitingRoomView.SetActive(showWait);
             if (_privModalTitle != null)
             {
-                _privModalTitle.text = CarromLocalization.T(showSetup ? "priv_setup_title" : "priv_title");
+                if (showSetup) _privModalTitle.text = CarromLocalization.T("priv_setup_title");
+                else if (showWait) _privModalTitle.text = "MULTIPLAYER TABLE";
+                else _privModalTitle.text = CarromLocalization.T("priv_title");
             }
             if (showSetup)
             {
                 RefreshPrivateModalControls();
             }
+            else if (showWait)
+            {
+                RefreshPrivateModalRoomStateUi();
+            }
+        }
+
+        private void SetPrivateModalStep(bool showSetup)
+        {
+            SetPrivateModalView(ResolvePrivateModalViewMode(showSetup, HasActiveWaitingRoom()));
         }
 
         private void OpenPrivateCreateSetup()
         {
             _sound?.PlayTap();
             RefreshPrivateModalControls();
-            SetPrivateModalStep(true);
+            SetPrivateModalView("setup");
         }
 
         private void ConfirmCreatePrivateRoom()
         {
             _sound?.PlayTap();
-            if (_activeRoomIsWaitingHost && _ws != null && _ws.IsConnected)
+            if (HasActiveWaitingRoom() && _ws != null && _ws.IsConnected)
             {
                 _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
-                _activeRoomIsWaitingHost = false;
-                _activeRoomSeatedCount = 0;
-                _activeRoomCode = "";
-                _privateAutoStartSentForRoom = false;
-                if (_vsRoomCodeText != null) _vsRoomCodeText.text = "CAR-XXXX";
+                ClearPrivateWaitingRoomState();
             }
-            SetPrivateModalStep(false);
             CreatePrivateRoomAction();
         }
 
@@ -3277,6 +3492,7 @@ namespace Emperor.CarromClash
 
             if (_privSetupRuleNote != null)
             {
+                _privSetupRuleNote.color = ColGold;
                 if (_privatePlayerPreset == 3)
                 {
                     _privSetupRuleNote.text = "3 REAL FRIENDS · ZERO BOTS · POCKET ANY COIN · HIGHEST SCORE WINS";
@@ -3314,6 +3530,178 @@ namespace Emperor.CarromClash
                     ? $"{DescribePrivatePresetLabel(_privatePlayerPreset)} · {DescribePrivateModeTitle(_privateMode)}"
                     : $"{DescribePrivatePresetLabel(_activeRoomWireCount)} · {DescribePrivateModeTitle(_privateMode)} · {_activeRoomSeatedCount}/{_activeRoomWireCount}";
             }
+
+            if (_privWaitCodeText != null)
+            {
+                _privWaitCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
+            }
+            if (_privWaitMetaText != null)
+            {
+                _privWaitMetaText.text = $"{_activeRoomWireCount}P MULTIPLAYER · {DescribePrivateModeTitle(_privateMode)}";
+            }
+            if (_privWaitCountPillText != null)
+            {
+                _privWaitCountPillText.text = $"{Mathf.Max(1, _activeRoomSeatedCount)}/{Mathf.Max(2, _activeRoomWireCount)} READY";
+            }
+            if (_privWaitStartBotsBtnGo != null) _privWaitStartBotsBtnGo.SetActive(showStartBot);
+            if (_privWaitStartBotsLabel != null && showStartBot)
+            {
+                _privWaitStartBotsLabel.text = CarromLocalization.Tf("priv_start_bot_fmt", _activeRoomSeatedCount, _activeRoomWireCount);
+            }
+            if (_privWaitLeaveBtnRect != null)
+            {
+                _privWaitLeaveBtnRect.anchorMin = new Vector2(showStartBot ? 0.06f : 0.18f, 0.04f);
+                _privWaitLeaveBtnRect.anchorMax = new Vector2(showStartBot ? 0.38f : 0.82f, 0.13f);
+                _privWaitLeaveBtnRect.offsetMin = Vector2.zero;
+                _privWaitLeaveBtnRect.offsetMax = Vector2.zero;
+            }
+
+            bool isFourPlayer = _activeRoomWireCount == 4;
+            for (int i = 0; i < 4; i++)
+            {
+                var cardRect = _privWaitSeatRects[i];
+                if (cardRect == null) continue;
+                bool activeSeatSlot = i < _activeRoomWireCount;
+                cardRect.gameObject.SetActive(activeSeatSlot);
+                if (!activeSeatSlot) continue;
+
+                ComputePrivateWaitSeatAnchors(i, _activeRoomWireCount, out Vector2 aMin, out Vector2 aMax);
+                cardRect.anchorMin = aMin;
+                cardRect.anchorMax = aMax;
+                cardRect.offsetMin = Vector2.zero;
+                cardRect.offsetMax = Vector2.zero;
+
+                FormatPrivateWaitSeatDisplay(_activeRoomSeats[i], i, _activeRoomWireCount, _save.userId, _activeRoomCode,
+                    out bool occupied, out string badge, out string title, out string subtitle, out string tag);
+
+                if (_privWaitSeatSurfaces[i] != null)
+                {
+                    _privWaitSeatSurfaces[i].Configure(
+                        occupied ? ColCardWarmTop : ColCardBot,
+                        occupied ? ColCardTop : ColBgDeep,
+                        occupied ? ColEmeraldLip : ColBorderBrass,
+                        occupied ? ColEmeraldBright : ColBorderWarm,
+                        0.18f, occupied ? 0.015f : 0.010f, 0.04f, occupied ? 0.25f : 0.08f, 0f);
+                }
+                if (_privWaitSeatBadgeSurfaces[i] != null)
+                {
+                    _privWaitSeatBadgeSurfaces[i].Configure(
+                        occupied ? ColEmeraldTop : ColCardWarmTop,
+                        occupied ? ColEmeraldBot : ColBgDeep,
+                        occupied ? ColEmeraldLip : ColBorderBrass,
+                        occupied ? ColEmeraldBright : ColBorderWarm,
+                        0.32f, 0.015f, 0.05f, 0.18f, 0f);
+                }
+                if (_privWaitSeatBadgeRects[i] != null && _privWaitSeatNameRects[i] != null &&
+                    _privWaitSeatRoleRects[i] != null && _privWaitSeatTagRects[i] != null)
+                {
+                    if (isFourPlayer)
+                    {
+                        _privWaitSeatBadgeRects[i].anchorMin = new Vector2(0.06f, 0.52f);
+                        _privWaitSeatBadgeRects[i].anchorMax = new Vector2(0.28f, 0.88f);
+                        _privWaitSeatTagRects[i].anchorMin = new Vector2(0.32f, 0.56f);
+                        _privWaitSeatTagRects[i].anchorMax = new Vector2(0.94f, 0.84f);
+                        _privWaitSeatNameRects[i].anchorMin = new Vector2(0.06f, 0.26f);
+                        _privWaitSeatNameRects[i].anchorMax = new Vector2(0.94f, 0.52f);
+                        _privWaitSeatRoleRects[i].anchorMin = new Vector2(0.06f, 0.06f);
+                        _privWaitSeatRoleRects[i].anchorMax = new Vector2(0.94f, 0.26f);
+                    }
+                    else
+                    {
+                        _privWaitSeatBadgeRects[i].anchorMin = new Vector2(0.03f, 0.16f);
+                        _privWaitSeatBadgeRects[i].anchorMax = new Vector2(0.15f, 0.84f);
+                        _privWaitSeatNameRects[i].anchorMin = new Vector2(0.18f, 0.46f);
+                        _privWaitSeatNameRects[i].anchorMax = new Vector2(0.70f, 0.88f);
+                        _privWaitSeatRoleRects[i].anchorMin = new Vector2(0.18f, 0.12f);
+                        _privWaitSeatRoleRects[i].anchorMax = new Vector2(0.70f, 0.46f);
+                        _privWaitSeatTagRects[i].anchorMin = new Vector2(0.72f, 0.24f);
+                        _privWaitSeatTagRects[i].anchorMax = new Vector2(0.97f, 0.76f);
+                    }
+                    _privWaitSeatBadgeRects[i].offsetMin = Vector2.zero; _privWaitSeatBadgeRects[i].offsetMax = Vector2.zero;
+                    _privWaitSeatNameRects[i].offsetMin = Vector2.zero; _privWaitSeatNameRects[i].offsetMax = Vector2.zero;
+                    _privWaitSeatRoleRects[i].offsetMin = Vector2.zero; _privWaitSeatRoleRects[i].offsetMax = Vector2.zero;
+                    _privWaitSeatTagRects[i].offsetMin = Vector2.zero; _privWaitSeatTagRects[i].offsetMax = Vector2.zero;
+                }
+                if (_privWaitSeatBadges[i] != null)
+                {
+                    _privWaitSeatBadges[i].text = badge;
+                    _privWaitSeatBadges[i].color = occupied ? Color.white : ColGold;
+                }
+                if (_privWaitSeatNames[i] != null)
+                {
+                    _privWaitSeatNames[i].text = title;
+                    _privWaitSeatNames[i].color = occupied ? Color.white : ColInkSub;
+                }
+                if (_privWaitSeatRoles[i] != null)
+                {
+                    _privWaitSeatRoles[i].text = subtitle;
+                    _privWaitSeatRoles[i].color = occupied ? ColEmeraldBright : ColInkMuted;
+                }
+                if (_privWaitSeatTags[i] != null)
+                {
+                    _privWaitSeatTags[i].text = tag;
+                    _privWaitSeatTags[i].color = occupied ? ColGold : ColInkMuted;
+                }
+            }
+        }
+
+        private void LeaveWaitingPrivateRoomAction()
+        {
+            _sound?.PlayTap();
+            if (HasActiveWaitingRoom() && _ws != null && _ws.IsConnected && !_isOnlineMatch)
+            {
+                _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
+            }
+            ClearPrivateWaitingRoomState();
+            SetPrivateModalView("main");
+            RefreshPrivateModalRoomStateUi();
+            SetPrivateModalStatus(CarromLocalization.T("priv_status_hint"), isError: false);
+        }
+
+        private void CopyActivePrivateRoomCode()
+        {
+            _sound?.PlayTap();
+            if (!string.IsNullOrEmpty(_activeRoomCode))
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                CarromCopyText(_activeRoomCode);
+#else
+                GUIUtility.systemCopyBuffer = _activeRoomCode;
+#endif
+                ShowLobbyToast(CarromLocalization.Tf("toast_copied_code_fmt", _activeRoomCode));
+                SetPrivateModalStatus(CarromLocalization.Tf("priv_copied_status_fmt", _activeRoomCode), isError: false);
+            }
+            else
+            {
+                SetPrivateModalStatus("TAP HOST TABLE FIRST TO GENERATE A CODE", isError: true);
+                _sound?.PlayFoul();
+            }
+        }
+
+        private void ShareActivePrivateRoomCode()
+        {
+            _sound?.PlayTap();
+            if (string.IsNullOrEmpty(_activeRoomCode))
+            {
+                SetPrivateModalStatus("TAP HOST TABLE FIRST TO INVITE A FRIEND", isError: true);
+                _sound?.PlayFoul();
+                return;
+            }
+            string code = _activeRoomCode;
+            string tag = _activeRoomWireCount == 3 ? "3-Player" : _activeRoomWireCount == 4 ? "2v2 4P" : "1v1";
+#if UNITY_IOS
+            string inviteMsg = $"Join my Carrom Clash {tag} table! Code: {code} - https://carrom.emperorsmartsolutions.com/?room={code}";
+            GUIUtility.systemCopyBuffer = inviteMsg;
+#if !UNITY_EDITOR
+            CarromIos_ShareText(inviteMsg);
+#else
+            ShowLobbyToast(CarromLocalization.Tf("toast_copied_code_fmt", code));
+#endif
+#else
+            string inviteMsg = $"Join my Carrom Clash {tag} table! Code: {code} - https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
+            GUIUtility.systemCopyBuffer = inviteMsg;
+            Application.OpenURL($"https://wa.me/?text={Uri.EscapeDataString(inviteMsg)}");
+#endif
         }
 
         private void SelectPrivatePlayerPreset(int preset)
@@ -3398,10 +3786,7 @@ namespace Emperor.CarromClash
             {
                 _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
             }
-            _activeRoomIsWaitingHost = false;
-            _privateAutoStartSentForRoom = false;
-            _activeRoomSeatedCount = 0;
-            _activeRoomCode = "";
+            ClearPrivateWaitingRoomState();
             RefreshPrivateModalRoomStateUi();
             SetModalVisible(_privateRoomModal, false);
         }
@@ -5166,10 +5551,7 @@ namespace Emperor.CarromClash
             _pendingPrivateStartedAt = -1f;
             if (!isPlay && id != "vs")
             {
-                _activeRoomIsWaitingHost = false;
-                _privateAutoStartSentForRoom = false;
-                _activeRoomSeatedCount = 0;
-                _activeRoomCode = "";
+                ClearPrivateWaitingRoomState();
             }
             if (_offlinePickerModal != null) _offlinePickerModal.SetActive(false);
             if (_spinnerModal != null) _spinnerModal.SetActive(false);
@@ -7478,52 +7860,10 @@ namespace Emperor.CarromClash
             _privStartBotsBtnGo.SetActive(false);
 
             BindBtnLoc(CreateIconTactileButton("CopyCodeBtn", _privMainView.transform, CarromLocalization.T("priv_copy"), "", new Vector2(0.51f, 0.45f), new Vector2(0.73f, 0.56f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 20, 0.09f, 0f,
-                CarromUtilityIconKind.Copy, ColDarkText, () =>
-                {
-                    _sound?.PlayTap();
-                    if (!string.IsNullOrEmpty(_activeRoomCode))
-                    {
-#if UNITY_WEBGL && !UNITY_EDITOR
-                        CarromCopyText(_activeRoomCode);
-#else
-                        GUIUtility.systemCopyBuffer = _activeRoomCode;
-#endif
-                        ShowLobbyToast(CarromLocalization.Tf("toast_copied_code_fmt", _activeRoomCode));
-                        SetPrivateModalStatus(CarromLocalization.Tf("priv_copied_status_fmt", _activeRoomCode), isError: false);
-                    }
-                    else
-                    {
-                        SetPrivateModalStatus("TAP HOST TABLE FIRST TO GENERATE A CODE", isError: true);
-                        _sound?.PlayFoul();
-                    }
-                }), "priv_copy");
+                CarromUtilityIconKind.Copy, ColDarkText, CopyActivePrivateRoomCode), "priv_copy");
 
             BindBtnLoc(CreateIconTactileButton("ShareCodeBtn", _privMainView.transform, CarromLocalization.T("priv_invite"), "", new Vector2(0.75f, 0.45f), new Vector2(0.94f, 0.56f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 19, 0.09f, 0f,
-                CarromUtilityIconKind.Share, Color.white, () =>
-                {
-                    _sound?.PlayTap();
-                    if (string.IsNullOrEmpty(_activeRoomCode))
-                    {
-                        SetPrivateModalStatus("TAP HOST TABLE FIRST TO INVITE A FRIEND", isError: true);
-                        _sound?.PlayFoul();
-                        return;
-                    }
-                    string code = _activeRoomCode;
-                    string tag = _activeRoomWireCount == 3 ? "3-Player" : _activeRoomWireCount == 4 ? "2v2 4P" : "1v1";
-#if UNITY_IOS
-                    string inviteMsg = $"Join my Carrom Clash {tag} table! Code: {code} - https://carrom.emperorsmartsolutions.com/?room={code}";
-                    GUIUtility.systemCopyBuffer = inviteMsg;
-#if !UNITY_EDITOR
-                    CarromIos_ShareText(inviteMsg);
-#else
-                    ShowLobbyToast(CarromLocalization.Tf("toast_copied_code_fmt", code));
-#endif
-#else
-                    string inviteMsg = $"Join my Carrom Clash {tag} table! Code: {code} — https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
-                    GUIUtility.systemCopyBuffer = inviteMsg;
-                    Application.OpenURL($"https://wa.me/?text={Uri.EscapeDataString(inviteMsg)}");
-#endif
-                }), "priv_invite");
+                CarromUtilityIconKind.Share, Color.white, ShareActivePrivateRoomCode), "priv_invite");
 
             var joinKicker = CreateText("JoinKicker", _privMainView.transform, CarromLocalization.T("priv_join_kicker"), _fontBody, 18, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.05f, 0.34f), new Vector2(0.95f, 0.42f));
             joinKicker.enableAutoSizing = true; joinKicker.fontSizeMin = 12f; joinKicker.fontSizeMax = 18f;
@@ -7644,10 +7984,68 @@ namespace Emperor.CarromClash
             _privSetupRuleNote = CreateText("PrivSetupRuleNote", ruleBox.transform, "1V1 DUEL · CLASSIC", _fontMono, 15, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f));
             _privSetupRuleNote.enableAutoSizing = true; _privSetupRuleNote.fontSizeMin = 11f; _privSetupRuleNote.fontSizeMax = 15f;
 
-            BindBtnLoc(CreateTactileButton("PrivBackBtn", _privCreateSetupView.transform, CarromLocalization.T("common_back"), "", new Vector2(0.06f, 0.06f), new Vector2(0.38f, 0.19f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInkSub, 21, 0.06f, 0f, () => SetPrivateModalStep(false)), "common_back");
+            BindBtnLoc(CreateTactileButton("PrivBackBtn", _privCreateSetupView.transform, CarromLocalization.T("common_back"), "", new Vector2(0.06f, 0.06f), new Vector2(0.38f, 0.19f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInkSub, 21, 0.06f, 0f, () => { _pendingPrivateAction = 0; _pendingPrivateStartedAt = -1f; SetPrivateModalView("main"); }), "common_back");
             BindBtnLoc(CreateTactileButton("PrivConfirmCreateBtn", _privCreateSetupView.transform, CarromLocalization.T("priv_create_confirm"), "", new Vector2(0.41f, 0.06f), new Vector2(0.94f, 0.19f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.10f, 0.45f, ConfirmCreatePrivateRoom), "priv_create_confirm");
 
             _privCreateSetupView.SetActive(false);
+
+            // ==================== SUB-VIEW C: MULTIPLAYER WAITING ROOM (2 / 3 / 4 SEAT CARDS) ====================
+            _privWaitingRoomView = CreateRect("PrivWaitingRoomView", card.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
+
+            var waitHdr = CreateStudioCard("PrivWaitCodeBox", _privWaitingRoomView.transform, new Vector2(0.06f, 0.685f), new Vector2(0.94f, 0.855f), ColCardBot, ColBgDeep, ColBorderBrass, 0.16f);
+            _privWaitMetaText = CreateText("PrivWaitMeta", waitHdr.transform, "3P MULTIPLAYER · CLASSIC", _fontMono, 14, ColInkMuted, TextAlignmentOptions.Left, new Vector2(0.04f, 0.62f), new Vector2(0.55f, 0.90f));
+            _privWaitMetaText.enableAutoSizing = true; _privWaitMetaText.fontSizeMin = 10f; _privWaitMetaText.fontSizeMax = 14f;
+            _privWaitCodeText = CreateText("PrivWaitCode", waitHdr.transform, "CAR-XXXX", _fontMono, 38, ColGold, TextAlignmentOptions.Left, new Vector2(0.04f, 0.10f), new Vector2(0.55f, 0.62f));
+            _privWaitCodeText.enableAutoSizing = true; _privWaitCodeText.fontSizeMin = 22f; _privWaitCodeText.fontSizeMax = 38f;
+
+            var countBadge = CreateStudioCard("PrivWaitCountBadge", waitHdr.transform, new Vector2(0.57f, 0.59f), new Vector2(0.97f, 0.90f), ColCardWarmTop, ColCardTop, ColBorderBrass, 0.28f);
+            _privWaitCountPillText = CreateText("PrivWaitCountTxt", countBadge.transform, "1/3 READY", _fontMono, 15, ColSaffronTop, TextAlignmentOptions.Center, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
+            _privWaitCountPillText.enableAutoSizing = true; _privWaitCountPillText.fontSizeMin = 11f; _privWaitCountPillText.fontSizeMax = 15f;
+
+            BindBtnLoc(CreateIconTactileButton("PrivWaitCopyBtn", waitHdr.transform, CarromLocalization.T("priv_copy"), "", new Vector2(0.57f, 0.10f), new Vector2(0.76f, 0.52f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 16, 0.09f, 0f,
+                CarromUtilityIconKind.Copy, ColDarkText, CopyActivePrivateRoomCode), "priv_copy");
+            BindBtnLoc(CreateIconTactileButton("PrivWaitInviteBtn", waitHdr.transform, CarromLocalization.T("priv_invite"), "", new Vector2(0.78f, 0.10f), new Vector2(0.97f, 0.52f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 15, 0.09f, 0f,
+                CarromUtilityIconKind.Share, Color.white, ShareActivePrivateRoomCode), "priv_invite");
+
+            var seatsGrid = CreateRect("PrivWaitSeatsGrid", _privWaitingRoomView.transform, new Vector2(0.06f, 0.215f), new Vector2(0.94f, 0.665f), Vector2.zero, Vector2.zero);
+            for (int i = 0; i < 4; i++)
+            {
+                var seatCard = CreateStudioCard($"PrivSeatCard_{i}", seatsGrid, Vector2.zero, Vector2.one, ColCardBot, ColBgDeep, ColBorderBrass, 0.18f);
+                _privWaitSeatRects[i] = seatCard.GetComponent<RectTransform>();
+                _privWaitSeatSurfaces[i] = seatCard.GetComponent<StudioCardSurface>();
+
+                var badgeGo = CreateStudioCard($"SeatBadge_{i}", seatCard.transform, new Vector2(0.03f, 0.16f), new Vector2(0.15f, 0.84f), ColCardWarmTop, ColBgDeep, ColBorderBrass, 0.32f);
+                _privWaitSeatBadgeRects[i] = badgeGo.GetComponent<RectTransform>();
+                _privWaitSeatBadgeSurfaces[i] = badgeGo.GetComponent<StudioCardSurface>();
+                _privWaitSeatBadges[i] = CreateText($"SeatBadgeTxt_{i}", badgeGo.transform, "?", _fontDisplay, 24, ColGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+                _privWaitSeatBadges[i].enableAutoSizing = true; _privWaitSeatBadges[i].fontSizeMin = 14f; _privWaitSeatBadges[i].fontSizeMax = 24f;
+
+                _privWaitSeatNames[i] = CreateText($"SeatName_{i}", seatCard.transform, $"SEAT {i + 1} · WAITING", _fontBody, 20, ColInkSub, TextAlignmentOptions.Left, new Vector2(0.18f, 0.46f), new Vector2(0.70f, 0.88f));
+                _privWaitSeatNames[i].enableAutoSizing = true; _privWaitSeatNames[i].fontSizeMin = 12f; _privWaitSeatNames[i].fontSizeMax = 20f;
+                _privWaitSeatNameRects[i] = _privWaitSeatNames[i].GetComponent<RectTransform>();
+
+                _privWaitSeatRoles[i] = CreateText($"SeatRole_{i}", seatCard.transform, "WAITING FOR PLAYER...", _fontMono, 13, ColInkMuted, TextAlignmentOptions.Left, new Vector2(0.18f, 0.12f), new Vector2(0.70f, 0.46f));
+                _privWaitSeatRoles[i].enableAutoSizing = true; _privWaitSeatRoles[i].fontSizeMin = 9f; _privWaitSeatRoles[i].fontSizeMax = 13f;
+                _privWaitSeatRoleRects[i] = _privWaitSeatRoles[i].GetComponent<RectTransform>();
+
+                var tagBox = CreateStudioCard($"SeatTag_{i}", seatCard.transform, new Vector2(0.72f, 0.24f), new Vector2(0.97f, 0.76f), ColCardWarmTop, ColCardBot, ColBorderWarm, 0.28f);
+                _privWaitSeatTagRects[i] = tagBox.GetComponent<RectTransform>();
+                _privWaitSeatTags[i] = CreateText($"SeatTagTxt_{i}", tagBox.transform, "OPEN", _fontMono, 13, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
+                _privWaitSeatTags[i].enableAutoSizing = true; _privWaitSeatTags[i].fontSizeMin = 9f; _privWaitSeatTags[i].fontSizeMax = 13f;
+            }
+
+            _privWaitStatusText = CreateText("PrivWaitStatusTxt", _privWaitingRoomView.transform, "WAITING FOR FRIENDS...", _fontBody, 16, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.208f));
+            _privWaitStatusText.enableAutoSizing = true; _privWaitStatusText.fontSizeMin = 11f; _privWaitStatusText.fontSizeMax = 16f;
+
+            var waitLeaveBtn = CreateTactileButton("PrivWaitLeaveBtn", _privWaitingRoomView.transform, "LEAVE TABLE", "", new Vector2(0.18f, 0.04f), new Vector2(0.82f, 0.13f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInkSub, 20, 0.08f, 0f, LeaveWaitingPrivateRoomAction);
+            _privWaitLeaveBtnRect = waitLeaveBtn.GetComponent<RectTransform>();
+
+            var waitStartBotsBtn = CreateTactileButton("PrivWaitStartBotsBtn", _privWaitingRoomView.transform, CarromLocalization.Tf("priv_start_bot_fmt", 1, 4), "", new Vector2(0.41f, 0.04f), new Vector2(0.94f, 0.13f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 19, 0.09f, 0f, StartPrivateRoomWithBotsAction);
+            _privWaitStartBotsBtnGo = waitStartBotsBtn.gameObject;
+            _privWaitStartBotsLabel = waitStartBotsBtn.transform.Find("Label")?.GetComponent<TMP_Text>();
+            _privWaitStartBotsBtnGo.SetActive(false);
+
+            _privWaitingRoomView.SetActive(false);
 
             // Top shared modal header siblings kept above both sub-views
             _privModalTitle = CreateText("PrivTitle", card.transform, CarromLocalization.T("priv_title"), _fontDisplay, 33, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.87f), new Vector2(0.86f, 0.96f));

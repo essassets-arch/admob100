@@ -2341,9 +2341,42 @@ export class AuthoritativeCarromHub {
       return;
     }
 
+    if (room.status === "WAITING") {
+      this.vacateWaitingSeat(room, client.userId);
+      return;
+    }
+
     const anyHumanConnected = room.seats.some((s) => s && !s.isBot && s.connected);
     if (!anyHumanConnected) {
       this.destroyRoom(room);
+    }
+  }
+
+  private vacateWaitingSeat(room: CarromRoom, leavingUserId: string) {
+    let vacated = false;
+    for (let i = 0; i < room.seats.length; i++) {
+      if (room.seats[i]?.userId === leavingUserId) {
+        room.seats[i] = null;
+        vacated = true;
+      }
+    }
+    const remainingHost = room.seats.find((s) => s && !s.isBot && s.connected);
+    if (!remainingHost) {
+      this.destroyRoom(room);
+      return;
+    }
+    if (room.hostUserId === leavingUserId) {
+      room.hostUserId = remainingHost.userId;
+    }
+    if (vacated) {
+      this.broadcastRoom(room, {
+        type: "ROOM_UPDATED",
+        roomId: room.id,
+        roomCode: room.roomCode,
+        mode: room.mode,
+        playerCount: room.playerCount,
+        seats: this.serializeSeats(room),
+      });
     }
   }
 
@@ -2444,6 +2477,11 @@ export class AuthoritativeCarromHub {
       },
       client.userId
     );
+
+    if (room.status === "WAITING") {
+      this.vacateWaitingSeat(room, client.userId);
+      return;
+    }
 
     const anyHumanConnected = room.seats.some((s) => s && !s.isBot && s.connected);
     if (!anyHumanConnected) {

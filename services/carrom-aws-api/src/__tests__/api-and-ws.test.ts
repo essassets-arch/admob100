@@ -901,12 +901,29 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 3 });
       const created = await c1.nextOfType("ROOM_CREATED");
       expect(created.playerCount).toBe(3);
+      const createdSeats = created.seats as Array<{ seat: number; userId?: string; open?: boolean }>;
+      expect(createdSeats).toHaveLength(3);
+      expect(createdSeats[0]?.userId).toBe(p1Auth.player.userId);
+      expect(createdSeats[1]?.open).toBe(true);
+      expect(createdSeats[2]?.open).toBe(true);
       const code = created.roomCode as string;
 
       // Reject fillBots in 3-Player room!
       c1.send({ type: "START_ROOM", fillBots: true });
       const noBotErr = await c1.nextOfType("ERROR");
       expect(noBotErr.code).toBe("NO_BOTS_IN_3P");
+
+      // Friend 2 joins then leaves before match start -> open seat frees and ROOM_UPDATED broadcasts!
+      c2.send({ type: "JOIN_ROOM", roomCode: code });
+      const [, updJoin2] = await Promise.all([c1.nextOfType("ROOM_UPDATED"), c2.nextOfType("ROOM_UPDATED")]);
+      expect((updJoin2.seats as Array<{ userId?: string }>).filter((s) => Boolean(s.userId))).toHaveLength(2);
+
+      c2.send({ type: "LEAVE_ROOM" });
+      const [, updLeave2] = await Promise.all([c1.nextOfType("OPPONENT_LEFT"), c1.nextOfType("ROOM_UPDATED")]);
+      const seatsAfterLeave = updLeave2.seats as Array<{ seat: number; userId?: string; open?: boolean }>;
+      expect(seatsAfterLeave).toHaveLength(3);
+      expect(seatsAfterLeave[1]?.open).toBe(true);
+      expect(seatsAfterLeave[2]?.open).toBe(true);
 
       c2.send({ type: "JOIN_ROOM", roomCode: code });
       await Promise.all([c1.nextOfType("ROOM_UPDATED"), c2.nextOfType("ROOM_UPDATED")]);

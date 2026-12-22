@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1025_Android26_Ios16_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1025_Android26_Ios17_AndRefreshTokenStrippedFromBackup()
         {
             Assert.AreEqual(26, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.25 Android release requires versionCode 26.");
-            Assert.AreEqual(16, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 16.");
+            Assert.AreEqual(17, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 17.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -721,11 +721,58 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(
                 appSrc.Contains("PrivMainView") &&
                 appSrc.Contains("PrivCreateSetupView") &&
+                appSrc.Contains("PrivWaitingRoomView") &&
+                appSrc.Contains("PrivSeatCard_") &&
                 appSrc.Contains("PrivPlayersSeg") &&
                 appSrc.Contains("PrivModeSeg") &&
                 appSrc.Contains("PrivConfirmCreateBtn") &&
                 appSrc.Contains("OpenPrivateCreateSetup"),
-                "Private Friend Table must open a clean main popup, navigate to Host Setup (2P/3P/4P + Mode), and confirm Create.");
+                "Private Friend Table must open a clean main popup, navigate to Host Setup (2P/3P/4P + Mode), and open Multiplayer Waiting Room with live seat cards.");
+        }
+
+        [Test]
+        public void PrivateWaitingRoom_3P_And_4P_ShowsAllSeatsEvenBeforeFriendsJoin()
+        {
+            Assert.AreEqual("main", CarromClashApp.ResolvePrivateModalViewMode(false, false));
+            Assert.AreEqual("setup", CarromClashApp.ResolvePrivateModalViewMode(true, false));
+            Assert.AreEqual("setup", CarromClashApp.ResolvePrivateModalViewMode(true, true));
+            Assert.AreEqual("waiting", CarromClashApp.ResolvePrivateModalViewMode(false, true),
+                "Active hosted or joined room must show dedicated Multiplayer Waiting Room instead of resetting to Main Host/Join screen.");
+
+            // Verify 3-Player waiting seat anchors stack vertically with non-overlapping bands
+            CarromClashApp.ComputePrivateWaitSeatAnchors(0, 3, out Vector2 min0, out Vector2 max0);
+            CarromClashApp.ComputePrivateWaitSeatAnchors(1, 3, out Vector2 min1, out Vector2 max1);
+            CarromClashApp.ComputePrivateWaitSeatAnchors(2, 3, out Vector2 min2, out Vector2 max2);
+            Assert.Greater(min0.y, max1.y, "Seat 0 must sit cleanly above Seat 1 in 3P.");
+            Assert.Greater(min1.y, max2.y, "Seat 1 must sit cleanly above Seat 2 in 3P.");
+
+            // Verify 4-Player 2v2 seat grid forms Left (Team A) vs Right (Team B) columns
+            CarromClashApp.ComputePrivateWaitSeatAnchors(0, 4, out Vector2 g0Min, out Vector2 g0Max);
+            CarromClashApp.ComputePrivateWaitSeatAnchors(1, 4, out Vector2 g1Min, out Vector2 g1Max);
+            Assert.Less(g0Max.x, g1Min.x, "Team A (Seat 0) and Team B (Seat 1) must occupy distinct columns.");
+
+            // Host creates 3P room with 0 friends joined yet: Seat 0 is occupied, Seats 1 & 2 still show WAITING clearly
+            var hostSeat = new WsSeatDto { seat = 0, team = 0, userId = "u_host", displayName = "Harsh", isBot = false };
+            CarromClashApp.FormatPrivateWaitSeatDisplay(hostSeat, 0, 3, "u_host", "CAR-7K9P",
+                out bool occ0, out string badge0, out string title0, out string sub0, out string tag0);
+            Assert.IsTrue(occ0);
+            Assert.AreEqual("H", badge0);
+            Assert.AreEqual("HARSH", title0);
+            Assert.IsTrue(sub0.Contains("HOST"));
+            Assert.AreEqual("SEAT 1", tag0);
+
+            CarromClashApp.FormatPrivateWaitSeatDisplay(null, 1, 3, "u_host", "CAR-7K9P",
+                out bool occ1, out string badge1, out string title1, out string sub1, out string tag1);
+            Assert.IsFalse(occ1);
+            Assert.AreEqual("?", badge1);
+            Assert.IsTrue(title1.Contains("SEAT 2"));
+            Assert.IsTrue(sub1.Contains("CAR-7K9P"));
+            Assert.AreEqual("OPEN", tag1);
+
+            CarromClashApp.FormatPrivateWaitSeatDisplay(new WsSeatDto { seat = 2, team = 0, userId = "u_guest" }, 2, 4, "u_host", "CAR-99AB",
+                out bool occ2, out _, out _, out _, out string tag4p);
+            Assert.IsTrue(occ2);
+            Assert.AreEqual("TEAM A", tag4p);
         }
 
         [Test]
