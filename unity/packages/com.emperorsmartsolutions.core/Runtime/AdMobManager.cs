@@ -149,6 +149,7 @@ namespace Emperor.Core
         public string LastResolvedUnitId { get; private set; } = "";
         public string LastInterstitialSkipReason { get; private set; } = "NONE";
         public string LastRewardedSkipReason { get; private set; } = "NONE";
+        public string LastAppOpenSkipReason { get; private set; } = "NONE";
         public IReadOnlyList<string> RecentDiagnostics => _recentDiagnostics;
         public bool HasUnityAdsFallbackConfigured => !string.IsNullOrWhiteSpace(_unityGameId);
         public string UnityGameId => _unityGameId;
@@ -987,7 +988,8 @@ namespace Emperor.Core
             sb.AppendLine($"BannerVisible: {IsLobbyBannerVisible} (H={CurrentBannerHeightPx}px)");
             sb.AppendLine($"Interstitial: {LastInterstitialSkipReason} (CooldownLeft={Mathf.CeilToInt(interLeft)}s, PostRewWait={Mathf.CeilToInt(postRewLeft)}s, Count={_sessionInterstitialCount}/{maxInterstitialsPerSession}, Matches={_lifetimeMatchesCompleted}, FreeFirst={adFreeFirstNGames})");
             sb.AppendLine($"Rewarded: Ready={rewardedReady} | LastSkip={LastRewardedSkipReason} | Provider={LastRewardedProvider} | LastImpression={LastImpressionFormat} | WaitTimeout={RewardedTapWaitTimeoutSec:0.0}s");
-            sb.AppendLine($"AppOpen: ColdWindow={ColdStartAppOpenWindowSec:0.0}s | FirstLaunch={_isFirstLaunchSession} | CooldownHr={appOpenCooldownHours}");
+            EvaluateAppOpenReadiness("app_open_resume");
+            sb.AppendLine($"AppOpen: {LastAppOpenSkipReason} | ColdWindow={ColdStartAppOpenWindowSec:0.0}s | FirstLaunch={_isFirstLaunchSession} | CooldownHr={appOpenCooldownHours}");
             sb.AppendLine($"Native: {GetNativeDiagnosticSummaryJson()}");
             if (_recentDiagnostics.Count > 0)
             {
@@ -1143,27 +1145,115 @@ namespace Emperor.Core
             return shown;
         }
 
-        public bool TryShowAppOpen(string placementId = "app_open_resume")
+        public bool EvaluateAppOpenReadiness(string placementId = "app_open_resume")
         {
-            if (!_masterAdsEnabled || !ConsentReady || _isFirstLaunchSession || IsGameplayActive || IsModalOverlayOpen || _isRewardedInFlight) return false;
+            if (!_masterAdsEnabled)
+            {
+                LastAppOpenSkipReason = "DISABLED";
+                return false;
+            }
+            if (!ConsentReady)
+            {
+                LastAppOpenSkipReason = "CONSENT_PENDING";
+                return false;
+            }
+            if (_isFirstLaunchSession)
+            {
+                LastAppOpenSkipReason = "FIRST_LAUNCH_SKIP";
+                return false;
+            }
+            if (IsGameplayActive)
+            {
+                LastAppOpenSkipReason = "GAMEPLAY_ACTIVE";
+                return false;
+            }
+            if (IsModalOverlayOpen)
+            {
+                LastAppOpenSkipReason = "MODAL_OPEN";
+                return false;
+            }
+            if (_isRewardedInFlight || _isInterstitialInFlight)
+            {
+                LastAppOpenSkipReason = "FULLSCREEN_BUSY";
+                return false;
+            }
             float now = Time.realtimeSinceStartup;
-            if (now - _lastRewardedCompletedAt < Mathf.Max(postRewardedSuppressionSec, 90f)) return false;
-            if (now - _lastInterstitialShownAt < 30f) return false;
-            if (!IsPlacementEnabled(placementId)) return false;
-            ResolvePlacementUnitId(placementId, "APP_OPEN");
+            float postRewLeft = Mathf.Max(postRewardedSuppressionSec, 90f) - (now - _lastRewardedCompletedAt);
+            if (postRewLeft > 0f)
+            {
+                LastAppOpenSkipReason = $"POST_REWARDED_WAIT_{Mathf.CeilToInt(postRewLeft)}s";
+                return false;
+            }
+            float interLeft = 30f - (now - _lastInterstitialShownAt);
+            if (interLeft > 0f)
+            {
+                LastAppOpenSkipReason = $"POST_INTER_WAIT_{Mathf.CeilToInt(interLeft)}s";
+                return false;
+            }
+            if (!IsPlacementEnabled(placementId))
+            {
+                LastAppOpenSkipReason = "PLACEMENT_OFF_OR_CAP";
+                return false;
+            }
             float cooldownSec = Mathf.Max(1800f, appOpenCooldownHours * 3600f);
-            if (now - _lastAppOpenShownAt < cooldownSec) return false;
+            float memLeft = cooldownSec - (now - _lastAppOpenShownAt);
+            if (memLeft > 0f)
+            {
+                LastAppOpenSkipReason = $"COOLDOWN_{Mathf.CeilToInt(memLeft)}s";
+                return false;
+            }
             long nowUtcSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (long.TryParse(PlayerPrefs.GetString(PrefLastAppOpenUtcSec, "0"), out long lastPersistedUtc) &&
                 lastPersistedUtc > 0 && (nowUtcSec - lastPersistedUtc) < (long)cooldownSec)
             {
+                LastAppOpenSkipReason = $"COOLDOWN_{(long)cooldownSec - (nowUtcSec - lastPersistedUtc)}s";
                 return false;
             }
+            bool nativeReady;
+#if UNITY_IOS && !UNITY_EDITOR
+            nativeReady = _isAppOpenPreloaded;
+            try { nativeReady = EssIosAdMob_IsAppOpenReady(); } catch { nativeReady = false; }
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            nativeReady = _isAppOpenPreloaded;
+            try
+            {
+                var bridge = GetAndroidBridge();
+                nativeReady = bridge != null && bridge.CallStatic<bool>("isAppOpenReady");
+            }
+            catch { nativeReady = false; }
+#else
+            nativeReady = _isAppOpenPreloaded;
+#endif
+            if (!nativeReady)
+            {
+                LastAppOpenSkipReason = "AD_NOT_READY";
+                return false;
+            }
+            LastAppOpenSkipReason = "READY";
+            return true;
+        }
+
+        public bool TryShowAppOpen(string placementId = "app_open_resume")
+        {
+            if (!EvaluateAppOpenReadiness(placementId))
+            {
+                if (string.Equals(LastAppOpenSkipReason, "AD_NOT_READY", StringComparison.Ordinal))
+                {
+                    WarmUpAppOpenIfEligible();
+                }
+                return false;
+            }
+            ResolvePlacementUnitId(placementId, "APP_OPEN");
+            long nowUtcSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 var bridge = GetAndroidBridge();
-                if (bridge == null || !bridge.CallStatic<bool>("isAppOpenReady")) return false;
+                if (bridge == null || !bridge.CallStatic<bool>("isAppOpenReady"))
+                {
+                    LastAppOpenSkipReason = "AD_NOT_READY";
+                    return false;
+                }
                 _lastAppOpenShownAt = Time.realtimeSinceStartup;
                 PlayerPrefs.SetString(PrefLastAppOpenUtcSec, nowUtcSec.ToString());
                 PlayerPrefs.Save();
@@ -1175,7 +1265,11 @@ namespace Emperor.Core
 #elif UNITY_IOS && !UNITY_EDITOR
             try
             {
-                if (!EssIosAdMob_IsAppOpenReady()) return false;
+                if (!EssIosAdMob_IsAppOpenReady())
+                {
+                    LastAppOpenSkipReason = "AD_NOT_READY";
+                    return false;
+                }
                 _lastAppOpenShownAt = Time.realtimeSinceStartup;
                 PlayerPrefs.SetString(PrefLastAppOpenUtcSec, nowUtcSec.ToString());
                 PlayerPrefs.Save();
@@ -1192,6 +1286,61 @@ namespace Emperor.Core
             PlayerPrefs.Save();
             RecordPlacementUse(placementId);
             OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placementId);
+            return true;
+#endif
+        }
+
+        public bool TryShowSmokeAppOpenDiagnostic(out string status)
+        {
+            if (!_masterAdsEnabled)
+            {
+                status = "DISABLED";
+                return false;
+            }
+            if (!ConsentReady)
+            {
+                status = "CONSENT_PENDING";
+                return false;
+            }
+#if UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                if (!EssIosAdMob_IsAppOpenReady())
+                {
+                    WarmUpAppOpenIfEligible();
+                    status = "AD_NOT_READY (warming up)";
+                    return false;
+                }
+                EssIosAdMob_ShowAppOpen();
+                status = "App Open launched.";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                status = $"ERR:{ex.Message}";
+                return false;
+            }
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                var bridge = GetAndroidBridge();
+                if (bridge == null || !bridge.CallStatic<bool>("isAppOpenReady"))
+                {
+                    WarmUpAppOpenIfEligible();
+                    status = "AD_NOT_READY (warming up)";
+                    return false;
+                }
+                bridge.CallStatic("showAppOpen");
+                status = "App Open launched.";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                status = $"ERR:{ex.Message}";
+                return false;
+            }
+#else
+            status = "EDITOR_SIMULATED";
             return true;
 #endif
         }

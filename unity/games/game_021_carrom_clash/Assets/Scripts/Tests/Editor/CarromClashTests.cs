@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1025_Android27_Ios18_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1025_Android27_Ios19_AndRefreshTokenStrippedFromBackup()
         {
             Assert.AreEqual(27, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.25 Android release requires versionCode 27.");
-            Assert.AreEqual(18, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 18.");
+            Assert.AreEqual(19, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 19.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1233,16 +1233,20 @@ namespace Emperor.CarromClash.Tests
                 "iOS EssAdMobBridge.mm must decouple GDPR consent from ATT denial so Unity Ads can fill non-personalized ads.");
             Assert.IsTrue(iosBridge.Contains("EssIosAdMob_GetDiagnosticSummary") && iosBridge.Contains("unity_interstitial_load_fail") && iosBridge.Contains("unity_rewarded_load_fail"),
                 "iOS EssAdMobBridge.mm must export live diagnostic summary and log Unity Ads load/show errors.");
+            Assert.IsTrue(iosBridge.Contains("presentingGmaAd") && iosBridge.Contains("presentingUnityInterstitialAd") && iosBridge.Contains("presentingUnityRewardedAd"),
+                "iOS EssAdMobBridge.mm must retain presenting AdMob and Unity Ads objects until dismissal/failure.");
+            Assert.IsTrue(iosBridge.Contains("UnityGetGLViewController") && iosBridge.Contains("UnityGetMainWindow") && iosBridge.Contains("TextEffects") && iosBridge.Contains("GADLargeAnchoredAdaptiveBannerAdSizeWithWidth"),
+                "iOS EssAdMobBridge.mm must prioritize Unity root VC, avoid utility windows, restore main window, and use non-deprecated adaptive banner sizing.");
             Assert.IsTrue(iosBridge.Contains(">= 5.0"),
                 "iOS EssAdMobBridge.mm must fall back to Unity Banner within 5s when GMA banner stalls.");
 
             string admobMgrSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "AdMobManager.cs")));
-            Assert.IsTrue(admobMgrSrc.Contains("WaitAndShowRewardedRoutine") && admobMgrSrc.Contains("TryShowColdStartAppOpenIfReady"),
-                "AdMobManager must support 6.0s Rewarded load wait and 2nd+ cold-launch App Open.");
+            Assert.IsTrue(admobMgrSrc.Contains("WaitAndShowRewardedRoutine") && admobMgrSrc.Contains("TryShowColdStartAppOpenIfReady") && admobMgrSrc.Contains("EvaluateAppOpenReadiness") && admobMgrSrc.Contains("TryShowSmokeAppOpenDiagnostic"),
+                "AdMobManager must support 6.0s Rewarded load wait, 2nd+ cold-launch App Open, AppOpen readiness diagnostics, and Smoke App Open test.");
             Assert.IsTrue(admobMgrSrc.Contains("RewardedTapWaitTimeoutSec = 6.0f") && admobMgrSrc.Contains("ColdStartAppOpenWindowSec = 12.0f"),
                 "AdMobManager must enforce 6.0s rewarded tap wait and 12.0s cold-start App Open window.");
-            Assert.IsTrue(appSrc.Contains("SetVersionFooter") && appSrc.Contains("BuildAdSmokeDiagnosticsModal"),
-                "CarromClashApp must wire clean Settings version footer and 5-tap Ad Smoke Diagnostics modal.");
+            Assert.IsTrue(appSrc.Contains("SetVersionFooter") && appSrc.Contains("BuildAdSmokeDiagnosticsModal") && appSrc.Contains("SmokeAppOpenBtn"),
+                "CarromClashApp must wire clean Settings version footer and 5-tap Ad Smoke Diagnostics modal with App Open test.");
 
             Assert.IsTrue(appSrc.Contains("awaySec >= 8f") && appSrc.Contains("TryShowColdStartAppOpenIfReady") && appSrc.Contains("playedEnoughForAd"),
                 "CarromClashApp must enable 8s App Open resume, 2nd+ cold launch App Open, and early-exit interstitial after >=15s.");

@@ -8217,15 +8217,15 @@ namespace Emperor.CarromClash
             _adSmokeActionStatusText.fontSizeMin = 11f;
             _adSmokeActionStatusText.fontSizeMax = 15f;
 
-            CreateTactileButton("SmokeWarmBtn", card.transform, "WARM ALL", "", new Vector2(0.05f, 0.13f), new Vector2(0.485f, 0.215f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 17, 0.06f, 0f, () =>
+            CreateTactileButton("SmokeWarmBtn", card.transform, "WARM ALL", "", new Vector2(0.05f, 0.13f), new Vector2(0.34f, 0.215f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 14, 0.06f, 0f, () =>
             {
                 _sound?.PlayTap();
                 _adMob?.WarmUpAllEligibleAds();
-                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Warmup triggered for all formats...";
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Warmup triggered for all 4 formats...";
                 StartCoroutine(RefreshAdSmokeAfterDelayRoutine(0.9f));
             });
 
-            CreateTactileButton("SmokeRewardedBtn", card.transform, "TEST REWARDED", "", new Vector2(0.515f, 0.13f), new Vector2(0.95f, 0.215f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 17, 0.06f, 0f, () =>
+            CreateTactileButton("SmokeRewardedBtn", card.transform, "REWARDED", "", new Vector2(0.355f, 0.13f), new Vector2(0.645f, 0.215f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 14, 0.06f, 0f, () =>
             {
                 _sound?.PlayTap();
                 if (_adMob == null) return;
@@ -8238,7 +8238,7 @@ namespace Emperor.CarromClash
                 }, "smoke_test");
             });
 
-            CreateTactileButton("SmokeInterBtn", card.transform, "TEST INTERSTITIAL", "", new Vector2(0.05f, 0.03f), new Vector2(0.485f, 0.115f), ColCardTop, ColCardBot, ColBorderBrass, ColGold, 16, 0.06f, 0f, () =>
+            CreateTactileButton("SmokeInterBtn", card.transform, "INTERSTITIAL", "", new Vector2(0.66f, 0.13f), new Vector2(0.95f, 0.215f), ColCardTop, ColCardBot, ColBorderBrass, ColGold, 13, 0.06f, 0f, () =>
             {
                 _sound?.PlayTap();
                 if (_adMob == null) return;
@@ -8258,13 +8258,23 @@ namespace Emperor.CarromClash
                 });
             });
 
-            CreateTactileButton("SmokeCopyBtn", card.transform, "COPY REPORT", "", new Vector2(0.515f, 0.03f), new Vector2(0.95f, 0.115f), ColCardBot, ColBgDeep, ColBorderWarm, ColInk, 16, 0.06f, 0f, () =>
+            CreateTactileButton("SmokeAppOpenBtn", card.transform, "TEST APP OPEN", "", new Vector2(0.05f, 0.03f), new Vector2(0.485f, 0.115f), ColCardWarmTop, ColCardWarmBot, ColCobaltLip, ColInk, 15, 0.06f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                if (_adMob == null) return;
+                _adMob.TryShowSmokeAppOpenDiagnostic(out string appOpenStatus);
+                if (_adSmokeActionStatusText != null)
+                    _adSmokeActionStatusText.text = $"App Open: {appOpenStatus}";
+                StartCoroutine(RefreshAdSmokeAfterDelayRoutine(0.9f));
+            });
+
+            CreateTactileButton("SmokeCopyBtn", card.transform, "COPY REPORT", "", new Vector2(0.515f, 0.03f), new Vector2(0.95f, 0.115f), ColCardBot, ColBgDeep, ColBorderWarm, ColInk, 15, 0.06f, 0f, () =>
             {
                 _sound?.PlayTap();
                 RefreshAdSmokeDiagnosticsUi();
                 string report = _adMob != null ? _adMob.GetDiagnosticSnapshot() : "AdMobManager not available";
                 GUIUtility.systemCopyBuffer = report;
-                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Diagnostics copied to clipboard.";
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Diagnostics & IDFA copied to clipboard.";
             });
 
             _adSmokeModal.SetActive(false);

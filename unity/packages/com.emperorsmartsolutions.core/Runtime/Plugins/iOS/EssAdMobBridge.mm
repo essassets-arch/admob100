@@ -45,9 +45,22 @@
 extern "C" void UnitySendMessage(const char *obj, const char *method, const char *msg);
 extern "C" void UnityPause(int pause);
 extern "C" int UnityIsPaused(void);
-extern UIViewController *UnityGetGLViewController(void);
+extern "C" UIViewController *UnityGetGLViewController(void);
+extern "C" UIWindow *UnityGetMainWindow(void);
+
+static BOOL EssIsUsableGameWindow(UIWindow *w) {
+    if (!w || w.hidden || w.alpha <= 0.01 || !w.rootViewController) return NO;
+    if (fabs(w.windowLevel - UIWindowLevelNormal) >= 1.0) return NO;
+    NSString *cls = NSStringFromClass([w class]) ?: @"";
+    if ([cls containsString:@"TextEffects"] || [cls containsString:@"Keyboard"]) return NO;
+    return YES;
+}
 
 static UIViewController *EssRootUnityViewController(void) {
+    UIViewController *glVc = UnityGetGLViewController();
+    if (glVc && EssIsUsableGameWindow(glVc.viewIfLoaded.window)) {
+        return glVc;
+    }
     UIViewController *fallback = nil;
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (![scene isKindOfClass:[UIWindowScene class]]) continue;
@@ -59,7 +72,7 @@ static UIViewController *EssRootUnityViewController(void) {
         }
         BOOL isActive = (ws.activationState == UISceneActivationStateForegroundActive);
         for (UIWindow *w in ws.windows) {
-            if (!w.rootViewController) continue;
+            if (!EssIsUsableGameWindow(w)) continue;
             if (isActive && w.isKeyWindow) {
                 return w.rootViewController;
             }
@@ -68,11 +81,14 @@ static UIViewController *EssRootUnityViewController(void) {
             }
         }
     }
-    return fallback ?: UnityGetGLViewController();
+    return fallback ?: glVc;
 }
 
 static UIViewController *EssTopViewController(void) {
     UIViewController *root = EssRootUnityViewController();
+    if (!root || root.isBeingDismissed || root.isBeingPresented) {
+        return nil;
+    }
     while (root.presentedViewController &&
            !root.presentedViewController.isBeingDismissed &&
            !root.presentedViewController.isBeingPresented) {
@@ -81,7 +97,7 @@ static UIViewController *EssTopViewController(void) {
     if (!root || root.presentedViewController.isBeingDismissed || root.presentedViewController.isBeingPresented) {
         return nil;
     }
-    if (root.viewIfLoaded && root.viewIfLoaded.window == nil) {
+    if (root.viewIfLoaded && (root.viewIfLoaded.window == nil || root.viewIfLoaded.window.hidden)) {
         return nil;
     }
     return root;
@@ -210,6 +226,9 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) BOOL deferResumeUnityUntilActive;
 @property (nonatomic, assign) NSInteger fullScreenShowSeq;
 @property (nonatomic, assign) BOOL fullScreenContentVerified;
+@property (nonatomic, strong) id<GADFullScreenPresentingAd> presentingGmaAd;
+@property (nonatomic, weak) UIViewController *presentingViewControllerRef;
+@property (nonatomic, assign) NSInteger appOpenPendingRetries;
 
 // Unity Ads Direct SDK Fallback Waterfall State
 @property (nonatomic, copy) NSString *unityGameId;
@@ -230,6 +249,8 @@ static NSString *EssSafeString(const char *cstr) {
 #if ESS_HAS_UNITY_ADS_SDK
 @property (nonatomic, strong) UADSInterstitialAd *unityInterstitialAd;
 @property (nonatomic, strong) UADSRewardedAd *unityRewardedAd;
+@property (nonatomic, strong) UADSInterstitialAd *presentingUnityInterstitialAd;
+@property (nonatomic, strong) UADSRewardedAd *presentingUnityRewardedAd;
 @property (nonatomic, strong) UADSBannerAd *unityBannerAd;
 @property (nonatomic, strong) EssUnityInterstitialDelegate *unityInterstitialDelegate;
 @property (nonatomic, strong) EssUnityRewardedDelegate *unityRewardedDelegate;
@@ -325,8 +346,15 @@ static NSString *EssSafeString(const char *cstr) {
     privacyReq = (NSInteger)UMPConsentInformation.sharedInstance.privacyOptionsRequirementStatus;
 #endif
     NSInteger attStatus = -1;
+    NSString *idfaStr = @"not_authorized";
     if (@available(iOS 14.5, *)) {
         attStatus = (NSInteger)ATTrackingManager.trackingAuthorizationStatus;
+        if (attStatus == (NSInteger)ATTrackingManagerAuthorizationStatusAuthorized) {
+            NSString *uuid = ASIdentifierManager.sharedManager.advertisingIdentifier.UUIDString;
+            if (uuid.length > 0 && ![uuid isEqualToString:@"00000000-0000-0000-0000-000000000000"]) {
+                idfaStr = uuid;
+            }
+        }
     }
     BOOL unityInterReady = NO;
     BOOL unityRewReady = NO;
@@ -340,13 +368,21 @@ static NSString *EssSafeString(const char *cstr) {
     @synchronized (self) {
         recentCopy = self.recentDiagnostics ? [self.recentDiagnostics copy] : @[];
     }
+    NSDictionary *infoDict = NSBundle.mainBundle.infoDictionary;
+    NSString *shortVer = infoDict[@"CFBundleShortVersionString"] ?: @"";
+    NSString *buildVer = infoDict[@"CFBundleVersion"] ?: @"";
     NSDictionary *payload = @{
+        @"appVer": [NSString stringWithFormat:@"%@ (%@)", shortVer, buildVer],
         @"adsStarted": @(self.adsStarted),
+        @"hasUnitySdk": @(ESS_HAS_UNITY_ADS_SDK),
+        @"hasUnityAdapter": @(ESS_HAS_UNITY_MEDIATION_ADAPTER),
         @"umpStatus": @(umpConsentStatus),
         @"privacyReq": @(privacyReq),
         @"gdprApplies": @(gdprApplies),
         @"attStatus": @(attStatus),
+        @"idfa": idfaStr,
         @"unityInit": @(self.unityInitialized),
+        @"presenting": @(self.activeFullScreenFormat.length > 0),
         @"gmaBanner": @(self.bannerLoaded),
         @"unityBanner": @(unityBannerReady),
         @"gmaInter": @(self.interstitialAd != nil),
@@ -386,6 +422,10 @@ static NSString *EssSafeString(const char *cstr) {
     }
     NSError *audioErr = nil;
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryAmbient error:&audioErr];
+    UIWindow *win = UnityGetMainWindow() ?: EssRootUnityViewController().viewIfLoaded.window;
+    if (win && !win.hidden && !win.isKeyWindow) {
+        [win makeKeyAndVisible];
+    }
 }
 
 - (NSInteger)beginFullScreenShowForFormat:(NSString *)format {
@@ -400,9 +440,19 @@ static NSString *EssSafeString(const char *cstr) {
     self.fullScreenContentVerified = YES;
 }
 
+- (void)releasePresentingAdReferences {
+    self.presentingGmaAd = nil;
+    self.presentingViewControllerRef = nil;
+#if ESS_HAS_UNITY_ADS_SDK
+    self.presentingUnityInterstitialAd = nil;
+    self.presentingUnityRewardedAd = nil;
+#endif
+}
+
 - (void)clearFullScreenShowTracking {
     self.fullScreenShowSeq += 1;
     self.activeFullScreenFormat = nil;
+    [self releasePresentingAdReferences];
     [self updateBannerVisibility];
 }
 
@@ -427,22 +477,23 @@ static NSString *EssSafeString(const char *cstr) {
 
 - (void)scheduleBlankModalWatchdogForFormat:(NSString *)format seq:(NSInteger)seq {
     __weak typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf || strongSelf.fullScreenShowSeq != seq) return;
         if (strongSelf.fullScreenContentVerified || strongSelf.appInBackground) return;
-        UIViewController *root = EssRootUnityViewController();
-        UIViewController *presented = root.presentedViewController;
+        UIViewController *anchorVc = strongSelf.presentingViewControllerRef ?: EssRootUnityViewController();
+        UIViewController *presented = anchorVc.presentedViewController ?: EssRootUnityViewController().presentedViewController;
         if (presented != nil && !presented.isBeingDismissed) {
+            UIViewController *dismissHost = presented.presentingViewController ?: anchorVc ?: EssRootUnityViewController();
             NSString *vcClass = NSStringFromClass([presented class]) ?: @"unknown";
             [strongSelf emitDiagnostic:[NSString stringWithFormat:@"blank_modal_watchdog:%@:%@", format, vcClass]];
-            [root dismissViewControllerAnimated:YES completion:^{
+            [dismissHost dismissViewControllerAnimated:YES completion:^{
                 __strong typeof(weakSelf) cbSelf = weakSelf;
                 if (cbSelf) {
                     [cbSelf handleBlankModalRecoveredForFormat:format seq:seq];
                 }
             }];
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) fSelf = weakSelf;
                 if (fSelf && fSelf.fullScreenShowSeq == seq) {
                     [fSelf handleBlankModalRecoveredForFormat:format seq:seq];
@@ -638,20 +689,29 @@ static NSString *EssSafeString(const char *cstr) {
 
 - (void)startMobileAdsSdk {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self startUnityAdsIfConfigured];
         if (self.adsStarted) {
+            [self startUnityAdsIfConfigured];
             [self setupAdaptiveBannerIfNeeded];
             [self updateBannerVisibility];
             [self sendUnityMethod:@"OnNativeAdsReady" message:@"1"];
             return;
         }
         self.adsStarted = YES;
+        [self syncUnityAdsPrivacy];
         [GADMobileAds sharedInstance].audioVideoManager.audioSessionIsApplicationManaged = NO;
         __weak typeof(self) weakSelf = self;
+        // Failsafe: start Unity Ads fallback even if GMA initialization stalls on slow/offline start
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) fbSelf = weakSelf;
+            if (fbSelf && !fbSelf.unityInitialized && !fbSelf.unityInitStarted && fbSelf.unityGameId.length > 0) {
+                [fbSelf startUnityAdsIfConfigured];
+            }
+        });
         [[GADMobileAds sharedInstance] startWithCompletionHandler:^(GADInitializationStatus * _Nonnull status) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) strongSelf = weakSelf;
                 if (!strongSelf) return;
+                [strongSelf startUnityAdsIfConfigured];
                 if (strongSelf.bannerShouldShow) {
                     [strongSelf setupAdaptiveBannerIfNeeded];
                     [strongSelf requestBannerLoadIfEligible];
@@ -708,7 +768,7 @@ static NSString *EssSafeString(const char *cstr) {
         width = UIScreen.mainScreen.bounds.size.width;
     }
     CGFloat viewWidth = MAX(320.0, width);
-    GADAdSize adSize = GADCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(viewWidth);
+    GADAdSize adSize = GADLargeAnchoredAdaptiveBannerAdSizeWithWidth(viewWidth);
 
     GADBannerView *banner = [[GADBannerView alloc] initWithAdSize:adSize];
     banner.adUnitID = self.bannerUnitId;
@@ -987,9 +1047,9 @@ static NSString *EssSafeString(const char *cstr) {
             return;
         }
         GADInterstitialAd *ad = self.interstitialAd;
-        self.interstitialAd = nil;
         NSError *presentError = nil;
         if (![ad canPresentFromRootViewController:vc error:&presentError]) {
+            self.interstitialAd = nil;
             [self emitDiagnostic:[NSString stringWithFormat:@"gma_interstitial_cant_present:%ld:%@", (long)presentError.code, presentError.localizedDescription ?: @""]];
             [self loadInterstitial];
             BOOL fbShown = [self tryShowUnityInterstitialFallbackFromViewController:vc];
@@ -998,8 +1058,12 @@ static NSString *EssSafeString(const char *cstr) {
             }
             return;
         }
+        self.interstitialAd = nil;
+        self.presentingGmaAd = ad;
+        self.presentingViewControllerRef = vc;
         NSInteger seq = [self beginFullScreenShowForFormat:@"interstitial"];
         [self scheduleBlankModalWatchdogForFormat:@"interstitial" seq:seq];
+        [self pauseUnityForFullScreenAd];
         [ad presentFromRootViewController:vc];
     });
 }
@@ -1008,21 +1072,38 @@ static NSString *EssSafeString(const char *cstr) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (self.rewardedInFlight || self.activeFullScreenFormat.length > 0 ||
             UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+        UIViewController *root = EssRootUnityViewController();
         UIViewController *vc = EssTopViewController();
+        if (!vc && root.presentedViewController &&
+            (root.presentedViewController.isBeingDismissed || root.presentedViewController.isBeingPresented) &&
+            self.appOpenPendingRetries < 3 && [self isAppOpenReady]) {
+            self.appOpenPendingRetries += 1;
+            __weak typeof(self) weakSelf = self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.20 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (strongSelf) [strongSelf showAppOpen];
+            });
+            return;
+        }
+        self.appOpenPendingRetries = 0;
         if (![self isAppOpenReady] || !vc) {
             [self loadAppOpen];
             return;
         }
         GADAppOpenAd *ad = self.appOpenAd;
-        self.appOpenAd = nil;
         NSError *presentError = nil;
         if (![ad canPresentFromRootViewController:vc error:&presentError]) {
+            self.appOpenAd = nil;
             [self emitDiagnostic:[NSString stringWithFormat:@"gma_app_open_cant_present:%ld:%@", (long)presentError.code, presentError.localizedDescription ?: @""]];
             [self loadAppOpen];
             return;
         }
+        self.appOpenAd = nil;
+        self.presentingGmaAd = ad;
+        self.presentingViewControllerRef = vc;
         NSInteger seq = [self beginFullScreenShowForFormat:@"app_open"];
         [self scheduleBlankModalWatchdogForFormat:@"app_open" seq:seq];
+        [self pauseUnityForFullScreenAd];
         [ad presentFromRootViewController:vc];
     });
 }
@@ -1067,9 +1148,9 @@ static NSString *EssSafeString(const char *cstr) {
             return;
         }
         GADRewardedAd *ad = self.rewardedAd;
-        self.rewardedAd = nil;
         NSError *presentError = nil;
         if (![ad canPresentFromRootViewController:vc error:&presentError]) {
+            self.rewardedAd = nil;
             [self emitDiagnostic:[NSString stringWithFormat:@"gma_rewarded_cant_present:%ld:%@", (long)presentError.code, presentError.localizedDescription ?: @""]];
             [self loadRewarded];
             if (![self tryShowUnityRewardedFallbackFromViewController:vc userId:userId customData:customData]) {
@@ -1077,6 +1158,9 @@ static NSString *EssSafeString(const char *cstr) {
             }
             return;
         }
+        self.rewardedAd = nil;
+        self.presentingGmaAd = ad;
+        self.presentingViewControllerRef = vc;
         self.showingRewarded = YES;
         self.rewardedEarnedInCurrentShow = NO;
         NSInteger seq = [self beginFullScreenShowForFormat:@"rewarded"];
@@ -1089,6 +1173,7 @@ static NSString *EssSafeString(const char *cstr) {
             ad.serverSideVerificationOptions = ssv;
         }
 
+        [self pauseUnityForFullScreenAd];
         __weak typeof(self) weakSelf = self;
         [ad presentFromRootViewController:vc userDidEarnRewardHandler:^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
@@ -1189,15 +1274,17 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)adDidDismissFullScreenContent:(id<GADFullScreenPresentingAd>)ad {
+    BOOL isRewarded = [ad isKindOfClass:[GADRewardedAd class]];
+    BOOL isAppOpen = [ad isKindOfClass:[GADAppOpenAd class]];
     [self clearFullScreenShowTracking];
     [self resumeUnityAfterFullScreenAd];
-    if ([ad isKindOfClass:[GADRewardedAd class]]) {
+    if (isRewarded) {
         self.showingRewarded = NO;
         BOOL earned = self.rewardedEarnedInCurrentShow;
         self.rewardedEarnedInCurrentShow = NO;
         [self emitRewardedResultOnce:earned];
         [self loadRewarded];
-    } else if ([ad isKindOfClass:[GADAppOpenAd class]]) {
+    } else if (isAppOpen) {
         self.appOpenRetryAttempt = 0;
         if (!self.appOpenAd) [self loadAppOpen];
     } else {
@@ -1208,11 +1295,13 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)ad:(id<GADFullScreenPresentingAd>)ad didFailToPresentFullScreenContentWithError:(NSError *)error {
+    BOOL isRewarded = [ad isKindOfClass:[GADRewardedAd class]];
+    BOOL isAppOpen = [ad isKindOfClass:[GADAppOpenAd class]];
     [self clearFullScreenShowTracking];
     [self resumeUnityAfterFullScreenAd];
     [self emitDiagnostic:[NSString stringWithFormat:@"gma_present_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
     UIViewController *vc = EssTopViewController();
-    if ([ad isKindOfClass:[GADRewardedAd class]]) {
+    if (isRewarded) {
         self.showingRewarded = NO;
         self.rewardedEarnedInCurrentShow = NO;
         NSString *uid = self.pendingRewardedUserId;
@@ -1221,7 +1310,7 @@ static NSString *EssSafeString(const char *cstr) {
         if (!vc || ![self tryShowUnityRewardedFallbackFromViewController:vc userId:uid customData:cdata]) {
             [self emitRewardedResultOnce:NO];
         }
-    } else if ([ad isKindOfClass:[GADAppOpenAd class]]) {
+    } else if (isAppOpen) {
         [self loadAppOpen];
     } else {
         [self loadInterstitial];
@@ -1406,6 +1495,8 @@ static NSString *EssSafeString(const char *cstr) {
     }
     UADSInterstitialAd *ad = self.unityInterstitialAd;
     self.unityInterstitialAd = nil;
+    self.presentingUnityInterstitialAd = ad;
+    self.presentingViewControllerRef = vc;
     NSInteger seq = [self beginFullScreenShowForFormat:@"unity_interstitial"];
     [self scheduleBlankModalWatchdogForFormat:@"unity_interstitial" seq:seq];
 
@@ -1445,6 +1536,7 @@ static NSString *EssSafeString(const char *cstr) {
     };
     self.unityInterstitialDelegate = del;
 
+    [self pauseUnityForFullScreenAd];
     @try {
         UADSShowConfigurationBuilder *sb = [[UADSShowConfigurationBuilder alloc] init];
         sb = [sb withViewController:vc];
@@ -1471,6 +1563,8 @@ static NSString *EssSafeString(const char *cstr) {
     }
     UADSRewardedAd *ad = self.unityRewardedAd;
     self.unityRewardedAd = nil;
+    self.presentingUnityRewardedAd = ad;
+    self.presentingViewControllerRef = vc;
     self.unityRewardedEarned = NO;
     self.showingRewarded = YES;
     NSInteger seq = [self beginFullScreenShowForFormat:@"unity_rewarded"];
@@ -1525,6 +1619,7 @@ static NSString *EssSafeString(const char *cstr) {
     };
     self.unityRewardedDelegate = del;
 
+    [self pauseUnityForFullScreenAd];
     @try {
         UADSShowConfigurationBuilder *sb = [[UADSShowConfigurationBuilder alloc] init];
         sb = [sb withViewController:vc];
