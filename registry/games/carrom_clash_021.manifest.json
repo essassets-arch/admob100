@@ -33,7 +33,7 @@
     "ANTI_CHEAT"
   ],
   "defaultBible": {
-    "bibleVersion": 4,
+    "bibleVersion": 5,
     "playModes": {
       "offlinePassAndPlay1v1": true,
       "offlinePassAndPlay2v2": true,
@@ -93,10 +93,10 @@
       "enabled": true,
       "adFreeFirstNGames": 1,
       "adFreeFirstHours": 0,
-      "interstitialCooldownSec": 120,
+      "interstitialCooldownSec": 30,
       "interstitialEveryNMatches": 1,
-      "maxInterstitialsPerSession": 8,
-      "suppressInterstitialAfterRewardedSec": 60,
+      "maxInterstitialsPerSession": 24,
+      "suppressInterstitialAfterRewardedSec": 30,
       "rewardedWinMultiplier": 2,
       "bannerInGameplay": false,
       "bannerAllowedScreens": ["LOBBY", "LEAGUES", "SHOP"],
@@ -141,7 +141,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -221,7 +221,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -231,7 +231,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -241,7 +241,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -251,7 +251,17 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_city_club_play",
+          "label": "City Club Play Button Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -261,7 +271,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -271,7 +281,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -281,7 +291,7 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         },
@@ -291,7 +301,77 @@
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
-          "cooldownSec": 120,
+          "cooldownSec": 30,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_bonus_double_coins",
+          "label": "Short Interstitial 2X Club Coins",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 10,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_bonus_daily_spin",
+          "label": "Short Interstitial Extra Lucky Spin",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 2,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_bonus_bucket_2x",
+          "label": "Short Interstitial 2X Coin Bucket",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 4,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_bonus_armory_trial",
+          "label": "Short Interstitial 24H Cosmetic Trial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 4,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_bonus_chest_boost",
+          "label": "Short Interstitial Bonus Kit Box",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 3,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_bonus_coin_rescue",
+          "label": "Short Interstitial Low-Coin Club Rescue",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 3,
+          "cooldownSec": 0,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_bonus_daily_2x",
+          "label": "Short Interstitial 2X Daily Streak",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 1,
+          "cooldownSec": 0,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
         }

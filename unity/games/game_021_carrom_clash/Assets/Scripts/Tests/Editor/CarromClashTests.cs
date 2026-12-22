@@ -199,8 +199,8 @@ namespace Emperor.CarromClash.Tests
             {
                 var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
                 mgr.InitializeConsentAndPreload();
-                Assert.GreaterOrEqual(mgr.InterstitialCooldownSec, 120f, "Option A requires >= 120s interstitial cooldown.");
-                Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 60f, "Requires >= 60s post-rewarded suppression.");
+                Assert.GreaterOrEqual(mgr.InterstitialCooldownSec, 30f, "Click interstitial policy uses >= 30s interstitial cooldown.");
+                Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 15f, "Requires >= 15s post-rewarded suppression.");
                 Assert.AreEqual(1, mgr.AdFreeFirstNGames, "Skip Match 1 only so Match 2+ can monetize cleanly.");
 
                 // Lobby visible when idle; strictly hidden in gameplay OR whenever any modal is open!
@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1026_Android28_Ios19_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1027_Android29_Ios20_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(28, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.26 Android release requires versionCode 28.");
-            Assert.AreEqual(19, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 19.");
+            Assert.AreEqual(29, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.27 Android release requires versionCode 29.");
+            Assert.AreEqual(20, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 20.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1051,10 +1051,10 @@ namespace Emperor.CarromClash.Tests
                 {
                     enabled = true,
                     adFreeFirstNGames = 2,
-                    interstitialCooldownSec = 150,
+                    interstitialCooldownSec = 30,
                     interstitialEveryNMatches = 1,
-                    maxInterstitialsPerSession = 6,
-                    suppressInterstitialAfterRewardedSec = 120,
+                    maxInterstitialsPerSession = 24,
+                    suppressInterstitialAfterRewardedSec = 30,
                     appOpenCooldownHours = 2,
                     skipAppOpenOnFirstLaunch = true,
                     placements = new[]
@@ -1062,8 +1062,25 @@ namespace Emperor.CarromClash.Tests
                         new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_daily_2x", format = "rewarded", enabled = true, dailyCap = 1 },
                         new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_coin_rescue", format = "rewarded", enabled = false, dailyCap = 3 },
                         new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_double_coins", format = "rewarded", enabled = true, dailyCap = 10 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "interstitial_bonus_daily_2x", format = "interstitial", enabled = true, dailyCap = 1 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "interstitial_bonus_coin_rescue", format = "interstitial", enabled = false, dailyCap = 3 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "interstitial_bonus_double_coins", format = "interstitial", enabled = true, dailyCap = 10 },
                     },
                 });
+
+                Assert.AreEqual(30f, mgr.InterstitialCooldownSec, "Remote 30s click interstitial cooldown must apply cleanly.");
+
+                bool bonusFirst = false;
+                mgr.ShowBonusInterstitialPlacement("interstitial_bonus_daily_2x", ok => bonusFirst = ok);
+                Assert.IsTrue(bonusFirst, "First short bonus interstitial click should succeed.");
+
+                bool bonusSecond = true;
+                mgr.ShowBonusInterstitialPlacement("interstitial_bonus_daily_2x", ok => bonusSecond = ok);
+                Assert.IsFalse(bonusSecond, "dailyCap=1 must block second interstitial_bonus_daily_2x click.");
+
+                bool bonusDisabled = true;
+                mgr.ShowBonusInterstitialPlacement("interstitial_bonus_coin_rescue", ok => bonusDisabled = ok);
+                Assert.IsFalse(bonusDisabled, "Disabled bonus interstitial placement must be blocked cleanly.");
 
                 bool first2x = false;
                 mgr.ShowRewardedPlacement("rewarded_daily_2x", "user_test_1", ok => first2x = ok, "daily_2x");
@@ -1083,7 +1100,17 @@ namespace Emperor.CarromClash.Tests
 
                 string appPath = Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs");
                 string appSrc = File.ReadAllText(appPath);
-                Assert.IsFalse(appSrc.Contains("_adMob.ShowRewardedAd("), "All rewarded CTAs in CarromClashApp must route through ShowRewardedPlacement.");
+                Assert.IsFalse(appSrc.Contains("_adMob.ShowRewardedAd("), "All rewarded CTAs in CarromClashApp must route through placed methods.");
+                Assert.IsTrue(
+                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_spin\"") &&
+                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_bucket_2x\"") &&
+                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_chest_boost\"") &&
+                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_coin_rescue\"") &&
+                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_2x\"") &&
+                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_double_coins\"") &&
+                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_armory_trial\"") &&
+                    appSrc.Contains("interstitial_city_club_play"),
+                    "CarromClashApp must trigger short Interstitials (not long Rewarded ads) across all 7 bonus buttons and City Club play.");
                 Assert.IsFalse(appSrc.Contains("QUEEN COVERED · 8 COINS WIN"), "Stale 8-coin Queen label must not reappear.");
             }
             finally

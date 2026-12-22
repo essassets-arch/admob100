@@ -69,11 +69,11 @@ $iconFiles = @("carrom_launcher_icon_512.png", "carrom_adaptive_fg_432.png", "ca
 $missingIcons = @($iconFiles | Where-Object { -not (Test-Path (Join-Path $FullGameDir "Assets\Art\AppIcon\$_")) })
 Record-Gate 5 "Custom Launcher Icon Assets" ($missingIcons.Count -eq 0) $(if ($missingIcons.Count -eq 0) { "3/3 Adaptive+Legacy icon assets present" } else { "Missing: $($missingIcons -join ', ')" })
 
-# Gate 06: Rewarded Ad Wiring Guard
+# Gate 06: Bonus / Rewarded Ad Wiring Guard
 $appCs = Get-Content (Join-Path $FullGameDir "Assets\Scripts\CarromClashApp.cs") -Raw
-$placementCalls = ([regex]::Matches($appCs, "ShowRewardedPlacement\(")).Count
+$placementCalls = ([regex]::Matches($appCs, "(?:ShowBonusInterstitialPlacement|ShowRewardedPlacement)\(")).Count
 $rawRewardCalls = ([regex]::Matches($appCs, "ShowRewardedAd\(")).Count
-Record-Gate 6 "Rewarded Ad Wiring Guard" ($placementCalls -ge 7 -and $rawRewardCalls -eq 0) "Found $placementCalls ShowRewardedPlacement(...) call sites and $rawRewardCalls unplaced ShowRewardedAd(...) calls"
+Record-Gate 6 "Bonus Ad Placement Wiring Guard" ($placementCalls -ge 7 -and $rawRewardCalls -eq 0) "Found $placementCalls placed ad CTA call sites and $rawRewardCalls unplaced ShowRewardedAd(...) calls"
 
 # Gate 07: Telemetry Schema Parity Guard
 $hasOldEvent = $appCs.Contains('"SOCIAL_AUTH_SUCCESS"')

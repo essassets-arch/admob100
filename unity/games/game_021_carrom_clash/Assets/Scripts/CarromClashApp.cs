@@ -398,6 +398,7 @@ namespace Emperor.CarromClash
         private TMP_Text _setAccountBtnLabel;
         private TMP_Text _offlineBotTierSubLabel;
         private bool _isStartingVsBotAfterAd;
+        private bool _isStartingCityMatchAfterAd;
         private bool _cloudAccountRequiresSignIn;
 
         // Showcase Armory Hero Stage Refs (Carrom Pool-Style Stage + 2-Col Rarity Grid)
@@ -2843,6 +2844,23 @@ namespace Emperor.CarromClash
                 return;
             }
 
+            if (_isStartingCityMatchAfterAd) return;
+            if (_adMob == null)
+            {
+                BeginSelectedCityClubMatch(club, modeWire);
+                return;
+            }
+
+            _isStartingCityMatchAfterAd = true;
+            _adMob.ShowInterstitialThen("interstitial_city_club_play", () =>
+            {
+                _isStartingCityMatchAfterAd = false;
+                BeginSelectedCityClubMatch(club, modeWire);
+            });
+        }
+
+        private void BeginSelectedCityClubMatch(CityClubDef club, string modeWire)
+        {
             bool wsReady = _ws != null && _ws.IsConnected;
             _activeMatchClubIndex = _selectedClubIndex;
             _activeMatchIsPrivateFree = false;
@@ -6364,7 +6382,7 @@ namespace Emperor.CarromClash
                 if (_adMob != null)
                 {
                     if (_spinnerStatusText != null) _spinnerStatusText.text = CarromLocalization.T("spin_loading_ad");
-                    _adMob.ShowRewardedPlacement("rewarded_daily_spin", _save?.userId, earned =>
+                    _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_daily_spin", earned =>
                     {
                         if (!earned)
                         {
@@ -6372,7 +6390,7 @@ namespace Emperor.CarromClash
                             return;
                         }
                         ExecuteLuckySpinCore(viaRewardedAd: true);
-                    }, "lucky_spin");
+                    });
                     return;
                 }
             }
@@ -6507,7 +6525,7 @@ namespace Emperor.CarromClash
             if (doubled && _adMob != null)
             {
                 if (_bucketStatusText != null) _bucketStatusText.text = CarromLocalization.T("bucket_loading");
-                _adMob.ShowRewardedPlacement("rewarded_bucket_2x", _save?.userId, earned =>
+                _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_bucket_2x", earned =>
                 {
                     if (!earned)
                     {
@@ -6515,7 +6533,7 @@ namespace Emperor.CarromClash
                         return;
                     }
                     ExecuteCoinBucketClaim(doubled: true);
-                }, "coin_bucket_2x");
+                });
                 return;
             }
             ExecuteCoinBucketClaim(doubled);
@@ -6617,7 +6635,7 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             const int dailyCap = 3;
             int used = GetDailyRewardedUsage("chest_boost");
-            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("rewarded_chest_boost")))
+            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("interstitial_bonus_chest_boost")))
             {
                 if (_chestsStatusText != null) _chestsStatusText.text = CarromLocalization.T("chests_daily_limit");
                 return;
@@ -6646,11 +6664,11 @@ namespace Emperor.CarromClash
             if (_adMob != null)
             {
                 if (_chestsStatusText != null) _chestsStatusText.text = CarromLocalization.T("chests_loading_ad");
-                _adMob.ShowRewardedPlacement("rewarded_chest_boost", _save?.userId, earned =>
+                _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_chest_boost", earned =>
                 {
                     if (earned) grantBonus();
                     else if (_chestsStatusText != null) _chestsStatusText.text = CarromLocalization.T("chests_ad_retry");
-                }, "chest_boost");
+                });
             }
             else grantBonus();
         }
@@ -6696,7 +6714,7 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             const int dailyCap = 3;
             int used = GetDailyRewardedUsage("coin_rescue");
-            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("rewarded_coin_rescue")))
+            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("interstitial_bonus_coin_rescue")))
             {
                 if (_coinRescueStatusText != null) _coinRescueStatusText.text = CarromLocalization.T("rescue_status_exhausted");
                 return;
@@ -6723,11 +6741,11 @@ namespace Emperor.CarromClash
             if (_adMob != null)
             {
                 if (_coinRescueStatusText != null) _coinRescueStatusText.text = CarromLocalization.T("rescue_loading");
-                _adMob.ShowRewardedPlacement("rewarded_coin_rescue", _save?.userId, earned =>
+                _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_coin_rescue", earned =>
                 {
                     if (earned) grantRescue();
                     else if (_coinRescueStatusText != null) _coinRescueStatusText.text = CarromLocalization.T("chests_ad_retry");
-                }, "coin_rescue");
+                });
             }
             else grantRescue();
         }
@@ -8799,7 +8817,7 @@ namespace Emperor.CarromClash
             if (doubled && _adMob != null)
             {
                 if (_streakHeaderSubText != null) _streakHeaderSubText.text = CarromLocalization.T("spin_loading_ad");
-                _adMob.ShowRewardedPlacement("rewarded_daily_2x", _save?.userId, earned =>
+                _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_daily_2x", earned =>
                 {
                     if (!earned)
                     {
@@ -8807,7 +8825,7 @@ namespace Emperor.CarromClash
                         return;
                     }
                     ExecuteDailyStreakClaim(doubled: true);
-                }, "daily_2x");
+                });
                 return;
             }
             ExecuteDailyStreakClaim(doubled);
@@ -9654,12 +9672,12 @@ namespace Emperor.CarromClash
                     };
                     if (_adMob != null)
                     {
-                        if (_vicSubtitleText != null) _vicSubtitleText.text = isWinDouble ? "LOADING 2X REWARDED VIDEO..." : "LOADING CONSOLATION REBATE VIDEO...";
-                        _adMob.ShowRewardedPlacement("rewarded_double_coins", _save?.userId, earned =>
+                        if (_vicSubtitleText != null) _vicSubtitleText.text = isWinDouble ? "LOADING SHORT 2X AD..." : "LOADING SHORT REBATE AD...";
+                        _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_double_coins", earned =>
                         {
                             if (earned) grantMatchReward();
-                            else if (_vicSubtitleText != null) _vicSubtitleText.text = "VIDEO PREPARING · TAP AGAIN IN A MOMENT";
-                        }, isWinDouble ? "match_2x" : "match_consolation");
+                            else if (_vicSubtitleText != null) _vicSubtitleText.text = "AD PREPARING · TAP AGAIN IN A MOMENT";
+                        });
                     }
                     else grantMatchReward();
                 });
@@ -10011,11 +10029,11 @@ namespace Emperor.CarromClash
                         _sound?.PlayTap();
                         if (_adMob != null)
                         {
-                            _adMob.ShowRewardedPlacement("rewarded_armory_trial", _save?.userId, earned =>
+                            _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_armory_trial", earned =>
                             {
                                 if (earned) activateTrial();
-                                else ShowLobbyToast("TRIAL VIDEO PREPARING · PLEASE TRY AGAIN");
-                            }, "armory_trial");
+                                else ShowLobbyToast("AD PREPARING · PLEASE TRY AGAIN");
+                            });
                         }
                         else activateTrial();
                     });

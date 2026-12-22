@@ -51,10 +51,10 @@ export const AdMobPolicySchema = z
     enabled: z.boolean(),
     adFreeFirstNGames: z.number().int().min(0).max(20),
     adFreeFirstHours: z.number().int().min(0).max(168),
-    interstitialCooldownSec: z.number().int().min(90).max(600),
+    interstitialCooldownSec: z.number().int().min(30).max(600),
     interstitialEveryNMatches: z.number().int().min(1).max(10),
-    maxInterstitialsPerSession: z.number().int().min(0).max(12),
-    suppressInterstitialAfterRewardedSec: z.number().int().min(60).max(600),
+    maxInterstitialsPerSession: z.number().int().min(0).max(30),
+    suppressInterstitialAfterRewardedSec: z.number().int().min(15).max(600),
     rewardedWinMultiplier: z.number().min(1).max(4),
     bannerInGameplay: z.literal(false), // Hard-locked FALSE across all 100 ESS games!
     bannerAllowedScreens: z.array(z.enum(["LOBBY", "LEAGUES", "SHOP"])).max(3),

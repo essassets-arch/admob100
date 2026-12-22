@@ -59,15 +59,16 @@ namespace Emperor.Core
         private const string PrefLifetimeMatches = "ESS_AdMob_LifetimeMatches_V1";
         private const string PrefLastAppOpenUtcSec = "ESS_AdMob_LastAppOpenUtcSec_V1";
 
-        [Header("Balanced High-ARPDAU Policy (Option A — Max Safe Visibility)")]
-        [SerializeField] private float interstitialCooldownSec = 120f;
-        [SerializeField] private float postRewardedSuppressionSec = 60f;
-        [SerializeField] private int maxInterstitialsPerSession = 8;
+        [Header("Short Interstitial Click Policy (30s Cooldown & Short Ads)")]
+        [SerializeField] private float interstitialCooldownSec = 30f;
+        [SerializeField] private float postRewardedSuppressionSec = 30f;
+        [SerializeField] private int maxInterstitialsPerSession = 24;
         [SerializeField] private int matchesPerInterstitial = 1;
         [SerializeField] private int adFreeFirstNGames = 1;
         [SerializeField] private int appOpenCooldownHours = 1;
         [SerializeField] private bool allowBottomBannerInGameplay = false;
         private const float RewardedTapWaitTimeoutSec = 6.0f;
+        private const float BonusInterstitialTapWaitTimeoutSec = 3.5f;
         private const float ColdStartAppOpenWindowSec = 12.0f;
 
         private bool _masterAdsEnabled = true;
@@ -100,6 +101,8 @@ namespace Emperor.Core
         private Coroutine _rewardedWaitCoroutine;
         private Action _pendingInterstitialClosedCallback;
         private bool _isInterstitialInFlight = false;
+        private bool _isWaitingForBonusInterstitial = false;
+        private Coroutine _bonusInterstitialWaitCoroutine;
         private float _interstitialStartedAt = -999f;
         private float _interstitialFocusReturnedAt = -999f;
         private bool _coldStartAppOpenPending = false;
@@ -158,6 +161,7 @@ namespace Emperor.Core
         public string UnityRewardedPlacement => _unityRewardedPlacement;
         public bool HasColdStartAppOpenPending => _coldStartAppOpenPending && !_isFirstLaunchSession;
         public bool IsRewardedBusy => _isRewardedInFlight || _isWaitingForRewardedLoad;
+        public bool IsBonusInterstitialBusy => _isInterstitialInFlight || _isWaitingForBonusInterstitial;
         public string LastImpressionFormat { get; private set; } = "";
         public string LastRewardedProvider { get; private set; } = "admob";
 
@@ -241,7 +245,13 @@ namespace Emperor.Core
                 StopCoroutine(_rewardedWaitCoroutine);
                 _rewardedWaitCoroutine = null;
             }
+            if (_bonusInterstitialWaitCoroutine != null)
+            {
+                StopCoroutine(_bonusInterstitialWaitCoroutine);
+                _bonusInterstitialWaitCoroutine = null;
+            }
             _isWaitingForRewardedLoad = false;
+            _isWaitingForBonusInterstitial = false;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try { _cachedAndroidBridge?.Dispose(); } catch { }
             _cachedAndroidBridge = null;
@@ -383,10 +393,10 @@ namespace Emperor.Core
             if (policy == null) return;
             _masterAdsEnabled = policy.enabled;
             adFreeFirstNGames = Mathf.Clamp(policy.adFreeFirstNGames, 0, 20);
-            interstitialCooldownSec = Mathf.Clamp(policy.interstitialCooldownSec, 90, 600);
+            interstitialCooldownSec = Mathf.Clamp(policy.interstitialCooldownSec, 30, 600);
             matchesPerInterstitial = Mathf.Clamp(policy.interstitialEveryNMatches, 1, 10);
-            maxInterstitialsPerSession = Mathf.Clamp(policy.maxInterstitialsPerSession, 0, 12);
-            postRewardedSuppressionSec = Mathf.Clamp(policy.suppressInterstitialAfterRewardedSec, 60, 600);
+            maxInterstitialsPerSession = Mathf.Clamp(policy.maxInterstitialsPerSession, 0, 30);
+            postRewardedSuppressionSec = Mathf.Clamp(policy.suppressInterstitialAfterRewardedSec, 15, 600);
             RewardedWinMultiplier = Mathf.Clamp(policy.rewardedWinMultiplier <= 0f ? 2f : policy.rewardedWinMultiplier, 1f, 4f);
             appOpenCooldownHours = Mathf.Clamp(policy.appOpenCooldownHours, 1, 24);
             allowBottomBannerInGameplay = false; // Hard constitution lock
@@ -726,7 +736,7 @@ namespace Emperor.Core
                 LastInterstitialSkipReason = "PLACEMENT_OFF_OR_CAP";
                 return false;
             }
-            float floor = Mathf.Max(90f, interstitialCooldownSec);
+            float floor = Mathf.Max(30f, interstitialCooldownSec);
             if (_sessionInterstitialCount >= maxInterstitialsPerSession)
             {
                 LastInterstitialSkipReason = "SESSION_CAP";
@@ -972,7 +982,7 @@ namespace Emperor.Core
         {
             EvaluateInterstitialReadiness(placementId);
             float now = Time.realtimeSinceStartup;
-            float interLeft = Mathf.Max(0f, Mathf.Max(90f, interstitialCooldownSec) - (now - _lastInterstitialShownAt));
+            float interLeft = Mathf.Max(0f, Mathf.Max(30f, interstitialCooldownSec) - (now - _lastInterstitialShownAt));
             float postRewLeft = Mathf.Max(0f, postRewardedSuppressionSec - (now - _lastRewardedCompletedAt));
             bool rewardedReady = false;
 #if UNITY_IOS && !UNITY_EDITOR
@@ -1127,6 +1137,176 @@ namespace Emperor.Core
             onClosed?.Invoke();
             return false;
 #endif
+        }
+
+        /// <summary>
+        /// Shows a short, skippable Interstitial ad (never a 30s Rewarded video) for explicit bonus CTAs
+        /// such as 2X coins, Extra Spin, 2X Coin Bucket, Chest Boost, Low-Coin Rescue, and 24H Trials.
+        /// Bypasses passive navigation cooldown while enforcing placement enablement, dailyCap, and inflight locks.
+        /// </summary>
+        public void ShowBonusInterstitialPlacement(string placementId, Action<bool> onComplete)
+        {
+            if (!_masterAdsEnabled)
+            {
+                LastInterstitialSkipReason = "DISABLED";
+                onComplete?.Invoke(false);
+                return;
+            }
+            if (_isInterstitialInFlight || _isWaitingForBonusInterstitial || _isRewardedInFlight)
+            {
+                LastInterstitialSkipReason = "ALREADY_BUSY";
+                onComplete?.Invoke(false);
+                return;
+            }
+            if (!IsPlacementEnabled(placementId))
+            {
+                LastInterstitialSkipReason = "PLACEMENT_OFF_OR_CAP";
+                onComplete?.Invoke(false);
+                return;
+            }
+
+            string placement = string.IsNullOrWhiteSpace(placementId) ? "interstitial_bonus" : placementId.Trim();
+            ResolvePlacementUnitId(placement, "INTERSTITIAL");
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                var bridge = GetAndroidBridge();
+                if (bridge != null && bridge.CallStatic<bool>("isInterstitialReady"))
+                {
+                    LaunchBonusInterstitialNow(placement, onComplete, bridge);
+                    return;
+                }
+                WarmUpInterstitialIfEligible();
+                if (bridge != null && isActiveAndEnabled)
+                {
+                    _isWaitingForBonusInterstitial = true;
+                    _bonusInterstitialWaitCoroutine = StartCoroutine(WaitAndShowBonusInterstitialRoutine(placement, onComplete));
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                _isInterstitialInFlight = false;
+                _isWaitingForBonusInterstitial = false;
+                Debug.LogWarning($"[Emperor.AdMobManager] Native bonus interstitial warning: {ex.Message}");
+            }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                if (EssIosAdMob_IsInterstitialReady())
+                {
+                    LaunchBonusInterstitialNow(placement, onComplete);
+                    return;
+                }
+                WarmUpInterstitialIfEligible();
+                if (isActiveAndEnabled)
+                {
+                    _isWaitingForBonusInterstitial = true;
+                    _bonusInterstitialWaitCoroutine = StartCoroutine(WaitAndShowBonusInterstitialRoutine(placement, onComplete));
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                _isInterstitialInFlight = false;
+                _isWaitingForBonusInterstitial = false;
+                Debug.LogWarning($"[Emperor.AdMobManager] Native iOS bonus interstitial warning: {ex.Message}");
+            }
+#endif
+            if (_isInterstitialPreloaded || Application.isEditor || Debug.isDebugBuild)
+            {
+                _isInterstitialPreloaded = false;
+                _lastInterstitialShownAt = Time.realtimeSinceStartup;
+                _sessionInterstitialCount++;
+                RecordPlacementUse(placement);
+                LastInterstitialSkipReason = "READY";
+                OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", placement);
+                onComplete?.Invoke(true);
+                return;
+            }
+            LastInterstitialSkipReason = "AD_NOT_READY";
+            onComplete?.Invoke(false);
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private void LaunchBonusInterstitialNow(string placement, Action<bool> onComplete, AndroidJavaClass bridge)
+        {
+            _isInterstitialInFlight = true;
+            _interstitialStartedAt = Time.realtimeSinceStartup;
+            _interstitialFocusReturnedAt = -999f;
+            _lastInterstitialShownAt = Time.realtimeSinceStartup;
+            _sessionInterstitialCount++;
+            _isInterstitialPreloaded = false;
+            RecordPlacementUse(placement);
+            LastInterstitialSkipReason = "READY";
+            _pendingInterstitialClosedCallback = () => onComplete?.Invoke(true);
+            try { bridge.CallStatic("showInterstitial"); }
+            catch
+            {
+                _isInterstitialInFlight = false;
+                _pendingInterstitialClosedCallback = null;
+                onComplete?.Invoke(false);
+            }
+        }
+#elif UNITY_IOS && !UNITY_EDITOR
+        private void LaunchBonusInterstitialNow(string placement, Action<bool> onComplete)
+        {
+            _isInterstitialInFlight = true;
+            _interstitialStartedAt = Time.realtimeSinceStartup;
+            _interstitialFocusReturnedAt = -999f;
+            _lastInterstitialShownAt = Time.realtimeSinceStartup;
+            _sessionInterstitialCount++;
+            _isInterstitialPreloaded = false;
+            RecordPlacementUse(placement);
+            LastInterstitialSkipReason = "READY";
+            _pendingInterstitialClosedCallback = () => onComplete?.Invoke(true);
+            try { EssIosAdMob_ShowInterstitial(); }
+            catch
+            {
+                _isInterstitialInFlight = false;
+                _pendingInterstitialClosedCallback = null;
+                onComplete?.Invoke(false);
+            }
+        }
+#endif
+
+        private System.Collections.IEnumerator WaitAndShowBonusInterstitialRoutine(string placement, Action<bool> onComplete)
+        {
+            float deadline = Time.realtimeSinceStartup + BonusInterstitialTapWaitTimeoutSec;
+            try
+            {
+                while (Time.realtimeSinceStartup < deadline)
+                {
+                    yield return new WaitForSecondsRealtime(0.20f);
+                    if (!_masterAdsEnabled) break;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                    var bridge = GetAndroidBridge();
+                    if (bridge != null && bridge.CallStatic<bool>("isInterstitialReady"))
+                    {
+                        _isWaitingForBonusInterstitial = false;
+                        _bonusInterstitialWaitCoroutine = null;
+                        LaunchBonusInterstitialNow(placement, onComplete, bridge);
+                        yield break;
+                    }
+#elif UNITY_IOS && !UNITY_EDITOR
+                    if (EssIosAdMob_IsInterstitialReady())
+                    {
+                        _isWaitingForBonusInterstitial = false;
+                        _bonusInterstitialWaitCoroutine = null;
+                        LaunchBonusInterstitialNow(placement, onComplete);
+                        yield break;
+                    }
+#endif
+                }
+            }
+            finally
+            {
+                _isWaitingForBonusInterstitial = false;
+                _bonusInterstitialWaitCoroutine = null;
+            }
+            LastInterstitialSkipReason = "BONUS_AD_NOT_READY";
+            onComplete?.Invoke(false);
         }
 
         public bool TryShowColdStartAppOpenIfReady(string placementId = "app_open_resume")
