@@ -182,7 +182,7 @@ namespace Emperor.CarromClash
     /// - Responsive SafeArea container, nested HUD isolation, 9 physical coin pips per player,
     ///   and multi-velocity studio Carrom wood & powder audio + native Android haptics.
     /// </summary>
-    public class CarromClashApp : MonoBehaviour
+    public partial class CarromClashApp : MonoBehaviour
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern void CarromCopyText(string text);
@@ -363,6 +363,12 @@ namespace Emperor.CarromClash
         private GameObject _chestsModal;
         private GameObject _socialConnectModal;
         private GameObject _settingsModal;
+        private GameObject _setVersionFooterGo;
+        private GameObject _adSmokeModal;
+        private TMP_Text _adSmokeBodyText;
+        private TMP_Text _adSmokeActionStatusText;
+        private int _settingsSmokeTapCount;
+        private float _settingsSmokeLastTapAt = -10f;
         private GameObject _languageModal;
         private GameObject _leaveConfirmModal;
         private GameObject _privateRoomModal;
@@ -768,7 +774,7 @@ namespace Emperor.CarromClash
             _adMob.OnBannerHeightPxChanged += HandleBannerHeightPxChanged;
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
             {
-                _coreClient?.TrackTelemetryEvent("carrom_clash_021", evType, _save?.deviceKey, _save?.countryCode, $"{{\"format\":\"{fmt}\"}}");
+                _coreClient?.TrackTelemetryEvent("carrom_clash_021", evType, _save?.deviceKey, _save?.countryCode, $"{{\"format\":\"{CarromAnalytics.EscapeJson(fmt)}\"}}");
                 CarromAnalytics.LogAdEvent(evType, fmt);
             };
             _adMob.InitializeConsentAndPreload();
@@ -833,7 +839,6 @@ namespace Emperor.CarromClash
             if (!string.IsNullOrEmpty(_save?.userId)) CarromAnalytics.SetUserId(_save.userId);
 
             Application.deepLinkActivated += HandleDeepLinkActivated;
-            AuthenticateSilently();
             bool isQaRun = false;
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR
             string[] cliArgs = Environment.GetCommandLineArgs();
@@ -846,10 +851,32 @@ namespace Emperor.CarromClash
                     StartCoroutine(RunVisualQaCaptureSequence(qaDir));
                     break;
                 }
+                if (cliArgs[i].StartsWith("-promoCaptureDir=", StringComparison.OrdinalIgnoreCase))
+                {
+                    isQaRun = true;
+                    string promoDir = cliArgs[i].Substring("-promoCaptureDir=".Length).Trim('"');
+                    StartCoroutine(RunPromoVideoCaptureSequence(promoDir));
+                    break;
+                }
+                if (cliArgs[i].StartsWith("-trailer16x9Dir=", StringComparison.OrdinalIgnoreCase))
+                {
+                    isQaRun = true;
+                    string trailerDir = cliArgs[i].Substring("-trailer16x9Dir=".Length).Trim('"');
+                    StartCoroutine(RunTrailer16x9CaptureSequence(trailerDir));
+                    break;
+                }
+                if (cliArgs[i].StartsWith("-mobile9x16Dir=", StringComparison.OrdinalIgnoreCase))
+                {
+                    isQaRun = true;
+                    string mobileDir = cliArgs[i].Substring("-mobile9x16Dir=".Length).Trim('"');
+                    StartCoroutine(RunMobile9x16GameplayCaptureSequence(mobileDir));
+                    break;
+                }
             }
 #endif
             if (!isQaRun)
             {
+                AuthenticateSilently();
                 TriggerMandatoryUpdateCheck(includePlayStoreNative: true);
             }
             if (!string.IsNullOrEmpty(Application.absoluteURL) && Application.absoluteURL.StartsWith("carromclash://oauth", StringComparison.OrdinalIgnoreCase))
@@ -2617,22 +2644,18 @@ namespace Emperor.CarromClash
         {
             if (_isStartingVsBotAfterAd) return;
             SetModalVisible(_offlinePickerModal, false);
+            _sound?.PlayTap();
             if (_adMob == null)
             {
-                StartOfflineVsBotInternal(playTap: true);
+                StartOfflineVsBotInternal(playTap: false);
                 return;
             }
             _isStartingVsBotAfterAd = true;
-            bool adStarted = false;
-            adStarted = _adMob.ShowInterstitialThen("interstitial_lobby_play_computer", () =>
+            _adMob.ShowInterstitialThen("interstitial_lobby_play_computer", () =>
             {
                 _isStartingVsBotAfterAd = false;
-                StartOfflineVsBotInternal(playTap: !adStarted);
+                StartOfflineVsBotInternal(playTap: false);
             });
-            if (adStarted)
-            {
-                _sound?.PlayTap();
-            }
         }
 
         private void CycleOfflineBotDifficulty()
@@ -4119,6 +4142,7 @@ namespace Emperor.CarromClash
                 || (_chestsModal != null && _chestsModal.activeSelf)
                 || (_socialConnectModal != null && _socialConnectModal.activeSelf)
                 || (_settingsModal != null && _settingsModal.activeSelf)
+                || (_adSmokeModal != null && _adSmokeModal.activeSelf)
                 || (_languageModal != null && _languageModal.activeSelf)
                 || (_leaveConfirmModal != null && _leaveConfirmModal.activeSelf)
                 || (_privateRoomModal != null && _privateRoomModal.activeSelf)
@@ -4547,6 +4571,7 @@ namespace Emperor.CarromClash
             BuildSocialConnectModal();
             BuildPrivateRoomModal();
             BuildSettingsModal();
+            BuildAdSmokeDiagnosticsModal();
             BuildLanguagePickerModal();
             BuildDeleteAccountModal();
             BuildDailyStreakModal();
@@ -6639,6 +6664,10 @@ namespace Emperor.CarromClash
             CreateUtilityIconImage("SetTitleGear", card.transform, CarromUtilityIconKind.Gear, ColGold, new Vector2(0.06f, 0.908f), new Vector2(0.145f, 0.970f));
             var setTitle = CreateText("SetTitle", card.transform, CarromLocalization.T("settings_title"), _fontDisplay, 33, ColGold, TextAlignmentOptions.Left, new Vector2(0.165f, 0.904f), new Vector2(0.82f, 0.974f));
             setTitle.enableAutoSizing = true; setTitle.fontSizeMin = 20f; setTitle.fontSizeMax = 33f;
+            setTitle.raycastTarget = true;
+            var titleTapBtn = setTitle.gameObject.AddComponent<Button>();
+            titleTapBtn.transition = Selectable.Transition.None;
+            titleTapBtn.onClick.AddListener(HandleSettingsHiddenDiagnosticTap);
             BindLoc(setTitle, "settings_title");
             CreateModalCloseButton("SetCloseBtn", card.transform, () => SetModalVisible(_settingsModal, false));
 
@@ -6731,7 +6760,130 @@ namespace Emperor.CarromClash
             _setLeaveMatchBtnGo = leaveBtn.gameObject;
             _setLeaveMatchBtnGo.SetActive(false);
 
+            var verFooter = CreateText("SetVersionFooter", card.transform, $"Version {Application.version}", _fontMono, 14, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.18f, 0.034f), new Vector2(0.82f, 0.092f));
+            verFooter.raycastTarget = true;
+            var verBtn = verFooter.gameObject.AddComponent<Button>();
+            verBtn.transition = Selectable.Transition.None;
+            verBtn.onClick.AddListener(HandleSettingsHiddenDiagnosticTap);
+            _setVersionFooterGo = verFooter.gameObject;
+
             _settingsModal.SetActive(false);
+        }
+
+        private void HandleSettingsHiddenDiagnosticTap()
+        {
+            float now = Time.unscaledTime;
+            if ((now - _settingsSmokeLastTapAt) > 2.5f)
+            {
+                _settingsSmokeTapCount = 0;
+            }
+            _settingsSmokeLastTapAt = now;
+            _settingsSmokeTapCount++;
+            if (_settingsSmokeTapCount >= 5)
+            {
+                _settingsSmokeTapCount = 0;
+                _sound?.PlayTap();
+                SetModalVisible(_settingsModal, false);
+                OpenAdSmokeDiagnosticsModal();
+            }
+        }
+
+        private void BuildAdSmokeDiagnosticsModal()
+        {
+            Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
+            _adSmokeModal = CreateStudioCard("AdSmokeModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.02f, 0.025f, 0.92f), new Color(0.01f, 0.01f, 0.015f, 0.97f), Color.clear, 0f);
+            var card = CreateStudioCard("AdSmokeCard", _adSmokeModal.transform, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f), ColCardTop, ColCardBot, ColBorderBrass, 0.08f);
+
+            var title = CreateText("AdSmokeTitle", card.transform, "AD SMOKE DIAGNOSTICS", _fontDisplay, 26, ColGold, TextAlignmentOptions.Left, new Vector2(0.06f, 0.90f), new Vector2(0.82f, 0.965f));
+            title.enableAutoSizing = true; title.fontSizeMin = 16f; title.fontSizeMax = 26f;
+            CreateModalCloseButton("AdSmokeCloseBtn", card.transform, () => SetModalVisible(_adSmokeModal, false));
+
+            var box = CreateStudioCard("AdSmokeBox", card.transform, new Vector2(0.05f, 0.30f), new Vector2(0.95f, 0.88f), ColBgDeep, ColCardBot, ColBorderWarm, 0.06f);
+            _adSmokeBodyText = CreateText("AdSmokeBody", box.transform, "Loading ad diagnostics...", _fontMono, 13, ColInk, TextAlignmentOptions.TopLeft, new Vector2(0.03f, 0.03f), new Vector2(0.97f, 0.97f));
+            _adSmokeBodyText.enableWordWrapping = true;
+            _adSmokeBodyText.enableAutoSizing = true;
+            _adSmokeBodyText.fontSizeMin = 9f;
+            _adSmokeBodyText.fontSizeMax = 13f;
+            _adSmokeBodyText.overflowMode = TextOverflowModes.Truncate;
+
+            _adSmokeActionStatusText = CreateText("AdSmokeActionStatus", card.transform, "Ready for section smoke test.", _fontBody, 15, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.23f), new Vector2(0.95f, 0.285f));
+            _adSmokeActionStatusText.enableAutoSizing = true;
+            _adSmokeActionStatusText.fontSizeMin = 11f;
+            _adSmokeActionStatusText.fontSizeMax = 15f;
+
+            CreateTactileButton("SmokeWarmBtn", card.transform, "WARM ALL", "", new Vector2(0.05f, 0.13f), new Vector2(0.485f, 0.215f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 17, 0.06f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                _adMob?.WarmUpAllEligibleAds();
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Warmup triggered for all formats...";
+                StartCoroutine(RefreshAdSmokeAfterDelayRoutine(0.9f));
+            });
+
+            CreateTactileButton("SmokeRewardedBtn", card.transform, "TEST REWARDED", "", new Vector2(0.515f, 0.13f), new Vector2(0.95f, 0.215f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 17, 0.06f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                if (_adMob == null) return;
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Waiting up to 6s for Rewarded...";
+                _adMob.ShowRewardedPlacement("rewarded_smoke_test", _save?.userId ?? "smoke_tester", earned =>
+                {
+                    if (_adSmokeActionStatusText != null)
+                        _adSmokeActionStatusText.text = earned ? "Rewarded complete (EARNED)" : $"Rewarded incomplete ({_adMob.LastRewardedSkipReason})";
+                    RefreshAdSmokeDiagnosticsUi();
+                }, "smoke_test");
+            });
+
+            CreateTactileButton("SmokeInterBtn", card.transform, "TEST INTERSTITIAL", "", new Vector2(0.05f, 0.03f), new Vector2(0.485f, 0.115f), ColCardTop, ColCardBot, ColBorderBrass, ColGold, 16, 0.06f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                if (_adMob == null) return;
+                if (!_adMob.EvaluateInterstitialReadiness("interstitial_lobby_play_computer"))
+                {
+                    if (_adSmokeActionStatusText != null)
+                        _adSmokeActionStatusText.text = $"Interstitial blocked: {_adMob.LastInterstitialSkipReason}";
+                    _adMob.WarmUpInterstitialIfEligible();
+                    RefreshAdSmokeDiagnosticsUi();
+                    return;
+                }
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Launching Interstitial...";
+                _adMob.ShowInterstitialThen("interstitial_lobby_play_computer", () =>
+                {
+                    if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Interstitial dismissed.";
+                    RefreshAdSmokeDiagnosticsUi();
+                });
+            });
+
+            CreateTactileButton("SmokeCopyBtn", card.transform, "COPY REPORT", "", new Vector2(0.515f, 0.03f), new Vector2(0.95f, 0.115f), ColCardBot, ColBgDeep, ColBorderWarm, ColInk, 16, 0.06f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                RefreshAdSmokeDiagnosticsUi();
+                string report = _adMob != null ? _adMob.GetDiagnosticSnapshot() : "AdMobManager not available";
+                GUIUtility.systemCopyBuffer = report;
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Diagnostics copied to clipboard.";
+            });
+
+            _adSmokeModal.SetActive(false);
+        }
+
+        private IEnumerator RefreshAdSmokeAfterDelayRoutine(float delaySec)
+        {
+            yield return new WaitForSecondsRealtime(delaySec);
+            RefreshAdSmokeDiagnosticsUi();
+        }
+
+        private void OpenAdSmokeDiagnosticsModal()
+        {
+            _settingsSmokeTapCount = 0;
+            if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Ready for section smoke test.";
+            RefreshAdSmokeDiagnosticsUi();
+            SetModalVisible(_adSmokeModal, true);
+        }
+
+        private void RefreshAdSmokeDiagnosticsUi()
+        {
+            if (_adSmokeBodyText == null) return;
+            _adSmokeBodyText.text = _adMob != null
+                ? _adMob.GetDiagnosticSnapshot("interstitial_lobby_play_computer")
+                : "AdMobManager not initialized.";
         }
 
         private void BuildSettingsToggleRow(Transform parent, string name, string titleKey, string subKey, float yMin, float yMax, CarromUtilityIconKind iconKind, out Image iconOut, out TMP_Text stateOut, Action onClick, float pillMinX = 0.74f)
@@ -6766,7 +6918,9 @@ namespace Emperor.CarromClash
         private void OpenSettingsModal(bool inMatch)
         {
             _sound?.PlayTap();
+            _settingsSmokeTapCount = 0;
             if (_setLeaveMatchBtnGo != null) _setLeaveMatchBtnGo.SetActive(inMatch);
+            if (_setVersionFooterGo != null) _setVersionFooterGo.SetActive(!inMatch);
             RefreshSettingsModalUi();
             SetModalVisible(_settingsModal, true);
         }

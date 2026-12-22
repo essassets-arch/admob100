@@ -10,6 +10,8 @@
 #import <AppTrackingTransparency/AppTrackingTransparency.h>
 #import <AdSupport/AdSupport.h>
 #import <objc/message.h>
+#include <stdlib.h>
+#include <string.h>
 
 #if __has_include(<GoogleMobileAds/GoogleMobileAds.h>)
 #import <GoogleMobileAds/GoogleMobileAds.h>
@@ -94,6 +96,7 @@ static NSString *EssSafeString(const char *cstr) {
 @interface EssUnityInterstitialDelegate : NSObject <UADSInterstitialShowDelegate>
 @property (nonatomic, copy) void (^onShowStart)(void);
 @property (nonatomic, copy) void (^onShowFinished)(void);
+@property (nonatomic, copy) void (^onShowFailed)(NSInteger code, NSString *message);
 @end
 
 @implementation EssUnityInterstitialDelegate
@@ -105,7 +108,13 @@ static NSString *EssSafeString(const char *cstr) {
     if (self.onShowFinished) self.onShowFinished();
 }
 - (void)showDidFail:(UADSInterstitialAd *)unityAd error:(id<UnityAdsError>)error {
-    if (self.onShowFinished) self.onShowFinished();
+    NSInteger code = error ? error.code : -1;
+    NSString *msg = error ? (error.message ?: @"") : @"";
+    if (self.onShowFailed) {
+        self.onShowFailed(code, msg);
+    } else if (self.onShowFinished) {
+        self.onShowFinished();
+    }
 }
 @end
 
@@ -217,6 +226,7 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) NSInteger unityInterstitialRetryAttempt;
 @property (nonatomic, assign) NSInteger unityRewardedRetryAttempt;
 @property (nonatomic, assign) NSInteger unityBannerRetryAttempt;
+@property (nonatomic, strong) NSMutableArray<NSString *> *recentDiagnostics;
 #if ESS_HAS_UNITY_ADS_SDK
 @property (nonatomic, strong) UADSInterstitialAd *unityInterstitialAd;
 @property (nonatomic, strong) UADSRewardedAd *unityRewardedAd;
@@ -241,6 +251,7 @@ static NSString *EssSafeString(const char *cstr) {
 - (instancetype)init {
     self = [super init];
     if (self) {
+        _recentDiagnostics = [NSMutableArray array];
         __weak typeof(self) weakSelf = self;
         _appWillResignActiveObserver = [[NSNotificationCenter defaultCenter]
             addObserverForName:UIApplicationWillResignActiveNotification
@@ -292,7 +303,63 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)emitDiagnostic:(NSString *)detail {
     if (detail.length == 0) return;
     NSLog(@"[ESSAdMob] %@", detail);
+    @synchronized (self) {
+        if (!self.recentDiagnostics) {
+            self.recentDiagnostics = [NSMutableArray array];
+        }
+        [self.recentDiagnostics addObject:detail];
+        while (self.recentDiagnostics.count > 8) {
+            [self.recentDiagnostics removeObjectAtIndex:0];
+        }
+    }
     [self sendUnityMethod:@"OnNativeAdDiagnostic" message:detail];
+}
+
+- (NSString *)diagnosticSummaryJson {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSInteger gdprApplies = [defaults integerForKey:@"IABTCF_gdprApplies"];
+    NSInteger umpConsentStatus = 0;
+    NSInteger privacyReq = 0;
+#if ESS_HAS_UMP_SDK
+    umpConsentStatus = (NSInteger)UMPConsentInformation.sharedInstance.consentStatus;
+    privacyReq = (NSInteger)UMPConsentInformation.sharedInstance.privacyOptionsRequirementStatus;
+#endif
+    NSInteger attStatus = -1;
+    if (@available(iOS 14.5, *)) {
+        attStatus = (NSInteger)ATTrackingManager.trackingAuthorizationStatus;
+    }
+    BOOL unityInterReady = NO;
+    BOOL unityRewReady = NO;
+    BOOL unityBannerReady = NO;
+#if ESS_HAS_UNITY_ADS_SDK
+    unityInterReady = (self.unityInterstitialAd != nil);
+    unityRewReady = (self.unityRewardedAd != nil);
+    unityBannerReady = (self.unityBannerAd != nil);
+#endif
+    NSArray<NSString *> *recentCopy = @[];
+    @synchronized (self) {
+        recentCopy = self.recentDiagnostics ? [self.recentDiagnostics copy] : @[];
+    }
+    NSDictionary *payload = @{
+        @"adsStarted": @(self.adsStarted),
+        @"umpStatus": @(umpConsentStatus),
+        @"privacyReq": @(privacyReq),
+        @"gdprApplies": @(gdprApplies),
+        @"attStatus": @(attStatus),
+        @"unityInit": @(self.unityInitialized),
+        @"gmaBanner": @(self.bannerLoaded),
+        @"unityBanner": @(unityBannerReady),
+        @"gmaInter": @(self.interstitialAd != nil),
+        @"unityInter": @(unityInterReady),
+        @"gmaRew": @(self.rewardedAd != nil),
+        @"unityRew": @(unityRewReady),
+        @"gmaAppOpen": @([self isAppOpenReady]),
+        @"recent": recentCopy
+    };
+    NSError *jsonErr = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&jsonErr];
+    if (!data || jsonErr) return @"{}";
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{}";
 }
 
 - (void)pauseUnityForFullScreenAd {
@@ -675,14 +742,14 @@ static NSString *EssSafeString(const char *cstr) {
             [self maybeRetryUnityAdsInit];
             [self setupAdaptiveBannerIfNeeded];
             NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-            if (!self.bannerLoaded && self.bannerRetryAttempt >= 2 && (now - self.lastBannerLoadAt) >= 45.0) {
+            if (!self.bannerLoaded && self.bannerRetryAttempt >= 2 && (now - self.lastBannerLoadAt) >= 15.0) {
                 self.bannerRetryAttempt = 0;
             }
-            if (!self.bannerLoaded && self.unityBannerRetryAttempt >= 2 && (now - self.lastUnityBannerLoadAt) >= 45.0) {
+            if (!self.bannerLoaded && self.unityBannerRetryAttempt >= 2 && (now - self.lastUnityBannerLoadAt) >= 15.0) {
                 self.unityBannerRetryAttempt = 0;
             }
             [self requestBannerLoadIfEligible];
-            if (!self.bannerLoaded && (self.bannerUnitId.length == 0 || self.bannerFailed || (self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) >= 10.0))) {
+            if (!self.bannerLoaded && (self.bannerUnitId.length == 0 || self.bannerFailed || (self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) >= 5.0))) {
                 [self loadUnityBannerFallbackIfEligible];
             }
         }
@@ -732,7 +799,7 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)loadInterstitial {
     if (!self.adsStarted || self.interstitialUnitId.length == 0 || self.interstitialAd != nil || self.interstitialLoading) return;
     NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    if (self.lastInterstitialLoadAt > 0 && (now - self.lastInterstitialLoadAt) < 12.0) return;
+    if (self.lastInterstitialLoadAt > 0 && (now - self.lastInterstitialLoadAt) < 8.0) return;
     self.interstitialLoading = YES;
     self.lastInterstitialLoadAt = now;
     __weak typeof(self) weakSelf = self;
@@ -766,13 +833,13 @@ static NSString *EssSafeString(const char *cstr) {
         [self maybeRetryUnityAdsInit];
         NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
         if (self.adsStarted && self.interstitialAd == nil && self.interstitialUnitId.length > 0) {
-            if ((now - self.lastInterstitialLoadAt) >= 45.0) {
+            if ((now - self.lastInterstitialLoadAt) >= 8.0) {
                 self.interstitialRetryAttempt = 0;
             }
             [self loadInterstitial];
         }
         if (self.unityInitialized) {
-            if ((now - self.lastUnityInterstitialLoadAt) >= 45.0) {
+            if ((now - self.lastUnityInterstitialLoadAt) >= 8.0) {
                 self.unityInterstitialRetryAttempt = 0;
             }
             [self loadUnityInterstitial];
@@ -783,7 +850,7 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)loadRewarded {
     if (!self.adsStarted || self.rewardedUnitId.length == 0 || self.rewardedAd != nil || self.rewardedLoading) return;
     NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    if (self.lastRewardedLoadAt > 0 && (now - self.lastRewardedLoadAt) < 12.0) return;
+    if (self.lastRewardedLoadAt > 0 && (now - self.lastRewardedLoadAt) < 8.0) return;
     self.rewardedLoading = YES;
     self.lastRewardedLoadAt = now;
     __weak typeof(self) weakSelf = self;
@@ -817,13 +884,13 @@ static NSString *EssSafeString(const char *cstr) {
         [self maybeRetryUnityAdsInit];
         NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
         if (self.adsStarted && self.rewardedAd == nil && self.rewardedUnitId.length > 0) {
-            if ((now - self.lastRewardedLoadAt) >= 45.0) {
+            if ((now - self.lastRewardedLoadAt) >= 8.0) {
                 self.rewardedRetryAttempt = 0;
             }
             [self loadRewarded];
         }
         if (self.unityInitialized) {
-            if ((now - self.lastUnityRewardedLoadAt) >= 45.0) {
+            if ((now - self.lastUnityRewardedLoadAt) >= 8.0) {
                 self.unityRewardedRetryAttempt = 0;
             }
             [self loadUnityRewarded];
@@ -1087,6 +1154,7 @@ static NSString *EssSafeString(const char *cstr) {
     self.bannerLoading = NO;
     self.bannerLoaded = NO;
     self.bannerFailed = YES;
+    [self emitDiagnostic:[NSString stringWithFormat:@"gma_banner_load_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
     [self updateBannerVisibility];
     [self loadUnityBannerFallbackIfEligible];
     if (self.bannerRetryAttempt < 2 && self.bannerShouldShow && self.bannerView) {
@@ -1189,9 +1257,8 @@ static NSString *EssSafeString(const char *cstr) {
     if (@available(iOS 14.5, *)) {
         attGranted = (ATTrackingManager.trackingAuthorizationStatus == ATTrackingManagerAuthorizationStatusAuthorized);
     }
-    BOOL personalizedOk = tcfConsent && attGranted;
-    [UnityAds setUserConsent:personalizedOk];
-    [UnityAds setNonBehavioral:!personalizedOk];
+    [UnityAds setUserConsent:tcfConsent];
+    [UnityAds setNonBehavioral:(!tcfConsent || !attGranted)];
 #endif
 }
 
@@ -1234,6 +1301,7 @@ static NSString *EssSafeString(const char *cstr) {
             if (!strongSelf) return;
             if (error) {
                 strongSelf.unityInitStarted = NO;
+                [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_init_fail:%ld:%@", (long)error.code, error.message ?: @""]];
                 return;
             }
             strongSelf.unityInitialized = YES;
@@ -1261,6 +1329,7 @@ static NSString *EssSafeString(const char *cstr) {
             if (!strongSelf) return;
             strongSelf.unityInterstitialLoading = NO;
             if (error || !ad) {
+                [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_interstitial_load_fail:%ld:%@", (long)(error ? error.code : -1), error ? (error.message ?: @"") : @"nil_ad"]];
                 if (strongSelf.unityInterstitialRetryAttempt < 2) {
                     NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.unityInterstitialRetryAttempt++];
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1301,6 +1370,7 @@ static NSString *EssSafeString(const char *cstr) {
             if (!strongSelf) return;
             strongSelf.unityRewardedLoading = NO;
             if (error || !ad) {
+                [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_rewarded_load_fail:%ld:%@", (long)(error ? error.code : -1), error ? (error.message ?: @"") : @"nil_ad"]];
                 if (strongSelf.unityRewardedRetryAttempt < 2) {
                     NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.unityRewardedRetryAttempt++];
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1359,6 +1429,17 @@ static NSString *EssSafeString(const char *cstr) {
             [strongSelf resumeUnityAfterFullScreenAd];
             strongSelf.unityInterstitialRetryAttempt = 0;
             [strongSelf sendUnityMethod:@"OnNativeInterstitialClosed" message:(verified ? @"1" : @"0")];
+            [strongSelf loadUnityInterstitial];
+        });
+    };
+    del.onShowFailed = ^(NSInteger code, NSString *message) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf clearFullScreenShowTracking];
+            [strongSelf resumeUnityAfterFullScreenAd];
+            [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_interstitial_show_fail:%ld:%@", (long)code, message ?: @""]];
+            [strongSelf sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
             [strongSelf loadUnityInterstitial];
         });
     };
@@ -1486,6 +1567,7 @@ static NSString *EssSafeString(const char *cstr) {
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (strongSelf) {
+                [strongSelf emitDiagnostic:@"unity_banner_show_fail"];
                 if (strongSelf.unityBannerAd) {
                     [strongSelf.unityBannerAd.view removeFromSuperview];
                     strongSelf.unityBannerAd = nil;
@@ -1506,6 +1588,9 @@ static NSString *EssSafeString(const char *cstr) {
             if (!strongSelf) return;
             strongSelf.unityBannerLoading = NO;
             if (error || !banner || strongSelf.bannerLoaded) {
+                if (!strongSelf.bannerLoaded && (error || !banner)) {
+                    [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_banner_load_fail:%ld:%@", (long)(error ? error.code : -1), error ? (error.message ?: @"") : @"nil_banner"]];
+                }
                 if (!strongSelf.bannerLoaded && strongSelf.bannerShouldShow && strongSelf.unityBannerRetryAttempt < 2) {
                     NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.unityBannerRetryAttempt++];
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1663,6 +1748,21 @@ void EssIosAdMob_OpenPrivacyOptionsForm(void) {
 #if ESS_HAS_GMA_SDK
     [[EssIosAdMobController shared] openPrivacyOptionsForm];
 #endif
+}
+
+const char *EssIosAdMob_GetDiagnosticSummary(void) {
+#if ESS_HAS_GMA_SDK
+    NSString *summary = [[EssIosAdMobController shared] diagnosticSummaryJson] ?: @"{}";
+    return strdup([summary UTF8String]);
+#else
+    return strdup("{\"adsStarted\":false,\"note\":\"NO_GMA_SDK\"}");
+#endif
+}
+
+void EssIosAdMob_FreeString(const char *ptr) {
+    if (ptr) {
+        free((void *)ptr);
+    }
 }
 
 }

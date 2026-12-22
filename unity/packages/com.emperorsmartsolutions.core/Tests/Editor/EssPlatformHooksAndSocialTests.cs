@@ -323,7 +323,17 @@ namespace Emperor.Core.Tests
                 bool rewardedOk = false;
                 mgr.ShowRewardedPlacement("reward_double_coins", "u_sup", ok => rewardedOk = ok);
                 Assert.IsTrue(rewardedOk);
+                Assert.AreEqual("READY", mgr.LastRewardedSkipReason);
                 Assert.IsFalse(mgr.TryShowAppOpen("app_open_resume"), "TryShowAppOpen must stay suppressed during post-rewarded cooldown.");
+
+                // Post-rewarded suppression & diagnostics snapshot verification
+                Assert.IsFalse(mgr.EvaluateInterstitialReadiness("interstitial_lobby_play_computer"));
+                Assert.IsTrue(mgr.LastInterstitialSkipReason.StartsWith("POST_REWARDED_WAIT_", StringComparison.Ordinal));
+                mgr.OnNativeAdDiagnostic("unity_rewarded_load_fail:10:NO_FILL");
+                Assert.AreEqual(1, mgr.RecentDiagnostics.Count);
+                mgr.WarmUpAllEligibleAds();
+                string snapshot = mgr.GetDiagnosticSnapshot("interstitial_lobby_play_computer");
+                Assert.IsTrue(snapshot.Contains("POST_REWARDED_WAIT_") && snapshot.Contains("unity_rewarded_load_fail:10:NO_FILL"));
             }
             finally
             {

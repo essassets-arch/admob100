@@ -214,6 +214,86 @@
           "cooldownSec": 0,
           "unitIdOverrideAndroid": "",
           "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_lobby_play_online",
+          "label": "Lobby Play Online Button Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_lobby_play_computer",
+          "label": "Play vs Computer Launch Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_lobby_play_offline",
+          "label": "Pass and Play Launch Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_lobby_private_table",
+          "label": "Private Friend Room Entry Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_lucky_wheel_free",
+          "label": "Free Lucky Spin Claim Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_coin_bucket_collect",
+          "label": "Coin Bucket Collect Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_daily_streak_claim",
+          "label": "Daily Streak Free Claim Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
+        },
+        {
+          "id": "interstitial_golden_key_vault",
+          "label": "Golden Key Vault Open Interstitial",
+          "enabled": true,
+          "format": "interstitial",
+          "dailyCap": 0,
+          "cooldownSec": 120,
+          "unitIdOverrideAndroid": "",
+          "unitIdOverrideIos": ""
         }
       ],
       "futureIapSkus": [
