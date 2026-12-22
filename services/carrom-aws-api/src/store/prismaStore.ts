@@ -882,21 +882,16 @@ export class PrismaCarromStore implements ICarromStore {
       });
       const byId = new Map(profiles.map((p) => [p.userId, p]));
 
-      const team0Parts = input.participants.filter((p) => p.team === 0);
-      const team1Parts = input.participants.filter((p) => p.team === 1);
-      const avgTeam0Elo =
-        team0Parts.reduce((acc, p) => acc + (byId.get(p.userId)?.eloRating ?? 1200), 0) /
-        Math.max(1, team0Parts.length);
-      const avgTeam1Elo =
-        team1Parts.reduce((acc, p) => acc + (byId.get(p.userId)?.eloRating ?? 1200), 0) /
-        Math.max(1, team1Parts.length);
-
       for (const part of humans) {
         const prof = byId.get(part.userId);
         if (!prof) continue;
 
+        const opps = input.participants.filter((p) => p.team !== part.team);
+        const oppElo =
+          opps.length > 0
+            ? opps.reduce((acc, p) => acc + (byId.get(p.userId)?.eloRating ?? 1200), 0) / opps.length
+            : 1200;
         const won = part.team === input.winnerTeam;
-        const oppElo = part.team === 0 ? avgTeam1Elo : avgTeam0Elo;
         const suppressRanked = input.antiFarmSuppressed || !isRanked;
         const eloDelta = computeEloDelta(prof.eloRating, oppElo, won, suppressRanked);
         const eloAfter = Math.max(400, prof.eloRating + eloDelta);

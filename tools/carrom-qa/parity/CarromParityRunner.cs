@@ -43,6 +43,7 @@ public static class CarromParityRunner
         public QueenState QueenState;
         public int Team0Score;
         public int Team1Score;
+        public int Team2Score;
         public int TrickStarsEarned;
     }
 
@@ -64,6 +65,7 @@ public static class CarromParityRunner
             QueenState = st.QueenState,
             Team0Score = st.Team0Score,
             Team1Score = st.Team1Score,
+            Team2Score = st.Team2Score,
             TrickStarsEarned = st.TrickStarsEarned
         };
     }
@@ -374,6 +376,56 @@ public static class CarromParityRunner
             reports.Add(rep);
         }
 
+        // 12. True 3-Player Free-For-All (Seats 0 -> 1 -> 2 -> 0, Queen cover by Seat 2 -> CoveredTeam2 + Team2Score)
+        {
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 3);
+            for (int i = 0; i < st.Pieces.Count; i++)
+            {
+                var p = st.Pieces[i];
+                if (p.Kind == PieceKind.Striker) continue;
+                if (p.Id == 0) { p.Pocketed = false; p.X = -390_000L; p.Y = -390_000L; }
+                else if (p.Id == 1) { p.Pocketed = false; p.X = -335_000L; p.Y = -335_000L; }
+                else if (p.Id == 2) { p.Pocketed = false; p.X = 180_000L; p.Y = -120_000L; }
+                else if (p.Id == 4) { p.Pocketed = false; p.X = -120_000L; p.Y = 180_000L; }
+                else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+            }
+            var rep = new ScenarioReport { Name = "three_player_ffa_rotation_and_scoring", InitialHash = CarromEngine.ComputeStateHash(st) };
+            rep.Shots.Add(RunRecordedShot(st, 0, new ShotCommand
+            {
+                Seat = st.ActiveSeat,
+                StrikerSlideMicro = 250_000L,
+                AimDirXMicro = 300_000L,
+                AimDirYMicro = 950_000L,
+                PowerMicro = 260_000L
+            }));
+            rep.Shots.Add(RunRecordedShot(st, 1, new ShotCommand
+            {
+                Seat = st.ActiveSeat,
+                StrikerSlideMicro = 250_000L,
+                AimDirXMicro = -950_000L,
+                AimDirYMicro = 300_000L,
+                PowerMicro = 260_000L
+            }));
+            rep.Shots.Add(RunRecordedShot(st, 2, new ShotCommand
+            {
+                Seat = st.ActiveSeat,
+                StrikerSlideMicro = 1_000_000L,
+                AimDirXMicro = -100_000L,
+                AimDirYMicro = -995_000L,
+                PowerMicro = 420_000L
+            }));
+            rep.Shots.Add(RunRecordedShot(st, 3, new ShotCommand
+            {
+                Seat = st.ActiveSeat,
+                StrikerSlideMicro = 0L,
+                AimDirXMicro = 0L,
+                AimDirYMicro = 1_000_000L,
+                PowerMicro = 240_000L
+            }));
+            rep.FinalHash = CarromEngine.ComputeStateHash(st);
+            reports.Add(rep);
+        }
+
         Console.WriteLine(SerializeReports(reports));
     }
 
@@ -422,6 +474,7 @@ public static class CarromParityRunner
                 sb.Append("\"queenState\":").Append((int)sh.QueenState).Append(',');
                 sb.Append("\"team0Score\":").Append(sh.Team0Score).Append(',');
                 sb.Append("\"team1Score\":").Append(sh.Team1Score).Append(',');
+                sb.Append("\"team2Score\":").Append(sh.Team2Score).Append(',');
                 sb.Append("\"matchFinished\":").Append(o.MatchFinished ? "true" : "false").Append(',');
                 sb.Append("\"winnerTeam\":").Append(o.WinnerTeam).Append(',');
                 sb.Append("\"trickStarsEarned\":").Append(sh.TrickStarsEarned).Append(',');

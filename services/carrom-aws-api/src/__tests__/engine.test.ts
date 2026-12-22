@@ -299,6 +299,59 @@ describe("Carrom Clash Deterministic Physics & Rules Engine (Phase 1)", () => {
     }
   });
 
+  it("supports true 3-Player free-for-all rules (rotation 0->1->2->0, individual scoring, Seat 2 Queen cover)", () => {
+    const reports = runAllParityScenarios();
+    const ffa = reports.find((r) => r.name === "three_player_ffa_rotation_and_scoring")!;
+    expect(ffa.shots[0].nextSeat).toBe(1);
+    expect(ffa.shots[1].nextSeat).toBe(2);
+
+    // Direct 3P Disc Pool board clear winner resolution (Seat 2 clears last puck & beats Seats 0 & 1)
+    const st3Dp = createStandardMatch(CarromMode.DiscPool, 3);
+    for (const p of st3Dp.pieces) {
+      if (p.kind === PieceKind.Striker) continue;
+      if (p.id === 1) { p.pocketed = false; p.x = -356_000n; p.y = 356_000n; }
+      else { p.pocketed = true; p.x = 456_000n; p.y = 456_000n; }
+    }
+    st3Dp.activeSeat = 2;
+    st3Dp.team0Score = 4;
+    st3Dp.team1Score = 5;
+    st3Dp.team2Score = 8;
+    const out3 = executeShot(st3Dp, {
+      seat: 2,
+      strikerSlideMicro: 350_877n, // (-100_000, +345_000) -> zero overlap with (-356_000, +356_000)
+      aimDirXMicro: -217_109n,
+      aimDirYMicro: -27_891n,
+      powerMicro: 420_000n,
+    });
+    expect(out3.accepted).toBe(true);
+    expect(out3.pocketEvents.some((e) => e.pieceId === 1)).toBe(true);
+    expect(st3Dp.team2Score).toBe(9);
+    expect(out3.matchFinished).toBe(true);
+    expect(out3.winnerTeam).toBe(2);
+
+    // Direct 3P Freestyle target win by Seat 2 (winnerTeam = 2)
+    const st3Fs = createStandardMatch(CarromMode.Freestyle, 3, 20);
+    for (const p of st3Fs.pieces) {
+      if (p.kind === PieceKind.Striker) continue;
+      if (p.id === 2) { p.pocketed = false; p.x = -335_000n; p.y = -335_000n; } // Black (20 pts) near BL
+      else if (p.id === 1) { p.pocketed = false; p.x = 180_000n; p.y = 180_000n; }
+      else { p.pocketed = true; p.x = 456_000n; p.y = 456_000n; }
+    }
+    st3Fs.activeSeat = 2; // North baseline (-x offset, +345k)
+    const fsOut = executeShot(st3Fs, {
+      seat: 2,
+      strikerSlideMicro: 1_000_000n, // (-285k, +345k)
+      aimDirXMicro: -50_000n,
+      aimDirYMicro: -680_000n,
+      powerMicro: 420_000n,
+    });
+    expect(fsOut.accepted).toBe(true);
+    expect(fsOut.pocketEvents.some((e) => e.pieceId === 2)).toBe(true);
+    expect(st3Fs.team2Score).toBeGreaterThanOrEqual(20);
+    expect(fsOut.matchFinished).toBe(true);
+    expect(fsOut.winnerTeam).toBe(2);
+  });
+
   it("achieves 100% BIT-FOR-BIT PARITY between TypeScript and real Unity C# Engine across ALL 9 scenarios + 50-shot fuzz", () => {
     const tsReports = runAllParityScenarios();
 

@@ -93,6 +93,7 @@ namespace Emperor.CarromClash
     {
         private const string PrefsKey = "emperor.carrom_clash.save.v2";
         private static string _lastSavedJson;
+        private static bool _dirtyPendingFlush;
 
         public static CarromSaveData CreateFresh()
         {
@@ -128,17 +129,37 @@ namespace Emperor.CarromClash
             return fresh;
         }
 
-        public static void Save(CarromSaveData data)
+        public static void Save(CarromSaveData data, bool flushToDisk = true)
         {
             if (data == null) return;
             EnsureDefaults(data);
             string json = JsonUtility.ToJson(data);
             if (string.Equals(json, _lastSavedJson, StringComparison.Ordinal) && PlayerPrefs.HasKey(PrefsKey))
             {
+                if (flushToDisk && _dirtyPendingFlush)
+                {
+                    _dirtyPendingFlush = false;
+                    PlayerPrefs.Save();
+                }
                 return;
             }
             _lastSavedJson = json;
             PlayerPrefs.SetString(PrefsKey, json);
+            if (flushToDisk)
+            {
+                _dirtyPendingFlush = false;
+                PlayerPrefs.Save();
+            }
+            else
+            {
+                _dirtyPendingFlush = true;
+            }
+        }
+
+        public static void FlushIfDirty()
+        {
+            if (!_dirtyPendingFlush) return;
+            _dirtyPendingFlush = false;
             PlayerPrefs.Save();
         }
 

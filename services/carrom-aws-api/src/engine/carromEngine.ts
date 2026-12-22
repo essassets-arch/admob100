@@ -8,7 +8,7 @@
  * - Freestyle (2): White=10, Black=20, Covered Queen=50; target 120 pts or board clear.
  * - TrickShot (3): Offline curated puzzle boards with Par / Max shot stars (1..3).
  *
- * Supports 1v1 (2 seats) and 2v2 Teams (4 seats, partners opposite: 0&2 vs 1&3).
+ * Supports 1v1 (2 seats), 3-Player Free-For-All (3 seats, South/East/North), and 2v2 Teams (4 seats, partners opposite: 0&2 vs 1&3).
  * Zero Pay-To-Win: every striker shares identical physical radius, mass, restitution & friction.
  */
 
@@ -41,6 +41,8 @@ export enum QueenState {
   CoveredTeam0 = 3,
   CoveredTeam1 = 4,
   Removed = 5,
+  PendingCoverTeam2 = 6,
+  CoveredTeam2 = 7,
 }
 
 export enum ShotRejectReason {
@@ -136,16 +138,18 @@ export interface TrickShotDefinition {
 
 export interface CarromMatchState {
   mode: CarromMode;
-  playerCount: number; // 1 (TrickShot), 2 (1v1), or 4 (2v2)
+  playerCount: number; // 1 (TrickShot), 2 (1v1), 3 (3P FFA), or 4 (2v2)
   activeSeat: number;
   turnNumber: number;
   shotCount: number;
   queenState: QueenState;
   team0Score: number;
   team1Score: number;
+  team2Score: number;
+  eliminatedMask: number;
   freestyleTarget: number;
   isFinished: boolean;
-  winnerTeam: number; // -1 none, 0 team0, 1 team1, 2 draw/failed
+  winnerTeam: number; // -1 none, 0..2 team/seat winner, 2 draw/failed in TrickShot
   trickShotId: number;
   trickParShots: number;
   trickMaxShots: number;
@@ -203,7 +207,18 @@ export interface ShotOutcome {
 
 export function getTeamForSeat(seat: number, playerCount: number): number {
   if (playerCount <= 1) return 0;
-  return seat % 2; // 1v1: 0 vs 1; 2v2: (0,2) vs (1,3)
+  if (playerCount === 3) return ((seat % 3) + 3) % 3;
+  return ((seat % 2) + 2) % 2; // 1v1: 0 vs 1; 2v2: (0,2) vs (1,3)
+}
+
+export function advanceToNextActiveSeat(state: CarromMatchState): void {
+  if (state.playerCount <= 1) return;
+  let next = state.activeSeat;
+  for (let step = 0; step < state.playerCount; step++) {
+    next = (next + 1) % state.playerCount;
+    if ((state.eliminatedMask & (1 << (next & 3))) === 0) break;
+  }
+  state.activeSeat = next;
 }
 
 export function getStrikerBaselinePosition(
@@ -214,12 +229,12 @@ export function getStrikerBaselinePosition(
   const clampedSlide = clampBigInt(slideMicro, -SCALE, SCALE);
   const offset = mulFix(clampedSlide, BASELINE_HALF_SPAN);
 
-  if (playerCount === 4) {
-    switch (seat % 4) {
-      case 0: return { x: offset, y: -BASELINE_COORD }; // Bottom (Team 0)
-      case 1: return { x: BASELINE_COORD, y: offset };  // Right  (Team 1)
-      case 2: return { x: -offset, y: BASELINE_COORD }; // Top    (Team 0 partner)
-      default: return { x: -BASELINE_COORD, y: -offset }; // Left (Team 1 partner)
+  if (playerCount >= 3) {
+    switch (((seat % 4) + 4) % 4) {
+      case 0: return { x: offset, y: -BASELINE_COORD }; // Bottom (South)
+      case 1: return { x: BASELINE_COORD, y: offset };  // Right  (East)
+      case 2: return { x: -offset, y: BASELINE_COORD }; // Top    (North)
+      default: return { x: -BASELINE_COORD, y: -offset }; // Left (West)
     }
   }
   if (seat % 2 === 0) {
@@ -233,7 +248,7 @@ export function createStandardMatch(
   playerCount: number = 2,
   freestyleTarget: number = 120
 ): CarromMatchState {
-  const validPlayers = playerCount === 4 ? 4 : 2;
+  const validPlayers = playerCount === 4 ? 4 : playerCount === 3 ? 3 : 2;
   const pieces: PieceState[] = [];
 
   // Canonical 19-piece hexagonal Carrom rack (pitch d = 48_800 > 2 * 24_000)
@@ -315,6 +330,8 @@ export function createStandardMatch(
     queenState: includeQueen ? QueenState.OnBoard : QueenState.Removed,
     team0Score: 0,
     team1Score: 0,
+    team2Score: 0,
+    eliminatedMask: 0,
     freestyleTarget,
     isFinished: false,
     winnerTeam: -1,
@@ -371,6 +388,8 @@ export function createTrickShotMatch(def: TrickShotDefinition): CarromMatchState
     queenState: hasQueen && def.requireQueenCover ? QueenState.OnBoard : QueenState.Removed,
     team0Score: 0,
     team1Score: 0,
+    team2Score: 0,
+    eliminatedMask: 0,
     freestyleTarget: 0,
     isFinished: false,
     winnerTeam: -1,
@@ -501,7 +520,9 @@ export function validateShot(
   cmd: ShotCommand
 ): ShotRejectReason {
   if (state.isFinished) return ShotRejectReason.MatchFinished;
-  if (cmd.seat !== state.activeSeat) return ShotRejectReason.WrongSeat;
+  if (cmd.seat !== state.activeSeat || (state.eliminatedMask & (1 << (cmd.seat & 3))) !== 0) {
+    return ShotRejectReason.WrongSeat;
+  }
   if (cmd.strikerSlideMicro < -SCALE || cmd.strikerSlideMicro > SCALE) {
     return ShotRejectReason.SlideOutOfRange;
   }
@@ -545,6 +566,10 @@ export function computeStateHash(state: CarromMatchState): string {
   h.writeInt32(state.isFinished ? 1 : 0);
   h.writeInt32(state.winnerTeam);
   h.writeInt32(state.trickStarsEarned);
+  if (state.playerCount === 3 || state.eliminatedMask !== 0) {
+    h.writeInt32(state.team2Score);
+    h.writeInt32(state.eliminatedMask);
+  }
   h.writeInt32(state.pieces.length);
   for (const p of state.pieces) {
     h.writeInt32(p.id);
@@ -582,6 +607,90 @@ function returnQueenToBoard(state: CarromMatchState): boolean {
   placePieceAtCenterSpiral(state.pieces, queen);
   state.queenState = QueenState.OnBoard;
   return true;
+}
+
+function getTeamScore(state: CarromMatchState, team: number): number {
+  if (team === 0) return state.team0Score;
+  if (team === 1) return state.team1Score;
+  return state.team2Score;
+}
+
+function addTeamScore(state: CarromMatchState, team: number, delta: number): void {
+  const next = Math.max(0, getTeamScore(state, team) + delta);
+  if (team === 0) state.team0Score = next;
+  else if (team === 1) state.team1Score = next;
+  else state.team2Score = next;
+}
+
+function isQueenPendingForTeam(state: CarromMatchState, team: number): boolean {
+  return (
+    (team === 0 && state.queenState === QueenState.PendingCoverTeam0) ||
+    (team === 1 && state.queenState === QueenState.PendingCoverTeam1) ||
+    (team === 2 && state.queenState === QueenState.PendingCoverTeam2)
+  );
+}
+
+function setQueenPendingForTeam(state: CarromMatchState, team: number): void {
+  state.queenState =
+    team === 0
+      ? QueenState.PendingCoverTeam0
+      : team === 1
+        ? QueenState.PendingCoverTeam1
+        : QueenState.PendingCoverTeam2;
+}
+
+function setQueenCoveredForTeam(state: CarromMatchState, team: number): void {
+  state.queenState =
+    team === 0
+      ? QueenState.CoveredTeam0
+      : team === 1
+        ? QueenState.CoveredTeam1
+        : QueenState.CoveredTeam2;
+}
+
+function isQueenCovered(state: CarromMatchState): boolean {
+  return (
+    state.queenState === QueenState.CoveredTeam0 ||
+    state.queenState === QueenState.CoveredTeam1 ||
+    state.queenState === QueenState.CoveredTeam2
+  );
+}
+
+function isQueenPending(state: CarromMatchState): boolean {
+  return (
+    state.queenState === QueenState.PendingCoverTeam0 ||
+    state.queenState === QueenState.PendingCoverTeam1 ||
+    state.queenState === QueenState.PendingCoverTeam2
+  );
+}
+
+function returnOneFirstAvailable(state: CarromMatchState): boolean {
+  return (
+    returnOnePocketedPiece(state, PieceKind.White) ||
+    returnOnePocketedPiece(state, PieceKind.Black)
+  );
+}
+
+function resolveFreeForAllWinnerTeam(state: CarromMatchState, tieBreakerTeam: number): number {
+  let bestTeam = -1;
+  let bestScore = -1;
+  for (let t = 0; t < 3; t++) {
+    if ((state.eliminatedMask & (1 << t)) !== 0) continue;
+    const sc = getTeamScore(state, t);
+    if (bestTeam === -1 || sc > bestScore) {
+      bestScore = sc;
+      bestTeam = t;
+    }
+  }
+  if (
+    tieBreakerTeam >= 0 &&
+    tieBreakerTeam < 3 &&
+    (state.eliminatedMask & (1 << tieBreakerTeam)) === 0 &&
+    getTeamScore(state, tieBreakerTeam) === bestScore
+  ) {
+    return tieBreakerTeam;
+  }
+  return bestTeam >= 0 ? bestTeam : 0;
 }
 
 /**
@@ -904,7 +1013,131 @@ export function executeShot(
   let penaltyPiecesReturned = 0;
   let extraTurnAwarded = false;
 
-  if (state.mode === CarromMode.DiscPool) {
+  if (state.playerCount === 3 && state.mode !== CarromMode.TrickShot) {
+    const anyPuckCount = whitePocketed + blackPocketed;
+    if (state.mode === CarromMode.DiscPool) {
+      if (strikerFouled) {
+        addTeamScore(state, activeTeam, -1);
+        if (returnOneFirstAvailable(state)) penaltyPiecesReturned++;
+      } else if (anyPuckCount > 0) {
+        addTeamScore(state, activeTeam, anyPuckCount);
+        extraTurnAwarded = true;
+      }
+      const pucksLeft =
+        countRemaining(state, PieceKind.White) + countRemaining(state, PieceKind.Black);
+      if (pucksLeft === 0) {
+        state.isFinished = true;
+        state.winnerTeam = resolveFreeForAllWinnerTeam(state, activeTeam);
+      }
+    } else if (state.mode === CarromMode.ClassicQueen) {
+      const wasPendingOwn = isQueenPendingForTeam(state, activeTeam);
+      if (strikerFouled) {
+        if (queenPocketedThisShot || wasPendingOwn) {
+          if (returnQueenToBoard(state)) queenReturnedToCenter = true;
+        }
+        if (returnOneFirstAvailable(state)) penaltyPiecesReturned++;
+        addTeamScore(state, activeTeam, -1);
+      } else {
+        if (anyPuckCount > 0) addTeamScore(state, activeTeam, anyPuckCount);
+        if (wasPendingOwn) {
+          if (anyPuckCount > 0) {
+            setQueenCoveredForTeam(state, activeTeam);
+            addTeamScore(state, activeTeam, 3);
+            queenCoveredThisShot = true;
+            extraTurnAwarded = true;
+          } else {
+            if (returnQueenToBoard(state)) queenReturnedToCenter = true;
+          }
+        } else if (queenPocketedThisShot) {
+          if (anyPuckCount > 0) {
+            setQueenCoveredForTeam(state, activeTeam);
+            addTeamScore(state, activeTeam, 3);
+            queenCoveredThisShot = true;
+            extraTurnAwarded = true;
+          } else {
+            setQueenPendingForTeam(state, activeTeam);
+            extraTurnAwarded = true;
+          }
+        } else if (anyPuckCount > 0) {
+          extraTurnAwarded = true;
+        }
+      }
+
+      const pucksLeft =
+        countRemaining(state, PieceKind.White) + countRemaining(state, PieceKind.Black);
+      if (state.queenState === QueenState.OnBoard && pucksLeft === 0) {
+        if (returnOneFirstAvailable(state)) {
+          penaltyPiecesReturned++;
+          if (!strikerFouled && anyPuckCount > 0) addTeamScore(state, activeTeam, -1);
+        }
+        extraTurnAwarded = false;
+      } else if (isQueenPending(state) && pucksLeft === 0) {
+        if (returnQueenToBoard(state)) queenReturnedToCenter = true;
+        if (returnOneFirstAvailable(state)) {
+          penaltyPiecesReturned++;
+          if (!strikerFouled && anyPuckCount > 0) addTeamScore(state, activeTeam, -1);
+        }
+        extraTurnAwarded = false;
+      }
+
+      const pucksRemainingAfter =
+        countRemaining(state, PieceKind.White) + countRemaining(state, PieceKind.Black);
+      if (isQueenCovered(state) && pucksRemainingAfter === 0) {
+        state.isFinished = true;
+        state.winnerTeam = resolveFreeForAllWinnerTeam(state, activeTeam);
+      }
+    } else if (state.mode === CarromMode.Freestyle) {
+      const anyPuckPocketed = anyPuckCount > 0;
+      const shotPuckPoints = whitePocketed * 10 + blackPocketed * 20;
+      const wasPendingOwn = isQueenPendingForTeam(state, activeTeam);
+
+      if (strikerFouled) {
+        if (queenPocketedThisShot || wasPendingOwn) {
+          if (returnQueenToBoard(state)) queenReturnedToCenter = true;
+        }
+        if (returnOneFirstAvailable(state)) penaltyPiecesReturned++;
+        addTeamScore(state, activeTeam, -10);
+      } else {
+        if (shotPuckPoints > 0) addTeamScore(state, activeTeam, shotPuckPoints);
+        if (wasPendingOwn) {
+          if (anyPuckPocketed) {
+            setQueenCoveredForTeam(state, activeTeam);
+            queenCoveredThisShot = true;
+            addTeamScore(state, activeTeam, 50);
+            extraTurnAwarded = true;
+          } else {
+            if (returnQueenToBoard(state)) queenReturnedToCenter = true;
+          }
+        } else if (queenPocketedThisShot) {
+          if (anyPuckPocketed) {
+            setQueenCoveredForTeam(state, activeTeam);
+            queenCoveredThisShot = true;
+            addTeamScore(state, activeTeam, 50);
+            extraTurnAwarded = true;
+          } else {
+            setQueenPendingForTeam(state, activeTeam);
+            extraTurnAwarded = true;
+          }
+        } else if (anyPuckPocketed) {
+          extraTurnAwarded = true;
+        }
+      }
+
+      const totalRemaining =
+        countRemaining(state, PieceKind.White) +
+        countRemaining(state, PieceKind.Black) +
+        countRemaining(state, PieceKind.Queen);
+      if (
+        state.team0Score >= state.freestyleTarget ||
+        state.team1Score >= state.freestyleTarget ||
+        state.team2Score >= state.freestyleTarget ||
+        totalRemaining === 0
+      ) {
+        state.isFinished = true;
+        state.winnerTeam = resolveFreeForAllWinnerTeam(state, activeTeam);
+      }
+    }
+  } else if (state.mode === CarromMode.DiscPool) {
     if (strikerFouled) {
       if (returnOnePocketedPiece(state, ownKind)) penaltyPiecesReturned++;
     } else if (ownPocketed > 0) {
@@ -1134,7 +1367,7 @@ export function executeShot(
   // Advance turn & reposition striker cleanly on next active seat's baseline
   if (!state.isFinished) {
     if (!extraTurnAwarded) {
-      state.activeSeat = (state.activeSeat + 1) % state.playerCount;
+      advanceToNextActiveSeat(state);
     }
     state.turnNumber++;
     const safeSlide = findNearestValidStrikerSlide(state, state.activeSeat, 0n);

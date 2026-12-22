@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1023_Android24_Ios15_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1025_Android26_Ios16_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(24, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.23 Android release requires versionCode 24.");
-            Assert.AreEqual(15, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 15.");
+            Assert.AreEqual(26, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.25 Android release requires versionCode 26.");
+            Assert.AreEqual(16, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 16.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -698,6 +698,53 @@ namespace Emperor.CarromClash.Tests
             {
                 UnityEngine.Object.DestroyImmediate(host);
             }
+        }
+
+        [Test]
+        public void PrivateTable_2P_3PTrueFriends_And_4P_HostSetupStepContract()
+        {
+            Assert.AreEqual(2, CarromClashApp.ResolvePrivateWirePlayerCount(2));
+            Assert.AreEqual(3, CarromClashApp.ResolvePrivateWirePlayerCount(3), "3P private preset runs on true 3-seat board with 0 Bots.");
+            Assert.AreEqual(4, CarromClashApp.ResolvePrivateWirePlayerCount(4));
+
+            Assert.IsFalse(CarromClashApp.ShouldAutoStartPrivateRoomWithBots(true, 3, 1, 3));
+            Assert.IsFalse(CarromClashApp.ShouldAutoStartPrivateRoomWithBots(true, 3, 2, 3));
+            Assert.IsFalse(CarromClashApp.ShouldAutoStartPrivateRoomWithBots(true, 3, 3, 3), "3P must never trigger Bot fill.");
+
+            Assert.IsTrue(CarromClashApp.ComputePrivateStartBotsAvailability(true, 1, 4));
+            Assert.IsTrue(CarromClashApp.ComputePrivateStartBotsAvailability(true, 3, 4));
+            Assert.IsFalse(CarromClashApp.ComputePrivateStartBotsAvailability(true, 4, 4));
+            Assert.IsFalse(CarromClashApp.ComputePrivateStartBotsAvailability(true, 2, 3), "3P does not expose Start+Bot button.");
+            Assert.IsFalse(CarromClashApp.ComputePrivateStartBotsAvailability(false, 2, 4));
+
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(
+                appSrc.Contains("PrivMainView") &&
+                appSrc.Contains("PrivCreateSetupView") &&
+                appSrc.Contains("PrivPlayersSeg") &&
+                appSrc.Contains("PrivModeSeg") &&
+                appSrc.Contains("PrivConfirmCreateBtn") &&
+                appSrc.Contains("OpenPrivateCreateSetup"),
+                "Private Friend Table must open a clean main popup, navigate to Host Setup (2P/3P/4P + Mode), and confirm Create.");
+        }
+
+        [Test]
+        public void True3Player_EngineRules_RotationAndIndividualScores()
+        {
+            Assert.AreEqual(0, CarromEngine.GetTeamForSeat(0, 3));
+            Assert.AreEqual(1, CarromEngine.GetTeamForSeat(1, 3));
+            Assert.AreEqual(2, CarromEngine.GetTeamForSeat(2, 3));
+
+            var st = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 3);
+            Assert.AreEqual(3, st.PlayerCount);
+            Assert.AreEqual(QueenState.OnBoard, st.QueenState);
+
+            Vec2Micro s0 = CarromEngine.GetStrikerBaselinePosition(0, 3, 0L);
+            Vec2Micro s1 = CarromEngine.GetStrikerBaselinePosition(1, 3, 0L);
+            Vec2Micro s2 = CarromEngine.GetStrikerBaselinePosition(2, 3, 0L);
+            Assert.AreEqual(-CarromEngine.BASELINE_COORD, s0.Y, "Seat 0 must sit on South baseline.");
+            Assert.AreEqual(CarromEngine.BASELINE_COORD, s1.X, "Seat 1 must sit on East baseline.");
+            Assert.AreEqual(CarromEngine.BASELINE_COORD, s2.Y, "Seat 2 must sit on North baseline.");
         }
 
         [Test]
@@ -1593,6 +1640,138 @@ namespace Emperor.CarromClash.Tests
             {
                 UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        [Test]
+        public void ShotSyncPolicy_LongBreakShotsNeverReverseEarly_AndSettleTimeoutRespectsRtt()
+        {
+            // Break shot still animating at 6.5s (previously broke at 4.5s LocalShotAckTimeoutSec!) -> MUST NOT fire watchdog
+            bool fireAnimating = CarromShotSyncPolicy.ShouldTriggerShotAckWatchdog(
+                isOnlineMatch: true,
+                localShotInFlight: true,
+                isAnimating: true,
+                elapsedSinceSentSec: 6.5f,
+                elapsedSinceAnimDoneSec: -1f,
+                avgWsRttMs: 180,
+                out _);
+            Assert.IsFalse(fireAnimating, "Watchdog must NEVER fire while local 240Hz break shot is still animating (<18s).");
+
+            // Shot settled just 1.0s ago on 350ms cellular connection -> wait cleanly!
+            bool fireEarlyPostSettle = CarromShotSyncPolicy.ShouldTriggerShotAckWatchdog(
+                isOnlineMatch: true,
+                localShotInFlight: true,
+                isAnimating: false,
+                elapsedSinceSentSec: 7.5f,
+                elapsedSinceAnimDoneSec: 1.0f,
+                avgWsRttMs: 350,
+                out _);
+            Assert.IsFalse(fireEarlyPostSettle, "Watchdog must wait PostAnimAckTimeoutSec + RTT slack after settle.");
+
+            // Shot settled 3.5s ago on 350ms RTT (3.0 + 0.35 = 3.35s) -> triggers idempotent recovery cleanly
+            bool fireSettled = CarromShotSyncPolicy.ShouldTriggerShotAckWatchdog(
+                isOnlineMatch: true,
+                localShotInFlight: true,
+                isAnimating: false,
+                elapsedSinceSentSec: 10.0f,
+                elapsedSinceAnimDoneSec: 3.5f,
+                avgWsRttMs: 350,
+                out bool settledTimeout);
+            Assert.IsTrue(fireSettled);
+            Assert.IsTrue(settledTimeout);
+
+            // Hard 18s ceiling handles pathological hung animation
+            bool fireCeiling = CarromShotSyncPolicy.ShouldTriggerShotAckWatchdog(
+                isOnlineMatch: true,
+                localShotInFlight: true,
+                isAnimating: true,
+                elapsedSinceSentSec: 18.2f,
+                elapsedSinceAnimDoneSec: -1f,
+                avgWsRttMs: 120,
+                out bool settledOnCeiling);
+            Assert.IsTrue(fireCeiling);
+            Assert.IsFalse(settledOnCeiling);
+        }
+
+        [Test]
+        public void ShotSyncPolicy_OnlyShotErrorsRollback_AndLowFpsCatchupAvoidsSlowMotion()
+        {
+            Assert.IsTrue(CarromShotSyncPolicy.ShouldRollbackOnServerError("SHOT_REJECTED", ""));
+            Assert.IsTrue(CarromShotSyncPolicy.ShouldRollbackOnServerError("ERROR", "NOT_YOUR_TURN"));
+            Assert.IsTrue(CarromShotSyncPolicy.ShouldRollbackOnServerError("ERROR", "SHOT_RATE_LIMIT"));
+            Assert.IsTrue(CarromShotSyncPolicy.ShouldRollbackOnServerError("ERROR", "WS_RATE_LIMITED"));
+
+            // Unrelated chat/audio/gift errors must NEVER reverse or interrupt an in-flight shot!
+            Assert.IsFalse(CarromShotSyncPolicy.ShouldRollbackOnServerError("ERROR", "CHAT_RATE_LIMITED"));
+            Assert.IsFalse(CarromShotSyncPolicy.ShouldRollbackOnServerError("ERROR", "AUDIO_COOLDOWN_ACTIVE"));
+            Assert.IsFalse(CarromShotSyncPolicy.ShouldRollbackOnServerError("ERROR", "GIFT_RATE_LIMITED"));
+            Assert.IsFalse(CarromShotSyncPolicy.ShouldRollbackOnServerError("ERROR", "INVALID_PAYLOAD"));
+
+            // 100ms frame drop (10 FPS hitch) must step full 24 substeps without losing wall-clock physics speed!
+            int substeps = CarromShotSyncPolicy.ComputePhysicsStepBudget(0.10f, 0f, 1.0f, out float rem);
+            Assert.AreEqual(24, substeps, "0.10s * 240Hz = 24 substeps must execute in a single frame without slow-motion capping.");
+            Assert.Less(rem, 0.01f);
+        }
+
+        [Test]
+        public void Tabletop3D_ComputeSlideMicroFromPosition_Matches2P_3P_And4P_Baselines()
+        {
+            long testSlide = 420_000L;
+            foreach (int pCount in new[] { 2, 3, 4 })
+            {
+                for (int seat = 0; seat < pCount; seat++)
+                {
+                    Vec2Micro pos = CarromEngine.GetStrikerBaselinePosition(seat, pCount, testSlide);
+                    long roundTrip = CarromTabletop3D.ComputeSlideMicroFromPosition(pos, seat, pCount);
+                    Assert.IsTrue(Mathf.Abs(roundTrip - testSlide) <= 5L,
+                        $"Slide round-trip mismatch for {pCount}P Seat {seat}: expected {testSlide}, got {roundTrip}");
+                }
+            }
+        }
+
+        [Test]
+        public void MatchState_CopyFrom_AndShotTelemetry_AndOfflineFallbackGuard_Verified()
+        {
+            var original = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            var snapshot = original.Clone();
+
+            // Mutate live state with a break shot, then restore cleanly via CopyFrom
+            var o = CarromEngine.ExecuteShot(original, new ShotCommand
+            {
+                Seat = 0,
+                StrikerSlideMicro = 0L,
+                AimDirXMicro = 0L,
+                AimDirYMicro = 1_000_000L,
+                PowerMicro = 900_000L
+            });
+            Assert.IsTrue(o.Accepted);
+            Assert.AreEqual(1, original.ShotCount);
+
+            original.CopyFrom(snapshot);
+            Assert.AreEqual(0, original.ShotCount);
+            Assert.AreEqual(snapshot.ActiveSeat, original.ActiveSeat);
+            Assert.AreEqual(CarromEngine.ComputeStateHash(snapshot), CarromEngine.ComputeStateHash(original));
+
+            // Verify telemetry tracker
+            var tel = new CarromShotTelemetry();
+            tel.BeginShot("CAR-TEST", "u1", 1, 1, 1000L, 45);
+            tel.SampleActiveFrame(0.08f);
+            tel.MarkAnimCompleted(1400);
+            tel.MarkAckConfirmed(1, 120, 40);
+            tel.MarkDisconnectedBlock();
+            Assert.AreEqual(1, tel.TotalOnlineShots);
+            Assert.AreEqual(1, tel.ConfirmedShots);
+            Assert.AreEqual(1, tel.DisconnectedShotBlocks);
+            Assert.AreEqual(1, tel.SlowFrameHitches);
+
+            // Structural guards in runtime scripts
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(appSrc.Contains("Application.targetFrameRate = 60;"), "Mobile targetFrameRate must default to 60 FPS.");
+            Assert.IsTrue(appSrc.Contains("RECONNECTING TO TABLE · HOLD SHOT"), "Online shots must never silently run offline when WS is disconnected.");
+            Assert.IsTrue(appSrc.Contains("_pendingFocusResync = true;"), "OnApplicationFocus must defer SYNC_ROOM_STATE while a shot is in flight.");
+
+            string wsSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromDuelSocket.cs"));
+            Assert.IsTrue(wsSrc.Contains("KeepaliveTimeoutSec = 11f"), "Dead-socket watchdog must tighten to 11s.");
+            Assert.IsTrue(wsSrc.Contains("public bool SendJson("), "SendJson must return bool so callers never assume dropped frames succeeded.");
         }
     }
 }

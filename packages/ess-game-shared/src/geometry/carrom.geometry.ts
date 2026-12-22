@@ -153,8 +153,8 @@ const SIN12 = [
   0, -500_000, -866_025, -1_000_000, -866_025, -500_000,
 ] as const;
 
-export function getCarromBaselineForSeat(seat: number, playerCount: 2 | 4): CarromBaselineDef {
-  if (playerCount === 2) {
+export function getCarromBaselineForSeat(seat: number, playerCount: 2 | 3 | 4): CarromBaselineDef {
+  if (playerCount <= 2) {
     return seat % 2 === 0 ? CARROM_WORLD_GEOMETRY.BASELINES[0] : CARROM_WORLD_GEOMETRY.BASELINES[2];
   }
   return CARROM_WORLD_GEOMETRY.BASELINES[((seat % 4) + 4) % 4];
@@ -162,7 +162,7 @@ export function getCarromBaselineForSeat(seat: number, playerCount: 2 | 4): Carr
 
 export function getCarromStrikerPositionMicro(
   seat: number,
-  playerCount: 2 | 4,
+  playerCount: 2 | 3 | 4,
   slideNormalizedMinus1To1: number,
 ): Vec2 {
   const clamped = Math.max(-1, Math.min(1, slideNormalizedMinus1To1));

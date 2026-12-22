@@ -26,7 +26,9 @@ namespace Emperor.CarromClash.Core
         PendingCoverTeam1 = 2,
         CoveredTeam0 = 3,
         CoveredTeam1 = 4,
-        Removed = 5
+        Removed = 5,
+        PendingCoverTeam2 = 6,
+        CoveredTeam2 = 7
     }
 
     public enum ShotRejectReason
@@ -118,6 +120,8 @@ namespace Emperor.CarromClash.Core
         public QueenState QueenState;
         public int Team0Score;
         public int Team1Score;
+        public int Team2Score;
+        public int EliminatedMask;
         public int FreestyleTarget;
         public bool IsFinished;
         public int WinnerTeam;
@@ -143,6 +147,8 @@ namespace Emperor.CarromClash.Core
                 QueenState = QueenState,
                 Team0Score = Team0Score,
                 Team1Score = Team1Score,
+                Team2Score = Team2Score,
+                EliminatedMask = EliminatedMask,
                 FreestyleTarget = FreestyleTarget,
                 IsFinished = IsFinished,
                 WinnerTeam = WinnerTeam,
@@ -161,6 +167,57 @@ namespace Emperor.CarromClash.Core
                 copy.Pieces.Add(Pieces[i].Clone());
             }
             return copy;
+        }
+
+        public void CopyFrom(CarromMatchState src)
+        {
+            if (src == null) return;
+            Mode = src.Mode;
+            PlayerCount = src.PlayerCount;
+            ActiveSeat = src.ActiveSeat;
+            TurnNumber = src.TurnNumber;
+            ShotCount = src.ShotCount;
+            QueenState = src.QueenState;
+            Team0Score = src.Team0Score;
+            Team1Score = src.Team1Score;
+            Team2Score = src.Team2Score;
+            EliminatedMask = src.EliminatedMask;
+            FreestyleTarget = src.FreestyleTarget;
+            IsFinished = src.IsFinished;
+            WinnerTeam = src.WinnerTeam;
+            TrickShotId = src.TrickShotId;
+            TrickParShots = src.TrickParShots;
+            TrickMaxShots = src.TrickMaxShots;
+            TrickStarsEarned = src.TrickStarsEarned;
+            PowderTurnsRemaining = src.PowderTurnsRemaining;
+            PowderUsedMask = src.PowderUsedMask;
+            PowerShotUsedMask = src.PowerShotUsedMask;
+            ProSightUsedMask = src.ProSightUsedMask;
+            if (Pieces.Count == src.Pieces.Count)
+            {
+                for (int i = 0; i < src.Pieces.Count; i++)
+                {
+                    PieceState dstP = Pieces[i];
+                    PieceState srcP = src.Pieces[i];
+                    dstP.Id = srcP.Id;
+                    dstP.Kind = srcP.Kind;
+                    dstP.Radius = srcP.Radius;
+                    dstP.InvMass = srcP.InvMass;
+                    dstP.X = srcP.X;
+                    dstP.Y = srcP.Y;
+                    dstP.Vx = srcP.Vx;
+                    dstP.Vy = srcP.Vy;
+                    dstP.Pocketed = srcP.Pocketed;
+                }
+            }
+            else
+            {
+                Pieces.Clear();
+                for (int i = 0; i < src.Pieces.Count; i++)
+                {
+                    Pieces.Add(src.Pieces[i].Clone());
+                }
+            }
         }
     }
 
@@ -285,7 +342,20 @@ namespace Emperor.CarromClash.Core
         public static int GetTeamForSeat(int seat, int playerCount)
         {
             if (playerCount <= 1) return 0;
-            return seat % 2;
+            if (playerCount == 3) return ((seat % 3) + 3) % 3;
+            return ((seat % 2) + 2) % 2;
+        }
+
+        public static void AdvanceToNextActiveSeat(CarromMatchState state)
+        {
+            if (state == null || state.PlayerCount <= 1) return;
+            int next = state.ActiveSeat;
+            for (int step = 0; step < state.PlayerCount; step++)
+            {
+                next = (next + 1) % state.PlayerCount;
+                if ((state.EliminatedMask & (1 << (next & 3))) == 0) break;
+            }
+            state.ActiveSeat = next;
         }
 
         public static Vec2Micro GetStrikerBaselinePosition(int seat, int playerCount, long slideMicro)
@@ -293,9 +363,9 @@ namespace Emperor.CarromClash.Core
             long clampedSlide = CarromFixedMath.Clamp(slideMicro, -SCALE, SCALE);
             long offset = CarromFixedMath.MulFix(clampedSlide, BASELINE_HALF_SPAN);
 
-            if (playerCount == 4)
+            if (playerCount >= 3)
             {
-                switch (seat % 4)
+                switch (((seat % 4) + 4) % 4)
                 {
                     case 0: return new Vec2Micro(offset, -BASELINE_COORD);
                     case 1: return new Vec2Micro(BASELINE_COORD, offset);
@@ -315,7 +385,7 @@ namespace Emperor.CarromClash.Core
             int playerCount = 2,
             int freestyleTarget = 120)
         {
-            int validPlayers = playerCount == 4 ? 4 : 2;
+            int validPlayers = playerCount == 4 ? 4 : (playerCount == 3 ? 3 : 2);
             var pieces = new List<PieceState>(20);
 
             const long d = 48_800L;
@@ -400,6 +470,8 @@ namespace Emperor.CarromClash.Core
                 QueenState = includeQueen ? QueenState.OnBoard : QueenState.Removed,
                 Team0Score = 0,
                 Team1Score = 0,
+                Team2Score = 0,
+                EliminatedMask = 0,
                 FreestyleTarget = freestyleTarget,
                 IsFinished = false,
                 WinnerTeam = -1,
@@ -457,6 +529,8 @@ namespace Emperor.CarromClash.Core
                 QueenState = hasQueen && def.RequireQueenCover ? QueenState.OnBoard : QueenState.Removed,
                 Team0Score = 0,
                 Team1Score = 0,
+                Team2Score = 0,
+                EliminatedMask = 0,
                 FreestyleTarget = 0,
                 IsFinished = false,
                 WinnerTeam = -1,
@@ -585,7 +659,8 @@ namespace Emperor.CarromClash.Core
         public static ShotRejectReason ValidateShot(CarromMatchState state, ShotCommand cmd)
         {
             if (state.IsFinished) return ShotRejectReason.MatchFinished;
-            if (cmd.Seat != state.ActiveSeat) return ShotRejectReason.WrongSeat;
+            if (cmd.Seat != state.ActiveSeat || (state.EliminatedMask & (1 << (cmd.Seat & 3))) != 0)
+                return ShotRejectReason.WrongSeat;
             if (cmd.StrikerSlideMicro < -SCALE || cmd.StrikerSlideMicro > SCALE)
                 return ShotRejectReason.SlideOutOfRange;
             if (cmd.PowerMicro < 0L || cmd.PowerMicro > SCALE)
@@ -637,6 +712,11 @@ namespace Emperor.CarromClash.Core
             h.WriteInt32(state.IsFinished ? 1 : 0);
             h.WriteInt32(state.WinnerTeam);
             h.WriteInt32(state.TrickStarsEarned);
+            if (state.PlayerCount == 3 || state.EliminatedMask != 0)
+            {
+                h.WriteInt32(state.Team2Score);
+                h.WriteInt32(state.EliminatedMask);
+            }
             h.WriteInt32(state.Pieces.Count);
             for (int i = 0; i < state.Pieces.Count; i++)
             {
@@ -690,6 +770,89 @@ namespace Emperor.CarromClash.Core
                 }
             }
             return false;
+        }
+
+        private static int GetTeamScore(CarromMatchState state, int team)
+        {
+            if (team == 0) return state.Team0Score;
+            if (team == 1) return state.Team1Score;
+            return state.Team2Score;
+        }
+
+        private static void AddTeamScore(CarromMatchState state, int team, int delta)
+        {
+            int next = Math.Max(0, GetTeamScore(state, team) + delta);
+            if (team == 0) state.Team0Score = next;
+            else if (team == 1) state.Team1Score = next;
+            else state.Team2Score = next;
+        }
+
+        private static bool IsQueenPendingForTeam(CarromMatchState state, int team)
+        {
+            return (team == 0 && state.QueenState == QueenState.PendingCoverTeam0)
+                || (team == 1 && state.QueenState == QueenState.PendingCoverTeam1)
+                || (team == 2 && state.QueenState == QueenState.PendingCoverTeam2);
+        }
+
+        private static void SetQueenPendingForTeam(CarromMatchState state, int team)
+        {
+            state.QueenState = team == 0
+                ? QueenState.PendingCoverTeam0
+                : team == 1
+                    ? QueenState.PendingCoverTeam1
+                    : QueenState.PendingCoverTeam2;
+        }
+
+        private static void SetQueenCoveredForTeam(CarromMatchState state, int team)
+        {
+            state.QueenState = team == 0
+                ? QueenState.CoveredTeam0
+                : team == 1
+                    ? QueenState.CoveredTeam1
+                    : QueenState.CoveredTeam2;
+        }
+
+        private static bool IsQueenCovered(CarromMatchState state)
+        {
+            return state.QueenState == QueenState.CoveredTeam0
+                || state.QueenState == QueenState.CoveredTeam1
+                || state.QueenState == QueenState.CoveredTeam2;
+        }
+
+        private static bool IsQueenPending(CarromMatchState state)
+        {
+            return state.QueenState == QueenState.PendingCoverTeam0
+                || state.QueenState == QueenState.PendingCoverTeam1
+                || state.QueenState == QueenState.PendingCoverTeam2;
+        }
+
+        private static bool ReturnOneFirstAvailable(CarromMatchState state)
+        {
+            return ReturnOnePocketedPiece(state, PieceKind.White)
+                || ReturnOnePocketedPiece(state, PieceKind.Black);
+        }
+
+        private static int ResolveFreeForAllWinnerTeam(CarromMatchState state, int tieBreakerTeam)
+        {
+            int bestTeam = -1;
+            int bestScore = -1;
+            for (int t = 0; t < 3; t++)
+            {
+                if ((state.EliminatedMask & (1 << t)) != 0) continue;
+                int sc = GetTeamScore(state, t);
+                if (bestTeam == -1 || sc > bestScore)
+                {
+                    bestScore = sc;
+                    bestTeam = t;
+                }
+            }
+            if (tieBreakerTeam >= 0 && tieBreakerTeam < 3
+                && (state.EliminatedMask & (1 << tieBreakerTeam)) == 0
+                && GetTeamScore(state, tieBreakerTeam) == bestScore)
+            {
+                return tieBreakerTeam;
+            }
+            return bestTeam >= 0 ? bestTeam : 0;
         }
 
         private static TrajectoryFrame CaptureFrame(CarromMatchState state, int substep)
@@ -1096,7 +1259,174 @@ namespace Emperor.CarromClash.Core
             int penaltyPiecesReturned = 0;
             bool extraTurnAwarded = false;
 
-            if (state.Mode == CarromMode.DiscPool)
+            if (state.PlayerCount == 3 && state.Mode != CarromMode.TrickShot)
+            {
+                int anyPuckCount = whitePocketed + blackPocketed;
+                if (state.Mode == CarromMode.DiscPool)
+                {
+                    if (strikerFouled)
+                    {
+                        AddTeamScore(state, activeTeam, -1);
+                        if (ReturnOneFirstAvailable(state)) penaltyPiecesReturned++;
+                    }
+                    else if (anyPuckCount > 0)
+                    {
+                        AddTeamScore(state, activeTeam, anyPuckCount);
+                        extraTurnAwarded = true;
+                    }
+                    int pucksLeft = CountRemaining(state, PieceKind.White) + CountRemaining(state, PieceKind.Black);
+                    if (pucksLeft == 0)
+                    {
+                        state.IsFinished = true;
+                        state.WinnerTeam = ResolveFreeForAllWinnerTeam(state, activeTeam);
+                    }
+                }
+                else if (state.Mode == CarromMode.ClassicQueen)
+                {
+                    bool wasPendingOwn = IsQueenPendingForTeam(state, activeTeam);
+                    if (strikerFouled)
+                    {
+                        if (queenPocketedThisShot || wasPendingOwn)
+                        {
+                            if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
+                        }
+                        if (ReturnOneFirstAvailable(state)) penaltyPiecesReturned++;
+                        AddTeamScore(state, activeTeam, -1);
+                    }
+                    else
+                    {
+                        if (anyPuckCount > 0) AddTeamScore(state, activeTeam, anyPuckCount);
+                        if (wasPendingOwn)
+                        {
+                            if (anyPuckCount > 0)
+                            {
+                                SetQueenCoveredForTeam(state, activeTeam);
+                                AddTeamScore(state, activeTeam, 3);
+                                queenCoveredThisShot = true;
+                                extraTurnAwarded = true;
+                            }
+                            else
+                            {
+                                if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
+                            }
+                        }
+                        else if (queenPocketedThisShot)
+                        {
+                            if (anyPuckCount > 0)
+                            {
+                                SetQueenCoveredForTeam(state, activeTeam);
+                                AddTeamScore(state, activeTeam, 3);
+                                queenCoveredThisShot = true;
+                                extraTurnAwarded = true;
+                            }
+                            else
+                            {
+                                SetQueenPendingForTeam(state, activeTeam);
+                                extraTurnAwarded = true;
+                            }
+                        }
+                        else if (anyPuckCount > 0)
+                        {
+                            extraTurnAwarded = true;
+                        }
+                    }
+
+                    int pucksLeft = CountRemaining(state, PieceKind.White) + CountRemaining(state, PieceKind.Black);
+                    if (state.QueenState == QueenState.OnBoard && pucksLeft == 0)
+                    {
+                        if (ReturnOneFirstAvailable(state))
+                        {
+                            penaltyPiecesReturned++;
+                            if (!strikerFouled && anyPuckCount > 0) AddTeamScore(state, activeTeam, -1);
+                        }
+                        extraTurnAwarded = false;
+                    }
+                    else if (IsQueenPending(state) && pucksLeft == 0)
+                    {
+                        if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
+                        if (ReturnOneFirstAvailable(state))
+                        {
+                            penaltyPiecesReturned++;
+                            if (!strikerFouled && anyPuckCount > 0) AddTeamScore(state, activeTeam, -1);
+                        }
+                        extraTurnAwarded = false;
+                    }
+
+                    int pucksRemainingAfter = CountRemaining(state, PieceKind.White) + CountRemaining(state, PieceKind.Black);
+                    if (IsQueenCovered(state) && pucksRemainingAfter == 0)
+                    {
+                        state.IsFinished = true;
+                        state.WinnerTeam = ResolveFreeForAllWinnerTeam(state, activeTeam);
+                    }
+                }
+                else if (state.Mode == CarromMode.Freestyle)
+                {
+                    bool anyPuckPocketed = anyPuckCount > 0;
+                    int shotPuckPoints = whitePocketed * 10 + blackPocketed * 20;
+                    bool wasPendingOwn = IsQueenPendingForTeam(state, activeTeam);
+
+                    if (strikerFouled)
+                    {
+                        if (queenPocketedThisShot || wasPendingOwn)
+                        {
+                            if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
+                        }
+                        if (ReturnOneFirstAvailable(state)) penaltyPiecesReturned++;
+                        AddTeamScore(state, activeTeam, -10);
+                    }
+                    else
+                    {
+                        if (shotPuckPoints > 0) AddTeamScore(state, activeTeam, shotPuckPoints);
+                        if (wasPendingOwn)
+                        {
+                            if (anyPuckPocketed)
+                            {
+                                SetQueenCoveredForTeam(state, activeTeam);
+                                queenCoveredThisShot = true;
+                                AddTeamScore(state, activeTeam, 50);
+                                extraTurnAwarded = true;
+                            }
+                            else
+                            {
+                                if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
+                            }
+                        }
+                        else if (queenPocketedThisShot)
+                        {
+                            if (anyPuckPocketed)
+                            {
+                                SetQueenCoveredForTeam(state, activeTeam);
+                                queenCoveredThisShot = true;
+                                AddTeamScore(state, activeTeam, 50);
+                                extraTurnAwarded = true;
+                            }
+                            else
+                            {
+                                SetQueenPendingForTeam(state, activeTeam);
+                                extraTurnAwarded = true;
+                            }
+                        }
+                        else if (anyPuckPocketed)
+                        {
+                            extraTurnAwarded = true;
+                        }
+                    }
+
+                    int totalRemaining =
+                        CountRemaining(state, PieceKind.White) +
+                        CountRemaining(state, PieceKind.Black) +
+                        CountRemaining(state, PieceKind.Queen);
+                    if (state.Team0Score >= state.FreestyleTarget
+                        || state.Team1Score >= state.FreestyleTarget
+                        || state.Team2Score >= state.FreestyleTarget
+                        || totalRemaining == 0)
+                    {
+                        state.IsFinished = true;
+                        state.WinnerTeam = ResolveFreeForAllWinnerTeam(state, activeTeam);
+                    }
+                }
+            }
+            else if (state.Mode == CarromMode.DiscPool)
             {
                 if (strikerFouled)
                 {
@@ -1384,7 +1714,7 @@ namespace Emperor.CarromClash.Core
             {
                 if (!extraTurnAwarded)
                 {
-                    state.ActiveSeat = (state.ActiveSeat + 1) % state.PlayerCount;
+                    AdvanceToNextActiveSeat(state);
                 }
                 state.TurnNumber++;
                 long safeSlide = FindNearestValidStrikerSlide(state, state.ActiveSeat, 0L);

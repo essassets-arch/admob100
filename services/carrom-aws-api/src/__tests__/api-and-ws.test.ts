@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { buildCarromApp, type BuiltCarromServer } from "../app.js";
 import { loadEnv } from "../config/env.js";
@@ -18,7 +18,7 @@ interface WsTestClient {
   nextOfType(type: string, timeoutMs?: number): Promise<Record<string, unknown>>;
   send(msg: Record<string, unknown>): void;
   close(): void;
-}
+} 
 
 async function openWs(baseWsUrl: string, token: string): Promise<WsTestClient> {
   return new Promise((resolve, reject) => {
@@ -819,6 +819,212 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       c1.close();
       c2.close();
       c3.close();
+    }
+  });
+
+  it("supports 3-human Private Room + 1 Bot fill via START_ROOM { fillBots: true }", async () => {
+    const [p1Auth, p2Auth, p3Auth] = await Promise.all(
+      [
+        { deviceKey: "ws-3p-bot-p1", displayName: "HostThree" },
+        { deviceKey: "ws-3p-bot-p2", displayName: "FriendTwo" },
+        { deviceKey: "ws-3p-bot-p3", displayName: "FriendThree" },
+      ].map(async (u) =>
+        (
+          await server.app.inject({
+            method: "POST",
+            url: "/v1/auth/guest",
+            payload: { ...u, countryCode: "IN" },
+          })
+        ).json()
+      )
+    );
+
+    const c1 = await openWs(baseWs, p1Auth.accessToken);
+    const c2 = await openWs(baseWs, p2Auth.accessToken);
+    const c3 = await openWs(baseWs, p3Auth.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME"), c3.nextOfType("WELCOME")]);
+
+      c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 4 });
+      const created = await c1.nextOfType("ROOM_CREATED");
+      const code = created.roomCode as string;
+
+      c2.send({ type: "JOIN_ROOM", roomCode: code });
+      await Promise.all([c1.nextOfType("ROOM_UPDATED"), c2.nextOfType("ROOM_UPDATED")]);
+
+      c3.send({ type: "JOIN_ROOM", roomCode: code });
+      await Promise.all([c1.nextOfType("ROOM_UPDATED"), c2.nextOfType("ROOM_UPDATED"), c3.nextOfType("ROOM_UPDATED")]);
+
+      // Host starts 3P+Bot match once 3 friends are seated
+      c1.send({ type: "START_ROOM", fillBots: true });
+      const [m1, m2, m3] = await Promise.all([
+        c1.nextOfType("MATCH_STARTED"),
+        c2.nextOfType("MATCH_STARTED"),
+        c3.nextOfType("MATCH_STARTED"),
+      ]);
+      expect(m1.playerCount).toBe(4);
+      expect(m2.playerCount).toBe(4);
+      expect(m3.playerCount).toBe(4);
+      const seats = m1.seats as Array<{ seat: number; isBot: boolean }>;
+      expect(seats.filter((s) => !s.isBot)).toHaveLength(3);
+      expect(seats.filter((s) => s.isBot)).toHaveLength(1);
+    } finally {
+      c1.close();
+      c2.close();
+      c3.close();
+    }
+  });
+
+  it("runs a true 3-Player Private Room (0 Bots, rejects START_ROOM fillBots, auto-starts at 3/3, and handles 3P forfeit cleanly)", async () => {
+    const [p1Auth, p2Auth, p3Auth] = await Promise.all(
+      [
+        { deviceKey: "ws-true3p-p1", displayName: "TrueHost1" },
+        { deviceKey: "ws-true3p-p2", displayName: "TrueFriend2" },
+        { deviceKey: "ws-true3p-p3", displayName: "TrueFriend3" },
+      ].map(async (u) =>
+        (
+          await server.app.inject({
+            method: "POST",
+            url: "/v1/auth/guest",
+            payload: { ...u, countryCode: "IN" },
+          })
+        ).json()
+      )
+    );
+
+    const c1 = await openWs(baseWs, p1Auth.accessToken);
+    const c2 = await openWs(baseWs, p2Auth.accessToken);
+    const c3 = await openWs(baseWs, p3Auth.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME"), c3.nextOfType("WELCOME")]);
+
+      c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 3 });
+      const created = await c1.nextOfType("ROOM_CREATED");
+      expect(created.playerCount).toBe(3);
+      const code = created.roomCode as string;
+
+      // Reject fillBots in 3-Player room!
+      c1.send({ type: "START_ROOM", fillBots: true });
+      const noBotErr = await c1.nextOfType("ERROR");
+      expect(noBotErr.code).toBe("NO_BOTS_IN_3P");
+
+      c2.send({ type: "JOIN_ROOM", roomCode: code });
+      await Promise.all([c1.nextOfType("ROOM_UPDATED"), c2.nextOfType("ROOM_UPDATED")]);
+
+      c3.send({ type: "JOIN_ROOM", roomCode: code });
+      const [m1, m2, m3] = await Promise.all([
+        c1.nextOfType("MATCH_STARTED"),
+        c2.nextOfType("MATCH_STARTED"),
+        c3.nextOfType("MATCH_STARTED"),
+      ]);
+      expect(m1.playerCount).toBe(3);
+      expect(m2.playerCount).toBe(3);
+      expect(m3.playerCount).toBe(3);
+      const seats = m1.seats as Array<{ seat: number; team: number; isBot: boolean }>;
+      expect(seats).toHaveLength(3);
+      expect(seats.every((s) => !s.isBot)).toBe(true);
+      expect(seats.map((s) => s.team)).toEqual([0, 1, 2]);
+
+      // Seat 2 (c3) forfeits -> Seat 0 & Seat 1 stay playing!
+      c3.send({ type: "FORFEIT" });
+      const [left1, sync1, sync2] = await Promise.all([
+        c1.nextOfType("OPPONENT_LEFT"),
+        c1.nextOfType("ROOM_STATE_SYNC"),
+        c2.nextOfType("ROOM_STATE_SYNC"),
+      ]);
+      expect(left1.userId).toBe(p3Auth.player.userId);
+      expect((sync1.state as { eliminatedMask: number }).eliminatedMask).toBe(4);
+      expect((sync2.state as { eliminatedMask: number }).eliminatedMask).toBe(4);
+
+      // Next Seat 1 (c2) forfeits -> Seat 0 (c1) wins cleanly!
+      c2.send({ type: "FORFEIT" });
+      const fin1 = await c1.nextOfType("MATCH_FINISHED");
+      expect(fin1.winnerTeam).toBe(0);
+    } finally {
+      c1.close();
+      c2.close();
+      c3.close();
+    }
+  });
+
+  it("echoes PING clientTsMs RTT, logs carrom_shot_executed, and idempotently replays duplicate clientShotSeq without NOT_YOUR_TURN rollback", async () => {
+    const p1Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-idempotent-p1", displayName: "IdemHost", countryCode: "IN" },
+      })
+    ).json();
+    const p2Auth = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "ws-idempotent-p2", displayName: "IdemGuest", countryCode: "IN" },
+      })
+    ).json();
+
+    const c1 = await openWs(baseWs, p1Auth.accessToken);
+    const c2 = await openWs(baseWs, p2Auth.accessToken);
+    const loggedLines: string[] = [];
+    const infoSpy = vi.spyOn(console, "info").mockImplementation((...args: unknown[]) => {
+      loggedLines.push(args.map((a) => String(a)).join(" "));
+    });
+
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME")]);
+
+      // PING/PONG RTT echo compatibility
+      const pingTs = Date.now() - 25;
+      c1.send({ type: "PING", clientTsMs: pingTs });
+      const pong = await c1.nextOfType("PONG");
+      expect(pong.clientTsMs).toBe(pingTs);
+
+      c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 });
+      const created = await c1.nextOfType("ROOM_CREATED");
+      c2.send({ type: "JOIN_ROOM", roomCode: created.roomCode as string });
+      const [m1] = await Promise.all([c1.nextOfType("MATCH_STARTED"), c2.nextOfType("MATCH_STARTED")]);
+
+      const firstSeat = m1.firstTurnSeat as number;
+      const shooter = firstSeat === 0 ? c1 : c2;
+      const shooterUserId = firstSeat === 0 ? p1Auth.player.userId : p2Auth.player.userId;
+
+      // Submit a deliberate slow soft shot slightly off-center (passes turn to opponent without fouling)
+      const shotPayload = {
+        type: "SUBMIT_SHOT",
+        strikerSlideMicro: 0,
+        aimDirXMicro: 1_000_000,
+        aimDirYMicro: 0,
+        powerMicro: 100_000,
+        clientShotSeq: 1,
+        clientSentAtMs: Date.now() - 40,
+      };
+      shooter.send(shotPayload);
+      const firstResult = await shooter.nextOfType("SHOT_RESULT");
+      const firstOutcome = firstResult.outcome as { stateHash: string; nextSeat: number };
+      const firstState = firstResult.state as { shotCount: number; turnNumber: number; activeSeat: number };
+      expect(firstState.shotCount).toBe(1);
+      expect(firstState.activeSeat).not.toBe(firstSeat);
+
+      // Verify structured shot execution log was emitted
+      const shotLogRaw = loggedLines.find((line) => line.includes('"carrom_shot_executed"'));
+      expect(shotLogRaw).toBeDefined();
+      const shotLog = JSON.parse(shotLogRaw!) as Record<string, unknown>;
+      expect(shotLog.playerId).toBe(shooterUserId);
+      expect(shotLog.clientShotSeq).toBe(1);
+      expect(typeof shotLog.execDurationMs).toBe("number");
+      expect(shotLog.stateHash).toBe(firstOutcome.stateHash);
+
+      // Simulate client retry / lost ACK: resend exact same clientShotSeq AFTER turn moved to opponent
+      shooter.send(shotPayload);
+      const replayedResult = await shooter.nextOfType("SHOT_RESULT");
+      expect(replayedResult.replayed).toBe(true);
+      expect(replayedResult.clientShotSeq).toBe(1);
+      expect((replayedResult.outcome as { stateHash: string }).stateHash).toBe(firstOutcome.stateHash);
+      expect((replayedResult.state as { shotCount: number }).shotCount).toBe(1);
+    } finally {
+      infoSpy.mockRestore();
+      c1.close();
+      c2.close();
     }
   });
 });

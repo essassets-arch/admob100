@@ -68,11 +68,12 @@ namespace Emperor.CarromClash.Core
                 default:                        jitterDeg = 0.35f; minCosCut = 0.28f; useRebounds = true; break;
             }
 
-            bool isFreestyle = state.Mode == CarromMode.Freestyle;
+            bool isFreestyle = state.Mode == CarromMode.Freestyle || state.PlayerCount == 3;
             PieceKind desiredKind = team == 0 ? PieceKind.White : PieceKind.Black;
             bool mustCoverQueen =
                 (team == 0 && state.QueenState == QueenState.PendingCoverTeam0) ||
-                (team == 1 && state.QueenState == QueenState.PendingCoverTeam1);
+                (team == 1 && state.QueenState == QueenState.PendingCoverTeam1) ||
+                (team == 2 && state.QueenState == QueenState.PendingCoverTeam2);
 
             bool queenOnBoard = false;
             int ownRemaining = 0;

@@ -288,7 +288,7 @@ export interface LeaderboardEntry {
 export interface MatchSettlementInput {
   matchId: string;
   mode: "disc_pool" | "classic_queen" | "freestyle";
-  format: "1v1" | "2v2";
+  format: "1v1" | "2v2" | "3p";
   roomCode?: string;
   matchSeed: string;
   winnerTeam: number;
@@ -1075,17 +1075,6 @@ export class InMemoryCarromStore implements ICarromStore {
     const humans = input.participants.filter((p) => !p.isBot);
     const isRanked = input.isRanked !== false && !input.roomCode;
 
-    const avgTeam0Elo =
-      input.participants
-        .filter((p) => p.team === 0)
-        .reduce((acc, p) => acc + (this.users.get(p.userId)?.eloRating ?? 1200), 0) /
-      Math.max(1, input.participants.filter((p) => p.team === 0).length);
-    const avgTeam1Elo =
-      input.participants
-        .filter((p) => p.team === 1)
-        .reduce((acc, p) => acc + (this.users.get(p.userId)?.eloRating ?? 1200), 0) /
-      Math.max(1, input.participants.filter((p) => p.team === 1).length);
-
     const now = new Date();
     const club = input.clubId ? getClubStakeById(input.clubId) : null;
     const basePrize =
@@ -1099,8 +1088,12 @@ export class InMemoryCarromStore implements ICarromStore {
       const user = this.users.get(part.userId);
       if (!user || user.status !== "ACTIVE") continue;
 
+      const opps = input.participants.filter((p) => p.team !== part.team);
+      const oppElo =
+        opps.length > 0
+          ? opps.reduce((acc, p) => acc + (this.users.get(p.userId)?.eloRating ?? 1200), 0) / opps.length
+          : 1200;
       const won = part.team === input.winnerTeam;
-      const oppElo = part.team === 0 ? avgTeam1Elo : avgTeam0Elo;
       const suppressRanked = input.antiFarmSuppressed || !isRanked;
       const eloDelta = computeEloDelta(user.eloRating, oppElo, won, suppressRanked);
 

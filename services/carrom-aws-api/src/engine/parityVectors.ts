@@ -31,6 +31,7 @@ export interface ParityShotRecord {
   queenState: number;
   team0Score: number;
   team1Score: number;
+  team2Score: number;
   matchFinished: boolean;
   winnerTeam: number;
   trickStarsEarned: number;
@@ -74,6 +75,7 @@ function runRecordedShot(
     queenState: state.queenState,
     team0Score: state.team0Score,
     team1Score: state.team1Score,
+    team2Score: state.team2Score,
     matchFinished: out.matchFinished,
     winnerTeam: out.winnerTeam,
     trickStarsEarned: state.trickStarsEarned,
@@ -445,6 +447,55 @@ export function runAllParityScenarios(): ParityScenarioReport[] {
       }),
     ];
     reports.push({ name: "classic_queen_last_coin_before_queen_foul_return", initialHash, shots, finalHash: computeStateHash(st) });
+  }
+
+  // 12. True 3-Player Free-For-All (Seats 0 -> 1 -> 2 -> 0, Queen cover by Seat 2 -> CoveredTeam2 + Team2Score)
+  {
+    const st = createStandardMatch(CarromMode.ClassicQueen, 3);
+    for (const p of st.pieces) {
+      if (p.kind === PieceKind.Striker) continue;
+      if (p.id === 0) { p.pocketed = false; p.x = -390_000n; p.y = -390_000n; } // Queen near BL pocket
+      else if (p.id === 1) { p.pocketed = false; p.x = -335_000n; p.y = -335_000n; } // White near BL pocket
+      else if (p.id === 2) { p.pocketed = false; p.x = 180_000n; p.y = -120_000n; }
+      else if (p.id === 4) { p.pocketed = false; p.x = -120_000n; p.y = 180_000n; }
+      else { p.pocketed = true; p.x = 456_000n; p.y = 456_000n; }
+    }
+    const initialHash = computeStateHash(st);
+    const shots = [
+      // Seat 0 gentle shot missing pocket -> advances to Seat 1
+      runRecordedShot(st, 0, {
+        seat: st.activeSeat,
+        strikerSlideMicro: 250_000n,
+        aimDirXMicro: 300_000n,
+        aimDirYMicro: 950_000n,
+        powerMicro: 260_000n,
+      }),
+      // Seat 1 gentle shot missing pocket -> advances to Seat 2 (North)
+      runRecordedShot(st, 1, {
+        seat: st.activeSeat,
+        strikerSlideMicro: 250_000n,
+        aimDirXMicro: -950_000n,
+        aimDirYMicro: 300_000n,
+        powerMicro: 260_000n,
+      }),
+      // Seat 2 (North, corner/top-left side) lines up White+Queen into BL (-456k, -456k)
+      runRecordedShot(st, 2, {
+        seat: st.activeSeat,
+        strikerSlideMicro: 1_000_000n,
+        aimDirXMicro: -100_000n,
+        aimDirYMicro: -995_000n,
+        powerMicro: 420_000n,
+      }),
+      // Rotate through back to Seat 0 cleanly
+      runRecordedShot(st, 3, {
+        seat: st.activeSeat,
+        strikerSlideMicro: 0n,
+        aimDirXMicro: 0n,
+        aimDirYMicro: 1_000_000n,
+        powerMicro: 240_000n,
+      }),
+    ];
+    reports.push({ name: "three_player_ffa_rotation_and_scoring", initialHash, shots, finalHash: computeStateHash(st) });
   }
 
   return reports;

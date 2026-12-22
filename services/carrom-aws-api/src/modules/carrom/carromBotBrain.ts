@@ -200,7 +200,7 @@ function prepareBotCandidates(
   const team = getTeamForSeat(seat, state.playerCount);
   const cfg = TIER_CONFIG[tier];
   const desiredKind =
-    state.mode === CarromMode.Freestyle
+    state.mode === CarromMode.Freestyle || state.playerCount === 3
       ? null
       : team === 0
         ? PieceKind.White
@@ -208,7 +208,8 @@ function prepareBotCandidates(
 
   const mustCoverQueen =
     (team === 0 && state.queenState === QueenState.PendingCoverTeam0) ||
-    (team === 1 && state.queenState === QueenState.PendingCoverTeam1);
+    (team === 1 && state.queenState === QueenState.PendingCoverTeam1) ||
+    (team === 2 && state.queenState === QueenState.PendingCoverTeam2);
 
   const queenOnBoard = state.pieces.some((p) => !p.pocketed && p.kind === PieceKind.Queen);
   const ownRemaining =

@@ -7,6 +7,7 @@ import {
   CarromMode,
   type CarromMatchState,
   PieceKind,
+  advanceToNextActiveSeat,
   computeStateHash,
   createStandardMatch,
   executeShot,
@@ -63,7 +64,7 @@ const CreateRoomMsg = z
   .object({
     type: z.literal("CREATE_ROOM"),
     mode: z.enum(["disc_pool", "classic_queen", "freestyle"]).default("classic_queen"),
-    playerCount: z.union([z.literal(2), z.literal(4)]).default(2),
+    playerCount: z.union([z.literal(2), z.literal(3), z.literal(4)]).default(2),
   })
   .strict();
 
@@ -110,6 +111,7 @@ const SubmitShotMsg = z
     usePowerShot: z.boolean().optional().default(false),
     useProSight: z.boolean().optional().default(false),
     clientShotSeq: z.coerce.number().int().min(0).max(1_000_000).optional(),
+    clientSentAtMs: z.coerce.number().int().min(0).optional(),
   })
   .strict();
 
@@ -158,7 +160,12 @@ const ForfeitMsg = z.object({ type: z.literal("FORFEIT") }).strict();
 const RematchMsg = z.object({ type: z.literal("REMATCH") }).strict();
 const RematchDeclineMsg = z.object({ type: z.literal("REMATCH_DECLINE") }).strict();
 const LeaveRoomMsg = z.object({ type: z.literal("LEAVE_ROOM") }).strict();
-const PingMsg = z.object({ type: z.literal("PING") }).strict();
+const PingMsg = z
+  .object({
+    type: z.literal("PING"),
+    clientTsMs: z.coerce.number().int().min(0).optional(),
+  })
+  .strict();
 const SyncRoomStateMsg = z.object({ type: z.literal("SYNC_ROOM_STATE") }).strict();
 
 const ClientMessageSchema = z.discriminatedUnion("type", [
@@ -210,6 +217,7 @@ interface SeatSlot {
   botPersona?: FemaleBotPersona;
   isBot: boolean;
   connected: boolean;
+  eliminated?: boolean;
   pocketsCount: number;
   queenCovered: boolean;
 }
@@ -221,7 +229,7 @@ interface CarromRoom {
   entryCoins: number;
   prizeCoins: number;
   mode: ModeWire;
-  playerCount: 2 | 4;
+  playerCount: 2 | 3 | 4;
   hostUserId: string;
   status: "WAITING" | "ACTIVE" | "FINISHED";
   matchSeq: number;
@@ -241,6 +249,7 @@ interface CarromRoom {
   disconnectTimers: Map<string, NodeJS.Timeout>;
   botTurnSeq?: number;
   rematchLock?: boolean;
+  recentShotResults?: Map<string, Record<string, unknown>>;
 }
 
 interface QueueTicket {
@@ -278,6 +287,8 @@ function serializeState(state: CarromMatchState) {
     queenState: state.queenState,
     team0Score: state.team0Score,
     team1Score: state.team1Score,
+    team2Score: state.team2Score,
+    eliminatedMask: state.eliminatedMask,
     powderTurnsRemaining: state.powderTurnsRemaining,
     powderUsedMask: state.powderUsedMask,
     powerShotUsedMask: state.powerShotUsedMask,
@@ -644,7 +655,11 @@ export class AuthoritativeCarromHub {
     // 2. Keepalive & cosmetic AIM_PREVIEW bypass the critical gameplay bucket so prolonged aiming
     //    NEVER exhausts rate-limit tokens and NEVER drops a subsequent SUBMIT_SHOT!
     if (msg.type === "PING") {
-      this.send(client.socket, { type: "PONG", serverTimeMs: now });
+      this.send(client.socket, {
+        type: "PONG",
+        serverTimeMs: now,
+        ...(typeof msg.clientTsMs === "number" ? { clientTsMs: msg.clientTsMs } : {}),
+      });
       return;
     }
     if (msg.type === "AIM_PREVIEW") {
@@ -980,7 +995,7 @@ export class AuthoritativeCarromHub {
 
   private createFairFirstTurnMatch(
     mode: ModeWire,
-    playerCount: 2 | 4,
+    playerCount: 2 | 3 | 4,
     prevBreakerSeat: number | undefined
   ): CarromMatchState {
     const state = createStandardMatch(modeFromWire(mode), playerCount);
@@ -1001,9 +1016,10 @@ export class AuthoritativeCarromHub {
 
   private fillEmptySeatsWithBots(
     seats: Array<SeatSlot | null>,
-    playerCount: 2 | 4,
+    playerCount: 2 | 3 | 4,
     anchorElo: number
   ) {
+    if (playerCount === 3) return;
     const emptyIndices: number[] = [];
     for (let i = 0; i < playerCount; i++) {
       if (!seats[i]) emptyIndices.push(i);
@@ -1032,7 +1048,7 @@ export class AuthoritativeCarromHub {
     }
   }
 
-  private createPrivateRoom(client: ConnectedClient, mode: ModeWire, playerCount: 2 | 4) {
+  private createPrivateRoom(client: ConnectedClient, mode: ModeWire, playerCount: 2 | 3 | 4) {
     this.removeFromQueues(client.userId);
     // Detach cleanly from any previous room & enforce max 1 WAITING room per host (anti-leak DoS)
     if (client.roomId) {
@@ -1192,6 +1208,14 @@ export class AuthoritativeCarromHub {
       this.send(client.socket, { type: "ERROR", code: "NOT_HOST", message: "Only the room host can start." });
       return;
     }
+    if (room.playerCount === 3 && fillBots) {
+      this.send(client.socket, {
+        type: "ERROR",
+        code: "NO_BOTS_IN_3P",
+        message: "3-Player private tables require 3 real friends (no bots).",
+      });
+      return;
+    }
     if (!fillBots && room.seats.some((s) => s === null)) {
       this.send(client.socket, { type: "ERROR", code: "SEATS_OPEN", message: "Waiting for remaining players or enable fillBots." });
       return;
@@ -1298,13 +1322,24 @@ export class AuthoritativeCarromHub {
     room.consecutiveTimeouts.set(timedOutUserId, count);
 
     if (count >= 3) {
-      await this.finishRoom(room, 1 - slot.team, room.state.shotCount < 2);
+      this.broadcastRoom(
+        room,
+        {
+          type: "OPPONENT_LEFT",
+          roomId: room.id,
+          userId: timedOutUserId,
+          displayName: slot.displayName,
+          reason: "TIMEOUT_FORFEIT",
+        },
+        timedOutUserId
+      );
+      await this.handleSeatEliminationOrForfeit(room, slot, room.state.shotCount < 2);
       return;
     }
 
     const timedOutSeat = slot.seat;
-    const nextSeat = (timedOutSeat + 1) % room.playerCount;
-    room.state.activeSeat = nextSeat;
+    advanceToNextActiveSeat(room.state);
+    const nextSeat = room.state.activeSeat;
     room.state.turnNumber += 1;
 
     const striker = room.state.pieces[room.state.pieces.length - 1];
@@ -1341,6 +1376,23 @@ export class AuthoritativeCarromHub {
       return;
     }
     const room = this.rooms.get(client.roomId);
+    if (
+      room &&
+      room.state &&
+      typeof msg.clientShotSeq === "number" &&
+      msg.clientShotSeq > 0
+    ) {
+      const replayKey = `${room.matchSeq}:${client.userId}:${msg.clientShotSeq}`;
+      const cached = room.recentShotResults?.get(replayKey);
+      if (cached) {
+        this.send(client.socket, {
+          ...cached,
+          replayed: true,
+          ...this.getTurnTimingFields(room),
+        });
+        return;
+      }
+    }
     if (!room || room.status !== "ACTIVE" || !room.state) {
       this.send(client.socket, {
         type: "ERROR",
@@ -1386,6 +1438,7 @@ export class AuthoritativeCarromHub {
       usePowerShot: msg.usePowerShot,
       useProSight: msg.useProSight,
       clientShotSeq: msg.clientShotSeq,
+      clientSentAtMs: msg.clientSentAtMs,
     });
   }
 
@@ -1401,11 +1454,13 @@ export class AuthoritativeCarromHub {
       usePowerShot?: boolean;
       useProSight?: boolean;
       clientShotSeq?: number;
+      clientSentAtMs?: number;
     }
   ) {
     if (!room.state || room.status !== "ACTIVE") return;
     if (slot.seat !== room.state.activeSeat) return;
 
+    const shotReceiveMs = Date.now();
     this.clearBotTimers(room);
     if (room.turnTimer) {
       clearTimeout(room.turnTimer);
@@ -1515,7 +1570,7 @@ export class AuthoritativeCarromHub {
       this.startTurnTimer(room, rollMs);
     }
 
-    this.broadcastRoom(room, {
+    const shotResultPayload: Record<string, unknown> = {
       type: "SHOT_RESULT",
       roomId: room.id,
       seat: slot.seat,
@@ -1546,7 +1601,50 @@ export class AuthoritativeCarromHub {
       },
       ...this.getTurnTimingFields(room),
       state: serializeState(room.state),
-    });
+    };
+
+    if (!slot.isBot && typeof activeShot.clientShotSeq === "number" && activeShot.clientShotSeq > 0) {
+      if (!room.recentShotResults) room.recentShotResults = new Map();
+      const replayKey = `${room.matchSeq}:${slot.userId}:${activeShot.clientShotSeq}`;
+      room.recentShotResults.set(replayKey, shotResultPayload);
+      while (room.recentShotResults.size > 20) {
+        const oldestKey = room.recentShotResults.keys().next().value;
+        if (oldestKey === undefined) break;
+        room.recentShotResults.delete(oldestKey);
+      }
+    }
+
+    console.info(
+      JSON.stringify({
+        event: "carrom_shot_executed",
+        roomId: room.id,
+        matchSeq: room.matchSeq,
+        matchSeed: room.matchSeed,
+        playerId: slot.userId,
+        isBot: slot.isBot,
+        seat: slot.seat,
+        turnNumber: room.state.turnNumber,
+        shotCount: room.state.shotCount,
+        clientShotSeq: activeShot.clientShotSeq ?? null,
+        clientSentAtMs: activeShot.clientSentAtMs ?? null,
+        serverReceiveMs: shotReceiveMs,
+        execDurationMs: Date.now() - shotReceiveMs,
+        substepsSimulated: outcome.substepsSimulated,
+        pieceCollisions: outcome.pieceCollisions,
+        wallBounces: outcome.wallBounces,
+        strikerSlideMicro: Number(activeShot.strikerSlideMicro),
+        aimDirXMicro: Number(activeShot.aimDirXMicro),
+        aimDirYMicro: Number(activeShot.aimDirYMicro),
+        powerMicro: Number(activeShot.powerMicro),
+        pocketEvents: outcome.pocketEvents,
+        strikerFouled: outcome.strikerFouled,
+        extraTurnAwarded: outcome.extraTurnAwarded,
+        nextSeat: outcome.nextSeat,
+        stateHash: outcome.stateHash,
+      })
+    );
+
+    this.broadcastRoom(room, shotResultPayload);
 
     if (outcome.matchFinished) {
       await this.finishRoom(room, outcome.winnerTeam, false);
@@ -1816,6 +1914,54 @@ export class AuthoritativeCarromHub {
     });
   }
 
+  private async handleSeatEliminationOrForfeit(
+    room: CarromRoom,
+    slot: SeatSlot,
+    antiFarmSuppressed: boolean
+  ) {
+    if (room.status !== "ACTIVE" || !room.state) return;
+    if (room.playerCount !== 3) {
+      await this.finishRoom(room, 1 - slot.team, antiFarmSuppressed);
+      return;
+    }
+
+    slot.eliminated = true;
+    room.state.eliminatedMask |= 1 << (slot.seat & 3);
+    const activeSurvivors = room.seats.filter((s): s is SeatSlot => s !== null && !s.eliminated);
+    if (activeSurvivors.length <= 1) {
+      await this.finishRoom(room, activeSurvivors[0]?.team ?? 0, antiFarmSuppressed);
+      return;
+    }
+
+    this.clearBotTimers(room);
+    if (room.state.activeSeat === slot.seat) {
+      advanceToNextActiveSeat(room.state);
+      room.state.turnNumber += 1;
+      const striker = room.state.pieces[room.state.pieces.length - 1];
+      if (striker && striker.kind === PieceKind.Striker) {
+        const safeSlide = findNearestValidStrikerSlide(room.state, room.state.activeSeat, 0n);
+        const pos = getStrikerBaselinePosition(room.state.activeSeat, room.playerCount, safeSlide);
+        striker.x = pos.x;
+        striker.y = pos.y;
+        striker.pocketed = false;
+      }
+      this.startTurnTimer(room);
+    }
+
+    this.broadcastRoom(room, {
+      type: "ROOM_STATE_SYNC",
+      roomId: room.id,
+      roomCode: room.roomCode,
+      clubId: room.clubId,
+      mode: room.mode,
+      playerCount: room.playerCount,
+      status: room.status,
+      ...this.getTurnTimingFields(room),
+      seats: this.serializeSeats(room),
+      state: serializeState(room.state),
+    });
+  }
+
   private async handleForfeit(client: ConnectedClient) {
     if (!client.roomId) return;
     const room = this.rooms.get(client.roomId);
@@ -1830,9 +1976,26 @@ export class AuthoritativeCarromHub {
     const slot = room.seats.find((s) => s?.userId === client.userId);
     if (!slot) return;
 
-    const winnerTeam = 1 - slot.team;
     const antiFarmSuppressed = room.state.shotCount < 2;
-    await this.finishRoom(room, winnerTeam, antiFarmSuppressed);
+    if (room.playerCount === 3) {
+      slot.connected = false;
+      client.roomId = null;
+      this.userActiveRoom.delete(client.userId);
+      this.broadcastRoom(
+        room,
+        {
+          type: "OPPONENT_LEFT",
+          roomId: room.id,
+          userId: client.userId,
+          displayName: client.profile.displayName,
+          reason: "FORFEIT",
+        },
+        client.userId
+      );
+      await this.handleSeatEliminationOrForfeit(room, slot, antiFarmSuppressed);
+      return;
+    }
+    await this.finishRoom(room, 1 - slot.team, antiFarmSuppressed);
   }
 
   private async finishRoom(room: CarromRoom, winnerTeam: number, antiFarmSuppressed: boolean) {
@@ -1858,7 +2021,7 @@ export class AuthoritativeCarromHub {
       settlement = await this.store.settleMatch({
         matchId,
         mode: room.mode,
-        format: room.playerCount === 4 ? "2v2" : "1v1",
+        format: room.playerCount === 4 ? "2v2" : room.playerCount === 3 ? "3p" : "1v1",
         roomCode: room.roomCode ?? undefined,
         clubId: room.clubId ?? undefined,
         prizeCoins: room.prizeCoins > 0 ? room.prizeCoins : undefined,
@@ -1875,7 +2038,12 @@ export class AuthoritativeCarromHub {
             isBot: s.isBot,
             seat: s.seat,
             team: s.team,
-            finalScore: s.team === 0 ? room.state!.team0Score : room.state!.team1Score,
+            finalScore:
+              s.team === 0
+                ? room.state!.team0Score
+                : s.team === 1
+                  ? room.state!.team1Score
+                  : room.state!.team2Score,
             pocketsCount: s.pocketsCount,
             queenCovered: s.queenCovered,
           })),
@@ -1896,6 +2064,7 @@ export class AuthoritativeCarromHub {
       finalStateHash: computeStateHash(room.state),
       team0Score: room.state.team0Score,
       team1Score: room.state.team1Score,
+      team2Score: room.state.team2Score,
       settlement: settlement.perUser,
     };
 
@@ -1949,7 +2118,7 @@ export class AuthoritativeCarromHub {
       );
       const hasBots = room.seats.some((s) => s !== null && s.isBot);
 
-      if (!hasBots && connectedHumans.length < 2) {
+      if ((!hasBots && connectedHumans.length < 2) || (room.playerCount === 3 && connectedHumans.length < 3)) {
         this.send(client.socket, {
           type: "OPPONENT_LEFT",
           roomId: room.id,
@@ -2092,8 +2261,10 @@ export class AuthoritativeCarromHub {
         room.finishedAtMs = undefined;
         room.matchSeed = crypto.randomBytes(8).toString("hex");
         room.consecutiveTimeouts.clear();
+        room.recentShotResults?.clear();
         for (const s of room.seats) {
           if (s) {
+            s.eliminated = false;
             s.pocketsCount = 0;
             s.queenCovered = false;
             if (!s.isBot) this.userActiveRoom.set(s.userId, room.id);
@@ -2166,7 +2337,7 @@ export class AuthoritativeCarromHub {
     );
 
     if (room.status === "ACTIVE" && slot && room.state) {
-      void this.finishRoom(room, 1 - slot.team, room.state.shotCount < 2);
+      void this.handleSeatEliminationOrForfeit(room, slot, room.state.shotCount < 2);
       return;
     }
 
@@ -2225,7 +2396,7 @@ export class AuthoritativeCarromHub {
           },
           client.userId
         );
-        void this.finishRoom(room, 1 - slot.team, room.state.shotCount < 2);
+        void this.handleSeatEliminationOrForfeit(room, slot, room.state.shotCount < 2);
       }, this.disconnectGraceMs);
       room.disconnectTimers.set(client.userId, graceTimer);
       return;

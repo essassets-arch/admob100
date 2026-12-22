@@ -50,7 +50,7 @@ namespace Emperor.CarromClash
             public Vector3 PocketPos;
         }
 
-        private struct PieceVisual3D
+        private sealed class PieceVisual3D
         {
             public GameObject Root;
             public MeshRenderer TopRenderer;
@@ -61,6 +61,7 @@ namespace Emperor.CarromClash
             public float SpinYawDeg;
             public float SpinVelDeg;
             public float MotionShine;
+            public float AppliedMotionShine = -1f;
             public Vector3 PrevWorldPos;
             public Vector3 CurrWorldPos;
             public Vector3 LastPos;
@@ -112,6 +113,10 @@ namespace Emperor.CarromClash
         private MeshRenderer _cutBeamMr;
         private readonly List<Transform> _sightDots = new List<Transform>(30);
         private MaterialPropertyBlock _mpb;
+        private MaterialPropertyBlock _shineMpb;
+        private int _lastBaselineHaloSeat = -1;
+        private int _lastBaselineHaloPlayers = -1;
+        private float _lastBaselineHaloAlpha = -1f;
         private static readonly int MotionShinePropId = Shader.PropertyToID("_MotionShine");
         private float _bottomBannerNormInset = 0f;
 
@@ -196,6 +201,14 @@ namespace Emperor.CarromClash
         private float _shakeIntensity = 0f;
         private int _lastCamW = -1;
         private int _lastCamH = -1;
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+        private bool _promoCinemaEnabled = false;
+        private float _promoCinemaFov = 28f;
+        private float _promoCinemaTiltDeg = 28f;
+        private float _promoCinemaYawDeg = 0f;
+        private float _promoCinemaDist = 14.5f;
+        private Vector3 _promoCinemaTarget = Vector3.zero;
+#endif
 
         public bool IsAnimating => _isAnimating;
         public float CurrentCameraYawDeg => _cameraYawDeg;
@@ -352,6 +365,7 @@ namespace Emperor.CarromClash
             _cam = mainCam != null ? mainCam : Camera.main;
             _sound = sound;
             _mpb = new MaterialPropertyBlock();
+            _shineMpb = new MaterialPropertyBlock();
 
             PrepareShadersAndMeshes();
             Build3DTabletopWorld();
@@ -803,6 +817,23 @@ namespace Emperor.CarromClash
             OnAimInteractionChanged?.Invoke(true, true);
         }
 
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+        public void SetPromoCinemaCameraPose(bool enabled, float fovDeg = 28f, float tiltDeg = 28f, float yawDeg = 0f, float distance = 14.5f, Vector3? target = null)
+        {
+            _promoCinemaEnabled = enabled;
+            _promoCinemaFov = Mathf.Clamp(fovDeg, 16f, 55f);
+            _promoCinemaTiltDeg = Mathf.Clamp(tiltDeg, 2f, 80f);
+            _promoCinemaYawDeg = yawDeg;
+            _promoCinemaDist = Mathf.Max(4f, distance);
+            _promoCinemaTarget = target ?? Vector3.zero;
+            if (_loungeBgRenderer != null)
+            {
+                _loungeBgRenderer.transform.localScale = enabled ? new Vector3(44f, 44f, 1f) : new Vector3(26f, 26f, 1f);
+            }
+            ConfigureClubCamera(force: true);
+        }
+#endif
+
         private void ConfigureClubCamera(bool force)
         {
             if (_cam == null) return;
@@ -818,6 +849,24 @@ namespace Emperor.CarromClash
             _cam.farClipPlane = 200f;
             _cam.clearFlags = CameraClearFlags.SolidColor;
             _cam.backgroundColor = new Color(0.043f, 0.106f, 0.278f, 1f); // #0B1B47 Royal Arcade Deep Cobalt Surround
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+            if (_promoCinemaEnabled)
+            {
+                _cam.fieldOfView = _promoCinemaFov;
+                float cTilt = _promoCinemaTiltDeg * Mathf.Deg2Rad;
+                float cYaw = _promoCinemaYawDeg * Mathf.Deg2Rad;
+                Vector3 cOffset = new Vector3(
+                    -Mathf.Sin(cYaw) * _promoCinemaDist * Mathf.Sin(cTilt),
+                    _promoCinemaDist * Mathf.Cos(cTilt),
+                    -Mathf.Cos(cYaw) * _promoCinemaDist * Mathf.Sin(cTilt));
+                Vector3 cUp = new Vector3(Mathf.Sin(cYaw), 0f, Mathf.Cos(cYaw));
+                _camBasePos = _promoCinemaTarget + cOffset;
+                _camBaseRot = Quaternion.LookRotation(_promoCinemaTarget - _camBasePos, cUp);
+                _cam.transform.SetPositionAndRotation(_camBasePos, _camBaseRot);
+                return;
+            }
+#endif
 
             float aspect = Mathf.Clamp((float)Mathf.Max(1, w) / Mathf.Max(1, h), 0.38f, 1.4f);
             float halfVFov = _cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
@@ -1262,9 +1311,9 @@ namespace Emperor.CarromClash
             long halfSpan = CarromEngine.BASELINE_HALF_SPAN;
             if (halfSpan <= 0L) return 0L;
             long offset;
-            if (playerCount == 4)
+            if (playerCount >= 3)
             {
-                offset = (seat % 4) switch
+                offset = (((seat % 4) + 4) % 4) switch
                 {
                     0 => pos.X,
                     1 => pos.Y,
@@ -1327,9 +1376,9 @@ namespace Emperor.CarromClash
 
         public static float ComputeCameraYawForSeat(int seat, int playerCount)
         {
-            if (playerCount == 4)
+            if (playerCount >= 3)
             {
-                return (seat % 4) switch
+                return (((seat % 4) + 4) % 4) switch
                 {
                     0 => 0f,
                     1 => 270f,
@@ -1570,14 +1619,16 @@ namespace Emperor.CarromClash
 
             if (!_isAnimating || _boundState == null || !_liveSim.Active) return;
 
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float dt = Mathf.Min(Time.unscaledDeltaTime, CarromShotSyncPolicy.PhysicsMaxFrameDeltaSec);
             _clackCooldown -= dt;
             _wallCooldown -= dt;
             _powderWakeTimer -= dt;
-            _substepAccumulator += dt * CarromEngine.SUBSTEPS_PER_SEC * _tailSpeedMultiplier;
 
-            int substepsToRun = Mathf.Min(_tailSpeedMultiplier > 1f ? 42 : 14, Mathf.FloorToInt(_substepAccumulator));
-            _substepAccumulator = Mathf.Max(0f, _substepAccumulator - substepsToRun);
+            int substepsToRun = CarromShotSyncPolicy.ComputePhysicsStepBudget(
+                Time.unscaledDeltaTime,
+                _substepAccumulator,
+                _tailSpeedMultiplier,
+                out _substepAccumulator);
 
             bool stillMoving = true;
             long strongestImpact = 0L;
@@ -1727,7 +1778,6 @@ namespace Emperor.CarromClash
                 if (_pieceVisuals.TryGetValue(p.Id, out PieceVisual3D vis))
                 {
                     vis.PrevWorldPos = MicroToWorld(p.X, p.Y);
-                    _pieceVisuals[p.Id] = vis;
                 }
             }
         }
@@ -1741,7 +1791,6 @@ namespace Emperor.CarromClash
                 if (_pieceVisuals.TryGetValue(p.Id, out PieceVisual3D vis))
                 {
                     vis.CurrWorldPos = MicroToWorld(p.X, p.Y);
-                    _pieceVisuals[p.Id] = vis;
                 }
             }
         }
@@ -1791,9 +1840,8 @@ namespace Emperor.CarromClash
                     float targetShine = speed > 0.35f ? Mathf.Clamp01(speed / 5.2f) : 0f;
                     float rate = targetShine > vis.MotionShine ? 11f : 4.2f;
                     vis.MotionShine = Mathf.MoveTowards(vis.MotionShine, targetShine, dt * rate);
-                    ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
+                    ApplyPieceMotionShineMpb(vis, vis.MotionShine);
                 }
-                _pieceVisuals[p.Id] = vis;
             }
         }
 
@@ -1901,13 +1949,14 @@ namespace Emperor.CarromClash
             if (_cutBeamQuad != null) _cutBeamQuad.gameObject.SetActive(false);
         }
 
-        private void ApplyPieceMotionShineMpb(MeshRenderer mr, float shine01)
+        private void ApplyPieceMotionShineMpb(PieceVisual3D vis, float shine01)
         {
-            if (mr == null || _mpb == null) return;
-            _mpb.Clear();
-            mr.GetPropertyBlock(_mpb);
-            _mpb.SetFloat(MotionShinePropId, Mathf.Clamp01(shine01));
-            mr.SetPropertyBlock(_mpb);
+            if (vis == null || vis.TopRenderer == null || _shineMpb == null) return;
+            float clamped = Mathf.Clamp01(shine01);
+            if (Mathf.Abs(clamped - vis.AppliedMotionShine) <= 0.004f) return;
+            vis.AppliedMotionShine = clamped;
+            _shineMpb.SetFloat(MotionShinePropId, clamped);
+            vis.TopRenderer.SetPropertyBlock(_shineMpb);
         }
 
         private void SetPieceMotionShine(int pieceId, float shine01)
@@ -1916,8 +1965,7 @@ namespace Emperor.CarromClash
             {
                 vis.MotionShine = Mathf.Clamp01(shine01);
                 if (vis.MotionShine > 0.004f) _anyPieceHasShine = true;
-                ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
-                _pieceVisuals[pieceId] = vis;
+                ApplyPieceMotionShineMpb(vis, vis.MotionShine);
             }
         }
 
@@ -1941,8 +1989,7 @@ namespace Emperor.CarromClash
                 if (Mathf.Abs(vis.MotionShine - target) > 0.004f)
                 {
                     vis.MotionShine = Mathf.MoveTowards(vis.MotionShine, target, dt * (target > vis.MotionShine ? 8f : 3.6f));
-                    ApplyPieceMotionShineMpb(vis.TopRenderer, vis.MotionShine);
-                    _pieceVisuals[p.Id] = vis;
+                    ApplyPieceMotionShineMpb(vis, vis.MotionShine);
                     if (vis.MotionShine > 0.004f) anyRemaining = true;
                 }
                 else if (vis.MotionShine > 0.004f)
@@ -1963,35 +2010,52 @@ namespace Emperor.CarromClash
             if (!showBaseline)
             {
                 if (_activeBaselineQuad.gameObject.activeSelf) _activeBaselineQuad.gameObject.SetActive(false);
+                _lastBaselineHaloSeat = -1;
                 return;
             }
 
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.8f);
-            bool isTeam0 = (_boundState.ActiveSeat % 2) == 0;
-            Color seatCol = isTeam0
-                ? new Color(1.0f, 0.92f, 0.52f, Mathf.Lerp(0.11f, 0.20f, pulse))
-                : new Color(0.99f, 0.78f, 0.25f, Mathf.Lerp(0.11f, 0.20f, pulse));
+            float alpha = Mathf.Lerp(0.11f, 0.20f, pulse);
+            bool transformNeedsSync = !_activeBaselineQuad.gameObject.activeSelf
+                || _lastBaselineHaloSeat != _boundState.ActiveSeat
+                || _lastBaselineHaloPlayers != _boundState.PlayerCount;
 
-            // Subtle warm gold tint strictly INSIDE the active player's double baseline rails!
-            CarromBaselineSpec b = CarromWorldGeometry.GetBaselineForSeat(_boundState.ActiveSeat, _boundState.PlayerCount);
-            float spanW = CarromWorldGeometry.MicroRadiusToUnityWorld(b.MaxMicro - b.MinMicro);
-            float railThick = CarromWorldGeometry.MicroRadiusToUnityWorld(b.EndCircleRadiusMicro * 2L);
-            if (!_activeBaselineQuad.gameObject.activeSelf) _activeBaselineQuad.gameObject.SetActive(true);
-            if (b.IsHorizontal)
+            if (transformNeedsSync)
             {
-                Vector3 mid = MicroToWorld(0L, b.FixedMicro);
-                _activeBaselineQuad.position = new Vector3(mid.x, 0.008f, mid.z);
-                _activeBaselineQuad.localScale = new Vector3(spanW, railThick, 1f);
+                _lastBaselineHaloSeat = _boundState.ActiveSeat;
+                _lastBaselineHaloPlayers = _boundState.PlayerCount;
+                _lastBaselineHaloAlpha = -1f;
+                CarromBaselineSpec b = CarromWorldGeometry.GetBaselineForSeat(_boundState.ActiveSeat, _boundState.PlayerCount);
+                float spanW = CarromWorldGeometry.MicroRadiusToUnityWorld(b.MaxMicro - b.MinMicro);
+                float railThick = CarromWorldGeometry.MicroRadiusToUnityWorld(b.EndCircleRadiusMicro * 2L);
+                _activeBaselineQuad.gameObject.SetActive(true);
+                if (b.IsHorizontal)
+                {
+                    Vector3 mid = MicroToWorld(0L, b.FixedMicro);
+                    _activeBaselineQuad.position = new Vector3(mid.x, 0.008f, mid.z);
+                    _activeBaselineQuad.localScale = new Vector3(spanW, railThick, 1f);
+                }
+                else
+                {
+                    Vector3 mid = MicroToWorld(b.FixedMicro, 0L);
+                    _activeBaselineQuad.position = new Vector3(mid.x, 0.008f, mid.z);
+                    _activeBaselineQuad.localScale = new Vector3(railThick, spanW, 1f);
+                }
             }
-            else
+
+            if (Mathf.Abs(alpha - _lastBaselineHaloAlpha) >= 0.012f)
             {
-                Vector3 mid = MicroToWorld(b.FixedMicro, 0L);
-                _activeBaselineQuad.position = new Vector3(mid.x, 0.008f, mid.z);
-                _activeBaselineQuad.localScale = new Vector3(railThick, spanW, 1f);
+                _lastBaselineHaloAlpha = alpha;
+                int activeTeam = CarromEngine.GetTeamForSeat(_boundState.ActiveSeat, _boundState.PlayerCount);
+                Color seatCol = activeTeam == 0
+                    ? new Color(1.0f, 0.92f, 0.52f, alpha)
+                    : activeTeam == 2
+                        ? new Color(0.45f, 0.88f, 1.0f, alpha)
+                        : new Color(0.99f, 0.78f, 0.25f, alpha);
+                _mpb.Clear();
+                _mpb.SetColor("_Color", seatCol);
+                _activeBaselineMr.SetPropertyBlock(_mpb);
             }
-            _mpb.Clear();
-            _mpb.SetColor("_Color", seatCol);
-            _activeBaselineMr.SetPropertyBlock(_mpb);
         }
 
         private void UpdateCameraPunch()
@@ -2524,9 +2588,8 @@ namespace Emperor.CarromClash
                         Color c = vis.TopRenderer.sharedMaterial.color;
                         c.a = 1f;
                         vis.TopRenderer.sharedMaterial.color = c;
-                        ApplyPieceMotionShineMpb(vis.TopRenderer, 0f);
+                        ApplyPieceMotionShineMpb(vis, 0f);
                     }
-                    _pieceVisuals[p.Id] = vis;
                 }
             }
 

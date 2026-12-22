@@ -15,6 +15,7 @@ namespace Emperor.CarromClash
     public class CarromWsEnvelopePeek
     {
         public string type;
+        public long clientTsMs;
     }
 
     /// <summary>
@@ -72,7 +73,7 @@ namespace Emperor.CarromClash
     /// Cross-Platform Authoritative Live PvP WebSocket Transport for Carrom Clash (Unity 6.3 LTS).
     /// - Serialized single-consumer SendLoopAsync with priority critical outbox + coalesced AIM_PREVIEW slot
     ///   (prevents .NET/IL2CPP ClientWebSocket concurrent SendAsync drops on mobile networks).
-    /// - 12s PING keepalive + 28s dead-socket watchdog + exponential auto-reconnect (1s -> 2s -> 4s -> 8s -> 15s).
+    /// - 5s PING keepalive (with RTT tracking) + 11s dead-socket watchdog + exponential auto-reconnect (1s -> 2s -> 4s -> 8s -> 15s).
     /// - Native browser WebSocket via `CarromWebBridge.jslib` on WebGL/iPhone Safari,
     ///   and zero-dependency `ClientWebSocket` on Android IL2CPP / iOS / Editor.
     /// </summary>
@@ -95,8 +96,8 @@ namespace Emperor.CarromClash
         private readonly ConcurrentQueue<string> _incoming = new ConcurrentQueue<string>();
         private static readonly float[] ReconnectBackoffSec = { 1f, 2f, 4f, 8f, 15f, 15f, 30f };
         private const int MaxAutoReconnectAttempts = 16;
-        private const float PingIntervalSec = 12f;
-        private const float KeepaliveTimeoutSec = 28f;
+        private const float PingIntervalSec = 5f;
+        private const float KeepaliveTimeoutSec = 11f;
         private const int ConnectTimeoutMs = 10000;
         private const int CloseTimeoutMs = 1500;
 
@@ -110,9 +111,13 @@ namespace Emperor.CarromClash
         private bool _sessionEstablished = false;
         private float _lastRxUnscaledTime = 0f;
         private float _lastPingSentUnscaledTime = 0f;
+        private long _pendingPingClientTsMs = 0L;
 
         public bool AutoReconnectEnabled { get; set; } = true;
         public bool IsConnecting => _connectingInProgress;
+        public bool IsReconnecting => _reconnectPending && !_manualDisconnect && AutoReconnectEnabled;
+        public int LastRttMs { get; private set; }
+        public int AvgRttMs { get; private set; }
 
         public bool IsConnected
         {
@@ -161,17 +166,19 @@ namespace Emperor.CarromClash
 #endif
         }
 
-        public void SendJson(string json, bool isCoalescedPreview = false)
+        public bool SendJson(string json, bool isCoalescedPreview = false)
         {
-            if (string.IsNullOrEmpty(json) || !IsConnected) return;
+            if (string.IsNullOrEmpty(json) || !IsConnected) return false;
 #if UNITY_WEBGL && !UNITY_EDITOR
             CarromWsSend(json);
+            return true;
 #else
             _outbox.Enqueue(json, isCoalescedPreview);
             if (_sendSignal.CurrentCount < 2)
             {
                 try { _sendSignal.Release(); } catch { }
             }
+            return true;
 #endif
         }
 
@@ -189,6 +196,9 @@ namespace Emperor.CarromClash
             _reconnectPending = false;
             _sessionEstablished = false;
             _reconnectAttempt = 0;
+            _pendingPingClientTsMs = 0L;
+            LastRttMs = 0;
+            AvgRttMs = 0;
 #if UNITY_WEBGL && !UNITY_EDITOR
             _jsConnected = false;
             CarromWsClose();
@@ -331,7 +341,9 @@ namespace Emperor.CarromClash
                 else if (now - _lastPingSentUnscaledTime >= PingIntervalSec)
                 {
                     _lastPingSentUnscaledTime = now;
-                    SendJson("{\"type\":\"PING\"}", isCoalescedPreview: false);
+                    long clientTsMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    _pendingPingClientTsMs = clientTsMs;
+                    SendJson($"{{\"type\":\"PING\",\"clientTsMs\":{clientTsMs}}}", isCoalescedPreview: false);
                 }
             }
 
@@ -361,7 +373,22 @@ namespace Emperor.CarromClash
             try
             {
                 var peek = JsonUtility.FromJson<CarromWsEnvelopePeek>(rawJson);
-                if (peek != null && !string.IsNullOrEmpty(peek.type)) msgType = peek.type;
+                if (peek != null && !string.IsNullOrEmpty(peek.type))
+                {
+                    msgType = peek.type;
+                    if (msgType == "PONG")
+                    {
+                        long sentTs = peek.clientTsMs > 0 ? peek.clientTsMs : _pendingPingClientTsMs;
+                        if (sentTs > 0)
+                        {
+                            long diff = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - sentTs;
+                            int rtt = (int)Math.Max(1L, Math.Min(15000L, diff));
+                            LastRttMs = rtt;
+                            AvgRttMs = AvgRttMs <= 0 ? rtt : Mathf.RoundToInt(AvgRttMs * 0.7f + rtt * 0.3f);
+                            _pendingPingClientTsMs = 0L;
+                        }
+                    }
+                }
             }
             catch
             {

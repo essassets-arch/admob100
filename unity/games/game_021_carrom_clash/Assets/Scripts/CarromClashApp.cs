@@ -80,6 +80,8 @@ namespace Emperor.CarromClash
         public int queenState;
         public int team0Score;
         public int team1Score;
+        public int team2Score;
+        public int eliminatedMask;
         public int powderTurnsRemaining;
         public int powderUsedMask;
         public int powerShotUsedMask;
@@ -126,6 +128,7 @@ namespace Emperor.CarromClash
         public bool antiFarmSuppressed;
         public int team0Score;
         public int team1Score;
+        public int team2Score;
         public int eloDelta;
         public int coinsAwarded;
         public int xpAwarded;
@@ -498,6 +501,24 @@ namespace Emperor.CarromClash
         private string _pendingPrivateJoinCode = "";
         private float _pendingPrivateStartedAt = -1f;
         private bool _isSanitizingJoinInput = false;
+        private int _privatePlayerPreset = 2; // 2=1v1, 3=3 Friends + 1 Bot (4-seat board), 4=2v2 Teams
+        private CarromMode _privateMode = CarromMode.ClassicQueen;
+        private int _activeRoomWireCount = 2;
+        private int _activeRoomHumanTarget = 2;
+        private int _activeRoomSeatedCount = 0;
+        private bool _privateAutoStartSentForRoom = false;
+        private readonly StudioCardSurface[] _privPlayerSurfaces = new StudioCardSurface[3];
+        private readonly TMP_Text[] _privPlayerLabels = new TMP_Text[3];
+        private readonly StudioCardSurface[] _privModeSurfaces = new StudioCardSurface[3];
+        private readonly TMP_Text[] _privModeLabels = new TMP_Text[3];
+        private GameObject _privCreateRoomBtnGo;
+        private GameObject _privStartBotsBtnGo;
+        private TMP_Text _privStartBotsLabel;
+        private GameObject _privMainView;
+        private GameObject _privCreateSetupView;
+        private TMP_Text _privModalTitle;
+        private TMP_Text _privConfigSummaryText;
+        private TMP_Text _privSetupRuleNote;
         private bool _vsIsPublicSearch = false;
         private bool _vsMatchLocked = false;
         private float _vsSearchElapsed = 0f;
@@ -522,6 +543,11 @@ namespace Emperor.CarromClash
         // Real-Time Zero-Hang Prediction, Shot-Ack Sequence & FIFO Remote Shot Queue
         private readonly Queue<WsShotResultDto> _pendingRemoteShots = new Queue<WsShotResultDto>();
         private WsStateDto _pendingAuthoritativeState = null;
+        private CarromMatchState _preShotRollbackState = null;
+        private string _inFlightShotJson = null;
+        private int _inFlightShotTurn = -1;
+        private bool _localShotAckRetrySent = false;
+        private bool _pendingFocusResync = false;
         private int _pendingTurnDurationMs = 0;
         private int _pendingTurnRemainingMs = 0;
         private float _pendingTurnTimingReceivedAt = 0f;
@@ -530,14 +556,16 @@ namespace Emperor.CarromClash
         private int _inFlightShotSeq = 0;
         private float _localShotSentAt = 0f;
         private float _localShotAnimDoneAt = -1f;
-        private const float LocalShotAckTimeoutSec = 4.5f;
         private int _lastServerTurnNumber = -1;
         private int _lastServerShotCount = 0;
+        private float _lastHudTimerFrac = -1f;
+        private int _lastHudTimerStateKey = -1;
         private int _lastPillClockSec = -1;
         private int _lastPillStateTier = -1;
         private bool _lastPillP1Active = false;
         private bool _lastPillClockActive = false;
         private string _lastPillLocCode = "";
+        private readonly CarromShotTelemetry _shotTelemetry = new CarromShotTelemetry();
 
         // Faded 3-2-1 Stopwatch Match Intro + Smooth "BOARD CLEARED!" Finish Transition
         private GameObject _matchCountdownRoot;
@@ -604,6 +632,19 @@ namespace Emperor.CarromClash
         private Image _hudP2AvatarImg;
         private TMP_Text _hudP1AvatarInit;
         private TMP_Text _hudP2AvatarInit;
+        private GameObject _hudP3CardGo;
+        private RectTransform _hudP3CardRect;
+        private Image _hudP3AvatarImg;
+        private TMP_Text _hudP3AvatarInit;
+        private Image _hudP3TimerRing;
+        private TMP_Text _hudP3Name;
+        private TMP_Text _hudP3ScoreText;
+        private Image _hudP3QueenBadge;
+        private Image _hudP3TurnBar;
+        private RectTransform _hudClockPillRect;
+        private readonly string[] _matchSeatNames = { "You", "Challenger", "Friend 3", "Partner" };
+        private readonly string[] _matchSeatAvatarUrls = new string[4];
+        private int _lastPillActiveSeat = -1;
         private Button _tacPowderBtn;
         private Button _tacPowerShotBtn;
         private Button _tacProSightBtn;
@@ -726,7 +767,8 @@ namespace Emperor.CarromClash
             Application.targetFrameRate = -1;
 #else
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 120;
+            // Balanced 60 FPS lock: matches 4x 240Hz physics interpolation cleanly while preventing thermal throttling on mobile.
+            Application.targetFrameRate = 60;
 #endif
             _sound = FindFirstObjectByType<CarromSoundStudio>();
             _tabletop3D = FindFirstObjectByType<CarromTabletop3D>();
@@ -1159,6 +1201,7 @@ namespace Emperor.CarromClash
             if (paused)
             {
                 _backgroundedAtRealtime = Time.realtimeSinceStartup;
+                CarromSaveStore.FlushIfDirty();
             }
         }
 
@@ -1189,7 +1232,11 @@ namespace Emperor.CarromClash
             }
             if (_isOnlineMatch && _matchState != null && !_matchState.IsFinished)
             {
-                if (_ws != null && _ws.IsConnected)
+                if (_localShotInFlight || (_tabletop3D != null && _tabletop3D.IsAnimating))
+                {
+                    _pendingFocusResync = true;
+                }
+                else if (_ws != null && _ws.IsConnected)
                 {
                     _ws.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
                 }
@@ -1339,6 +1386,51 @@ namespace Emperor.CarromClash
             {
                 _adMob.TryShowColdStartAppOpenIfReady("app_open_resume");
             }
+            if (_playScreen != null && _playScreen.activeSelf && _matchState != null && !_matchState.IsFinished)
+            {
+                if (_isOnlineMatch && _localShotInFlight)
+                {
+                    _shotTelemetry.SampleActiveFrame(Time.unscaledDeltaTime);
+                    float sentElapsed = Time.unscaledTime - _localShotSentAt;
+                    float settledElapsed = _localShotAnimDoneAt > 0f ? (Time.unscaledTime - _localShotAnimDoneAt) : -1f;
+                    int avgRtt = _ws != null ? _ws.AvgRttMs : 0;
+                    if (CarromShotSyncPolicy.ShouldTriggerShotAckWatchdog(
+                        _isOnlineMatch,
+                        _localShotInFlight,
+                        _tabletop3D != null && _tabletop3D.IsAnimating,
+                        sentElapsed,
+                        settledElapsed,
+                        avgRtt,
+                        out bool settledTimeout))
+                    {
+                        if (!_localShotAckRetrySent && _ws != null && _ws.IsConnected && !string.IsNullOrEmpty(_inFlightShotJson) && settledTimeout)
+                        {
+                            _localShotAckRetrySent = true;
+                            _localShotAnimDoneAt = Time.unscaledTime;
+                            _shotTelemetry.MarkWatchdogRecovery(_inFlightShotSeq);
+                            Debug.LogWarning($"[CarromNetTrace] ACK delayed after settle ({settledElapsed:F2}s), retrying idempotent seq={_inFlightShotSeq} rtt={avgRtt}ms");
+                            _ws.SendJson(_inFlightShotJson, isCoalescedPreview: false);
+                        }
+                        else
+                        {
+                            _localShotInFlight = false;
+                            _localShotAnimDoneAt = -1f;
+                            _localShotAckRetrySent = false;
+                            _inFlightShotJson = null;
+                            _pendingRemoteShots.Clear();
+                            _pendingAuthoritativeState = null;
+                            _pendingTurnDurationMs = 0;
+                            _pendingTurnRemainingMs = 0;
+                            _shotTelemetry.MarkWatchdogRecovery(_inFlightShotSeq);
+                            Debug.LogWarning($"[CarromNetTrace] Watchdog forcing table resync seq={_inFlightShotSeq} sentElapsed={sentElapsed:F2}s settledElapsed={settledElapsed:F2}s");
+                            if (_hudToastText != null) { _hudToastText.text = "RE-SYNCING TABLE..."; _hudToastText.color = ColGold; }
+                            if (_ws != null && _ws.IsConnected) _ws.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
+                            else RecoverSessionAndReconnectWs(forceTokenRefresh: false);
+                        }
+                    }
+                }
+            }
+
             if (_playScreen != null && _playScreen.activeSelf && _matchState != null && !_matchState.IsFinished && !_tabletop3D.IsAnimating)
             {
                 bool p1Active = _matchState.ActiveSeat == _localSeat;
@@ -1384,23 +1476,53 @@ namespace Emperor.CarromClash
                     }
                 }
 
-                // Smooth Radial Avatar Ring Countdown + Live Numeric Shot-Clock Pill (Emerald -> Gold -> Pulsing Crimson)
+                // Smooth Radial Avatar Ring Countdown + Live Numeric Shot-Clock Pill (dirty-throttled to avoid 60Hz uGUI mesh rebuilds)
                 float durDenom = Mathf.Max(1f, _serverTurnDurationSec);
                 float frac = clockEnforced ? Mathf.Clamp01(_turnClockSec / durDenom) : 1f;
                 int dispSec = Mathf.Max(0, Mathf.CeilToInt(_turnClockSec));
-                Color ringCol = dispSec > 8 ? ColEmeraldBright : dispSec > 3 ? ColGold : Color.Lerp(ColCrimson, Color.white, 0.35f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 10f)));
-                if (_hudP1TimerRing != null)
+                int urgentTier = dispSec > 8 ? 0 : (dispSec > 3 ? 1 : 2);
+                bool is3P = _matchState.PlayerCount == 3;
+                int sRight = is3P ? ((_localSeat + 1) % 3) : -1;
+                int sThird = is3P ? ((_localSeat + 2) % 3) : -1;
+                bool p2Active = is3P ? (_matchState.ActiveSeat == sRight) : !p1Active;
+                bool p3Active = is3P && _matchState.ActiveSeat == sThird;
+                int timerStateKey = (_matchState.ActiveSeat & 7)
+                    | (is3P ? 8 : 0)
+                    | (urgentTier << 4)
+                    | (clockEnforced ? 64 : 0);
+
+                if (urgentTier == 2 || timerStateKey != _lastHudTimerStateKey || Mathf.Abs(frac - _lastHudTimerFrac) >= 0.008f)
                 {
-                    _hudP1TimerRing.fillAmount = p1Active ? frac : 0f;
-                    _hudP1TimerRing.color = ringCol;
+                    _lastHudTimerFrac = frac;
+                    bool barDirty = timerStateKey != _lastHudTimerStateKey;
+                    _lastHudTimerStateKey = timerStateKey;
+                    Color ringCol = dispSec > 8 ? ColEmeraldBright : dispSec > 3 ? ColGold : Color.Lerp(ColCrimson, Color.white, 0.35f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 10f)));
+                    if (_hudP1TimerRing != null)
+                    {
+                        float f1 = p1Active ? frac : 0f;
+                        if (barDirty || p1Active) _hudP1TimerRing.fillAmount = f1;
+                        if (barDirty || (p1Active && urgentTier == 2)) _hudP1TimerRing.color = ringCol;
+                    }
+                    if (_hudP2TimerRing != null)
+                    {
+                        float f2 = p2Active ? frac : 0f;
+                        if (barDirty || p2Active) _hudP2TimerRing.fillAmount = f2;
+                        if (barDirty || (p2Active && urgentTier == 2)) _hudP2TimerRing.color = ringCol;
+                    }
+                    if (_hudP3TimerRing != null && is3P)
+                    {
+                        float f3 = p3Active ? frac : 0f;
+                        if (barDirty || p3Active) _hudP3TimerRing.fillAmount = f3;
+                        if (barDirty || (p3Active && urgentTier == 2)) _hudP3TimerRing.color = ringCol;
+                    }
+                    if (barDirty || urgentTier == 2)
+                    {
+                        Color offCol = new Color(1f, 1f, 1f, 0f);
+                        if (_hudP1TurnBar != null) _hudP1TurnBar.color = p1Active ? ringCol : offCol;
+                        if (_hudP2TurnBar != null) _hudP2TurnBar.color = p2Active ? ringCol : offCol;
+                        if (_hudP3TurnBar != null && is3P) _hudP3TurnBar.color = p3Active ? ringCol : offCol;
+                    }
                 }
-                if (_hudP2TimerRing != null)
-                {
-                    _hudP2TimerRing.fillAmount = !p1Active ? frac : 0f;
-                    _hudP2TimerRing.color = ringCol;
-                }
-                if (_hudP1TurnBar != null) _hudP1TurnBar.color = p1Active ? ringCol : new Color(1f, 1f, 1f, 0f);
-                if (_hudP2TurnBar != null) _hudP2TurnBar.color = !p1Active ? ringCol : new Color(1f, 1f, 1f, 0f);
 
                 bool calloutCovering = _queenCelebrationBanner != null && _queenCelebrationBanner.activeSelf;
                 bool showClockPill = !_isPassAndPlay && _matchState.Mode != CarromMode.TrickShot && !calloutCovering;
@@ -1416,11 +1538,16 @@ namespace Emperor.CarromClash
                 {
                     int stateTier = (dispSec <= 3 && clockEnforced) ? 2 : ((dispSec <= 8 && clockEnforced) ? 1 : 0);
                     string locCode = CarromLocalization.CurrentCode;
-                    if (!_lastPillClockActive || dispSec != _lastPillClockSec || p1Active != _lastPillP1Active || locCode != _lastPillLocCode)
+                    if (!_lastPillClockActive || dispSec != _lastPillClockSec || p1Active != _lastPillP1Active || _matchState.ActiveSeat != _lastPillActiveSeat || locCode != _lastPillLocCode)
                     {
                         _lastPillClockSec = dispSec;
+                        _lastPillActiveSeat = _matchState.ActiveSeat;
                         _lastPillLocCode = locCode;
-                        string turnLbl = p1Active ? CarromLocalization.T("hud_your_turn") : CarromLocalization.T("hud_rival_turn");
+                        string turnLbl = p1Active
+                            ? CarromLocalization.T("hud_your_turn")
+                            : (_matchState.PlayerCount == 3
+                                ? ShortUpperSeatName(_matchState.ActiveSeat)
+                                : CarromLocalization.T("hud_rival_turn"));
                         _hudClockText.text = $"{turnLbl}  00:{dispSec:00}";
                     }
                     bool styleChanged = !_lastPillClockActive || stateTier != _lastPillStateTier || p1Active != _lastPillP1Active;
@@ -1448,22 +1575,6 @@ namespace Emperor.CarromClash
                         Color borderC = p1Active ? ColEmeraldBright : ColBorderBrass;
                         _hudClockPillSurface?.Configure(ColCardTop, ColCardBot, borderC, ColBgDeep, 0.48f, 0.012f, 0.04f, 0.16f, 0f);
                     }
-                }
-
-                // Online shot-ack packet-loss watchdog: if a local shot finished animating and server ACK never arrived
-                // within 4.5s total (or 2.2s after local physics settle), re-sync cleanly without hanging the table!
-                if (_isOnlineMatch && _localShotInFlight &&
-                    ((Time.unscaledTime - _localShotSentAt) >= LocalShotAckTimeoutSec ||
-                     (_localShotAnimDoneAt > 0f && (Time.unscaledTime - _localShotAnimDoneAt) >= 2.2f)))
-                {
-                    _localShotInFlight = false;
-                    _localShotAnimDoneAt = -1f;
-                    _pendingRemoteShots.Clear();
-                    _pendingAuthoritativeState = null;
-                    _pendingTurnDurationMs = 0;
-                    _pendingTurnRemainingMs = 0;
-                    if (_hudToastText != null) { _hudToastText.text = "RE-SYNCING TABLE..."; _hudToastText.color = ColGold; }
-                    _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
                 }
 
                 // Offline vs Bot turn timer auto-pass (strict single-seat alternation; cancels any stale bot coroutine!)
@@ -1852,9 +1963,29 @@ namespace Emperor.CarromClash
             _ws.OnReconnecting += attempt =>
             {
                 ShowLobbyToast($"RECONNECTING TO CLUB LOUNGE (TRY {attempt})...");
-                if (_isOnlineMatch && _hudToastText != null) _hudToastText.text = $"RECONNECTING TO TABLE ({attempt})...";
+                if (_isOnlineMatch && _matchState != null && !_matchState.IsFinished)
+                {
+                    _tabletop3D?.SetCanShoot(false);
+                    if (_hudToastText != null)
+                    {
+                        _hudToastText.text = $"RECONNECTING TO TABLE ({attempt})...";
+                        _hudToastText.color = ColGold;
+                    }
+                }
             };
-            _ws.OnDisconnected += _ => ShowLobbyToast("CONNECTION PAUSED · AUTO-RECONNECTING...");
+            _ws.OnDisconnected += _ =>
+            {
+                ShowLobbyToast("CONNECTION PAUSED · AUTO-RECONNECTING...");
+                if (_isOnlineMatch && _matchState != null && !_matchState.IsFinished)
+                {
+                    _tabletop3D?.SetCanShoot(false);
+                    if (_hudToastText != null)
+                    {
+                        _hudToastText.text = "CONNECTION PAUSED · RECONNECTING...";
+                        _hudToastText.color = ColGold;
+                    }
+                }
+            };
         }
 
         private void HandleWsMessage(string type, string rawJson)
@@ -1876,9 +2007,16 @@ namespace Emperor.CarromClash
                 _pendingPrivateAction = 0;
                 _pendingPrivateStartedAt = -1f;
                 _activeRoomIsWaitingHost = true;
+                _privateAutoStartSentForRoom = false;
+                _activeRoomWireCount = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
+                _activeRoomHumanTarget = _activeRoomWireCount;
+                _activeRoomSeatedCount = 1;
                 _activeRoomCode = dto.roomCode ?? "";
                 if (_vsRoomCodeText != null) _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
-                string waitMsg = $"TABLE {_activeRoomCode} READY · WAITING FOR FRIEND";
+                SetPrivateModalStep(false);
+                RefreshPrivateModalControls();
+                RefreshPrivateModalRoomStateUi();
+                string waitMsg = CarromLocalization.Tf("priv_waiting_friends_fmt", _activeRoomCode, 1, _activeRoomHumanTarget);
                 if (_vsStatusText != null) _vsStatusText.text = waitMsg;
                 SetPrivateModalStatus(waitMsg, isError: false);
                 if (_privateRoomModal != null)
@@ -1904,14 +2042,17 @@ namespace Emperor.CarromClash
                             if (dto.seats[i] != null && !string.IsNullOrEmpty(dto.seats[i].userId)) seated++;
                         }
                     }
-                    int target = dto.playerCount > 0 ? dto.playerCount : 2;
+                    int wireTarget = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
+                    _activeRoomWireCount = wireTarget;
+                    _activeRoomSeatedCount = seated;
+                    _activeRoomHumanTarget = wireTarget;
+                    RefreshPrivateModalRoomStateUi();
+
                     if (_privateRoomModal != null && _privateRoomModal.activeSelf && seated > 0)
                     {
-                        string msg = seated >= target
+                        string msg = seated >= wireTarget
                             ? "ALL PLAYERS JOINED · STARTING MATCH..."
-                            : seated > 1
-                                ? $"FRIEND JOINED ({seated}/{target}) · WAITING FOR PLAYERS"
-                                : $"TABLE {_activeRoomCode} READY · WAITING FOR FRIEND ({seated}/{target})";
+                            : CarromLocalization.Tf("priv_waiting_friends_fmt", _activeRoomCode, seated, wireTarget);
                         SetPrivateModalStatus(msg, isError: false);
                     }
                 }
@@ -1924,6 +2065,8 @@ namespace Emperor.CarromClash
                 _pendingPrivateAction = 0;
                 _pendingPrivateStartedAt = -1f;
                 _activeRoomIsWaitingHost = false;
+                _privateAutoStartSentForRoom = false;
+                _activeRoomSeatedCount = 0;
                 _vsQueueAcked = true;
                 _isOnlineMatch = true;
                 _activeRoomCode = dto.roomCode ?? "";
@@ -1933,11 +2076,19 @@ namespace Emperor.CarromClash
                     : FindClubIndexById(dto.clubId);
                 _pendingRemoteShots.Clear();
                 _pendingAuthoritativeState = null;
+                _preShotRollbackState = null;
+                _inFlightShotJson = null;
+                _inFlightShotTurn = -1;
+                _localShotAckRetrySent = false;
+                _pendingFocusResync = false;
                 _pendingTurnDurationMs = 0;
                 _pendingTurnRemainingMs = 0;
                 _localShotInFlight = false;
                 _inFlightShotSeq = 0;
                 _localShotAnimDoneAt = -1f;
+                _lastHudTimerFrac = -1f;
+                _lastHudTimerStateKey = -1;
+                _shotTelemetry.Reset();
                 _lastServerTurnNumber = dto.state != null ? dto.state.turnNumber : -1;
                 _lastServerShotCount = dto.state != null ? dto.state.shotCount : 0;
                 _pendingMatchFinishedDto = null;
@@ -1945,23 +2096,42 @@ namespace Emperor.CarromClash
                 if (_privateRoomModal != null) _privateRoomModal.SetActive(false);
 
                 CarromMode m = dto.mode == "disc_pool" ? CarromMode.DiscPool : dto.mode == "freestyle" ? CarromMode.Freestyle : CarromMode.ClassicQueen;
-                _matchState = CarromEngine.CreateStandardMatch(m, dto.playerCount);
+                int matchPlayers = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
+                _matchState = CarromEngine.CreateStandardMatch(m, matchPlayers);
                 int firstSeat = dto.state != null ? dto.state.activeSeat : dto.firstTurnSeat;
-                _matchState.ActiveSeat = Math.Max(0, Math.Min(dto.playerCount - 1, firstSeat));
+                _matchState.ActiveSeat = Math.Max(0, Math.Min(matchPlayers - 1, firstSeat));
                 _localSeat = 0;
-                string p1 = _save.displayName;
-                string p2 = "Challenger";
+                _matchSeatNames[0] = "Player 1";
+                _matchSeatNames[1] = "Player 2";
+                _matchSeatNames[2] = "Player 3";
+                _matchSeatNames[3] = "Player 4";
+                Array.Clear(_matchSeatAvatarUrls, 0, _matchSeatAvatarUrls.Length);
                 if (dto.seats != null)
                 {
                     for (int i = 0; i < dto.seats.Length; i++)
                     {
-                        if (dto.seats[i].userId == _save.userId) _localSeat = dto.seats[i].seat;
-                        if (dto.seats[i].seat == 0 && !string.IsNullOrEmpty(dto.seats[i].displayName)) p1 = dto.seats[i].displayName;
-                        if (dto.seats[i].seat == 1 && !string.IsNullOrEmpty(dto.seats[i].displayName)) p2 = dto.seats[i].displayName;
+                        var st = dto.seats[i];
+                        if (st.userId == _save.userId) _localSeat = st.seat;
+                        if (st.seat >= 0 && st.seat < 4 && !string.IsNullOrEmpty(st.displayName))
+                            _matchSeatNames[st.seat] = st.displayName;
                     }
                 }
                 if (dto.turnDurationMs > 0) _serverTurnDurationSec = Mathf.Clamp(dto.turnDurationMs / 1000f, 5f, 60f);
-                string rivalName = _localSeat == 0 ? p2 : p1;
+                int myTeam = CarromEngine.GetTeamForSeat(_localSeat, matchPlayers);
+                string rivalName = matchPlayers == 3
+                    ? _matchSeatNames[(_localSeat + 1) % 3]
+                    : (_localSeat == 0 ? _matchSeatNames[1] : _matchSeatNames[0]);
+                if (matchPlayers == 4 && dto.seats != null)
+                {
+                    for (int i = 0; i < dto.seats.Length; i++)
+                    {
+                        if (CarromEngine.GetTeamForSeat(dto.seats[i].seat, 4) != myTeam && !string.IsNullOrEmpty(dto.seats[i].displayName))
+                        {
+                            rivalName = dto.seats[i].displayName;
+                            break;
+                        }
+                    }
+                }
                 string boardId = CityClubs[_activeMatchClubIndex].BoardId;
                 if (_vsScreen != null && _vsScreen.activeSelf && _vsIsPublicSearch)
                 {
@@ -1999,8 +2169,14 @@ namespace Emperor.CarromClash
                     && (dto.clientShotSeq == 0 || dto.clientShotSeq == _inFlightShotSeq);
                 if (matchesInFlight)
                 {
+                    int rttMs = Mathf.RoundToInt((Time.unscaledTime - _localShotSentAt) * 1000f);
+                    _shotTelemetry.MarkAckConfirmed(_inFlightShotSeq, rttMs, _ws != null ? _ws.LastRttMs : 0);
                     _localShotInFlight = false;
                     _localShotAnimDoneAt = -1f;
+                    _localShotAckRetrySent = false;
+                    _inFlightShotJson = null;
+                    _preShotRollbackState = null;
+                    _pendingFocusResync = false;
                     _pendingAuthoritativeState = HasValidPieces(dto.state) ? dto.state : null;
                     _pendingTurnDurationMs = dto.turnDurationMs;
                     _pendingTurnRemainingMs = dto.turnRemainingMs;
@@ -2058,7 +2234,7 @@ namespace Emperor.CarromClash
                     if (_matchState == null && !string.IsNullOrEmpty(dto.mode))
                     {
                         CarromMode m = dto.mode == "disc_pool" ? CarromMode.DiscPool : dto.mode == "freestyle" ? CarromMode.Freestyle : CarromMode.ClassicQueen;
-                        int pCount = dto.playerCount == 4 ? 4 : 2;
+                        int pCount = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
                         _matchState = CarromEngine.CreateStandardMatch(m, pCount);
                         _isOnlineMatch = true;
                         _activeRoomCode = dto.roomCode ?? "";
@@ -2067,18 +2243,24 @@ namespace Emperor.CarromClash
                             ? ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins)
                             : FindClubIndexById(dto.clubId);
                         _localSeat = 0;
-                        string p1 = _save.displayName;
-                        string p2 = "Challenger";
+                        _matchSeatNames[0] = "Player 1";
+                        _matchSeatNames[1] = "Player 2";
+                        _matchSeatNames[2] = "Player 3";
+                        _matchSeatNames[3] = "Player 4";
                         if (dto.seats != null)
                         {
                             for (int i = 0; i < dto.seats.Length; i++)
                             {
-                                if (dto.seats[i].userId == _save.userId) _localSeat = dto.seats[i].seat;
-                                if (dto.seats[i].seat == 0 && !string.IsNullOrEmpty(dto.seats[i].displayName)) p1 = dto.seats[i].displayName;
-                                if (dto.seats[i].seat == 1 && !string.IsNullOrEmpty(dto.seats[i].displayName)) p2 = dto.seats[i].displayName;
+                                var st = dto.seats[i];
+                                if (st.userId == _save.userId) _localSeat = st.seat;
+                                if (st.seat >= 0 && st.seat < 4 && !string.IsNullOrEmpty(st.displayName))
+                                    _matchSeatNames[st.seat] = st.displayName;
                             }
                         }
-                        StartGameplayView(_save.displayName, _localSeat == 0 ? p2 : p1, CityClubs[_activeMatchClubIndex].BoardId, runIntroCountdown: false);
+                        string rNameSync = pCount == 3
+                            ? _matchSeatNames[(_localSeat + 1) % 3]
+                            : (_localSeat == 0 ? _matchSeatNames[1] : _matchSeatNames[0]);
+                        StartGameplayView(_save.displayName, rNameSync, CityClubs[_activeMatchClubIndex].BoardId, runIntroCountdown: false);
                     }
                     if (_vsMatchLocked)
                     {
@@ -2090,11 +2272,32 @@ namespace Emperor.CarromClash
                     }
                     if (_matchState != null)
                     {
-                        if (dto.state.shotCount > _lastServerShotCount || dto.state.turnNumber > _lastServerTurnNumber)
+                        bool serverAdvancedShot = dto.state.shotCount > _lastServerShotCount || dto.state.turnNumber > _lastServerTurnNumber;
+                        if (serverAdvancedShot)
                         {
+                            if (_localShotInFlight)
+                            {
+                                int rttMs = Mathf.RoundToInt((Time.unscaledTime - _localShotSentAt) * 1000f);
+                                _shotTelemetry.MarkAckConfirmed(_inFlightShotSeq, rttMs, _ws != null ? _ws.LastRttMs : 0);
+                            }
                             _pendingRemoteShots.Clear();
                             _localShotInFlight = false;
                             _localShotAnimDoneAt = -1f;
+                            _localShotAckRetrySent = false;
+                            _inFlightShotJson = null;
+                            _preShotRollbackState = null;
+                            _pendingFocusResync = false;
+                        }
+                        else if (_localShotInFlight)
+                        {
+                            _shotTelemetry.MarkRollback(_inFlightShotSeq, "SYNC_REVERTED");
+                            _localShotInFlight = false;
+                            _localShotAnimDoneAt = -1f;
+                            _localShotAckRetrySent = false;
+                            _inFlightShotJson = null;
+                            _preShotRollbackState = null;
+                            _tabletop3D.CancelLiveAnimationForSync();
+                            if (_hudToastText != null) { _hudToastText.text = "CONNECTION GLITCH · TABLE SYNCED"; _hudToastText.color = ColGold; }
                         }
                         if (_tabletop3D.IsAnimating && (dto.state.turnNumber > Mathf.Max(_matchState.TurnNumber, _lastServerTurnNumber) || dto.state.isFinished))
                         {
@@ -2225,14 +2428,20 @@ namespace Emperor.CarromClash
                     return;
                 }
 
-                bool isShotFailure = type == "SHOT_REJECTED"
-                    || (err != null && (err.code == "NOT_YOUR_TURN" || err.code == "SHOT_RATE_LIMIT" || err.code == "WS_RATE_LIMITED"));
+                bool isShotFailure = CarromShotSyncPolicy.ShouldRollbackOnServerError(type, err != null ? err.code : null);
 
                 if (isShotFailure && _matchState != null)
                 {
+                    bool staleSeq = err != null && err.clientShotSeq > 0 && _inFlightShotSeq > 0 && err.clientShotSeq != _inFlightShotSeq;
+                    if (staleSeq) return;
+
                     bool wasInFlight = _localShotInFlight;
+                    _shotTelemetry.MarkRollback(_inFlightShotSeq, err != null && !string.IsNullOrEmpty(err.code) ? err.code : type);
                     _localShotInFlight = false;
                     _localShotAnimDoneAt = -1f;
+                    _localShotAckRetrySent = false;
+                    _inFlightShotJson = null;
+                    _pendingFocusResync = false;
                     _pendingAuthoritativeState = null;
                     _pendingTurnDurationMs = 0;
                     _pendingTurnRemainingMs = 0;
@@ -2244,8 +2453,17 @@ namespace Emperor.CarromClash
 
                     if (err != null && HasValidPieces(err.state))
                     {
+                        _preShotRollbackState = null;
                         ApplyAuthoritativeServerState(err.state, forceServerStrikerPos: true);
                         SyncClockFromServerTiming(err.turnDurationMs, err.turnRemainingMs, isMidTurnSync: true);
+                    }
+                    else if (_preShotRollbackState != null)
+                    {
+                        _matchState.CopyFrom(_preShotRollbackState);
+                        _preShotRollbackState = null;
+                        _tabletop3D?.SyncVisualPositionsFromState(animateStrikerGlide: false);
+                        _tabletop3D?.SetCanShoot(_matchState.ActiveSeat == _localSeat);
+                        _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
                     }
                     else
                     {
@@ -2257,16 +2475,6 @@ namespace Emperor.CarromClash
                     {
                         _hudToastText.text = "RE-SYNCING TABLE...";
                         _hudToastText.color = ColGold;
-                    }
-                }
-                else if (_localShotInFlight)
-                {
-                    _localShotInFlight = false;
-                    _localShotAnimDoneAt = -1f;
-                    if (_matchState != null && !_tabletop3D.IsAnimating)
-                    {
-                        _tabletop3D.SetCanShoot(_matchState.ActiveSeat == _localSeat);
-                        _ws?.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
                     }
                 }
             }
@@ -2310,6 +2518,10 @@ namespace Emperor.CarromClash
                 if (_matchState != null && dto != null)
                 {
                     _lastOnlineMatchId = dto.matchId ?? "";
+                    if (_matchState.PlayerCount == 3)
+                    {
+                        _matchState.Team2Score = dto.team2Score;
+                    }
                     int localTeam = CarromEngine.GetTeamForSeat(_localSeat, _matchState.PlayerCount);
                     bool won = dto.winnerTeam == localTeam;
                     if (dto.player != null)
@@ -2364,11 +2576,22 @@ namespace Emperor.CarromClash
             }
             else if (type == "OPPONENT_LEFT")
             {
+                var leftDto = JsonUtility.FromJson<WsReconnectDto>(rawJson);
                 SetModalVisible(_rematchInviteModal, false);
                 _opponentLeftVictory = true;
                 if (_vicSubtitleText != null) _vicSubtitleText.text = "OPPONENT LEFT TABLE · FIND NEW MATCH NOW";
                 if (_vicRematchBtnTitle != null) _vicRematchBtnTitle.text = "FIND NEW MATCH";
-                if (_hudToastText != null) _hudToastText.text = "OPPONENT LEFT TABLE";
+                if (_matchState != null && _matchState.PlayerCount == 3 && !_matchState.IsFinished && _activeScreenId == "play")
+                {
+                    string who = leftDto != null && !string.IsNullOrEmpty(leftDto.displayName)
+                        ? leftDto.displayName.ToUpperInvariant()
+                        : "PLAYER";
+                    ShowMatchCalloutBanner($"{who} LEFT TABLE", "REMAINING PLAYERS CONTINUE", CalloutStyle.ObsidianGold, 2.5f);
+                }
+                else if (_hudToastText != null)
+                {
+                    _hudToastText.text = "OPPONENT LEFT TABLE";
+                }
             }
         }
 
@@ -2442,6 +2665,8 @@ namespace Emperor.CarromClash
             _matchState.QueenState = (QueenState)s.queenState;
             _matchState.Team0Score = s.team0Score;
             _matchState.Team1Score = s.team1Score;
+            _matchState.Team2Score = s.team2Score;
+            _matchState.EliminatedMask = s.eliminatedMask;
             _matchState.PowderTurnsRemaining = s.powderTurnsRemaining;
             _matchState.PowderUsedMask = s.powderUsedMask;
             _matchState.PowerShotUsedMask = s.powerShotUsedMask;
@@ -2874,6 +3099,15 @@ namespace Emperor.CarromClash
             return suffix.Length == 4 ? $"CAR-{suffix}" : "";
         }
 
+        public static int ResolvePrivateWirePlayerCount(int humanPreset)
+            => humanPreset == 4 ? 4 : (humanPreset == 3 ? 3 : 2);
+
+        public static bool ShouldAutoStartPrivateRoomWithBots(bool isWaitingHost, int humanTarget, int seatedCount, int wireTargetCount)
+            => false; // 3P always waits for 3 real friends (zero Bots); 4P uses explicit Start+Bot if host requests it.
+
+        public static bool ComputePrivateStartBotsAvailability(bool isWaitingHost, int seatedCount, int wireTargetCount)
+            => isWaitingHost && wireTargetCount == 4 && seatedCount >= 1 && seatedCount < 4;
+
         public static void ComputePrivateModalVerticalAnchors(bool keyboardActive, float keyboardHeightNormalized, out float yMin, out float yMax)
         {
             if (!keyboardActive)
@@ -2941,12 +3175,192 @@ namespace Emperor.CarromClash
             _privateModalCardRect.anchorMax = new Vector2(curMax.x, Mathf.Lerp(curMax.y, targetYMax, t));
         }
 
+        private string ResolvePrivateModeWire()
+        {
+            return _privateMode == CarromMode.DiscPool
+                ? "disc_pool"
+                : _privateMode == CarromMode.Freestyle
+                    ? "freestyle"
+                    : "classic_queen";
+        }
+
+        private string DescribePrivatePresetLabel(int preset)
+        {
+            if (preset == 3) return "3 PLAYERS (3 FRIENDS)";
+            if (preset == 4) return "4 PLAYERS (2V2 TEAMS)";
+            return "2 PLAYERS (1V1 DUEL)";
+        }
+
+        private string DescribePrivateModeTitle(CarromMode m)
+        {
+            if (m == CarromMode.DiscPool) return CarromLocalization.T("mode_disc_pool").ToUpperInvariant();
+            if (m == CarromMode.Freestyle) return CarromLocalization.T("mode_freestyle").ToUpperInvariant();
+            return CarromLocalization.T("mode_classic").ToUpperInvariant();
+        }
+
+        private void SetPrivateModalStep(bool showSetup)
+        {
+            if (_privMainView != null) _privMainView.SetActive(!showSetup);
+            if (_privCreateSetupView != null) _privCreateSetupView.SetActive(showSetup);
+            if (_privModalTitle != null)
+            {
+                _privModalTitle.text = CarromLocalization.T(showSetup ? "priv_setup_title" : "priv_title");
+            }
+            if (showSetup)
+            {
+                RefreshPrivateModalControls();
+            }
+        }
+
+        private void OpenPrivateCreateSetup()
+        {
+            _sound?.PlayTap();
+            RefreshPrivateModalControls();
+            SetPrivateModalStep(true);
+        }
+
+        private void ConfirmCreatePrivateRoom()
+        {
+            _sound?.PlayTap();
+            if (_activeRoomIsWaitingHost && _ws != null && _ws.IsConnected)
+            {
+                _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
+                _activeRoomIsWaitingHost = false;
+                _activeRoomSeatedCount = 0;
+                _activeRoomCode = "";
+                _privateAutoStartSentForRoom = false;
+                if (_vsRoomCodeText != null) _vsRoomCodeText.text = "CAR-XXXX";
+            }
+            SetPrivateModalStep(false);
+            CreatePrivateRoomAction();
+        }
+
+        private void RefreshPrivateModalControls()
+        {
+            int[] presets = { 2, 3, 4 };
+            for (int i = 0; i < 3; i++)
+            {
+                if (_privPlayerSurfaces[i] != null)
+                {
+                    bool active = _privatePlayerPreset == presets[i];
+                    _privPlayerSurfaces[i].Configure(
+                        active ? ColSaffronTop : new Color(0f, 0f, 0f, 0f),
+                        active ? ColSaffronBot : new Color(0f, 0f, 0f, 0f),
+                        active ? ColSaffronLip : Color.clear,
+                        active ? ColSaffronLip : Color.clear,
+                        0.22f, active ? 0.012f : 0f, active ? 0.08f : 0f, active ? 0.22f : 0f, 0f);
+                }
+                if (_privPlayerLabels[i] != null)
+                {
+                    _privPlayerLabels[i].color = _privatePlayerPreset == presets[i] ? ColDarkText : ColInkSub;
+                }
+            }
+
+            CarromMode[] modes = { CarromMode.ClassicQueen, CarromMode.DiscPool, CarromMode.Freestyle };
+            for (int i = 0; i < 3; i++)
+            {
+                if (_privModeSurfaces[i] != null)
+                {
+                    bool active = _privateMode == modes[i];
+                    _privModeSurfaces[i].Configure(
+                        active ? ColEmeraldTop : new Color(0f, 0f, 0f, 0f),
+                        active ? ColEmeraldBot : new Color(0f, 0f, 0f, 0f),
+                        active ? ColEmeraldLip : Color.clear,
+                        active ? ColEmeraldLip : Color.clear,
+                        0.24f, active ? 0.012f : 0f, active ? 0.08f : 0f, active ? 0.22f : 0f, 0f);
+                }
+                if (_privModeLabels[i] != null)
+                {
+                    _privModeLabels[i].color = _privateMode == modes[i] ? Color.white : ColInkSub;
+                }
+            }
+
+            if (_privSetupRuleNote != null)
+            {
+                if (_privatePlayerPreset == 3)
+                {
+                    _privSetupRuleNote.text = "3 REAL FRIENDS · ZERO BOTS · POCKET ANY COIN · HIGHEST SCORE WINS";
+                }
+                else if (_privatePlayerPreset == 4)
+                {
+                    _privSetupRuleNote.text = $"2V2 TEAMS · PARTNERS SIT OPPOSITE · {DescribePrivateModeTitle(_privateMode)}";
+                }
+                else
+                {
+                    _privSetupRuleNote.text = $"1V1 DUEL · {DescribePrivateModeTitle(_privateMode)}";
+                }
+            }
+
+            if (_privConfigSummaryText != null)
+            {
+                _privConfigSummaryText.text = string.IsNullOrEmpty(_activeRoomCode)
+                    ? $"{DescribePrivatePresetLabel(_privatePlayerPreset)} · {DescribePrivateModeTitle(_privateMode)}"
+                    : $"{DescribePrivatePresetLabel(_activeRoomWireCount)} · {DescribePrivateModeTitle(_privateMode)} · {_activeRoomSeatedCount}/{_activeRoomWireCount}";
+            }
+        }
+
+        private void RefreshPrivateModalRoomStateUi()
+        {
+            bool showStartBot = ComputePrivateStartBotsAvailability(_activeRoomIsWaitingHost, _activeRoomSeatedCount, _activeRoomWireCount);
+            if (_privCreateRoomBtnGo != null) _privCreateRoomBtnGo.SetActive(!showStartBot);
+            if (_privStartBotsBtnGo != null) _privStartBotsBtnGo.SetActive(showStartBot);
+            if (_privStartBotsLabel != null && showStartBot)
+            {
+                _privStartBotsLabel.text = CarromLocalization.Tf("priv_start_bot_fmt", _activeRoomSeatedCount, _activeRoomWireCount);
+            }
+            if (_privConfigSummaryText != null)
+            {
+                _privConfigSummaryText.text = string.IsNullOrEmpty(_activeRoomCode)
+                    ? $"{DescribePrivatePresetLabel(_privatePlayerPreset)} · {DescribePrivateModeTitle(_privateMode)}"
+                    : $"{DescribePrivatePresetLabel(_activeRoomWireCount)} · {DescribePrivateModeTitle(_privateMode)} · {_activeRoomSeatedCount}/{_activeRoomWireCount}";
+            }
+        }
+
+        private void SelectPrivatePlayerPreset(int preset)
+        {
+            _sound?.PlayTap();
+            _privatePlayerPreset = preset == 3 || preset == 4 ? preset : 2;
+            RefreshPrivateModalControls();
+        }
+
+        private void SelectPrivateMode(CarromMode mode)
+        {
+            _sound?.PlayTap();
+            _privateMode = mode;
+            RefreshPrivateModalControls();
+        }
+
+        private void StartPrivateRoomWithBotsAction()
+        {
+            _sound?.PlayTap();
+            if (!_activeRoomIsWaitingHost || _ws == null || !_ws.IsConnected || _activeRoomWireCount != 4)
+            {
+                SetPrivateModalStatus("AVAILABLE FOR 4-PLAYER TABLES ONLY", isError: true);
+                _sound?.PlayFoul();
+                return;
+            }
+            _privateAutoStartSentForRoom = true;
+            SetPrivateModalStatus("FILLING OPEN SEATS WITH BOT & STARTING...", isError: false);
+            _ws.SendJson("{\"type\":\"START_ROOM\",\"fillBots\":true}");
+        }
+
         private void OpenPrivateRoomModal()
         {
             _sound?.PlayTap();
             _vsIsPublicSearch = false;
             _pendingPrivateAction = 0;
             _pendingPrivateStartedAt = -1f;
+            if (!_activeRoomIsWaitingHost)
+            {
+                _privateMode = _selectedMode == CarromMode.TrickShot ? CarromMode.ClassicQueen : _selectedMode;
+                if (_tourScreen != null && _tourScreen.activeSelf && _selectedPlayerCount == 4 && _privatePlayerPreset == 2)
+                {
+                    _privatePlayerPreset = 4;
+                }
+            }
+            SetPrivateModalStep(false);
+            RefreshPrivateModalControls();
+            RefreshPrivateModalRoomStateUi();
             if (_vsRoomCodeText != null) _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
             if (_ws != null && !_ws.IsConnected)
             {
@@ -2958,7 +3372,7 @@ namespace Emperor.CarromClash
             }
             else if (!string.IsNullOrEmpty(_activeRoomCode))
             {
-                SetPrivateModalStatus($"TABLE {_activeRoomCode} READY · WAITING FOR FRIEND", isError: false);
+                SetPrivateModalStatus(CarromLocalization.Tf("priv_waiting_friends_fmt", _activeRoomCode, Mathf.Max(1, _activeRoomSeatedCount), Mathf.Max(2, _activeRoomHumanTarget)), isError: false);
             }
             else
             {
@@ -2980,12 +3394,15 @@ namespace Emperor.CarromClash
                 _joinCodeInput.SetTextWithoutNotify("");
                 _isSanitizingJoinInput = false;
             }
-            if (_activeRoomIsWaitingHost && _ws != null && _ws.IsConnected && !_isOnlineMatch)
+            if ((_activeRoomIsWaitingHost || _activeRoomSeatedCount > 0) && _ws != null && _ws.IsConnected && !_isOnlineMatch)
             {
                 _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
-                _activeRoomIsWaitingHost = false;
-                _activeRoomCode = "";
             }
+            _activeRoomIsWaitingHost = false;
+            _privateAutoStartSentForRoom = false;
+            _activeRoomSeatedCount = 0;
+            _activeRoomCode = "";
+            RefreshPrivateModalRoomStateUi();
             SetModalVisible(_privateRoomModal, false);
         }
 
@@ -2999,9 +3416,9 @@ namespace Emperor.CarromClash
 
             if (pending == 1)
             {
-                SetPrivateModalStatus("CREATING PRIVATE TABLE...", isError: false);
-                string modeWire = _selectedMode == CarromMode.DiscPool ? "disc_pool" : _selectedMode == CarromMode.Freestyle ? "freestyle" : "classic_queen";
-                _ws.SendJson($"{{\"type\":\"CREATE_ROOM\",\"mode\":\"{modeWire}\",\"playerCount\":{_selectedPlayerCount}}}");
+                int wireCount = ResolvePrivateWirePlayerCount(_privatePlayerPreset);
+                SetPrivateModalStatus($"CREATING {DescribePrivatePresetLabel(_privatePlayerPreset)}...", isError: false);
+                _ws.SendJson($"{{\"type\":\"CREATE_ROOM\",\"mode\":\"{ResolvePrivateModeWire()}\",\"playerCount\":{wireCount}}}");
             }
             else if (pending == 2 && !string.IsNullOrEmpty(joinCode))
             {
@@ -3023,9 +3440,9 @@ namespace Emperor.CarromClash
             }
             _pendingPrivateAction = 0;
             _pendingPrivateStartedAt = -1f;
-            SetPrivateModalStatus("CREATING PRIVATE TABLE...", isError: false);
-            string modeWire = _selectedMode == CarromMode.DiscPool ? "disc_pool" : _selectedMode == CarromMode.Freestyle ? "freestyle" : "classic_queen";
-            _ws.SendJson($"{{\"type\":\"CREATE_ROOM\",\"mode\":\"{modeWire}\",\"playerCount\":{_selectedPlayerCount}}}");
+            int wireCount = ResolvePrivateWirePlayerCount(_privatePlayerPreset);
+            SetPrivateModalStatus($"CREATING {DescribePrivatePresetLabel(_privatePlayerPreset)}...", isError: false);
+            _ws.SendJson($"{{\"type\":\"CREATE_ROOM\",\"mode\":\"{ResolvePrivateModeWire()}\",\"playerCount\":{wireCount}}}");
         }
 
         private void JoinPrivateRoomAction()
@@ -3077,6 +3494,7 @@ namespace Emperor.CarromClash
             _lastPillClockSec = -1;
             _lastPillStateTier = -1;
             _lastPillClockActive = false;
+            _lastPillActiveSeat = -1;
             _opponentLeftVictory = false;
             SetModalVisible(_rematchInviteModal, false);
             if (_vicRematchBtnTitle != null) _vicRematchBtnTitle.text = "RE-RACK & REMATCH";
@@ -3106,6 +3524,33 @@ namespace Emperor.CarromClash
             {
                 _topSliderStrikerKnob.sprite = knobSprite;
                 _topSliderStrikerKnob.color = Color.white;
+            }
+
+            bool is3PView = _matchState != null && _matchState.PlayerCount == 3;
+            if (_hudP3CardGo != null) _hudP3CardGo.SetActive(is3PView);
+            if (_hudClockPillRect != null)
+            {
+                _hudClockPillRect.anchorMin = new Vector2(is3PView ? 0.346f : 0.320f, 0.862f);
+                _hudClockPillRect.anchorMax = new Vector2(0.680f, 0.898f);
+                _hudClockPillRect.offsetMin = Vector2.zero;
+                _hudClockPillRect.offsetMax = Vector2.zero;
+            }
+            if (is3PView && _matchState != null)
+            {
+                int sRight = (_localSeat + 1) % 3;
+                int sThird = (_localSeat + 2) % 3;
+                RefreshMatchAvatars(
+                    _save.avatarUrl,
+                    _matchSeatAvatarUrls[sRight],
+                    _save.displayName,
+                    _matchSeatNames[sRight],
+                    sRight + 1);
+                if (_hudP3AvatarImg != null)
+                {
+                    Sprite s3p = LoadCharacterPortrait(1 + (sThird % 3)) ?? CarromAvatarLoader.GetDefaultCircularCrest(sThird);
+                    _hudP3AvatarImg.sprite = s3p;
+                    _hudP3AvatarImg.color = Color.white;
+                }
             }
 
             string boardToUse = !string.IsNullOrEmpty(boardOverrideId) ? boardOverrideId : _save.equippedBoardId;
@@ -3519,15 +3964,25 @@ namespace Emperor.CarromClash
                     ? ProceduralCarromPieces3D.GetBlackCoinSprite()
                     : ProceduralCarromPieces3D.GetQueenSprite();
 
-            int localTeam = _isOnlineMatch
-                ? CarromEngine.GetTeamForSeat(_localSeat, _matchState.PlayerCount)
-                : 0;
-            bool toP1;
-            if (kind == PieceKind.White) toP1 = (localTeam == 0);
-            else if (kind == PieceKind.Black) toP1 = (localTeam == 1);
-            else toP1 = (_matchState.ActiveSeat == _localSeat);
-
-            RectTransform targetCard = toP1 ? _hudP1CardRect : _hudP2CardRect;
+            RectTransform targetCard;
+            if (_matchState.PlayerCount == 3)
+            {
+                int shooter = _matchState.ActiveSeat;
+                if (shooter == _localSeat) targetCard = _hudP1CardRect;
+                else if (shooter == (_localSeat + 1) % 3) targetCard = _hudP2CardRect;
+                else targetCard = _hudP3CardRect != null ? _hudP3CardRect : _hudP2CardRect;
+            }
+            else
+            {
+                int localTeam = _isOnlineMatch
+                    ? CarromEngine.GetTeamForSeat(_localSeat, _matchState.PlayerCount)
+                    : 0;
+                bool toP1;
+                if (kind == PieceKind.White) toP1 = (localTeam == 0);
+                else if (kind == PieceKind.Black) toP1 = (localTeam == 1);
+                else toP1 = (_matchState.ActiveSeat == _localSeat);
+                targetCard = toP1 ? _hudP1CardRect : _hudP2CardRect;
+            }
             Vector3 screenPos = Camera.main.WorldToScreenPoint(pocketWorldPos);
             _coinFlyVfx.PlaySingleTokenFly(screenPos, targetCard, pieceSp);
         }
@@ -3640,29 +4095,87 @@ namespace Emperor.CarromClash
             _uiArmedPowder = false;
             _uiArmedPowerShot = false;
             _uiArmedProSight = false;
-            if (_isOnlineMatch && _ws != null && _ws.IsConnected)
+            if (_isOnlineMatch)
             {
+                if (_ws == null || !_ws.IsConnected || _ws.IsReconnecting)
+                {
+                    _shotTelemetry.MarkDisconnectedBlock();
+                    _tabletop3D.SetCanShoot(false);
+                    _tabletop3D.ClearArmedTactics();
+                    _tabletop3D.RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
+                    if (_hudToastText != null)
+                    {
+                        _hudToastText.text = "RECONNECTING TO TABLE · HOLD SHOT";
+                        _hudToastText.color = ColGold;
+                    }
+                    if (_ws != null && !_ws.IsConnecting && !_ws.IsReconnecting)
+                    {
+                        RecoverSessionAndReconnectWs(forceTokenRefresh: false);
+                    }
+                    RefreshTacticalDock();
+                    return;
+                }
+
+                ShotRejectReason precheckReject = CarromEngine.ValidateShot(_matchState, cmd);
+                if (precheckReject != ShotRejectReason.None)
+                {
+                    _tabletop3D.SetCanShoot(true);
+                    if (_hudToastText != null)
+                    {
+                        _hudToastText.text = $"ADJUST STRIKER POSITION ({precheckReject})";
+                        _hudToastText.color = ColGold;
+                    }
+                    return;
+                }
+
+                CarromMatchState preShotSnapshot = _matchState.Clone();
+                int nextSeq = _clientShotSeq + 1;
+                long sentTsMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                string bPow = cmd.UseBoricPowder ? "true" : "false";
+                string bPwr = cmd.UsePowerShot ? "true" : "false";
+                string bSgh = cmd.UseProSight ? "true" : "false";
+                string shotJson = $"{{\"type\":\"SUBMIT_SHOT\",\"strikerSlideMicro\":{cmd.StrikerSlideMicro},\"aimDirXMicro\":{cmd.AimDirXMicro},\"aimDirYMicro\":{cmd.AimDirYMicro},\"powerMicro\":{cmd.PowerMicro},\"useBoricPowder\":{bPow},\"usePowerShot\":{bPwr},\"useProSight\":{bSgh},\"clientShotSeq\":{nextSeq},\"clientSentAtMs\":{sentTsMs}}}";
+
+                if (!_ws.SendJson(shotJson, isCoalescedPreview: false))
+                {
+                    _shotTelemetry.MarkDisconnectedBlock();
+                    _tabletop3D.SetCanShoot(false);
+                    _tabletop3D.ClearArmedTactics();
+                    _tabletop3D.RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
+                    if (_hudToastText != null)
+                    {
+                        _hudToastText.text = "RECONNECTING TO TABLE · HOLD SHOT";
+                        _hudToastText.color = ColGold;
+                    }
+                    RefreshTacticalDock();
+                    return;
+                }
+
+                _clientShotSeq = nextSeq;
+                _inFlightShotSeq = nextSeq;
+                _inFlightShotTurn = _matchState.TurnNumber;
+                _inFlightShotJson = shotJson;
+                _preShotRollbackState = preShotSnapshot;
+                _localShotAckRetrySent = false;
+                _pendingFocusResync = false;
+                _localShotInFlight = true;
+                _localShotSentAt = Time.unscaledTime;
+                _localShotAnimDoneAt = -1f;
+                _shotTelemetry.BeginShot(_activeRoomCode, _save.userId, nextSeq, _inFlightShotTurn, sentTsMs, _ws.LastRttMs);
+
                 _tabletop3D.SetCanShoot(false);
                 _tabletop3D.ClearArmedTactics();
                 // Instant Frame-0 local prediction (0ms release lag!) + authoritative server reconciliation on settle
                 ShotRejectReason localRej = _tabletop3D.StartLiveShot(_matchState, cmd);
                 if (localRej != ShotRejectReason.None)
                 {
+                    _localShotInFlight = false;
+                    _preShotRollbackState = null;
+                    _inFlightShotJson = null;
                     _tabletop3D.SetCanShoot(true);
                     if (_hudToastText != null) _hudToastText.text = $"ADJUST STRIKER POSITION ({localRej})";
                     return;
                 }
-                _clientShotSeq++;
-                _inFlightShotSeq = _clientShotSeq;
-                _localShotInFlight = true;
-                _localShotSentAt = Time.unscaledTime;
-                _localShotAnimDoneAt = -1f;
-                string bPow = cmd.UseBoricPowder ? "true" : "false";
-                string bPwr = cmd.UsePowerShot ? "true" : "false";
-                string bSgh = cmd.UseProSight ? "true" : "false";
-                _ws.SendJson(
-                    $"{{\"type\":\"SUBMIT_SHOT\",\"strikerSlideMicro\":{cmd.StrikerSlideMicro},\"aimDirXMicro\":{cmd.AimDirXMicro},\"aimDirYMicro\":{cmd.AimDirYMicro},\"powerMicro\":{cmd.PowerMicro},\"useBoricPowder\":{bPow},\"usePowerShot\":{bPwr},\"useProSight\":{bSgh},\"clientShotSeq\":{_inFlightShotSeq}}}",
-                    isCoalescedPreview: false);
                 RefreshTacticalDock();
                 return;
             }
@@ -3702,13 +4215,20 @@ namespace Emperor.CarromClash
             }
 
             // Fast-tap protection: if a short local shot finished animating before AWS RTT delivered SHOT_RESULT,
-            // keep striker locked until SHOT_RESULT arrives (<150ms) so Shot #2 can NEVER collide with Shot #1!
+            // keep striker locked until SHOT_RESULT arrives so Shot #2 can NEVER collide with Shot #1!
             if (_isOnlineMatch && _localShotInFlight)
             {
                 _localShotAnimDoneAt = Time.unscaledTime;
+                _shotTelemetry.MarkAnimCompleted(Mathf.RoundToInt((_localShotAnimDoneAt - _localShotSentAt) * 1000f));
                 _tabletop3D.SetCanShoot(false);
                 UpdateGameplayHud();
                 return;
+            }
+
+            if (_isOnlineMatch && _pendingFocusResync && _ws != null && _ws.IsConnected)
+            {
+                _pendingFocusResync = false;
+                _ws.SendJson("{\"type\":\"SYNC_ROOM_STATE\"}");
             }
 
             if (_isOnlineMatch && (_pendingTurnDurationMs > 0 || _pendingTurnRemainingMs > 0))
@@ -3967,7 +4487,14 @@ namespace Emperor.CarromClash
 
             int localTeam = _isOnlineMatch
                 ? CarromEngine.GetTeamForSeat(_localSeat, _matchState.PlayerCount)
-                : 0;
+                : (_isPassAndPlay ? CarromEngine.GetTeamForSeat(_localSeat, _matchState.PlayerCount) : 0);
+
+            if (_matchState.PlayerCount == 3)
+            {
+                UpdateGameplayHud3Player();
+                return;
+            }
+
             int myPocketed = localTeam == 0 ? whitePocketed : blackPocketed;
             int rivalPocketed = localTeam == 0 ? blackPocketed : whitePocketed;
 
@@ -4114,6 +4641,115 @@ namespace Emperor.CarromClash
             RefreshTacticalDock();
         }
 
+        private int GetScoreForSeat(int seat)
+        {
+            if (_matchState == null) return 0;
+            int t = CarromEngine.GetTeamForSeat(seat, _matchState.PlayerCount);
+            return t == 0 ? _matchState.Team0Score : t == 1 ? _matchState.Team1Score : _matchState.Team2Score;
+        }
+
+        private string ShortUpperSeatName(int seat)
+        {
+            int idx = Mathf.Clamp(seat, 0, 3);
+            string raw = idx == _localSeat ? _save.displayName : _matchSeatNames[idx];
+            if (string.IsNullOrWhiteSpace(raw)) raw = $"P{idx + 1}";
+            raw = raw.Trim().ToUpperInvariant();
+            return raw.Length > 7 ? raw.Substring(0, 7) : raw;
+        }
+
+        private static bool IsQueenCoveredByTeam(QueenState q, int team)
+            => (team == 0 && q == QueenState.CoveredTeam0)
+            || (team == 1 && q == QueenState.CoveredTeam1)
+            || (team == 2 && q == QueenState.CoveredTeam2);
+
+        private static bool IsQueenPendingByTeam(QueenState q, int team)
+            => (team == 0 && q == QueenState.PendingCoverTeam0)
+            || (team == 1 && q == QueenState.PendingCoverTeam1)
+            || (team == 2 && q == QueenState.PendingCoverTeam2);
+
+        private void UpdateGameplayHud3Player()
+        {
+            if (_matchState == null) return;
+            int s0 = _localSeat;
+            int sRight = (_localSeat + 1) % 3;
+            int sThird = (_localSeat + 2) % 3;
+
+            int sc0 = GetScoreForSeat(s0);
+            int scRight = GetScoreForSeat(sRight);
+            int scThird = GetScoreForSeat(sThird);
+
+            bool q0 = IsQueenCoveredByTeam(_matchState.QueenState, s0);
+            bool qRight = IsQueenCoveredByTeam(_matchState.QueenState, sRight);
+            bool qThird = IsQueenCoveredByTeam(_matchState.QueenState, sThird);
+            bool isFreestyle = _matchState.Mode == CarromMode.Freestyle;
+            string unit = isFreestyle ? " PTS" : "";
+
+            if (_hudP1CoinTypeImg != null) _hudP1CoinTypeImg.gameObject.SetActive(false);
+            if (_hudP2CoinTypeImg != null) _hudP2CoinTypeImg.gameObject.SetActive(false);
+
+            string p1Base = string.IsNullOrWhiteSpace(_save.displayName) ? CarromLocalization.T("hud_you") : _save.displayName.Trim();
+            if (p1Base.Length > 9) p1Base = p1Base.Substring(0, 9);
+            if (_hudP1Name != null) _hudP1Name.text = q0 ? $"{p1Base}  {sc0}{unit}+Q" : $"{p1Base}  {sc0}{unit}";
+
+            string p2Base = !string.IsNullOrEmpty(_matchSeatNames[sRight]) ? _matchSeatNames[sRight].Trim() : $"P{sRight + 1}";
+            if (p2Base.Length > 9) p2Base = p2Base.Substring(0, 9);
+            bool p2Left = (_matchState.EliminatedMask & (1 << sRight)) != 0;
+            if (_hudP2Name != null) _hudP2Name.text = p2Left ? $"{p2Base} · LEFT" : (qRight ? $"{p2Base}  {scRight}{unit}+Q" : $"{p2Base}  {scRight}{unit}");
+
+            if (_hudP3Name != null)
+            {
+                string p3Base = !string.IsNullOrEmpty(_matchSeatNames[sThird]) ? _matchSeatNames[sThird].Trim() : $"P{sThird + 1}";
+                if (p3Base.Length > 7) p3Base = p3Base.Substring(0, 7);
+                _hudP3Name.text = p3Base;
+            }
+            if (_hudP3ScoreText != null)
+            {
+                bool p3Left = (_matchState.EliminatedMask & (1 << sThird)) != 0;
+                _hudP3ScoreText.text = p3Left ? "LEFT" : (qThird ? $"{scThird}+Q" : $"{scThird}");
+                _hudP3ScoreText.color = p3Left ? ColCrimsonSoftText : (qThird ? ColGold : ColInk);
+            }
+            if (_hudP3QueenBadge != null)
+            {
+                bool showQ3 = _matchState.Mode == CarromMode.ClassicQueen && (qThird || IsQueenPendingByTeam(_matchState.QueenState, sThird));
+                _hudP3QueenBadge.gameObject.SetActive(showQ3);
+            }
+
+            Color pipOff = new Color(1f, 1f, 1f, 0.24f);
+            int p1Fill = isFreestyle ? Mathf.Clamp(sc0 / 15, 0, 9) : Mathf.Clamp(sc0, 0, 9);
+            int p2Fill = isFreestyle ? Mathf.Clamp(scRight / 15, 0, 9) : Mathf.Clamp(scRight, 0, 9);
+            for (int i = 0; i < 9; i++)
+            {
+                if (_hudP1Pips[i] != null) _hudP1Pips[i].color = i < p1Fill ? ColEmeraldBright : pipOff;
+                if (_hudP2Pips[i] != null) _hudP2Pips[i].color = i < p2Fill ? ColGold : pipOff;
+            }
+
+            bool showQueenSlot = _matchState.Mode == CarromMode.ClassicQueen;
+            if (_hudP1QueenPip != null)
+            {
+                _hudP1QueenPip.gameObject.SetActive(showQueenSlot);
+                if (showQueenSlot)
+                {
+                    _hudP1QueenPip.color = q0 ? Color.white : IsQueenPendingByTeam(_matchState.QueenState, s0) ? new Color(1f, 0.88f, 0.45f, 0.98f) : new Color(0.85f, 0.35f, 0.44f, 0.30f);
+                }
+            }
+            if (_hudP2QueenPip != null)
+            {
+                _hudP2QueenPip.gameObject.SetActive(showQueenSlot);
+                if (showQueenSlot)
+                {
+                    _hudP2QueenPip.color = qRight ? Color.white : IsQueenPendingByTeam(_matchState.QueenState, sRight) ? new Color(1f, 0.88f, 0.45f, 0.98f) : new Color(0.85f, 0.35f, 0.44f, 0.30f);
+                }
+            }
+
+            bool myTurn = _matchState.ActiveSeat == s0;
+            bool rightTurn = _matchState.ActiveSeat == sRight;
+            bool thirdTurn = _matchState.ActiveSeat == sThird;
+            if (_hudP1TurnBar != null) _hudP1TurnBar.color = myTurn ? ColEmeraldBright : new Color(1f, 1f, 1f, 0f);
+            if (_hudP2TurnBar != null) _hudP2TurnBar.color = rightTurn ? ColGold : new Color(1f, 1f, 1f, 0f);
+            if (_hudP3TurnBar != null) _hudP3TurnBar.color = thirdTurn ? new Color(0.45f, 0.88f, 1f, 1f) : new Color(1f, 1f, 1f, 0f);
+            RefreshTacticalDock();
+        }
+
         private void ToggleBoricPowder()
         {
             if (_matchState == null || _matchState.IsFinished || _tabletop3D == null || _tabletop3D.IsAnimating) return;
@@ -4245,7 +4881,9 @@ namespace Emperor.CarromClash
             _lastMatchCoinsWon = coinsWon;
             _lastMatchEloDelta = eloDelta;
             _lastMatchQueenCovered = _matchState != null &&
-                (_matchState.QueenState == QueenState.CoveredTeam0 || _matchState.QueenState == QueenState.CoveredTeam1);
+                (_matchState.QueenState == QueenState.CoveredTeam0
+                 || _matchState.QueenState == QueenState.CoveredTeam1
+                 || _matchState.QueenState == QueenState.CoveredTeam2);
 
             if (won) _sound?.PlayVictory(); else _sound?.PlayFoul();
 
@@ -4258,7 +4896,22 @@ namespace Emperor.CarromClash
                 : (_activeMatchIsPrivateFree
                     ? $"{locClubName} · {CarromLocalization.T("lobby_private_table")}"
                     : CarromLocalization.Tf("vic_club_shots_fmt", locClubName, _matchState?.ShotCount ?? 0));
-            _vicScoreText.text = $"{score0}  —  {score1}";
+            if (_matchState != null && _matchState.PlayerCount == 3)
+            {
+                _vicScoreText.text = $"{score0}  ·  {score1}  ·  {_matchState.Team2Score}";
+                _vicScoreText.enableAutoSizing = true;
+                _vicScoreText.fontSizeMin = 28f;
+                _vicScoreText.fontSizeMax = 54f;
+                if (!won && _matchState.WinnerTeam >= 0 && _matchState.WinnerTeam < 3)
+                {
+                    string wName = _matchSeatNames[_matchState.WinnerTeam].ToUpperInvariant();
+                    _vicSubtitleText.text = $"{wName} WON · 3 PLAYERS";
+                }
+            }
+            else
+            {
+                _vicScoreText.text = $"{score0}  —  {score1}";
+            }
             _vicEloText.text = eloDelta >= 0 ? $"+{eloDelta}" : eloDelta.ToString();
             _vicEloText.color = eloDelta >= 0 ? ColEmeraldBright : ColCrimsonSoftText;
             _vicCoinsText.text = $"+{coinsWon:N0}";
@@ -4514,6 +5167,8 @@ namespace Emperor.CarromClash
             if (!isPlay && id != "vs")
             {
                 _activeRoomIsWaitingHost = false;
+                _privateAutoStartSentForRoom = false;
+                _activeRoomSeatedCount = 0;
                 _activeRoomCode = "";
             }
             if (_offlinePickerModal != null) _offlinePickerModal.SetActive(false);
@@ -6801,20 +7456,28 @@ namespace Emperor.CarromClash
             var card = CreateStudioCard("PrivateCard", _privateRoomModal.transform, new Vector2(0.06f, 0.18f), new Vector2(0.94f, 0.82f), ColCardTop, ColCardBot, ColBorderBrass, 0.08f);
             _privateModalCardRect = card.GetComponent<RectTransform>();
 
-            var privTitle = CreateText("PrivTitle", card.transform, CarromLocalization.T("priv_title"), _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.87f), new Vector2(0.86f, 0.96f));
-            privTitle.enableAutoSizing = true; privTitle.fontSizeMin = 20f; privTitle.fontSizeMax = 34f;
-            BindLoc(privTitle, "priv_title");
-            CreateModalCloseButton("PrivCloseBtn", card.transform, ClosePrivateRoomModal);
+            // ==================== SUB-VIEW A: CLEAN MAIN PRIVATE SCREEN ====================
+            _privMainView = CreateRect("PrivMainView", card.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
 
-            var codeBox = CreateStudioCard("PrivCodeBox", card.transform, new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.83f), ColCardBot, ColBgDeep, ColBorderBrass, 0.16f);
-            var privKicker = CreateText("PrivCodeKicker", codeBox.transform, CarromLocalization.T("priv_code_kicker"), _fontBody, 19, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.68f), new Vector2(0.95f, 0.92f));
-            privKicker.enableAutoSizing = true; privKicker.fontSizeMin = 13f; privKicker.fontSizeMax = 19f;
+            var codeBox = CreateStudioCard("PrivCodeBox", _privMainView.transform, new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.84f), ColCardBot, ColBgDeep, ColBorderBrass, 0.16f);
+            var privKicker = CreateText("PrivCodeKicker", codeBox.transform, CarromLocalization.T("priv_code_kicker"), _fontBody, 18, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.68f), new Vector2(0.95f, 0.92f));
+            privKicker.enableAutoSizing = true; privKicker.fontSizeMin = 12f; privKicker.fontSizeMax = 18f;
             BindLoc(privKicker, "priv_code_kicker");
-            _vsRoomCodeText = CreateText("CodeValue", codeBox.transform, "CAR-XXXX", _fontMono, 48, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.18f), new Vector2(0.95f, 0.68f));
+            _vsRoomCodeText = CreateText("CodeValue", codeBox.transform, "CAR-XXXX", _fontMono, 46, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.22f), new Vector2(0.95f, 0.68f));
+            _privConfigSummaryText = CreateText("PrivConfigSummary", codeBox.transform, "2 PLAYERS (1V1 DUEL) · CLASSIC", _fontMono, 14, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.22f));
+            _privConfigSummaryText.enableAutoSizing = true; _privConfigSummaryText.fontSizeMin = 10f; _privConfigSummaryText.fontSizeMax = 14f;
 
-            BindBtnLoc(CreateTactileButton("CreateRoomBtn", card.transform, CarromLocalization.T("priv_host"), "", new Vector2(0.06f, 0.45f), new Vector2(0.49f, 0.56f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, CreatePrivateRoomAction), "priv_host");
+            // Tapping HOST TABLE opens Step 2 (_privCreateSetupView) to pick 2 / 3 / 4 Players + Mode -> CREATE!
+            var hostBtn = CreateTactileButton("CreateRoomBtn", _privMainView.transform, CarromLocalization.T("priv_host"), "", new Vector2(0.06f, 0.45f), new Vector2(0.49f, 0.56f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, OpenPrivateCreateSetup);
+            BindBtnLoc(hostBtn, "priv_host");
+            _privCreateRoomBtnGo = hostBtn.gameObject;
 
-            BindBtnLoc(CreateIconTactileButton("CopyCodeBtn", card.transform, CarromLocalization.T("priv_copy"), "", new Vector2(0.51f, 0.45f), new Vector2(0.73f, 0.56f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 20, 0.09f, 0f,
+            var startBotBtn = CreateTactileButton("StartPrivateBotsBtn", _privMainView.transform, CarromLocalization.Tf("priv_start_bot_fmt", 1, 4), "", new Vector2(0.06f, 0.45f), new Vector2(0.49f, 0.56f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 19, 0.09f, 0f, StartPrivateRoomWithBotsAction);
+            _privStartBotsBtnGo = startBotBtn.gameObject;
+            _privStartBotsLabel = startBotBtn.transform.Find("Label")?.GetComponent<TMP_Text>();
+            _privStartBotsBtnGo.SetActive(false);
+
+            BindBtnLoc(CreateIconTactileButton("CopyCodeBtn", _privMainView.transform, CarromLocalization.T("priv_copy"), "", new Vector2(0.51f, 0.45f), new Vector2(0.73f, 0.56f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 20, 0.09f, 0f,
                 CarromUtilityIconKind.Copy, ColDarkText, () =>
                 {
                     _sound?.PlayTap();
@@ -6835,7 +7498,7 @@ namespace Emperor.CarromClash
                     }
                 }), "priv_copy");
 
-            BindBtnLoc(CreateIconTactileButton("ShareCodeBtn", card.transform, CarromLocalization.T("priv_invite"), "", new Vector2(0.75f, 0.45f), new Vector2(0.94f, 0.56f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 19, 0.09f, 0f,
+            BindBtnLoc(CreateIconTactileButton("ShareCodeBtn", _privMainView.transform, CarromLocalization.T("priv_invite"), "", new Vector2(0.75f, 0.45f), new Vector2(0.94f, 0.56f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 19, 0.09f, 0f,
                 CarromUtilityIconKind.Share, Color.white, () =>
                 {
                     _sound?.PlayTap();
@@ -6846,8 +7509,9 @@ namespace Emperor.CarromClash
                         return;
                     }
                     string code = _activeRoomCode;
+                    string tag = _activeRoomWireCount == 3 ? "3-Player" : _activeRoomWireCount == 4 ? "2v2 4P" : "1v1";
 #if UNITY_IOS
-                    string inviteMsg = $"Join my Carrom Clash table! Code: {code} - https://carrom.emperorsmartsolutions.com/?room={code}";
+                    string inviteMsg = $"Join my Carrom Clash {tag} table! Code: {code} - https://carrom.emperorsmartsolutions.com/?room={code}";
                     GUIUtility.systemCopyBuffer = inviteMsg;
 #if !UNITY_EDITOR
                     CarromIos_ShareText(inviteMsg);
@@ -6855,18 +7519,18 @@ namespace Emperor.CarromClash
                     ShowLobbyToast(CarromLocalization.Tf("toast_copied_code_fmt", code));
 #endif
 #else
-                    string inviteMsg = $"Join my Carrom Clash table! Code: {code} — https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
+                    string inviteMsg = $"Join my Carrom Clash {tag} table! Code: {code} — https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
                     GUIUtility.systemCopyBuffer = inviteMsg;
                     Application.OpenURL($"https://wa.me/?text={Uri.EscapeDataString(inviteMsg)}");
 #endif
                 }), "priv_invite");
 
-            var joinKicker = CreateText("JoinKicker", card.transform, CarromLocalization.T("priv_join_kicker"), _fontBody, 18, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.05f, 0.34f), new Vector2(0.95f, 0.42f));
+            var joinKicker = CreateText("JoinKicker", _privMainView.transform, CarromLocalization.T("priv_join_kicker"), _fontBody, 18, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.05f, 0.34f), new Vector2(0.95f, 0.42f));
             joinKicker.enableAutoSizing = true; joinKicker.fontSizeMin = 12f; joinKicker.fontSizeMax = 18f;
             BindLoc(joinKicker, "priv_join_kicker");
 
-            // Unified Join Code Field: Fixed locked "CAR-" Prefix Badge + 4-Char Code Input (auto-strips pasted CAR-XXXX!)
-            var joinCard = CreateStudioCard("JoinInputCard", card.transform, new Vector2(0.06f, 0.21f), new Vector2(0.64f, 0.33f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
+            // Unified Join Code Field: Preserves exact y=0.21..0.33 lift floor above Android soft keyboard!
+            var joinCard = CreateStudioCard("JoinInputCard", _privMainView.transform, new Vector2(0.06f, 0.21f), new Vector2(0.64f, 0.33f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
             var joinCardImg = joinCard.GetComponent<Image>();
             if (joinCardImg != null) joinCardImg.raycastTarget = false;
             var prefixBadge = CreateStudioCard("CarPrefixBadge", joinCard.transform, new Vector2(0.02f, 0.10f), new Vector2(0.41f, 0.90f), ColCardWarmTop, ColCardTop, ColBorderBrass, 0.22f);
@@ -6880,13 +7544,12 @@ namespace Emperor.CarromClash
             _joinCodeInput.inputType = TMP_InputField.InputType.Standard;
             _joinCodeInput.keyboardType = TouchScreenKeyboardType.ASCIICapable;
             _joinCodeInput.characterValidation = TMP_InputField.CharacterValidation.None;
-            _joinCodeInput.characterLimit = 0; // Allows pasted WhatsApp invites before smart extraction trims to 4 chars
+            _joinCodeInput.characterLimit = 0;
             _joinCodeInput.shouldHideMobileInput = true;
             _joinCodeInput.onValidateInput = ValidatePrivateCodeChar;
             _joinCodeInput.onValueChanged.AddListener(val =>
             {
                 if (_isSanitizingJoinInput) return;
-                // Keep pure 1..4 uppercase alphanumeric keystrokes completely untouched so SoftKeyboard IME never glitches/rewrites text
                 if (IsCleanUpperAlnumMax4(val)) return;
 
                 string upper = string.IsNullOrEmpty(val) ? "" : val.ToUpperInvariant();
@@ -6900,7 +7563,6 @@ namespace Emperor.CarromClash
                     return;
                 }
 
-                // Allow typing "CAR7K" / "CAR7K9" inline until "CAR7K9P" collapses to "7K9P" cleanly
                 bool pureUpperAlnum = true;
                 for (int i = 0; i < upper.Length; i++)
                 {
@@ -6923,16 +7585,75 @@ namespace Emperor.CarromClash
             });
             _joinCodeInput.onSubmit.AddListener(_ => JoinPrivateRoomAction());
 
-            BindBtnLoc(CreateTactileButton("JoinCodeBtn", card.transform, CarromLocalization.T("priv_join"), "", new Vector2(0.66f, 0.21f), new Vector2(0.94f, 0.33f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, JoinPrivateRoomAction), "priv_join");
+            BindBtnLoc(CreateTactileButton("JoinCodeBtn", _privMainView.transform, CarromLocalization.T("priv_join"), "", new Vector2(0.66f, 0.21f), new Vector2(0.94f, 0.33f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.09f, 0f, JoinPrivateRoomAction), "priv_join");
 
-            // Dedicated Visible Inline Status / Error Feedback (never hidden on _vsScreen!)
-            _privateModalStatusText = CreateText("PrivStatusTxt", card.transform, CarromLocalization.T("priv_status_hint"), _fontBody, 17, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.11f), new Vector2(0.95f, 0.19f));
+            _privateModalStatusText = CreateText("PrivStatusTxt", _privMainView.transform, CarromLocalization.T("priv_status_hint"), _fontBody, 17, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.05f, 0.11f), new Vector2(0.95f, 0.19f));
             _privateModalStatusText.enableAutoSizing = true;
             _privateModalStatusText.fontSizeMin = 13f;
             _privateModalStatusText.fontSizeMax = 17f;
             BindLoc(_privateModalStatusText, "priv_status_hint");
 
-            CreateText("PrivFoot", card.transform, "ANDROID · iOS · WEB CROSS-PLAY · EQUAL STRIKER PHYSICS", _fontMono, 14, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.10f));
+            CreateText("PrivFoot", _privMainView.transform, "ANDROID · iOS · WEB CROSS-PLAY · EQUAL STRIKER PHYSICS", _fontMono, 14, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.10f));
+
+            // ==================== SUB-VIEW B: HOST SETUP STEP (2 / 3 / 4 PLAYERS + MODE -> CREATE) ====================
+            _privCreateSetupView = CreateRect("PrivCreateSetupView", card.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
+
+            var pKick = CreateText("PrivPlayersKicker", _privCreateSetupView.transform, CarromLocalization.T("priv_players_kicker"), _fontBody, 18, ColInkSub, TextAlignmentOptions.Left, new Vector2(0.06f, 0.77f), new Vector2(0.94f, 0.84f));
+            pKick.enableAutoSizing = true; pKick.fontSizeMin = 13f; pKick.fontSizeMax = 18f;
+            BindLoc(pKick, "priv_players_kicker");
+
+            var pSeg = CreateStudioCard("PrivPlayersSeg", _privCreateSetupView.transform, new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.76f), ColCardBot, ColBgDeep, ColBorderWarm, 0.22f);
+            string[] pKeys = { "priv_2p", "priv_3p", "priv_4p" };
+            int[] pPresets = { 2, 3, 4 };
+            for (int i = 0; i < 3; i++)
+            {
+                int preset = pPresets[i];
+                var btn = CreateTactileButton($"PrivPlayer_{preset}p", pSeg.transform, CarromLocalization.T(pKeys[i]), "",
+                    new Vector2(0.015f + i * 0.326f, 0.10f), new Vector2(0.333f + i * 0.326f, 0.90f),
+                    i == 0 ? ColSaffronTop : new Color(0f, 0f, 0f, 0f),
+                    i == 0 ? ColSaffronBot : new Color(0f, 0f, 0f, 0f),
+                    i == 0 ? ColSaffronLip : Color.clear,
+                    i == 0 ? ColDarkText : ColInkSub, 20, i == 0 ? 0.08f : 0f, 0f, () => SelectPrivatePlayerPreset(preset));
+                BindBtnLoc(btn, pKeys[i]);
+                _privPlayerSurfaces[i] = btn.GetComponent<StudioCardSurface>();
+                _privPlayerLabels[i] = btn.transform.Find("Label")?.GetComponent<TMP_Text>();
+            }
+
+            var mKick = CreateText("PrivModeKicker", _privCreateSetupView.transform, CarromLocalization.T("priv_mode_kicker"), _fontBody, 18, ColInkSub, TextAlignmentOptions.Left, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.57f));
+            mKick.enableAutoSizing = true; mKick.fontSizeMin = 13f; mKick.fontSizeMax = 18f;
+            BindLoc(mKick, "priv_mode_kicker");
+
+            var mSeg = CreateStudioCard("PrivModeSeg", _privCreateSetupView.transform, new Vector2(0.06f, 0.36f), new Vector2(0.94f, 0.49f), ColCardBot, ColBgDeep, ColBorderWarm, 0.24f);
+            string[] mKeys = { "mode_classic", "mode_disc_pool", "mode_freestyle" };
+            CarromMode[] mModes = { CarromMode.ClassicQueen, CarromMode.DiscPool, CarromMode.Freestyle };
+            for (int i = 0; i < 3; i++)
+            {
+                CarromMode mode = mModes[i];
+                var btn = CreateTactileButton($"PrivMode_{i}", mSeg.transform, CarromLocalization.T(mKeys[i]), "",
+                    new Vector2(0.015f + i * 0.326f, 0.10f), new Vector2(0.333f + i * 0.326f, 0.90f),
+                    i == 0 ? ColEmeraldTop : new Color(0f, 0f, 0f, 0f),
+                    i == 0 ? ColEmeraldBot : new Color(0f, 0f, 0f, 0f),
+                    i == 0 ? ColEmeraldLip : Color.clear,
+                    i == 0 ? Color.white : ColInkSub, 19, i == 0 ? 0.08f : 0f, 0f, () => SelectPrivateMode(mode));
+                BindBtnLoc(btn, mKeys[i]);
+                _privModeSurfaces[i] = btn.GetComponent<StudioCardSurface>();
+                _privModeLabels[i] = btn.transform.Find("Label")?.GetComponent<TMP_Text>();
+            }
+
+            var ruleBox = CreateStudioCard("PrivSetupRuleBox", _privCreateSetupView.transform, new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.33f), ColCardWarmTop, ColBgDeep, ColBorderBrass, 0.22f);
+            _privSetupRuleNote = CreateText("PrivSetupRuleNote", ruleBox.transform, "1V1 DUEL · CLASSIC", _fontMono, 15, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f));
+            _privSetupRuleNote.enableAutoSizing = true; _privSetupRuleNote.fontSizeMin = 11f; _privSetupRuleNote.fontSizeMax = 15f;
+
+            BindBtnLoc(CreateTactileButton("PrivBackBtn", _privCreateSetupView.transform, CarromLocalization.T("common_back"), "", new Vector2(0.06f, 0.06f), new Vector2(0.38f, 0.19f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInkSub, 21, 0.06f, 0f, () => SetPrivateModalStep(false)), "common_back");
+            BindBtnLoc(CreateTactileButton("PrivConfirmCreateBtn", _privCreateSetupView.transform, CarromLocalization.T("priv_create_confirm"), "", new Vector2(0.41f, 0.06f), new Vector2(0.94f, 0.19f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 24, 0.10f, 0.45f, ConfirmCreatePrivateRoom), "priv_create_confirm");
+
+            _privCreateSetupView.SetActive(false);
+
+            // Top shared modal header siblings kept above both sub-views
+            _privModalTitle = CreateText("PrivTitle", card.transform, CarromLocalization.T("priv_title"), _fontDisplay, 33, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.87f), new Vector2(0.86f, 0.96f));
+            _privModalTitle.enableAutoSizing = true; _privModalTitle.fontSizeMin = 18f; _privModalTitle.fontSizeMax = 33f;
+            CreateModalCloseButton("PrivCloseBtn", card.transform, ClosePrivateRoomModal);
+
             _privateRoomModal.SetActive(false);
         }
 
@@ -8061,9 +8782,54 @@ namespace Emperor.CarromClash
             CreateArtImage("HudPotCoin3D", potPill.transform, "Icons3D/icon_coin_gold", new Vector2(0.06f, 0.12f), new Vector2(0.32f, 0.88f));
             _hudPotBadgeText = CreateText("HudPotTxt", potPill.transform, "200", _fontMono, 18, ColDarkText, TextAlignmentOptions.Center, new Vector2(0.32f, 0f), new Vector2(0.96f, 1f));
 
+            // Compact 3rd Player HUD Card shown exclusively during true 3-Player matches (Row 2 left alongside Shot Clock)
+            var p3Card = CreateStudioCard("HudP3", root, new Vector2(0.025f, 0.858f), new Vector2(0.334f, 0.902f), ColCardTop, ColCardBot, ColBorderBrass, 0.34f, 0.04f);
+            p3Card.GetComponent<Image>().raycastTarget = false;
+            _hudP3CardGo = p3Card;
+            _hudP3CardRect = p3Card.GetComponent<RectTransform>();
+            var p3RingGo = new GameObject("HudP3TimerRing", typeof(RectTransform), typeof(Image));
+            p3RingGo.transform.SetParent(p3Card.transform, false);
+            var p3RingRt = p3RingGo.GetComponent<RectTransform>();
+            p3RingRt.anchorMin = new Vector2(0f, 0.5f); p3RingRt.anchorMax = new Vector2(0f, 0.5f);
+            p3RingRt.sizeDelta = new Vector2(44f, 44f); p3RingRt.anchoredPosition = new Vector2(24f, 0f);
+            _hudP3TimerRing = p3RingGo.GetComponent<Image>();
+            _hudP3TimerRing.sprite = _circleSprite;
+            _hudP3TimerRing.type = Image.Type.Filled;
+            _hudP3TimerRing.fillMethod = Image.FillMethod.Radial360;
+            _hudP3TimerRing.fillOrigin = (int)Image.Origin360.Top;
+            _hudP3TimerRing.fillClockwise = false;
+            _hudP3TimerRing.color = new Color(0.45f, 0.88f, 1f, 1f);
+            _hudP3TimerRing.fillAmount = 0f;
+            _hudP3TimerRing.raycastTarget = false;
+
+            var p3Av = CreateStudioCard("HudP3Avatar", p3Card.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), ColBaizeTop, ColBaizeBot, ColBorderBrass, 0.50f);
+            var p3AvRt = p3Av.GetComponent<RectTransform>();
+            p3AvRt.sizeDelta = new Vector2(36f, 36f); p3AvRt.anchoredPosition = new Vector2(24f, 0f);
+            var p3PhotoGo = new GameObject("HudP3Photo", typeof(RectTransform), typeof(Image));
+            p3PhotoGo.transform.SetParent(p3Av.transform, false);
+            var p3PhotoRt = p3PhotoGo.GetComponent<RectTransform>();
+            p3PhotoRt.anchorMin = new Vector2(0.06f, 0.06f); p3PhotoRt.anchorMax = new Vector2(0.94f, 0.94f);
+            p3PhotoRt.offsetMin = Vector2.zero; p3PhotoRt.offsetMax = Vector2.zero;
+            _hudP3AvatarImg = p3PhotoGo.GetComponent<Image>();
+            _hudP3AvatarImg.sprite = LoadCharacterPortrait(2) ?? CarromAvatarLoader.GetDefaultCircularCrest(0);
+            _hudP3AvatarImg.preserveAspect = true;
+            _hudP3AvatarImg.raycastTarget = false;
+            _hudP3AvatarInit = CreateText("P3Init", p3Av.transform, "P3", _fontDisplay, 14, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            _hudP3AvatarInit.gameObject.SetActive(false);
+
+            _hudP3Name = CreateText("P3Name", p3Card.transform, "Friend 3", _fontDisplay, 15, ColInk, TextAlignmentOptions.Left, new Vector2(0.24f, 0.14f), new Vector2(0.68f, 0.88f));
+            _hudP3Name.enableAutoSizing = true; _hudP3Name.fontSizeMin = 10f; _hudP3Name.fontSizeMax = 15f;
+            _hudP3Name.overflowMode = TextOverflowModes.Ellipsis;
+            _hudP3ScoreText = CreateText("P3Score", p3Card.transform, "0", _fontMono, 16, ColGold, TextAlignmentOptions.Right, new Vector2(0.67f, 0.12f), new Vector2(0.86f, 0.88f));
+            _hudP3QueenBadge = CreateBadgeImage("HudP3QueenBadge", p3Card.transform, ProceduralCarromPieces3D.GetQueenSprite(), new Vector2(0.86f, 0.16f), new Vector2(0.97f, 0.84f));
+            _hudP3QueenBadge.gameObject.SetActive(false);
+            _hudP3TurnBar = CreateTurnIndicatorBar("HudP3TurnBar", p3Card.transform, new Color(1f, 1f, 1f, 0f));
+            p3Card.SetActive(false);
+
             // Always-Visible Authoritative Numeric Shot-Clock Pill cleanly centered above the board (Emerald -> Gold -> Pulsing Crimson)
             _hudClockPillGo = CreateStudioCard("HudShotClockPill", root, new Vector2(0.320f, 0.862f), new Vector2(0.680f, 0.898f), ColCardTop, ColCardBot, ColEmeraldBright, 0.48f, 0.05f);
             _hudClockPillGo.GetComponent<Image>().raycastTarget = false;
+            _hudClockPillRect = _hudClockPillGo.GetComponent<RectTransform>();
             _hudClockPillSurface = _hudClockPillGo.GetComponent<StudioCardSurface>();
             _hudClockText = CreateText("HudClockTxt", _hudClockPillGo.transform, $"{CarromLocalization.T("hud_your_turn")}  00:25", _fontMono, 21, ColInk, TextAlignmentOptions.Center, new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.96f));
             _hudClockText.enableAutoSizing = true;
