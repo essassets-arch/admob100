@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1021_Android22_IosBuild12_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1022_IosBuild13_Android22_AndRefreshTokenStrippedFromBackup()
         {
             Assert.AreEqual(22, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.21 Android release requires versionCode 22.");
-            Assert.AreEqual(12, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.21 iOS release requires build number 12.");
+            Assert.AreEqual(13, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 13.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -819,6 +819,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 9, false, 0, isIos: true), "Backend minSupportedIosBuildNumber > installed must force iOS update.");
             Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 8, false, 0, isIos: true, iosAppStoreUpdateAvailable: true), "App Store live lookup newer version must force iOS update automatically.");
 
+            Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.22", "1.0.21"), 0);
             Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.21", "1.0.20"), 0);
             Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.20", "1.0.19"), 0);
             Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.19", "1.0.18"), 0);
@@ -1041,12 +1042,19 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.21\""), "CarromIosBuilder must target marketing version 1.0.21.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.22\""), "CarromIosBuilder must target marketing version 1.0.22.");
             Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
                 "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
+            Assert.IsTrue(iosBuilder.Contains("pod 'GoogleUserMessagingPlatform', '~> 3.1'"), "CarromIosBuilder must use GoogleUserMessagingPlatform ~> 3.1.");
             Assert.IsTrue(iosBuilder.Contains("pod 'UnityAds', '4.22.0'"), "CarromIosBuilder must pin UnityAds 4.22.0 for iOS mediation parity.");
             Assert.IsTrue(iosBuilder.Contains("pod 'GoogleMobileAdsMediationUnity', '4.22.0.0'"), "CarromIosBuilder must include Unity Mediation adapter 4.22.0.0 for iOS bidding.");
+            Assert.IsTrue(iosBuilder.Contains("Dummy.swift") && iosBuilder.Contains("[ESS] Copy Pod Resource Bundles"),
+                "CarromIosBuilder must include Dummy.swift and copy pod resource bundles into the main app bundle.");
+            Assert.IsTrue(iosBuilder.Contains("NSAppTransportSecurity") && iosBuilder.Contains("NSAllowsArbitraryLoadsInWebContent") && iosBuilder.Contains("NSAllowsArbitraryLoadsForMedia"),
+                "CarromIosBuilder must configure ATS web content and media exceptions for fullscreen video/webview creatives.");
+            Assert.IsTrue(iosBuilder.Contains("-Wl,-U,_UnityPause") && iosBuilder.Contains("-ObjC"),
+                "CarromIosBuilder must add -ObjC and -Wl,-U,_UnityPause linker flags.");
             Assert.IsTrue(iosBuilder.Contains("4468km3qt4.skadnetwork"), "CarromIosBuilder must declare Unity Ads SKAdNetwork ID.");
 
             string pkgPluginsRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins"));
@@ -1063,6 +1071,12 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(iosBridge.Contains("GADMediationAdapterUnity"));
             Assert.IsTrue(iosBridge.Contains("[strongSelf loadInterstitial];") && iosBridge.Contains("[strongSelf loadAppOpen];"),
                 "iOS EssAdMobBridge.mm must preload Interstitial and App Open alongside Rewarded on GMA init.");
+            Assert.IsTrue(iosBridge.Contains("UnityPause(1)") && iosBridge.Contains("UnityPause(0)"),
+                "iOS EssAdMobBridge.mm must pause/resume Unity around fullscreen ads.");
+            Assert.IsTrue(iosBridge.Contains("adWillPresentFullScreenContent:") && iosBridge.Contains("canPresentFromRootViewController:vc error:"),
+                "iOS EssAdMobBridge.mm must implement adWillPresentFullScreenContent and canPresentFromRootViewController precheck.");
+            Assert.IsTrue(iosBridge.Contains("scheduleBlankModalWatchdogForFormat:") && iosBridge.Contains("UISceneActivationStateForegroundActive"),
+                "iOS EssAdMobBridge.mm must enforce active window-scene lookup and blank-modal watchdog recovery.");
             Assert.IsTrue(iosBridge.Contains("tryShowUnityRewardedFallbackFromViewController"));
             Assert.IsTrue(iosBridge.Contains("tryShowUnityInterstitialFallbackFromViewController"));
             Assert.IsTrue(iosBridge.Contains("loadUnityBannerFallbackIfEligible"));

@@ -849,6 +849,15 @@ namespace Emperor.Core
             }
         }
 
+        public void OnNativeAdDiagnostic(string detail)
+        {
+            if (!string.IsNullOrEmpty(detail))
+            {
+                Debug.LogWarning($"[Emperor.AdMobManager] Native ad diagnostic: {detail}");
+                OnAdTelemetryEvent?.Invoke("AD_DIAGNOSTIC", detail);
+            }
+        }
+
         public bool IsPrivacyOptionsRequired()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR

@@ -14,15 +14,15 @@ on:
       xcode_release_tag:
         description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
         required: false
-        default: "ios-xcode-v1.0.21-b12"
+        default: "ios-xcode-v1.0.22-b13"
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "12"
+        default: "13"
       bundle_version:
         description: "iOS CFBundleShortVersionString marketing version"
         required: false
-        default: "1.0.21"
+        default: "1.0.22"
       upload_to_testflight:
         description: "Upload signed .ipa directly to App Store Connect / TestFlight"
         required: true
@@ -325,12 +325,16 @@ jobs:
             -archivePath "$ARCHIVE_PATH" \
             archive
 
-          # Post-archive TN3181 / ITMS-91064 audit across EVERY PrivacyInfo.xcprivacy inside CarromClash.app
+          # Post-archive TN3181 / ITMS-91064 & Resource Bundle audit across EVERY PrivacyInfo.xcprivacy and .bundle inside CarromClash.app
           python3 - "$ARCHIVE_PATH/Products/Applications" <<'PYEOF'
           import os, plistlib, sys
           root = sys.argv[1]
+          bundles = []
           found = 0
-          for dirpath, _, filenames in os.walk(root):
+          for dirpath, dirnames, filenames in os.walk(root):
+              for dn in dirnames:
+                  if dn.endswith(".bundle"):
+                      bundles.append(os.path.relpath(os.path.join(dirpath, dn), root))
               for fn in filenames:
                   if fn != "PrivacyInfo.xcprivacy":
                       continue
@@ -349,8 +353,11 @@ jobs:
                           raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with empty domains")
                   elif tracking is True:
                       raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with missing domains")
+          print(f"ARCHIVE_RESOURCE_BUNDLES ({len(bundles)}): {sorted(bundles)}")
+          assert any(b.endswith("UnityAdsResources.bundle") and "/Frameworks/" not in b.replace("\\", "/") for b in bundles), \
+              "Expected UnityAdsResources.bundle inside main CarromClash.app bundle!"
           assert found >= 2, f"Expected >=2 PrivacyInfo.xcprivacy manifests in archive, found {found}"
-          print(f"POST-ARCHIVE PRIVACY AUDIT PASSED ({found} manifests verified)")
+          print(f"POST-ARCHIVE PRIVACY & BUNDLE AUDIT PASSED ({found} manifests verified)")
           PYEOF
 
           xcodebuild -exportArchive \
