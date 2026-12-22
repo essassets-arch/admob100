@@ -1109,8 +1109,13 @@ namespace Emperor.CarromClash.Tests
                     appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_2x\"") &&
                     appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_double_coins\"") &&
                     appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_armory_trial\"") &&
-                    appSrc.Contains("interstitial_city_club_play"),
-                    "CarromClashApp must trigger short Interstitials (not long Rewarded ads) across all 7 bonus buttons and City Club play.");
+                    appSrc.Contains("TryShowActionInterstitial(\"interstitial_lobby_play_online\")") &&
+                    appSrc.Contains("LaunchOfflineVsBotWithInterstitial") &&
+                    appSrc.Contains("TryShowActionInterstitial(\"interstitial_lobby_play_offline\")") &&
+                    appSrc.Contains("TryShowActionInterstitial(\"interstitial_lobby_private_table\")"),
+                    "CarromClashApp must trigger short Interstitials on Lobby entry & 7 bonus buttons.");
+                Assert.IsFalse(appSrc.Contains("interstitial_city_club_play"),
+                    "City Club play buttons (Mumbai, Jaipur, Kolkata, Dubai, Tokyo, Royal) must enter directly with no ad.");
                 Assert.IsFalse(appSrc.Contains("QUEEN COVERED · 8 COINS WIN"), "Stale 8-coin Queen label must not reappear.");
             }
             finally

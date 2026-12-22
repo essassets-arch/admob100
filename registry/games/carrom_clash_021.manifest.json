@@ -33,7 +33,7 @@
     "ANTI_CHEAT"
   ],
   "defaultBible": {
-    "bibleVersion": 5,
+    "bibleVersion": 6,
     "playModes": {
       "offlinePassAndPlay1v1": true,
       "offlinePassAndPlay2v2": true,
@@ -257,8 +257,8 @@
         },
         {
           "id": "interstitial_city_club_play",
-          "label": "City Club Play Button Interstitial",
-          "enabled": true,
+          "label": "City Club Direct Play (No Ad - Lobby Only)",
+          "enabled": false,
           "format": "interstitial",
           "dailyCap": 0,
           "cooldownSec": 30,

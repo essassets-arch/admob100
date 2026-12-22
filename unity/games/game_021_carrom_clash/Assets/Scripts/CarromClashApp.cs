@@ -398,7 +398,6 @@ namespace Emperor.CarromClash
         private TMP_Text _setAccountBtnLabel;
         private TMP_Text _offlineBotTierSubLabel;
         private bool _isStartingVsBotAfterAd;
-        private bool _isStartingCityMatchAfterAd;
         private bool _cloudAccountRequiresSignIn;
 
         // Showcase Armory Hero Stage Refs (Carrom Pool-Style Stage + 2-Col Rarity Grid)
@@ -2844,19 +2843,7 @@ namespace Emperor.CarromClash
                 return;
             }
 
-            if (_isStartingCityMatchAfterAd) return;
-            if (_adMob == null)
-            {
-                BeginSelectedCityClubMatch(club, modeWire);
-                return;
-            }
-
-            _isStartingCityMatchAfterAd = true;
-            _adMob.ShowInterstitialThen("interstitial_city_club_play", () =>
-            {
-                _isStartingCityMatchAfterAd = false;
-                BeginSelectedCityClubMatch(club, modeWire);
-            });
+            BeginSelectedCityClubMatch(club, modeWire);
         }
 
         private void BeginSelectedCityClubMatch(CityClubDef club, string modeWire)
