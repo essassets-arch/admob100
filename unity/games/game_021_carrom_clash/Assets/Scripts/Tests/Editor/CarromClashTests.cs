@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1025_Android26_Ios17_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1025_Android27_Ios18_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(26, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.25 Android release requires versionCode 26.");
-            Assert.AreEqual(17, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 17.");
+            Assert.AreEqual(27, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.25 Android release requires versionCode 27.");
+            Assert.AreEqual(18, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 18.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -773,6 +773,13 @@ namespace Emperor.CarromClash.Tests
                 out bool occ2, out _, out _, out _, out string tag4p);
             Assert.IsTrue(occ2);
             Assert.AreEqual("TEAM A", tag4p);
+
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(
+                appSrc.Contains("HasActiveWaitingRoom()") &&
+                appSrc.Contains("_ws.SendRejoinRoom()") &&
+                appSrc.Contains("ROOM_EXPIRED"),
+                "Host switching to WhatsApp/Share must rejoin WAITING room on reconnect and clear expired rooms cleanly.");
         }
 
         [Test]

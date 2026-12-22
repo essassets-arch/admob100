@@ -1961,6 +1961,10 @@ namespace Emperor.CarromClash
                 {
                     _ws.SendRejoinRoom();
                 }
+                else if (!_isOnlineMatch && HasActiveWaitingRoom())
+                {
+                    _ws.SendRejoinRoom();
+                }
                 else if (_vsScreen != null && _vsScreen.activeSelf && _vsIsPublicSearch && !_vsMatchLocked && !string.IsNullOrEmpty(_pendingVsClubId))
                 {
                     _pendingAutoQueueOnConnect = false;
@@ -2264,6 +2268,8 @@ namespace Emperor.CarromClash
                     _localShotInFlight = false;
                     if (_matchState == null && !string.IsNullOrEmpty(dto.mode))
                     {
+                        ClearPrivateWaitingRoomState();
+                        if (_privateRoomModal != null) _privateRoomModal.SetActive(false);
                         CarromMode m = dto.mode == "disc_pool" ? CarromMode.DiscPool : dto.mode == "freestyle" ? CarromMode.Freestyle : CarromMode.ClassicQueen;
                         int pCount = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
                         _matchState = CarromEngine.CreateStandardMatch(m, pCount);
@@ -2402,11 +2408,11 @@ namespace Emperor.CarromClash
             {
                 var err = JsonUtility.FromJson<WsErrorDto>(rawJson);
                 if (err != null && _privateRoomModal != null && _privateRoomModal.activeSelf &&
-                    (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED" || err.code == "NO_BOTS_IN_3P" || err.code == "NOT_HOST" || err.code == "SEATS_OPEN"))
+                    (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED" || err.code == "NO_BOTS_IN_3P" || err.code == "NOT_HOST" || err.code == "SEATS_OPEN" || err.code == "ROOM_EXPIRED" || err.code == "NO_ACTIVE_ROOM" || err.code == "NOT_IN_ROOM"))
                 {
                     _pendingPrivateAction = 0;
                     _pendingPrivateStartedAt = -1f;
-                    if (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE")
+                    if (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE" || err.code == "ROOM_EXPIRED" || err.code == "NO_ACTIVE_ROOM" || err.code == "NOT_IN_ROOM")
                     {
                         ClearPrivateWaitingRoomState();
                         SetPrivateModalView("main");

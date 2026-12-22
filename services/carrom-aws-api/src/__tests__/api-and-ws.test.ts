@@ -964,6 +964,53 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
     }
   });
 
+  it("preserves WAITING Private Room while host switches to WhatsApp/background, lets friend join, and re-attaches host on reconnect", async () => {
+    const [hostAuth, friendAuth] = await Promise.all(
+      [
+        { deviceKey: "ws-whatsapp-host", displayName: "WhatsAppHost" },
+        { deviceKey: "ws-whatsapp-friend", displayName: "JoiningFriend" },
+      ].map(async (u) =>
+        (
+          await server.app.inject({
+            method: "POST",
+            url: "/v1/auth/guest",
+            payload: { ...u, countryCode: "IN" },
+          })
+        ).json()
+      )
+    );
+
+    let hostWs = await openWs(baseWs, hostAuth.accessToken);
+    const friendWs = await openWs(baseWs, friendAuth.accessToken);
+    try {
+      await Promise.all([hostWs.nextOfType("WELCOME"), friendWs.nextOfType("WELCOME")]);
+
+      hostWs.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 3 });
+      const created = await hostWs.nextOfType("ROOM_CREATED");
+      const code = created.roomCode as string;
+
+      // Host opens WhatsApp Share -> OS drops WebSocket briefly while WAITING
+      hostWs.close();
+      await new Promise((r) => setTimeout(r, 40));
+
+      // Friend enters room code while host is briefly backgrounded in WhatsApp -> succeeds!
+      friendWs.send({ type: "JOIN_ROOM", roomCode: code });
+      const friendUpd = await friendWs.nextOfType("ROOM_UPDATED");
+      expect(friendUpd.roomCode).toBe(code);
+      expect((friendUpd.seats as Array<{ userId?: string }>).filter((s) => Boolean(s.userId))).toHaveLength(2);
+
+      // Host returns from WhatsApp -> reconnects & sends REJOIN_ROOM -> sees both players live!
+      hostWs = await openWs(baseWs, hostAuth.accessToken);
+      await hostWs.nextOfType("WELCOME");
+      const autoUpd = await hostWs.nextOfType("ROOM_UPDATED");
+      expect(autoUpd.roomCode).toBe(code);
+      expect((autoUpd.seats as Array<{ userId?: string }>).filter((s) => Boolean(s.userId))).toHaveLength(2);
+    } finally {
+      hostWs.close();
+      friendWs.close();
+    }
+  });
+
   it("echoes PING clientTsMs RTT, logs carrom_shot_executed, and idempotently replays duplicate clientShotSeq without NOT_YOUR_TURN rollback", async () => {
     const p1Auth = (
       await server.app.inject({

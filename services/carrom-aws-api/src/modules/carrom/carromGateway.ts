@@ -318,6 +318,7 @@ export class AuthoritativeCarromHub {
   private readonly matchIntroCountdownMs: number;
   private turnTimeoutMs: number;
   private disconnectGraceMs: number;
+  private waitingDisconnectGraceMs: number;
   private readonly reaperTimer: NodeJS.Timeout;
   private draining = false;
 
@@ -330,6 +331,7 @@ export class AuthoritativeCarromHub {
     this.matchIntroCountdownMs = isTestEnv ? 0 : 3000;
     this.turnTimeoutMs = 25_000;
     this.disconnectGraceMs = 30_000;
+    this.waitingDisconnectGraceMs = 120_000;
     this.reaperTimer = setInterval(() => this.reapIdleRooms(), 60_000);
     this.reaperTimer.unref?.();
   }
@@ -341,6 +343,7 @@ export class AuthoritativeCarromHub {
 
   setDisconnectGraceMsForTest(ms: number): void {
     this.disconnectGraceMs = Math.max(50, ms);
+    this.waitingDisconnectGraceMs = Math.max(50, ms);
   }
 
   getStats() {
@@ -556,6 +559,27 @@ export class AuthoritativeCarromHub {
           slot.connected = true;
           client.roomId = room.id;
         }
+      } else if (room && room.status === "WAITING") {
+        const slot = room.seats.find((s) => s?.userId === client.userId);
+        if (slot) {
+          const timer = room.disconnectTimers.get(client.userId);
+          if (timer) {
+            clearTimeout(timer);
+            room.disconnectTimers.delete(client.userId);
+          }
+          slot.connected = true;
+          client.roomId = room.id;
+          this.send(client.socket, {
+            type: "ROOM_UPDATED",
+            roomId: room.id,
+            roomCode: room.roomCode,
+            mode: room.mode,
+            playerCount: room.playerCount,
+            seats: this.serializeSeats(room),
+          });
+        } else {
+          this.userActiveRoom.delete(profile.userId);
+        }
       } else {
         this.userActiveRoom.delete(profile.userId);
       }
@@ -758,13 +782,36 @@ export class AuthoritativeCarromHub {
       return;
     }
     const room = this.rooms.get(roomId);
-    if (!room || room.status !== "ACTIVE" || !room.state) {
-      this.send(client.socket, { type: "ERROR", code: "ROOM_EXPIRED", message: "Match has already ended." });
+    if (!room) {
+      this.send(client.socket, { type: "ERROR", code: "ROOM_EXPIRED", message: "Room has expired or closed." });
       return;
     }
     const slot = room.seats.find((s) => s?.userId === client.userId);
     if (!slot) {
       this.send(client.socket, { type: "ERROR", code: "NOT_IN_ROOM", message: "You are not seated in this match." });
+      return;
+    }
+    if (room.status === "WAITING") {
+      const timer = room.disconnectTimers.get(client.userId);
+      if (timer) {
+        clearTimeout(timer);
+        room.disconnectTimers.delete(client.userId);
+      }
+      slot.connected = true;
+      client.roomId = room.id;
+      this.userActiveRoom.set(client.userId, room.id);
+      this.send(client.socket, {
+        type: "ROOM_UPDATED",
+        roomId: room.id,
+        roomCode: room.roomCode,
+        mode: room.mode,
+        playerCount: room.playerCount,
+        seats: this.serializeSeats(room),
+      });
+      return;
+    }
+    if (room.status !== "ACTIVE" || !room.state) {
+      this.send(client.socket, { type: "ERROR", code: "ROOM_EXPIRED", message: "Match has already ended." });
       return;
     }
     this.reattachClientToRoom(client, room);
@@ -1100,6 +1147,7 @@ export class AuthoritativeCarromHub {
     this.rooms.set(roomId, room);
     this.codeToRoomId.set(roomCode, roomId);
     client.roomId = roomId;
+    this.userActiveRoom.set(client.userId, roomId);
 
     this.send(client.socket, {
       type: "ROOM_CREATED",
@@ -1152,6 +1200,7 @@ export class AuthoritativeCarromHub {
     }
 
     client.roomId = roomId;
+    this.userActiveRoom.set(client.userId, roomId);
     this.broadcastRoom(room, {
       type: "ROOM_UPDATED",
       roomId: room.id,
@@ -2360,7 +2409,9 @@ export class AuthoritativeCarromHub {
         vacated = true;
       }
     }
-    const remainingHost = room.seats.find((s) => s && !s.isBot && s.connected);
+    const connectedHost = room.seats.find((s) => s && !s.isBot && s.connected);
+    const graceHost = room.seats.find((s) => s && !s.isBot && (s.connected || room.disconnectTimers.has(s.userId)));
+    const remainingHost = connectedHost ?? graceHost;
     if (!remainingHost) {
       this.destroyRoom(room);
       return;
@@ -2466,6 +2517,34 @@ export class AuthoritativeCarromHub {
       return;
     }
 
+    if (room.status === "WAITING" && slot) {
+      // Hold waiting room seats across brief background/WhatsApp invite hops (120s default).
+      this.userActiveRoom.set(client.userId, room.id);
+      const prevTimer = room.disconnectTimers.get(client.userId);
+      if (prevTimer) clearTimeout(prevTimer);
+      const waitGrace = setTimeout(() => {
+        room.disconnectTimers.delete(client.userId);
+        if (this.userActiveRoom.get(client.userId) === room.id) {
+          this.userActiveRoom.delete(client.userId);
+        }
+        if (slot.connected || room.status !== "WAITING") return;
+        this.broadcastRoom(
+          room,
+          {
+            type: "OPPONENT_LEFT",
+            roomId: room.id,
+            userId: client.userId,
+            displayName: client.profile.displayName,
+            reason: "DISCONNECTED",
+          },
+          client.userId
+        );
+        this.vacateWaitingSeat(room, client.userId);
+      }, this.waitingDisconnectGraceMs);
+      room.disconnectTimers.set(client.userId, waitGrace);
+      return;
+    }
+
     this.broadcastRoom(
       room,
       {
@@ -2477,11 +2556,6 @@ export class AuthoritativeCarromHub {
       },
       client.userId
     );
-
-    if (room.status === "WAITING") {
-      this.vacateWaitingSeat(room, client.userId);
-      return;
-    }
 
     const anyHumanConnected = room.seats.some((s) => s && !s.isBot && s.connected);
     if (!anyHumanConnected) {
