@@ -776,4 +776,49 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       c2.close();
     }
   });
+
+  it("detaches host from prior waiting private room when joining a friend room by code", async () => {
+    const [p1Auth, p2Auth, p3Auth] = await Promise.all(
+      [
+        { deviceKey: "ws-switch-p1", displayName: "HostSwitcher" },
+        { deviceKey: "ws-switch-p2", displayName: "FriendHost" },
+        { deviceKey: "ws-switch-p3", displayName: "LateCaller" },
+      ].map(async (u) =>
+        (
+          await server.app.inject({
+            method: "POST",
+            url: "/v1/auth/guest",
+            payload: { ...u, countryCode: "IN" },
+          })
+        ).json()
+      )
+    );
+
+    const c1 = await openWs(baseWs, p1Auth.accessToken);
+    const c2 = await openWs(baseWs, p2Auth.accessToken);
+    const c3 = await openWs(baseWs, p3Auth.accessToken);
+    try {
+      await Promise.all([c1.nextOfType("WELCOME"), c2.nextOfType("WELCOME"), c3.nextOfType("WELCOME")]);
+
+      c1.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 });
+      const r1 = await c1.nextOfType("ROOM_CREATED");
+      const abandonedCode = r1.roomCode as string;
+
+      c2.send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 });
+      const r2 = await c2.nextOfType("ROOM_CREATED");
+      const friendCode = r2.roomCode as string;
+
+      // P1 switches from own waiting room to friend's room -> P1+P2 match starts & old room is destroyed
+      c1.send({ type: "JOIN_ROOM", roomCode: friendCode });
+      await Promise.all([c1.nextOfType("MATCH_STARTED"), c2.nextOfType("MATCH_STARTED")]);
+
+      c3.send({ type: "JOIN_ROOM", roomCode: abandonedCode });
+      const err = await c3.nextOfType("ERROR");
+      expect(err.code).toBe("ROOM_NOT_FOUND");
+    } finally {
+      c1.close();
+      c2.close();
+      c3.close();
+    }
+  });
 });

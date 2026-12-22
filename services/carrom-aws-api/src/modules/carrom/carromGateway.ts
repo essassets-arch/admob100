@@ -1115,6 +1115,9 @@ export class AuthoritativeCarromHub {
         this.send(client.socket, { type: "ERROR", code: "ROOM_FULL", message: "Room is full." });
         return;
       }
+      if (client.roomId && client.roomId !== roomId) {
+        this.handleLeaveRoom(client);
+      }
       room.seats[openIndex] = {
         seat: openIndex,
         team: getTeamForSeat(openIndex, room.playerCount),
@@ -1128,6 +1131,8 @@ export class AuthoritativeCarromHub {
         pocketsCount: 0,
         queenCovered: false,
       };
+    } else if (client.roomId && client.roomId !== roomId) {
+      this.handleLeaveRoom(client);
     }
 
     client.roomId = roomId;

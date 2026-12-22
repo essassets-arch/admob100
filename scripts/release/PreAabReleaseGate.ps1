@@ -100,7 +100,8 @@ if (-not $SkipUnityRebuild) {
     $env:CARROM_KEY_ALIAS     = if ($kv.ContainsKey("CARROM_KEY_ALIAS")) { $kv["CARROM_KEY_ALIAS"] } elseif ($kv.ContainsKey("KEY_ALIAS")) { $kv["KEY_ALIAS"] } else { "carrom_upload" }
     $env:CARROM_KEY_PASS      = if ($kv.ContainsKey("CARROM_KEY_PASS")) { $kv["CARROM_KEY_PASS"] } elseif ($kv.ContainsKey("KEY_PASS")) { $kv["KEY_PASS"] } else { $env:CARROM_KEYSTORE_PASS }
     $logPath = Join-Path $FullGameDir "Builds\Android\pre_aab_gate_unity.log"
-    $p = Start-Process -FilePath $unityExe -ArgumentList @("-batchmode","-nographics","-quit","-projectPath",$FullGameDir,"-executeMethod","Emperor.CarromClash.Editor.CarromAndroidBuilder.BuildAndroidAab","-logFile",$logPath) -Wait -PassThru -NoNewWindow
+    $p = Start-Process -FilePath $unityExe -ArgumentList @("-batchmode","-nographics","-quit","-projectPath",$FullGameDir,"-executeMethod","Emperor.CarromClash.Editor.CarromAndroidBuilder.BuildAndroidAab","-logFile",$logPath) -PassThru
+    $p.WaitForExit()
     Record-Gate 10 "Signed Unity Release AAB Build" ($p.ExitCode -eq 0 -and (Test-Path $AabPath)) "exitCode=$($p.ExitCode)"
 } else {
     Record-Gate 10 "Signed Unity Release AAB Exists" (Test-Path $AabPath) "Verified existing AAB at $AabPath"

@@ -493,6 +493,11 @@ namespace Emperor.CarromClash
         private RectTransform _privateModalCardRect;
         private TMP_Text _privateModalStatusText;
         private bool _qaForcePrivateKeyboardLift = false;
+        private bool _activeRoomIsWaitingHost = false;
+        private int _pendingPrivateAction = 0; // 0=None, 1=CreateRoom, 2=JoinRoom
+        private string _pendingPrivateJoinCode = "";
+        private float _pendingPrivateStartedAt = -1f;
+        private bool _isSanitizingJoinInput = false;
         private bool _vsIsPublicSearch = false;
         private bool _vsMatchLocked = false;
         private float _vsSearchElapsed = 0f;
@@ -1579,6 +1584,20 @@ namespace Emperor.CarromClash
 
             if (_privateRoomModal != null && _privateRoomModal.activeSelf)
             {
+                if (_pendingPrivateAction != 0)
+                {
+                    if (_ws != null && _ws.IsConnected)
+                    {
+                        DispatchPendingPrivateAction();
+                    }
+                    else if (_pendingPrivateStartedAt > 0f && (Time.unscaledTime - _pendingPrivateStartedAt) >= PendingWsConnectTimeoutSec)
+                    {
+                        _pendingPrivateAction = 0;
+                        _pendingPrivateStartedAt = -1f;
+                        SetPrivateModalStatus(CarromLocalization.T("tour_connect_failed"), isError: true);
+                        _sound?.PlayFoul();
+                    }
+                }
                 UpdatePrivateModalKeyboardLift(instant: false);
             }
         }
@@ -1818,6 +1837,17 @@ namespace Emperor.CarromClash
                     if (_vsStatusText != null) _vsStatusText.text = CarromLocalization.T("vs_fair_rules");
                     _ws.SendJson($"{{\"type\":\"JOIN_QUEUE\",\"mode\":\"{_pendingVsModeWire}\",\"playerCount\":{_selectedPlayerCount},\"clubId\":\"{_pendingVsClubId}\",\"allowBotFallback\":true}}");
                 }
+                if (_privateRoomModal != null && _privateRoomModal.activeSelf)
+                {
+                    if (_pendingPrivateAction != 0)
+                    {
+                        DispatchPendingPrivateAction();
+                    }
+                    else if (!_activeRoomIsWaitingHost && string.IsNullOrEmpty(_activeRoomCode))
+                    {
+                        SetPrivateModalStatus(CarromLocalization.T("priv_status_hint"), isError: false);
+                    }
+                }
             };
             _ws.OnReconnecting += attempt =>
             {
@@ -1843,9 +1873,12 @@ namespace Emperor.CarromClash
             if (type == "ROOM_CREATED")
             {
                 var dto = JsonUtility.FromJson<WsRoomCreatedDto>(rawJson);
-                _activeRoomCode = dto.roomCode;
-                if (_vsRoomCodeText != null) _vsRoomCodeText.text = dto.roomCode;
-                string waitMsg = $"TABLE {dto.roomCode} READY · WAITING FOR FRIEND";
+                _pendingPrivateAction = 0;
+                _pendingPrivateStartedAt = -1f;
+                _activeRoomIsWaitingHost = true;
+                _activeRoomCode = dto.roomCode ?? "";
+                if (_vsRoomCodeText != null) _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
+                string waitMsg = $"TABLE {_activeRoomCode} READY · WAITING FOR FRIEND";
                 if (_vsStatusText != null) _vsStatusText.text = waitMsg;
                 SetPrivateModalStatus(waitMsg, isError: false);
                 if (_privateRoomModal != null)
@@ -1853,11 +1886,44 @@ namespace Emperor.CarromClash
                     SetModalVisible(_privateRoomModal, true);
                 }
             }
+            else if (type == "ROOM_UPDATED")
+            {
+                var dto = JsonUtility.FromJson<WsRoomStateSyncDto>(rawJson);
+                if (dto != null)
+                {
+                    if (!string.IsNullOrEmpty(dto.roomCode))
+                    {
+                        _activeRoomCode = dto.roomCode;
+                        if (_vsRoomCodeText != null) _vsRoomCodeText.text = _activeRoomCode;
+                    }
+                    int seated = 0;
+                    if (dto.seats != null)
+                    {
+                        for (int i = 0; i < dto.seats.Length; i++)
+                        {
+                            if (dto.seats[i] != null && !string.IsNullOrEmpty(dto.seats[i].userId)) seated++;
+                        }
+                    }
+                    int target = dto.playerCount > 0 ? dto.playerCount : 2;
+                    if (_privateRoomModal != null && _privateRoomModal.activeSelf && seated > 0)
+                    {
+                        string msg = seated >= target
+                            ? "ALL PLAYERS JOINED · STARTING MATCH..."
+                            : seated > 1
+                                ? $"FRIEND JOINED ({seated}/{target}) · WAITING FOR PLAYERS"
+                                : $"TABLE {_activeRoomCode} READY · WAITING FOR FRIEND ({seated}/{target})";
+                        SetPrivateModalStatus(msg, isError: false);
+                    }
+                }
+            }
             else if (type == "MATCH_STARTED")
             {
                 var dto = JsonUtility.FromJson<WsMatchStartedDto>(rawJson);
                 _pendingAutoQueueOnConnect = false;
                 _pendingQueueConnectStartedAt = -1f;
+                _pendingPrivateAction = 0;
+                _pendingPrivateStartedAt = -1f;
+                _activeRoomIsWaitingHost = false;
                 _vsQueueAcked = true;
                 _isOnlineMatch = true;
                 _activeRoomCode = dto.roomCode ?? "";
@@ -2102,8 +2168,14 @@ namespace Emperor.CarromClash
             {
                 var err = JsonUtility.FromJson<WsErrorDto>(rawJson);
                 if (err != null && _privateRoomModal != null && _privateRoomModal.activeSelf &&
-                    (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED"))
+                    (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED"))
                 {
+                    _pendingPrivateAction = 0;
+                    _pendingPrivateStartedAt = -1f;
+                    if (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE")
+                    {
+                        _activeRoomIsWaitingHost = false;
+                    }
                     string pMsg = !string.IsNullOrEmpty(err.message) ? err.message.ToUpperInvariant() : err.code;
                     SetPrivateModalStatus(pMsg, isError: true);
                     _sound?.PlayFoul();
@@ -2675,6 +2747,59 @@ namespace Emperor.CarromClash
             if (_offlineBotTierSubLabel != null) _offlineBotTierSubLabel.text = kickerText;
         }
 
+        private static readonly HashSet<string> PrivateInviteStopWords = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "JOIN", "CLUB", "PLAY", "GAME", "CODE", "ROOM", "LINK", "HTTP", "APPS", "LIVE",
+            "WITH", "MINE", "FROM", "HERE", "TEST", "YOUR", "OPEN", "HOST", "COPY", "THAT",
+            "THIS", "USED", "USER", "HTML", "WAIT", "FREE", "MORE", "APPS", "VIEW"
+        };
+
+        public static char ValidatePrivateCodeChar(string currentText, int charIndex, char addedChar)
+        {
+            if (addedChar == '\0' || addedChar == '\r' || addedChar == '\n' || addedChar == '\t')
+            {
+                return '\0';
+            }
+            if (addedChar >= 'a' && addedChar <= 'z')
+            {
+                return (char)(addedChar - ('a' - 'A'));
+            }
+            if ((addedChar >= 'A' && addedChar <= 'Z') || (addedChar >= '0' && addedChar <= '9'))
+            {
+                return addedChar;
+            }
+            // Allow URL/invite delimiters so pasting full invite links reaches ExtractPrivateCodeSuffix intact.
+            if (addedChar == '-' || addedChar == ' ' || addedChar == ':' || addedChar == '/' ||
+                addedChar == '?' || addedChar == '=' || addedChar == '&' || addedChar == '.' ||
+                addedChar == '!' || addedChar == ',' || addedChar == '_')
+            {
+                return addedChar;
+            }
+            return '\0';
+        }
+
+        public static bool IsCleanUpperAlnumMax4(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return true;
+            if (value.Length > 4) return false;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+                if (!ok) return false;
+            }
+            return true;
+        }
+
+        private static bool HasAsciiDigit(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (value[i] >= '0' && value[i] <= '9') return true;
+            }
+            return false;
+        }
+
         public static string ExtractPrivateCodeSuffix(string rawInput)
         {
             if (string.IsNullOrWhiteSpace(rawInput)) return "";
@@ -2694,14 +2819,48 @@ namespace Emperor.CarromClash
                 return sbDash.ToString();
             }
 
-            // 2. Strip non-alphanumeric chars for pasted "CAR7K9P" or typed "7K9P"
-            var sbClean = new System.Text.StringBuilder(upper.Length);
-            for (int i = 0; i < upper.Length; i++)
+            // 2. Check explicit key/value URL params or prefix words ("?room=7K9P", "CODE: 7K9P", "CAR 7K9P")
+            var labeledMatch = System.Text.RegularExpressions.Regex.Match(
+                upper,
+                @"(?:\b(?:ROOM|CODE|TABLE)\s*[:=]\s*|\bCAR\s+)([A-Z0-9]{4})\b");
+            if (labeledMatch.Success)
             {
-                char c = upper[i];
-                if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) sbClean.Append(c);
+                return labeledMatch.Groups[1].Value;
             }
-            string clean = sbClean.ToString();
+
+            // 3. Multi-token pasted invite/URL without "CAR-": inspect isolated alphanumeric tokens instead of blindly taking "JOIN"/"HTTP"
+            var tokenMatches = System.Text.RegularExpressions.Regex.Matches(upper, @"[A-Z0-9]+");
+            if (tokenMatches.Count > 1)
+            {
+                for (int i = 0; i < tokenMatches.Count; i++)
+                {
+                    string tok = tokenMatches[i].Value;
+                    if (tok.Length == 7 && tok.StartsWith("CAR", StringComparison.Ordinal))
+                    {
+                        return tok.Substring(3, 4);
+                    }
+                }
+                for (int i = tokenMatches.Count - 1; i >= 0; i--)
+                {
+                    string tok = tokenMatches[i].Value;
+                    if (tok.Length == 4 && HasAsciiDigit(tok))
+                    {
+                        return tok;
+                    }
+                }
+                for (int i = tokenMatches.Count - 1; i >= 0; i--)
+                {
+                    string tok = tokenMatches[i].Value;
+                    if (tok.Length == 4 && !PrivateInviteStopWords.Contains(tok))
+                    {
+                        return tok;
+                    }
+                }
+                return "";
+            }
+
+            // 4. Single continuous alphanumeric input ("7K9P", "CAR2", "CAR7K9P")
+            string clean = tokenMatches.Count == 1 ? tokenMatches[0].Value : "";
             if (clean.Length >= 7 && clean.StartsWith("CAR", StringComparison.Ordinal))
             {
                 clean = clean.Substring(3);
@@ -2786,10 +2945,69 @@ namespace Emperor.CarromClash
         {
             _sound?.PlayTap();
             _vsIsPublicSearch = false;
+            _pendingPrivateAction = 0;
+            _pendingPrivateStartedAt = -1f;
             if (_vsRoomCodeText != null) _vsRoomCodeText.text = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
-            SetPrivateModalStatus("TYPE 4-CHAR CODE AFTER CAR- OR TAP HOST TABLE", isError: false);
+            if (_ws != null && !_ws.IsConnected)
+            {
+                SetPrivateModalStatus("RECONNECTING TO CLUB LOUNGE...", isError: false);
+                if (!_ws.IsConnecting)
+                {
+                    RecoverSessionAndReconnectWs(forceTokenRefresh: _aws != null && _aws.IsOnlineAuthenticated);
+                }
+            }
+            else if (!string.IsNullOrEmpty(_activeRoomCode))
+            {
+                SetPrivateModalStatus($"TABLE {_activeRoomCode} READY · WAITING FOR FRIEND", isError: false);
+            }
+            else
+            {
+                SetPrivateModalStatus(CarromLocalization.T("priv_status_hint"), isError: false);
+            }
             UpdatePrivateModalKeyboardLift(instant: true);
             SetModalVisible(_privateRoomModal, true);
+        }
+
+        private void ClosePrivateRoomModal()
+        {
+            _sound?.PlayTap();
+            _pendingPrivateAction = 0;
+            _pendingPrivateStartedAt = -1f;
+            if (_joinCodeInput != null)
+            {
+                if (_joinCodeInput.isFocused) _joinCodeInput.DeactivateInputField();
+                _isSanitizingJoinInput = true;
+                _joinCodeInput.SetTextWithoutNotify("");
+                _isSanitizingJoinInput = false;
+            }
+            if (_activeRoomIsWaitingHost && _ws != null && _ws.IsConnected && !_isOnlineMatch)
+            {
+                _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
+                _activeRoomIsWaitingHost = false;
+                _activeRoomCode = "";
+            }
+            SetModalVisible(_privateRoomModal, false);
+        }
+
+        private void DispatchPendingPrivateAction()
+        {
+            int pending = _pendingPrivateAction;
+            string joinCode = _pendingPrivateJoinCode;
+            _pendingPrivateAction = 0;
+            _pendingPrivateStartedAt = -1f;
+            if (_ws == null || !_ws.IsConnected) return;
+
+            if (pending == 1)
+            {
+                SetPrivateModalStatus("CREATING PRIVATE TABLE...", isError: false);
+                string modeWire = _selectedMode == CarromMode.DiscPool ? "disc_pool" : _selectedMode == CarromMode.Freestyle ? "freestyle" : "classic_queen";
+                _ws.SendJson($"{{\"type\":\"CREATE_ROOM\",\"mode\":\"{modeWire}\",\"playerCount\":{_selectedPlayerCount}}}");
+            }
+            else if (pending == 2 && !string.IsNullOrEmpty(joinCode))
+            {
+                SetPrivateModalStatus($"JOINING {joinCode}...", isError: false);
+                _ws.SendJson($"{{\"type\":\"JOIN_ROOM\",\"roomCode\":\"{joinCode}\"}}");
+            }
         }
 
         private void CreatePrivateRoomAction()
@@ -2797,10 +3015,14 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             if (_ws == null || !_ws.IsConnected)
             {
-                SetPrivateModalStatus("CONNECTING TO CLUB LOUNGE... TRY AGAIN IN 1S", isError: true);
+                _pendingPrivateAction = 1;
+                _pendingPrivateStartedAt = Time.unscaledTime;
+                SetPrivateModalStatus("CONNECTING TO CLUB LOUNGE · AUTO-HOSTING...", isError: false);
                 RecoverSessionAndReconnectWs(forceTokenRefresh: _aws != null && _aws.IsOnlineAuthenticated && (_ws == null || !_ws.IsConnecting));
                 return;
             }
+            _pendingPrivateAction = 0;
+            _pendingPrivateStartedAt = -1f;
             SetPrivateModalStatus("CREATING PRIVATE TABLE...", isError: false);
             string modeWire = _selectedMode == CarromMode.DiscPool ? "disc_pool" : _selectedMode == CarromMode.Freestyle ? "freestyle" : "classic_queen";
             _ws.SendJson($"{{\"type\":\"CREATE_ROOM\",\"mode\":\"{modeWire}\",\"playerCount\":{_selectedPlayerCount}}}");
@@ -2819,10 +3041,15 @@ namespace Emperor.CarromClash
             }
             if (_ws == null || !_ws.IsConnected)
             {
-                SetPrivateModalStatus("OFFLINE — CANNOT JOIN REMOTE TABLE", isError: true);
+                _pendingPrivateAction = 2;
+                _pendingPrivateJoinCode = code;
+                _pendingPrivateStartedAt = Time.unscaledTime;
+                SetPrivateModalStatus($"CONNECTING TO JOIN {code}...", isError: false);
                 RecoverSessionAndReconnectWs(forceTokenRefresh: _aws != null && _aws.IsOnlineAuthenticated && (_ws == null || !_ws.IsConnecting));
                 return;
             }
+            _pendingPrivateAction = 0;
+            _pendingPrivateStartedAt = -1f;
             SetPrivateModalStatus($"JOINING {code}...", isError: false);
             _ws.SendJson($"{{\"type\":\"JOIN_ROOM\",\"roomCode\":\"{code}\"}}");
         }
@@ -4282,6 +4509,13 @@ namespace Emperor.CarromClash
             _sound?.SetInMatch(isPlay);
 
             _isSpinnerSpinning = false;
+            _pendingPrivateAction = 0;
+            _pendingPrivateStartedAt = -1f;
+            if (!isPlay && id != "vs")
+            {
+                _activeRoomIsWaitingHost = false;
+                _activeRoomCode = "";
+            }
             if (_offlinePickerModal != null) _offlinePickerModal.SetActive(false);
             if (_spinnerModal != null) _spinnerModal.SetActive(false);
             if (_bucketModal != null) _bucketModal.SetActive(false);
@@ -6570,7 +6804,7 @@ namespace Emperor.CarromClash
             var privTitle = CreateText("PrivTitle", card.transform, CarromLocalization.T("priv_title"), _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.14f, 0.87f), new Vector2(0.86f, 0.96f));
             privTitle.enableAutoSizing = true; privTitle.fontSizeMin = 20f; privTitle.fontSizeMax = 34f;
             BindLoc(privTitle, "priv_title");
-            CreateModalCloseButton("PrivCloseBtn", card.transform, () => SetModalVisible(_privateRoomModal, false));
+            CreateModalCloseButton("PrivCloseBtn", card.transform, ClosePrivateRoomModal);
 
             var codeBox = CreateStudioCard("PrivCodeBox", card.transform, new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.83f), ColCardBot, ColBgDeep, ColBorderBrass, 0.16f);
             var privKicker = CreateText("PrivCodeKicker", codeBox.transform, CarromLocalization.T("priv_code_kicker"), _fontBody, 19, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.05f, 0.68f), new Vector2(0.95f, 0.92f));
@@ -6594,13 +6828,24 @@ namespace Emperor.CarromClash
                         ShowLobbyToast(CarromLocalization.Tf("toast_copied_code_fmt", _activeRoomCode));
                         SetPrivateModalStatus(CarromLocalization.Tf("priv_copied_status_fmt", _activeRoomCode), isError: false);
                     }
+                    else
+                    {
+                        SetPrivateModalStatus("TAP HOST TABLE FIRST TO GENERATE A CODE", isError: true);
+                        _sound?.PlayFoul();
+                    }
                 }), "priv_copy");
 
             BindBtnLoc(CreateIconTactileButton("ShareCodeBtn", card.transform, CarromLocalization.T("priv_invite"), "", new Vector2(0.75f, 0.45f), new Vector2(0.94f, 0.56f), ColBaizeTop, ColBaizeBot, ColCobaltLip, Color.white, 19, 0.09f, 0f,
                 CarromUtilityIconKind.Share, Color.white, () =>
                 {
                     _sound?.PlayTap();
-                    string code = string.IsNullOrEmpty(_activeRoomCode) ? "CAR-XXXX" : _activeRoomCode;
+                    if (string.IsNullOrEmpty(_activeRoomCode))
+                    {
+                        SetPrivateModalStatus("TAP HOST TABLE FIRST TO INVITE A FRIEND", isError: true);
+                        _sound?.PlayFoul();
+                        return;
+                    }
+                    string code = _activeRoomCode;
 #if UNITY_IOS
                     string inviteMsg = $"Join my Carrom Clash table! Code: {code} - https://carrom.emperorsmartsolutions.com/?room={code}";
                     GUIUtility.systemCopyBuffer = inviteMsg;
@@ -6622,22 +6867,58 @@ namespace Emperor.CarromClash
 
             // Unified Join Code Field: Fixed locked "CAR-" Prefix Badge + 4-Char Code Input (auto-strips pasted CAR-XXXX!)
             var joinCard = CreateStudioCard("JoinInputCard", card.transform, new Vector2(0.06f, 0.21f), new Vector2(0.64f, 0.33f), ColCardBot, ColBgDeep, ColBorderBrass, 0.22f);
+            var joinCardImg = joinCard.GetComponent<Image>();
+            if (joinCardImg != null) joinCardImg.raycastTarget = false;
             var prefixBadge = CreateStudioCard("CarPrefixBadge", joinCard.transform, new Vector2(0.02f, 0.10f), new Vector2(0.41f, 0.90f), ColCardWarmTop, ColCardTop, ColBorderBrass, 0.22f);
             prefixBadge.GetComponent<Image>().raycastTarget = false;
             CreateText("CarPrefixText", prefixBadge.transform, "CAR-", _fontMono, 30, ColGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
 
             var inputHost = CreateRect("JoinCodeSuffixHost", joinCard.transform, new Vector2(0.43f, 0.04f), new Vector2(0.98f, 0.96f), Vector2.zero, Vector2.zero);
             _joinCodeInput = CreateInputField("JoinCodeInput", inputHost, "7K9P");
-            _joinCodeInput.characterLimit = 0; // Allow full pasted invite/CAR-XXXX before smart sanitizer trims to 4 chars
+            _joinCodeInput.lineType = TMP_InputField.LineType.SingleLine;
+            _joinCodeInput.contentType = TMP_InputField.ContentType.Custom;
+            _joinCodeInput.inputType = TMP_InputField.InputType.Standard;
             _joinCodeInput.keyboardType = TouchScreenKeyboardType.ASCIICapable;
+            _joinCodeInput.characterValidation = TMP_InputField.CharacterValidation.None;
+            _joinCodeInput.characterLimit = 0; // Allows pasted WhatsApp invites before smart extraction trims to 4 chars
             _joinCodeInput.shouldHideMobileInput = true;
+            _joinCodeInput.onValidateInput = ValidatePrivateCodeChar;
             _joinCodeInput.onValueChanged.AddListener(val =>
             {
+                if (_isSanitizingJoinInput) return;
+                // Keep pure 1..4 uppercase alphanumeric keystrokes completely untouched so SoftKeyboard IME never glitches/rewrites text
+                if (IsCleanUpperAlnumMax4(val)) return;
+
+                string upper = string.IsNullOrEmpty(val) ? "" : val.ToUpperInvariant();
+                if (string.Equals(upper, "CAR-", StringComparison.Ordinal))
+                {
+                    _isSanitizingJoinInput = true;
+                    _joinCodeInput.SetTextWithoutNotify("");
+                    _joinCodeInput.caretPosition = 0;
+                    _isSanitizingJoinInput = false;
+                    SetPrivateModalStatus("CAR- ALREADY PREFILLED · TYPE 4 CHARS", isError: false);
+                    return;
+                }
+
+                // Allow typing "CAR7K" / "CAR7K9" inline until "CAR7K9P" collapses to "7K9P" cleanly
+                bool pureUpperAlnum = true;
+                for (int i = 0; i < upper.Length; i++)
+                {
+                    char c = upper[i];
+                    if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) { pureUpperAlnum = false; break; }
+                }
+                if (pureUpperAlnum && upper.Length <= 6 && upper.StartsWith("CAR", StringComparison.Ordinal) && string.Equals(upper, val, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
                 string clean = ExtractPrivateCodeSuffix(val);
                 if (!string.Equals(clean, val, StringComparison.Ordinal))
                 {
+                    _isSanitizingJoinInput = true;
                     _joinCodeInput.SetTextWithoutNotify(clean);
-                    _joinCodeInput.caretPosition = clean.Length;
+                    _joinCodeInput.MoveTextEnd(false);
+                    _isSanitizingJoinInput = false;
                 }
             });
             _joinCodeInput.onSubmit.AddListener(_ => JoinPrivateRoomAction());
@@ -9283,22 +9564,38 @@ namespace Emperor.CarromClash
 
         private TMP_InputField CreateInputField(string name, Transform parent, string placeholder)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TMP_InputField));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.05f, 0.1f);
-            rt.anchorMax = new Vector2(0.95f, 0.9f);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
 
-            var textArea = CreateRect("TextArea", go.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var ph = CreateText("Placeholder", textArea, placeholder, _fontMono, 30, ColInkMuted, TextAlignmentOptions.Left, Vector2.zero, Vector2.one);
-            var txt = CreateText("Text", textArea, "", _fontMono, 32, ColGold, TextAlignmentOptions.Left, Vector2.zero, Vector2.one);
+            var hitImg = go.GetComponent<Image>();
+            hitImg.color = new Color(0f, 0f, 0f, 0f);
+            hitImg.raycastTarget = true;
+
+            var textArea = CreateRect("TextArea", go.transform, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.92f), Vector2.zero, Vector2.zero);
+            textArea.gameObject.AddComponent<RectMask2D>();
+            var ph = CreateText("Placeholder", textArea, placeholder, _fontMono, 30, new Color(ColInkMuted.r, ColInkMuted.g, ColInkMuted.b, 0.42f), TextAlignmentOptions.Left, Vector2.zero, Vector2.one);
+            var txt = CreateText("Text", textArea, "", _fontMono, 34, ColGold, TextAlignmentOptions.Left, Vector2.zero, Vector2.one);
+            txt.enableAutoSizing = true;
+            txt.fontSizeMin = 20f;
+            txt.fontSizeMax = 34f;
 
             var inp = go.GetComponent<TMP_InputField>();
+            inp.targetGraphic = hitImg;
             inp.textViewport = textArea;
             inp.textComponent = txt;
             inp.placeholder = ph;
+            inp.caretColor = ColGold;
+            inp.customCaretColor = true;
+            inp.selectionColor = new Color(ColGold.r, ColGold.g, ColGold.b, 0.28f);
+            inp.lineType = TMP_InputField.LineType.SingleLine;
+            inp.contentType = TMP_InputField.ContentType.Custom;
+            inp.inputType = TMP_InputField.InputType.Standard;
+            inp.characterValidation = TMP_InputField.CharacterValidation.None;
             inp.characterLimit = 8;
             return inp;
         }

@@ -14,11 +14,11 @@ on:
       xcode_release_tag:
         description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
         required: false
-        default: "ios-xcode-v1.0.22-b14"
+        default: "ios-xcode-v1.0.22-b15"
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "14"
+        default: "15"
       bundle_version:
         description: "iOS CFBundleShortVersionString marketing version"
         required: false
@@ -28,6 +28,15 @@ on:
         required: true
         type: boolean
         default: true
+      runner_label:
+        description: "macOS runner pool (use macos-15-intel if macos-26 arm64 queue is congested; still enforces Xcode 26 / iOS 26 SDK)"
+        required: false
+        type: choice
+        default: "macos-26"
+        options:
+          - macos-26
+          - macos-15-intel
+          - macos-15
 
 permissions:
   contents: read
@@ -84,7 +93,7 @@ jobs:
     name: CocoaPods, Xcode 26 Archive & TestFlight Upload (macos-26)
     needs: [export-xcode-cloud]
     if: ${{ always() && (needs.export-xcode-cloud.result == 'success' || needs.export-xcode-cloud.result == 'skipped') }}
-    runs-on: macos-26
+    runs-on: ${{ github.event.inputs.runner_label || 'macos-26' }}
     timeout-minutes: 60
 
     env:
@@ -94,11 +103,14 @@ jobs:
       - name: Select Xcode 26 (iOS 26 SDK)
         run: |
           XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$XCODE_APP" ]; then
-            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          if [ -z "$XCODE_APP" ]; then
+            echo "ERROR: Xcode 26 not installed on this runner image! Available:"
+            ls -d /Applications/Xcode*.app || true
+            exit 1
           fi
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
-          xcodebuild -showsdks | grep iphoneos
+          xcodebuild -showsdks | grep -E "iphoneos2[6-9]\."
 
       - name: Download Exported Xcode Project (Cloud Unity Artifact)
         if: ${{ github.event.inputs.build_mode == 'cloud_unity_export' }}

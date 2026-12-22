@@ -381,10 +381,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1022_IosBuild14_Android22_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1023_Android24_Ios15_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(22, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.21 Android release requires versionCode 22.");
-            Assert.AreEqual(14, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 14.");
+            Assert.AreEqual(24, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.23 Android release requires versionCode 24.");
+            Assert.AreEqual(15, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 15.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -648,8 +648,56 @@ namespace Emperor.CarromClash.Tests
             Assert.AreEqual("9X4M", CarromClashApp.ExtractPrivateCodeSuffix(waInvite));
             Assert.AreEqual("CAR-9X4M", CarromClashApp.BuildCanonicalPrivateRoomCode(waInvite));
 
+            // Pasted invite/URL WITHOUT "CAR-" must extract the real 4-char code, NEVER "JOIN" / "ROMC" / "HTTP"
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("Join my Carrom Clash table! Code: 7K9P"));
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("Carrom Clash table 7K9P"));
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("https://carrom.emperorsmartsolutions.com/?room=7K9P"));
+            Assert.AreEqual("8M3Q", CarromClashApp.ExtractPrivateCodeSuffix("https://carrom.emperorsmartsolutions.com/?room=car-8m3q"));
+            Assert.AreEqual("7K9P", CarromClashApp.ExtractPrivateCodeSuffix("car 7k9p"));
+            Assert.AreEqual("WXYZ", CarromClashApp.ExtractPrivateCodeSuffix("Join my game WXYZ"));
+            Assert.AreEqual("", CarromClashApp.ExtractPrivateCodeSuffix("CAR-"));
+
             // Incomplete code rejected cleanly
             Assert.AreEqual("", CarromClashApp.BuildCanonicalPrivateRoomCode("7K9"));
+        }
+
+        [Test]
+        public void PrivateJoinInput_ValidatorNormalizesUppercase_AndAvoidsImeRewrite()
+        {
+            Assert.AreEqual('K', CarromClashApp.ValidatePrivateCodeChar("7", 1, 'k'));
+            Assert.AreEqual('9', CarromClashApp.ValidatePrivateCodeChar("7K", 2, '9'));
+            Assert.AreEqual('-', CarromClashApp.ValidatePrivateCodeChar("", 0, '-'));
+            Assert.AreEqual('\0', CarromClashApp.ValidatePrivateCodeChar("7K", 2, '\n'));
+            Assert.AreEqual('\0', CarromClashApp.ValidatePrivateCodeChar("7K", 2, '\u2605'));
+
+            Assert.IsTrue(CarromClashApp.IsCleanUpperAlnumMax4(""));
+            Assert.IsTrue(CarromClashApp.IsCleanUpperAlnumMax4("7K9P"));
+            Assert.IsTrue(CarromClashApp.IsCleanUpperAlnumMax4("CAR2"));
+            Assert.IsFalse(CarromClashApp.IsCleanUpperAlnumMax4("7k9p"));
+            Assert.IsFalse(CarromClashApp.IsCleanUpperAlnumMax4("CAR-"));
+            Assert.IsFalse(CarromClashApp.IsCleanUpperAlnumMax4("7K9PX"));
+
+            var host = new GameObject("TmpJoinInputTestHost");
+            host.SetActive(false);
+            try
+            {
+                var app = host.AddComponent<CarromClashApp>();
+                var createField = typeof(CarromClashApp).GetMethod(
+                    "CreateInputField",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(createField, "CreateInputField method must exist.");
+                var inp = createField.Invoke(app, new object[] { "JoinCodeTest", host.transform, "7K9P" }) as TMPro.TMP_InputField;
+                Assert.IsNotNull(inp);
+                Assert.IsNotNull(inp.targetGraphic, "TMP_InputField must have a raycastTarget Graphic so mobile taps reliably focus the box.");
+                Assert.IsTrue(inp.targetGraphic.raycastTarget);
+                Assert.AreEqual(TMPro.TMP_InputField.LineType.SingleLine, inp.lineType);
+                Assert.AreEqual(TMPro.TMP_InputField.ContentType.Custom, inp.contentType);
+                Assert.AreEqual(TMPro.TMP_InputField.InputType.Standard, inp.inputType);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
         }
 
         [Test]
