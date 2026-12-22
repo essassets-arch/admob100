@@ -273,13 +273,21 @@ UF_FW_DIR=""${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/UnityFramework.framewo
 mkdir -p ""$APP_RES_DIR""
 for src_dir in ""$UF_FW_DIR"" ""${PODS_CONFIGURATION_BUILD_DIR:-}"" ""${BUILT_PRODUCTS_DIR:-}""; do
   [ -n ""$src_dir"" ] && [ -d ""$src_dir"" ] || continue
-  find ""$src_dir"" -maxdepth 2 -name ""*.bundle"" -type d -not -path ""*.app/*"" 2>/dev/null | while IFS= read -r bundle; do
-    bname=""$(basename ""$bundle"")""
-    [ ""$bundle"" != ""$APP_RES_DIR/$bname"" ] || continue
-    rm -rf ""$APP_RES_DIR/$bname""
-    cp -R ""$bundle"" ""$APP_RES_DIR/$bname""
-    echo ""[ESS] Copied pod resource bundle into main bundle: $bname""
-  done
+  (
+    cd ""$src_dir""
+    find -L . -maxdepth 2 -name ""*.bundle"" 2>/dev/null | while IFS= read -r rel_bundle; do
+      rel_bundle=""${rel_bundle#./}""
+      case ""$rel_bundle"" in
+        *.app|*.app/*|Frameworks/*) continue ;;
+      esac
+      src_path=""$src_dir/$rel_bundle""
+      bname=""$(basename ""$rel_bundle"")""
+      [ -e ""$src_path"" ] || continue
+      rm -rf ""$APP_RES_DIR/$bname""
+      cp -RL ""$src_path"" ""$APP_RES_DIR/$bname""
+      echo ""[ESS] Copied pod resource bundle into main bundle: $bname""
+    done
+  )
 done
 ";
             pbx.AddShellScriptBuildPhase(mainTargetGuid, "[ESS] Copy Pod Resource Bundles", "/bin/sh", copyBundlesScript);
