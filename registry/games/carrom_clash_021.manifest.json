@@ -217,7 +217,7 @@
         },
         {
           "id": "interstitial_lobby_play_online",
-          "label": "Lobby Play Online Button Interstitial",
+          "label": "Lobby Play Online Closable Interstitial",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
@@ -227,7 +227,7 @@
         },
         {
           "id": "interstitial_lobby_play_computer",
-          "label": "Play vs Computer Launch Interstitial",
+          "label": "Play vs Computer Closable Interstitial",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
@@ -237,7 +237,7 @@
         },
         {
           "id": "interstitial_lobby_play_offline",
-          "label": "Pass and Play Launch Interstitial",
+          "label": "Pass and Play Closable Interstitial",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
@@ -247,7 +247,7 @@
         },
         {
           "id": "interstitial_lobby_private_table",
-          "label": "Private Friend Room Entry Interstitial",
+          "label": "Private Friend Room Closable Interstitial",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,

@@ -1091,4 +1091,88 @@ describe("Carrom Clash AWS API — Security, Progression & Live 1v1/2v2 WebSocke
       c2.close();
     }
   });
+
+  it("4P private table authorizes Host SWAP_WAITING_SEATS drag-and-drop across Team A/B, rejects guests, and preserves teams on START_ROOM", async () => {
+    const auths = await Promise.all(
+      ["DragHost", "DragFriend1", "DragFriend2"].map(async (name, idx) =>
+        (
+          await server.app.inject({
+            method: "POST",
+            url: "/v1/auth/guest",
+            payload: { deviceKey: `ws-4p-drag-${idx}-${Date.now()}`, displayName: name },
+          })
+        ).json()
+      )
+    );
+    const clients = await Promise.all(auths.map((a) => openWs(baseWs, a.accessToken)));
+    try {
+      await Promise.all(clients.map((c) => c.nextOfType("WELCOME")));
+      clients[0].send({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 4 });
+      const created = await clients[0].nextOfType("ROOM_CREATED");
+      expect(created.hostUserId).toBe(auths[0].player.userId);
+      const code = created.roomCode as string;
+
+      // Friends 1 and 2 join Seats 1 and 2 respectively (Friend1=Team B, Friend2=Team A initially)
+      clients[1].send({ type: "JOIN_ROOM", roomCode: code });
+      await Promise.all([clients[0].nextOfType("ROOM_UPDATED"), clients[1].nextOfType("ROOM_UPDATED")]);
+
+      clients[2].send({ type: "JOIN_ROOM", roomCode: code });
+      await Promise.all([
+        clients[0].nextOfType("ROOM_UPDATED"),
+        clients[1].nextOfType("ROOM_UPDATED"),
+        clients[2].nextOfType("ROOM_UPDATED"),
+      ]);
+
+      // Non-host guest attempting SWAP_WAITING_SEATS must be rejected with NOT_HOST
+      clients[1].send({ type: "SWAP_WAITING_SEATS", fromSeat: 1, toSeat: 2 });
+      const guestErr = await clients[1].nextOfType("ERROR");
+      expect(guestErr.code).toBe("NOT_HOST");
+
+      // Host swaps Friend1 (Seat 1, Team B) with Friend2 (Seat 2, Team A) -> Friend1 becomes Host's partner on Team A!
+      clients[0].send({ type: "SWAP_WAITING_SEATS", fromSeat: 1, toSeat: 2 });
+      const afterFriendSwap = await Promise.all([
+        clients[0].nextOfType("ROOM_UPDATED"),
+        clients[1].nextOfType("ROOM_UPDATED"),
+        clients[2].nextOfType("ROOM_UPDATED"),
+      ]);
+      const seatsAfter1 = afterFriendSwap[0].seats as Array<{ seat: number; team: number; userId?: string; open?: boolean }>;
+      expect(afterFriendSwap[0].hostUserId).toBe(auths[0].player.userId);
+      expect(seatsAfter1[2].userId).toBe(auths[1].player.userId);
+      expect(seatsAfter1[2].team).toBe(0);
+      expect(seatsAfter1[1].userId).toBe(auths[2].player.userId);
+      expect(seatsAfter1[1].team).toBe(1);
+
+      // Host can even drag themselves (Seat 0, Team A) to Open Seat 3 (Team B) while retaining hostUserId!
+      clients[0].send({ type: "SWAP_WAITING_SEATS", fromSeat: 0, toSeat: 3 });
+      const afterHostMove = await Promise.all([
+        clients[0].nextOfType("ROOM_UPDATED"),
+        clients[1].nextOfType("ROOM_UPDATED"),
+        clients[2].nextOfType("ROOM_UPDATED"),
+      ]);
+      const seatsAfter2 = afterHostMove[1].seats as Array<{ seat: number; team: number; userId?: string; open?: boolean }>;
+      expect(afterHostMove[1].hostUserId).toBe(auths[0].player.userId);
+      expect(seatsAfter2[3].userId).toBe(auths[0].player.userId);
+      expect(seatsAfter2[3].team).toBe(1);
+      expect(seatsAfter2[0].open).toBe(true);
+
+      // Host (now on Seat 3) starts room with 1 bot filling Open Seat 0 -> teammates preserved!
+      clients[0].send({ type: "START_ROOM", fillBots: true });
+      const started = await Promise.all([
+        clients[0].nextOfType("MATCH_STARTED"),
+        clients[1].nextOfType("MATCH_STARTED"),
+        clients[2].nextOfType("MATCH_STARTED"),
+      ]);
+      const startedSeats = started[0].seats as Array<{ seat: number; team: number; userId?: string; isBot?: boolean }>;
+      expect(startedSeats[0].isBot).toBe(true);
+      expect(startedSeats[0].team).toBe(0);
+      expect(startedSeats[2].userId).toBe(auths[1].player.userId);
+      expect(startedSeats[2].team).toBe(0);
+      expect(startedSeats[1].userId).toBe(auths[2].player.userId);
+      expect(startedSeats[1].team).toBe(1);
+      expect(startedSeats[3].userId).toBe(auths[0].player.userId);
+      expect(startedSeats[3].team).toBe(1);
+    } finally {
+      clients.forEach((c) => c.close());
+    }
+  });
 });

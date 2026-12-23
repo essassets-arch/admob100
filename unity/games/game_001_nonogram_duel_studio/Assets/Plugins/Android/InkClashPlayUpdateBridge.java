@@ -3,6 +3,8 @@ package com.emperorsmartsolutions.nonogramduelstudio;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -44,10 +46,11 @@ public final class InkClashPlayUpdateBridge {
         }
         final Activity activity = getCurrentActivitySafe();
         if (!isActivityAlive(activity)) {
-            emitCheckResult(false, 0, false, false);
+            emitCheckResult("error", 0, false, 0, false, false);
             return;
         }
         final Context appCtx = activity.getApplicationContext();
+        final int installedVersionCode = getInstalledVersionCode(appCtx);
         activity.runOnUiThread(() -> {
             try {
                 AppUpdateManager manager = AppUpdateManagerFactory.create(appCtx);
@@ -56,7 +59,7 @@ public final class InkClashPlayUpdateBridge {
                 task.addOnSuccessListener(info -> {
                     if (info == null) {
                         sLatestUpdateInfo = null;
-                        emitCheckResult(false, 0, false, false);
+                        emitCheckResult("error", installedVersionCode, false, 0, false, false);
                         return;
                     }
                     sLatestUpdateInfo = info;
@@ -65,21 +68,26 @@ public final class InkClashPlayUpdateBridge {
                     boolean updateAvailable = availability == UpdateAvailability.UPDATE_AVAILABLE || inProgress;
                     int availableVersionCode = updateAvailable ? info.availableVersionCode() : 0;
                     boolean immediateAllowed = updateAvailable && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE);
-                    Log.i(TAG, "Play update check: available=" + updateAvailable
+                    String status = updateAvailable
+                            ? "available"
+                            : (availability == UpdateAvailability.UPDATE_NOT_AVAILABLE ? "none" : "error");
+                    Log.i(TAG, "Play update check: status=" + status
+                            + " installed=" + installedVersionCode
+                            + " available=" + updateAvailable
                             + " code=" + availableVersionCode
                             + " immediate=" + immediateAllowed
                             + " inProgress=" + inProgress);
-                    emitCheckResult(updateAvailable, availableVersionCode, immediateAllowed, inProgress);
+                    emitCheckResult(status, installedVersionCode, updateAvailable, availableVersionCode, immediateAllowed, inProgress);
                 });
                 task.addOnFailureListener(err -> {
                     Log.w(TAG, "Play update check skipped/unavailable: " + (err != null ? err.getMessage() : "unknown"));
                     sLatestUpdateInfo = null;
-                    emitCheckResult(false, 0, false, false);
+                    emitCheckResult("error", installedVersionCode, false, 0, false, false);
                 });
             } catch (Throwable t) {
                 Log.w(TAG, "checkForUpdate warning: " + t.getMessage());
                 sLatestUpdateInfo = null;
-                emitCheckResult(false, 0, false, false);
+                emitCheckResult("error", installedVersionCode, false, 0, false, false);
             }
         });
     }
@@ -109,6 +117,8 @@ public final class InkClashPlayUpdateBridge {
                                     || availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS)
                                     && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE);
                     if (canStartImmediate) {
+                        // AppUpdateInfo is single-use in Play Core: consume before launch so any retry opens Play Store cleanly.
+                        sLatestUpdateInfo = null;
                         AppUpdateOptions options = AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build();
                         launchedImmediate = manager.startUpdateFlowForResult(
                                 info,
@@ -205,7 +215,27 @@ public final class InkClashPlayUpdateBridge {
         }
     }
 
+    @SuppressWarnings("deprecation")
+    private static int getInstalledVersionCode(final Context context) {
+        if (context == null) return 0;
+        try {
+            PackageManager pm = context.getPackageManager();
+            if (pm == null) return 0;
+            PackageInfo info = pm.getPackageInfo(context.getPackageName(), 0);
+            if (info == null) return 0;
+            long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? info.getLongVersionCode()
+                    : info.versionCode;
+            return code > 0L && code <= Integer.MAX_VALUE ? (int) code : 0;
+        } catch (Throwable t) {
+            Log.w(TAG, "getInstalledVersionCode warning: " + t.getMessage());
+            return 0;
+        }
+    }
+
     private static void emitCheckResult(
+            final String status,
+            final int installedVersionCode,
             final boolean updateAvailable,
             final int availableVersionCode,
             final boolean immediateAllowed,
@@ -213,6 +243,8 @@ public final class InkClashPlayUpdateBridge {
     ) {
         try {
             JSONObject obj = new JSONObject();
+            obj.put("status", status != null ? status : "error");
+            obj.put("installedVersionCode", installedVersionCode);
             obj.put("updateAvailable", updateAvailable);
             obj.put("availableVersionCode", availableVersionCode);
             obj.put("immediateAllowed", immediateAllowed);

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ESS.MultiGameNotifications.Core;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -147,17 +148,45 @@ namespace Emperor.BlockGridZen.Tests
         }
 
         [Test]
-        public void AndroidReleaseV111_ManifestGameActivity_ProductionAdMob_AndIconsPresent()
+        public void AndroidReleaseV113_ManifestGameActivity_ProductionAdMob_PushNotifications_AndIconsPresent()
         {
-            Assert.AreEqual("1.1.1", BlockGridBuildConfig.AndroidVersionName);
-            Assert.AreEqual(3, BlockGridBuildConfig.CurrentAndroidVersionCode);
+            Assert.AreEqual("1.1.3", BlockGridBuildConfig.AndroidVersionName);
+            Assert.AreEqual(5, BlockGridBuildConfig.CurrentAndroidVersionCode);
             Assert.AreEqual("block_grid_011", BlockGridBuildConfig.PlatformGameId);
             Assert.IsTrue(BlockGridBuildConfig.AdsEnabledInRelease);
             Assert.AreEqual("ca-app-pub-9661048212416719~8154172127", BlockGridBuildConfig.AndroidAdMobAppId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/2750811360", BlockGridBuildConfig.AndroidBannerUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/1073225625", BlockGridBuildConfig.AndroidInterstitialUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/5447971944", BlockGridBuildConfig.AndroidRewardedUnitId);
+            Assert.AreEqual("ca-app-pub-9661048212416719/7962067605", BlockGridBuildConfig.AndroidAppOpenUnitId);
+            Assert.AreEqual("800543800", BlockGridBuildConfig.AndroidUnityAdsGameId);
+            Assert.AreEqual("BP_Banner_Android", BlockGridBuildConfig.AndroidUnityAdsBannerPlacement);
+            Assert.AreEqual("BP_Interstitial_Android", BlockGridBuildConfig.AndroidUnityAdsInterstitialPlacement);
+            Assert.AreEqual("BP_Rewarded_Android", BlockGridBuildConfig.AndroidUnityAdsRewardedPlacement);
             Assert.IsFalse(BlockGridBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
             Assert.IsFalse(BlockGridBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));
             Assert.IsFalse(BlockGridBuildConfig.AndroidRewardedUnitId.Contains("3940256099942544"));
             Assert.IsFalse(BlockGridBuildConfig.AndroidAppOpenUnitId.Contains("3940256099942544"));
+
+            string mainGradlePath = Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle");
+            Assert.IsTrue(File.Exists(mainGradlePath), "mainTemplate.gradle missing");
+            string gradle = File.ReadAllText(mainGradlePath);
+            Assert.IsTrue(gradle.Contains("com.google.android.gms:play-services-ads:25.5.0"), "AdMob SDK 25.5.0 required");
+            Assert.IsTrue(gradle.Contains("com.google.android.ump:user-messaging-platform:3.1.0"), "UMP SDK 3.1.0 required");
+            Assert.IsTrue(gradle.Contains("com.unity3d.ads:unity-ads:4.22.0"), "Unity Ads SDK 4.22.0 required for AdMob fallback");
+            Assert.IsTrue(gradle.Contains("com.google.ads.mediation:unity:4.22.0.0"), "Google AdMob Unity Mediation Adapter 4.22.0.0 required");
+            Assert.IsTrue(gradle.Contains("com.google.android.play:app-update:2.1.0"), "Google Play In-App Updates SDK 2.1.0 required for mandatory updates");
+            Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-bom:35.3.0"), "Firebase BoM 35.3.0 required");
+            Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-messaging"), "Firebase Messaging required");
+            Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-appcheck-playintegrity"), "Play Integrity App Check required");
+
+            Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Plugins", "Android", "BlockGridPlayUpdateBridge.java")), "BlockGridPlayUpdateBridge.java required");
+
+            // Ensure zero server-side keys/credentials ever enter BlockGridBuildConfig
+            string buildCfgPath = Path.Combine(Application.dataPath, "Scripts", "BlockGridBuildConfig.cs");
+            string buildCfgSrc = File.ReadAllText(buildCfgPath);
+            Assert.IsFalse(buildCfgSrc.Contains("StatsApiKey", StringComparison.OrdinalIgnoreCase), "Unity Ads Stats API Key must never appear in BlockGridBuildConfig!");
+            Assert.IsFalse(buildCfgSrc.Contains("BEGIN PRIVATE KEY", StringComparison.OrdinalIgnoreCase), "Private keys must never appear in BlockGridBuildConfig!");
 
             string manifestPath = Path.Combine(Application.dataPath, "Plugins", "Android", "AndroidManifest.xml");
             Assert.IsTrue(File.Exists(manifestPath), "AndroidManifest.xml missing");
@@ -169,14 +198,46 @@ namespace Emperor.BlockGridZen.Tests
             Assert.IsTrue(xml.Contains("android:value=\"game\""));
             Assert.IsTrue(xml.Contains("android:name=\"unityplayer.UnityActivity\""));
             Assert.IsTrue(xml.Contains("android:hardwareAccelerated=\"true\""));
+            Assert.IsTrue(xml.Contains("android:usesCleartextTraffic=\"false\""));
             Assert.IsTrue(xml.Contains(BlockGridBuildConfig.AndroidAdMobAppId));
             Assert.IsTrue(xml.Contains("com.google.android.gms.permission.AD_ID"));
-            Assert.IsFalse(xml.Contains("tools:node=\"remove\""), "v1.1.0 with Ads ON must not strip AD_ID or MobileAdsInitProvider!");
+            Assert.IsTrue(xml.Contains("android.permission.POST_NOTIFICATIONS"));
+            Assert.IsTrue(xml.Contains("firebase_messaging_installation_id_enabled"));
+            Assert.IsTrue(xml.Contains("com.google.firebase.messaging.default_notification_channel_id"));
+            Assert.IsTrue(xml.Contains("ess_block_grid_alerts"));
+            Assert.IsTrue(xml.Contains("com.ess.notifications.ESSFirebaseMessagingService"));
+            Assert.IsFalse(xml.Contains("tools:node=\"remove\""), "v1.1.3 with Ads ON must not strip AD_ID or MobileAdsInitProvider!");
             Assert.IsFalse(xml.Contains("ca-app-pub-3940256099942544"), "Google test AdMob App ID found in AndroidManifest!");
 
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "blockgrid_launcher_icon_512.png")));
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "blockgrid_adaptive_bg_432.png")));
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "blockgrid_adaptive_fg_432.png")));
+        }
+
+        [Test]
+        public void FirebasePushIntegration_ProductionSettings_AndZeroDevOverrides()
+        {
+            ESSNotificationSettings settings = Resources.Load<ESSNotificationSettings>("ESSNotificationSettings");
+            Assert.IsNotNull(settings, "Assets/Resources/ESSNotificationSettings.asset is missing.");
+            Assert.AreEqual("Block Grid Zen", settings.GameDisplayName);
+            Assert.AreEqual("com.emperorsmartsolutions.block_grid_zen_offline", settings.ExpectedPackageName);
+            Assert.AreEqual("ess-multigame-notifications", settings.ExpectedFirebaseProjectId);
+            Assert.AreEqual("1:403886749307:android:84e86a26eebf5b0a96d4de", settings.ExpectedFirebaseAppId);
+            Assert.AreEqual("https://push-api.emperorsmartsolutions.com", settings.BackendBaseUrl);
+            Assert.AreEqual("ess_block_grid_alerts", settings.DefaultChannelId);
+            Assert.AreEqual(ESSPushProviderPreference.NativeAndroidFidBridge, settings.ProviderPreference);
+            Assert.AreEqual(ESSPermissionPromptMode.PromptOnceOnFirstInit, settings.PermissionPromptMode);
+            Assert.IsTrue(settings.EnableNotifications);
+            Assert.IsTrue(settings.EnableBackendRegistration);
+            Assert.IsTrue(settings.EnableTelemetryReporting);
+            Assert.IsTrue(settings.EnablePlayIntegrityAppCheck);
+            Assert.IsFalse(settings.EnableDebugLogging);
+            Assert.IsFalse(settings.AllowCleartextHttpInDevBuilds);
+            Assert.IsFalse(settings.AllowDebugAppCheckInDevBuilds);
+
+            string resourcesDir = Path.Combine(Application.dataPath, "Resources");
+            string[] leakedOverrides = Directory.GetFiles(resourcesDir, "ess_pilot_dev_override*", SearchOption.AllDirectories);
+            Assert.AreEqual(0, leakedOverrides.Length, "Ephemeral ess_pilot_dev_override file must never exist in Assets/Resources/!");
         }
 
         [Test]
@@ -233,6 +294,47 @@ namespace Emperor.BlockGridZen.Tests
             for (int i = 0; i < src.Length; i++)
             {
                 Assert.IsFalse(char.IsHighSurrogate(src[i]), $"Raw Unicode emoji/surrogate found in BlockGridZenApp.cs at offset {i}");
+            }
+        }
+
+        [Test]
+        public void MandatoryUpdateGate_EnforcesNewerPlayOrServerVersion_AndBuildsStoreUrl()
+        {
+            Assert.IsTrue(BlockGridMandatoryUpdateController.ShouldEnforceMandatoryUpdate(
+                playUpdateReported: true, installedVersionCode: 4, playAvailableVersionCode: 5, serverMinVersionFailed: false));
+            Assert.IsFalse(BlockGridMandatoryUpdateController.ShouldEnforceMandatoryUpdate(
+                playUpdateReported: true, installedVersionCode: 4, playAvailableVersionCode: 4, serverMinVersionFailed: false));
+            Assert.IsFalse(BlockGridMandatoryUpdateController.ShouldEnforceMandatoryUpdate(
+                playUpdateReported: false, installedVersionCode: 4, playAvailableVersionCode: 0, serverMinVersionFailed: false));
+            Assert.IsTrue(BlockGridMandatoryUpdateController.ShouldEnforceMandatoryUpdate(
+                playUpdateReported: true, installedVersionCode: 4, playAvailableVersionCode: 0, serverMinVersionFailed: false));
+            Assert.IsTrue(BlockGridMandatoryUpdateController.ShouldEnforceMandatoryUpdate(
+                playUpdateReported: false, installedVersionCode: 4, playAvailableVersionCode: 0, serverMinVersionFailed: true));
+
+            Assert.AreEqual(
+                "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.block_grid_zen_offline",
+                BlockGridMandatoryUpdateController.BuildAndroidStoreFallbackUrl(BlockGridBuildConfig.AndroidPackageId));
+
+            var go = new GameObject("MandatoryUpdateTestGo");
+            try
+            {
+                var ctrl = go.AddComponent<BlockGridMandatoryUpdateController>();
+                string raisedLabel = null;
+                ctrl.OnMandatoryUpdateRequired += lbl => raisedLabel = lbl;
+
+                ctrl.ApplyNativeCheckJson("{\"updateAvailable\":true,\"availableVersionCode\":5,\"immediateAllowed\":true,\"inProgress\":false}", 4);
+                Assert.IsTrue(ctrl.IsMandatoryUpdateRequired);
+                Assert.AreEqual(5, ctrl.AvailablePlayVersionCode);
+                Assert.IsTrue(ctrl.PlayImmediateUpdateAllowed);
+                Assert.AreEqual("Build 5", raisedLabel);
+
+                ctrl.NotifyServerUpdateRequired(6);
+                Assert.IsTrue(ctrl.IsMandatoryUpdateRequired);
+                Assert.AreEqual("Version 6", raisedLabel);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
             }
         }
     }

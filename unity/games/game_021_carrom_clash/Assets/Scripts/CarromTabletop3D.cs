@@ -119,6 +119,7 @@ namespace Emperor.CarromClash
         private float _lastBaselineHaloAlpha = -1f;
         private static readonly int MotionShinePropId = Shader.PropertyToID("_MotionShine");
         private float _bottomBannerNormInset = 0f;
+        private float _topBannerNormInset = 0f;
 
         // Tactical Match Boosters (Boric Powder / Thunder Power Shot / Pro Sight)
         private bool _armedBoricPowder = false;
@@ -499,7 +500,7 @@ namespace Emperor.CarromClash
             var bgGo = CreateMeshObject("RoyalSapphireSurround", _quadMesh, bgMat, _worldRoot.transform);
             bgGo.transform.position = new Vector3(0f, -0.46f, 0f);
             bgGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            bgGo.transform.localScale = royalSurroundTex != null ? new Vector3(26f, 26f, 1f) : new Vector3(36f, 64f, 1f);
+            bgGo.transform.localScale = royalSurroundTex != null ? new Vector3(32f, 32f, 1f) : new Vector3(36f, 64f, 1f);
             _loungeBgRenderer = bgGo.GetComponent<MeshRenderer>();
 
             // 2. Soft Feathered Board Contact Shadow (Zero ugly harsh black rectangle!)
@@ -799,6 +800,56 @@ namespace Emperor.CarromClash
             ConfigureClubCamera(force: true);
         }
 
+        public void SetTopBannerNormInset(float normInset)
+        {
+            float clamped = Mathf.Clamp(normInset, 0f, 0.30f);
+            if (Mathf.Approximately(clamped, _topBannerNormInset)) return;
+            _topBannerNormInset = clamped;
+            ConfigureClubCamera(force: true);
+        }
+
+        public static void ComputeBoardFraming(
+            float aspect,
+            float fovDeg,
+            float topBannerNormInset,
+            float bottomBannerNormInset,
+            out float dist,
+            out float upShiftWorld)
+        {
+            float safeAspect = Mathf.Clamp(aspect, 0.38f, 1.4f);
+            float halfVFov = fovDeg * 0.5f * Mathf.Deg2Rad;
+            float tanHalfV = Mathf.Tan(halfVFov);
+            float tanHalfH = tanHalfV * safeAspect;
+            float topIn = Mathf.Clamp(topBannerNormInset, 0f, 0.30f);
+            float botIn = Mathf.Clamp(bottomBannerNormInset, 0f, 0.22f);
+
+            float distWidth = (5.20f / 0.96f) / tanHalfH;
+            if (topIn > 0.0001f)
+            {
+                // Center the 3D board strictly inside the open felt window between Row-2 HUD bottom (0.858)
+                // and Bottom Striker Slider top (0.118) inside SafeAreaRoot, with clean breathing margins.
+                float safeTopY = Mathf.Clamp(1f - topIn, 0.70f, 1f);
+                float safeBotY = Mathf.Clamp(0.014f + botIn, 0f, 0.24f);
+                float safeH = Mathf.Max(0.45f, safeTopY - safeBotY);
+                float boardTopLimit = safeBotY + 0.858f * safeH - 0.018f;
+                float boardBottomLimit = safeBotY + 0.118f * safeH + 0.022f;
+                float availH = Mathf.Max(0.38f, boardTopLimit - boardBottomLimit);
+                float targetCenterY = (boardTopLimit + boardBottomLimit) * 0.5f;
+
+                float distHeight = (5.20f / availH) / tanHalfV;
+                dist = Mathf.Max(distWidth, distHeight);
+                float worldFullHeight = 2f * dist * tanHalfV;
+                upShiftWorld = (0.50f - targetCenterY) * worldFullHeight;
+            }
+            else
+            {
+                float usableHeightFrac = Mathf.Max(0.46f, 0.58f - botIn * 0.65f);
+                float distHeight = (5.20f / usableHeightFrac) / tanHalfV;
+                dist = Mathf.Max(distWidth, distHeight);
+                upShiftWorld = -0.04f - botIn * 3.8f;
+            }
+        }
+
         public void PreviewHighContrastAimForQa(float power01, Vector2 dir)
         {
             if (_boundState == null || _boundState.Pieces == null || _boundState.Pieces.Count == 0) return;
@@ -869,14 +920,7 @@ namespace Emperor.CarromClash
 #endif
 
             float aspect = Mathf.Clamp((float)Mathf.Max(1, w) / Mathf.Max(1, h), 0.38f, 1.4f);
-            float halfVFov = _cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
-            float halfHFov = Mathf.Atan(Mathf.Tan(halfVFov) * aspect);
-
-            // Board fills 95% of mobile width cleanly framed above the lifted Striker Slider & Bottom Banner Dock!
-            float usableHeightFrac = Mathf.Max(0.46f, 0.58f - _bottomBannerNormInset * 0.65f);
-            float distWidth = (5.20f / 0.96f) / Mathf.Tan(halfHFov);
-            float distHeight = (5.20f / usableHeightFrac) / Mathf.Tan(halfVFov);
-            float dist = Mathf.Max(distWidth, distHeight);
+            ComputeBoardFraming(aspect, _cam.fieldOfView, _topBannerNormInset, _bottomBannerNormInset, out float dist, out float upShiftWorld);
 
             float tiltRad = 5.5f * Mathf.Deg2Rad;
             float yawRad = _cameraYawDeg * Mathf.Deg2Rad;
@@ -884,10 +928,8 @@ namespace Emperor.CarromClash
                 -Mathf.Sin(yawRad) * dist * Mathf.Sin(tiltRad),
                 dist * Mathf.Cos(tiltRad),
                 -Mathf.Cos(yawRad) * dist * Mathf.Sin(tiltRad));
-            // Shift board framing upward cleanly when bottom banner dock lifts the slider
-            float zShift = -0.04f - _bottomBannerNormInset * 3.8f;
-            Vector3 lookTarget = new Vector3(0f, 0f, zShift);
             Vector3 upDir = new Vector3(Mathf.Sin(yawRad), 0f, Mathf.Cos(yawRad));
+            Vector3 lookTarget = upDir * upShiftWorld;
             _camBasePos = lookTarget + orbitOffset;
             _camBaseRot = Quaternion.LookRotation(lookTarget - _camBasePos, upDir);
             _cam.transform.SetPositionAndRotation(_camBasePos, _camBaseRot);

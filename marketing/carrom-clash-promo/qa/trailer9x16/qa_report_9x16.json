@@ -1,0 +1,49 @@
+{
+  "finalMp4": "D:\\projects\\admob100\\marketing\\carrom-clash-promo\\out\\CarromClash_Mobile_52s_9x16_NoVO.mp4",
+  "contactSheet": "D:\\projects\\admob100\\marketing\\carrom-clash-promo\\qa\\trailer9x16\\contact_sheet_9x16.png",
+  "ffprobe": {
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "r_frame_rate": "60/1",
+        "avg_frame_rate": "60/1"
+      },
+      {
+        "codec_name": "aac",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "avg_frame_rate": "0/0"
+      }
+    ],
+    "format": {
+      "duration": "52.100000",
+      "size": "29208294",
+      "bit_rate": "4484958"
+    }
+  },
+  "audioMetrics": {
+    "lufs": -14,
+    "peak": -5.8,
+    "silenceSec": 0,
+    "durationSec": 52.1
+  },
+  "sampleTs": [
+    1.5,
+    6.8,
+    13.5,
+    22.3,
+    26.2,
+    30,
+    32.8,
+    37.2,
+    42.2,
+    49
+  ],
+  "directorVerdict": {
+    "error": "{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}"
+  }
+}

@@ -93,6 +93,14 @@ const SwitchSeatMsg = z
   })
   .strict();
 
+const SwapWaitingSeatsMsg = z
+  .object({
+    type: z.literal("SWAP_WAITING_SEATS"),
+    fromSeat: z.number().int().min(0).max(3),
+    toSeat: z.number().int().min(0).max(3),
+  })
+  .strict();
+
 const StartRoomMsg = z
   .object({
     type: z.literal("START_ROOM"),
@@ -175,6 +183,7 @@ const ClientMessageSchema = z.discriminatedUnion("type", [
   JoinRoomMsg,
   RejoinRoomMsg,
   SwitchSeatMsg,
+  SwapWaitingSeatsMsg,
   StartRoomMsg,
   SubmitShotMsg,
   AimPreviewMsg,
@@ -569,14 +578,7 @@ export class AuthoritativeCarromHub {
           }
           slot.connected = true;
           client.roomId = room.id;
-          this.send(client.socket, {
-            type: "ROOM_UPDATED",
-            roomId: room.id,
-            roomCode: room.roomCode,
-            mode: room.mode,
-            playerCount: room.playerCount,
-            seats: this.serializeSeats(room),
-          });
+          this.send(client.socket, this.buildWaitingRoomPayload(room, "ROOM_UPDATED"));
         } else {
           this.userActiveRoom.delete(profile.userId);
         }
@@ -729,6 +731,10 @@ export class AuthoritativeCarromHub {
         this.switchSeat(client, msg.targetSeat);
         return;
 
+      case "SWAP_WAITING_SEATS":
+        this.swapWaitingSeats(client, msg.fromSeat, msg.toSeat);
+        return;
+
       case "START_ROOM":
         this.startPrivateRoom(client, msg.fillBots);
         return;
@@ -800,14 +806,7 @@ export class AuthoritativeCarromHub {
       slot.connected = true;
       client.roomId = room.id;
       this.userActiveRoom.set(client.userId, room.id);
-      this.send(client.socket, {
-        type: "ROOM_UPDATED",
-        roomId: room.id,
-        roomCode: room.roomCode,
-        mode: room.mode,
-        playerCount: room.playerCount,
-        seats: this.serializeSeats(room),
-      });
+      this.send(client.socket, this.buildWaitingRoomPayload(room, "ROOM_UPDATED"));
       return;
     }
     if (room.status !== "ACTIVE" || !room.state) {
@@ -1149,14 +1148,7 @@ export class AuthoritativeCarromHub {
     client.roomId = roomId;
     this.userActiveRoom.set(client.userId, roomId);
 
-    this.send(client.socket, {
-      type: "ROOM_CREATED",
-      roomId,
-      roomCode,
-      mode,
-      playerCount,
-      seats: this.serializeSeats(room),
-    });
+    this.send(client.socket, this.buildWaitingRoomPayload(room, "ROOM_CREATED"));
   }
 
   private joinPrivateRoom(client: ConnectedClient, roomCode: string) {
@@ -1201,14 +1193,7 @@ export class AuthoritativeCarromHub {
 
     client.roomId = roomId;
     this.userActiveRoom.set(client.userId, roomId);
-    this.broadcastRoom(room, {
-      type: "ROOM_UPDATED",
-      roomId: room.id,
-      roomCode: room.roomCode,
-      mode: room.mode,
-      playerCount: room.playerCount,
-      seats: this.serializeSeats(room),
-    });
+    this.broadcastRoom(room, this.buildWaitingRoomPayload(room, "ROOM_UPDATED"));
 
     if (room.seats.every((s) => s !== null)) {
       room.status = "ACTIVE";
@@ -1239,14 +1224,69 @@ export class AuthoritativeCarromHub {
     slot.team = getTeamForSeat(targetSeat, room.playerCount);
     room.seats[targetSeat] = slot;
 
-    this.broadcastRoom(room, {
-      type: "ROOM_UPDATED",
+    this.broadcastRoom(room, this.buildWaitingRoomPayload(room, "ROOM_UPDATED"));
+  }
+
+  /**
+   * Authoritative Host drag-and-drop / swap for 4-player (2v2) waiting rooms.
+   * Swaps any two seats (occupied <-> occupied or occupied <-> open), preserving hostUserId.
+   */
+  private swapWaitingSeats(client: ConnectedClient, fromSeat: number, toSeat: number) {
+    if (!client.roomId) {
+      this.send(client.socket, { type: "ERROR", code: "NO_ACTIVE_ROOM", message: "Not in a room." });
+      return;
+    }
+    const room = this.rooms.get(client.roomId);
+    if (!room) {
+      this.send(client.socket, { type: "ERROR", code: "ROOM_EXPIRED", message: "Room is closed or expired." });
+      return;
+    }
+    if (room.status !== "WAITING") {
+      this.send(client.socket, { type: "ERROR", code: "ROOM_UNAVAILABLE", message: "Match has already started." });
+      return;
+    }
+    if (room.hostUserId !== client.userId) {
+      this.send(client.socket, { type: "ERROR", code: "NOT_HOST", message: "Only the room host can arrange teams." });
+      return;
+    }
+    if (room.playerCount !== 4) {
+      this.send(client.socket, {
+        type: "ERROR",
+        code: "INVALID_OPERATION",
+        message: "Team rearrangement is only available on 4-player tables.",
+      });
+      return;
+    }
+    if (fromSeat < 0 || fromSeat >= 4 || toSeat < 0 || toSeat >= 4 || fromSeat === toSeat) return;
+
+    const slotA = room.seats[fromSeat];
+    const slotB = room.seats[toSeat];
+    if (!slotA && !slotB) return;
+
+    room.seats[fromSeat] = slotB;
+    room.seats[toSeat] = slotA;
+    if (slotA) {
+      slotA.seat = toSeat;
+      slotA.team = getTeamForSeat(toSeat, room.playerCount);
+    }
+    if (slotB) {
+      slotB.seat = fromSeat;
+      slotB.team = getTeamForSeat(fromSeat, room.playerCount);
+    }
+
+    this.broadcastRoom(room, this.buildWaitingRoomPayload(room, "ROOM_UPDATED"));
+  }
+
+  private buildWaitingRoomPayload(room: CarromRoom, type: "ROOM_CREATED" | "ROOM_UPDATED") {
+    return {
+      type,
       roomId: room.id,
       roomCode: room.roomCode,
       mode: room.mode,
       playerCount: room.playerCount,
+      hostUserId: room.hostUserId,
       seats: this.serializeSeats(room),
-    });
+    };
   }
 
   private startPrivateRoom(client: ConnectedClient, fillBots: boolean) {
@@ -1324,6 +1364,7 @@ export class AuthoritativeCarromHub {
       prizeCoins: room.prizeCoins,
       mode: room.mode,
       playerCount: room.playerCount,
+      hostUserId: room.hostUserId,
       firstTurnSeat: room.state.activeSeat,
       turnTimeoutSec: Math.round(this.turnTimeoutMs / 1000),
       introCountdownMs: this.matchIntroCountdownMs,
@@ -2420,14 +2461,7 @@ export class AuthoritativeCarromHub {
       room.hostUserId = remainingHost.userId;
     }
     if (vacated) {
-      this.broadcastRoom(room, {
-        type: "ROOM_UPDATED",
-        roomId: room.id,
-        roomCode: room.roomCode,
-        mode: room.mode,
-        playerCount: room.playerCount,
-        seats: this.serializeSeats(room),
-      });
+      this.broadcastRoom(room, this.buildWaitingRoomPayload(room, "ROOM_UPDATED"));
     }
   }
 

@@ -7,6 +7,8 @@ namespace Emperor.NonogramDuel
     [Serializable]
     internal sealed class NativePlayUpdateCheckDto
     {
+        public string status;
+        public int installedVersionCode;
         public bool updateAvailable;
         public int availableVersionCode;
         public bool immediateAllowed;
@@ -29,16 +31,19 @@ namespace Emperor.NonogramDuel
 
         private readonly ConcurrentQueue<Action> _mainThreadQueue = new ConcurrentQueue<Action>();
         private float _lastCheckRealtime = -999f;
+        private float _lastResumeTriggerRealtime = -999f;
         private bool _playUpdateAvailable;
         private bool _serverUpdateRequired;
 
         public bool IsMandatoryUpdateRequired { get; private set; }
         public string RequiredVersionLabel { get; private set; } = string.Empty;
         public int AvailablePlayVersionCode { get; private set; }
+        public int InstalledPlayVersionCode { get; private set; }
         public bool PlayImmediateUpdateAllowed { get; private set; }
         public bool PlayUpdateInProgress { get; private set; }
 
         public event Action<string> OnMandatoryUpdateRequired;
+        public event Action OnMandatoryUpdateCleared;
 
         private void Awake()
         {
@@ -124,12 +129,35 @@ namespace Emperor.NonogramDuel
                 var dto = JsonUtility.FromJson<NativePlayUpdateCheckDto>(jsonPayload);
                 if (dto == null) return;
 
+                int effectiveInstalled = dto.installedVersionCode > 0
+                    ? dto.installedVersionCode
+                    : installedVersionCode;
+                if (effectiveInstalled > 0) InstalledPlayVersionCode = effectiveInstalled;
+
+                string status = string.IsNullOrWhiteSpace(dto.status)
+                    ? string.Empty
+                    : dto.status.Trim().ToLowerInvariant();
+
+                // Never clear an active mandatory gate on offline/API errors (prevents airplane-mode bypass).
+                if (status == "error") return;
+
+                if (status == "none")
+                {
+                    AvailablePlayVersionCode = 0;
+                    PlayImmediateUpdateAllowed = false;
+                    PlayUpdateInProgress = false;
+                    _playUpdateAvailable = false;
+                    if (!_serverUpdateRequired) RequiredVersionLabel = string.Empty;
+                    EvaluateAndRaiseMandatoryGate();
+                    return;
+                }
+
                 AvailablePlayVersionCode = Math.Max(0, dto.availableVersionCode);
                 PlayImmediateUpdateAllowed = dto.immediateAllowed;
                 PlayUpdateInProgress = dto.inProgress;
                 _playUpdateAvailable = ShouldEnforceMandatoryUpdate(
-                    dto.updateAvailable || dto.inProgress,
-                    installedVersionCode,
+                    dto.updateAvailable || dto.inProgress || status == "available",
+                    effectiveInstalled,
                     AvailablePlayVersionCode,
                     serverMinVersionFailed: false);
 
@@ -142,9 +170,11 @@ namespace Emperor.NonogramDuel
 
                 EvaluateAndRaiseMandatoryGate();
 
-                // If Google Play already has an immediate update in progress, resume it automatically
-                if (PlayUpdateInProgress && PlayImmediateUpdateAllowed)
+                // If Google Play already has an immediate update in progress, resume it automatically (throttled).
+                float now = Time.realtimeSinceStartup;
+                if (PlayUpdateInProgress && PlayImmediateUpdateAllowed && (now - _lastResumeTriggerRealtime) > 2f)
                 {
+                    _lastResumeTriggerRealtime = now;
                     TriggerStoreUpdate();
                 }
             }
@@ -224,12 +254,17 @@ namespace Emperor.NonogramDuel
 
         private void EvaluateAndRaiseMandatoryGate()
         {
+            bool wasRequired = IsMandatoryUpdateRequired;
             bool required = _playUpdateAvailable || _serverUpdateRequired;
             IsMandatoryUpdateRequired = required;
             if (required)
             {
                 string label = string.IsNullOrWhiteSpace(RequiredVersionLabel) ? "Latest Version" : RequiredVersionLabel;
                 OnMandatoryUpdateRequired?.Invoke(label);
+            }
+            else if (wasRequired)
+            {
+                OnMandatoryUpdateCleared?.Invoke();
             }
         }
     }

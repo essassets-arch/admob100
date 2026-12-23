@@ -1,0 +1,29 @@
+{
+  "captionStyle": "highlight-box",
+  "metrics": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "durationSec": 22.1,
+    "lufs": -13.9,
+    "peak": -1.5,
+    "silenceSec": 0,
+    "silencePct": 0
+  },
+  "audit": {
+    "modelUsed": "gemini-3-flash-preview",
+    "lipSyncScore": 6,
+    "realismScore": 5,
+    "voiceCleanlinessScore": 7,
+    "captionSyncAndReadabilityScore": 7,
+    "overallScore": 6,
+    "zeroOverlapAndSafeZonesOk": true,
+    "noStutterOrCutGlitches": true,
+    "issues": [
+      "AI creator exhibits slight uncanny valley effect",
+      "Skin texture appears overly smoothed and plastic"
+    ],
+    "summary": "Technically sound ad with clear audio and well-synced captions. The AI avatar is functional but lacks high-end realism.",
+    "pass": true
+  }
+}

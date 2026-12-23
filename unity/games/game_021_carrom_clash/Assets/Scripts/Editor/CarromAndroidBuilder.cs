@@ -172,8 +172,8 @@ namespace Emperor.CarromClash.Editor
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
-            PlayerSettings.bundleVersion = "1.0.27";
-            PlayerSettings.Android.bundleVersionCode = 29;
+            PlayerSettings.bundleVersion = "1.0.28";
+            PlayerSettings.Android.bundleVersionCode = 30;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.emperorsmartsolutions.carromclash");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;

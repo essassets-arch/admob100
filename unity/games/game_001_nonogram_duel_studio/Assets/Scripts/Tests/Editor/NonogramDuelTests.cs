@@ -724,8 +724,8 @@ namespace Emperor.NonogramDuel.Tests
         [Test]
         public void AndroidReleaseV227_ManifestGameActivity_ProductionAdMob_UnityFallback_MandatoryUpdate_AndIconsPresent()
         {
-            Assert.AreEqual("2.2.7", InkClashBuildConfig.AndroidVersionName);
-            Assert.AreEqual(12, InkClashBuildConfig.CurrentAndroidVersionCode);
+            Assert.AreEqual("2.2.8", InkClashBuildConfig.AndroidVersionName);
+            Assert.AreEqual(13, InkClashBuildConfig.CurrentAndroidVersionCode);
             Assert.AreEqual("inkclash_001", InkClashBuildConfig.PlatformGameId);
             Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.7 ships with UX-safe Play-linked production AdMob + Unity Ads fallback enabled.");
             Assert.AreEqual("ca-app-pub-9661048212416719~1335674414", InkClashBuildConfig.AndroidAdMobAppId);
@@ -795,12 +795,58 @@ namespace Emperor.NonogramDuel.Tests
             Assert.IsTrue(gradle.Contains("com.google.android.play:app-update:2.1.0"), "Google Play In-App Updates SDK 2.1.0 required for mandatory updates");
             Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-bom:35.3.0"), "Firebase BoM 35.3.0 required");
             Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-messaging"), "Firebase Messaging required");
+            Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-analytics"), "Firebase Google Analytics required");
             Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-appcheck-playintegrity"), "Play Integrity App Check required");
 
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Plugins", "Android", "InkClashPlayUpdateBridge.java")), "Native Play update bridge required");
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_launcher_icon_512.png")));
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_adaptive_bg_432.png")));
             Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Art", "AppIcon", "inkclash_adaptive_fg_432.png")));
+        }
+
+        [Test]
+        public void FirebaseAnalytics_BridgeGradleAndSanitizers_AreConsistentAndPiiSafe()
+        {
+            // Ad event mapping distinguishes AdMob vs Unity Ads cleanly
+            Assert.AreEqual("ad_impression", InkClashAnalytics.MapAdEventName("AD_IMPRESSION"));
+            Assert.AreEqual("inkclash_ad_rewarded", InkClashAnalytics.MapAdEventName("AD_REWARDED_COMPLETE"));
+            Assert.AreEqual("{\"ad_platform\":\"unity_ads\",\"placement\":\"daily_2x_claim\"}",
+                InkClashAnalytics.BuildAdEventJson("AD_REWARDED_COMPLETE", "unity_ads:daily_2x_claim"));
+            Assert.AreEqual("{\"ad_platform\":\"admob\",\"ad_format\":\"interstitial\"}",
+                InkClashAnalytics.BuildAdEventJson("AD_IMPRESSION", "interstitial"));
+
+            // Firebase name rules: lowercase, [a-z0-9_], <= 40 chars, must not start with a digit
+            Assert.AreEqual("rewarded_coin_rescue", InkClashAnalytics.SanitizeIdentifier("Rewarded-Coin Rescue!", "fallback"));
+            Assert.IsTrue(InkClashAnalytics.SanitizeIdentifier("9_starts_with_digit", "fallback").StartsWith("e"));
+            Assert.LessOrEqual(InkClashAnalytics.SanitizeIdentifier(new string('a', 60), "fallback").Length, 40);
+            Assert.AreEqual("fallback", InkClashAnalytics.SanitizeIdentifier("   ", "fallback"));
+            Assert.AreEqual("drop", InkClashAnalytics.SanitizeIdentifier("\"};drop", "guest"), "JSON-breaking characters must be stripped");
+
+            string start = InkClashAnalytics.BuildMatchStartJson("Online Ranked", 10);
+            Assert.AreEqual("{\"mode\":\"online_ranked\",\"puzzle_size\":10}", start);
+            string done = InkClashAnalytics.BuildMatchCompleteJson("saga", 5, true, 18, -5, float.NaN, 2);
+            StringAssert.Contains("\"won\":1", done);
+            StringAssert.Contains("\"coins_won\":0", done);
+            StringAssert.Contains("\"solve_sec\":0", done);
+            StringAssert.Contains("\"elo_delta\":18", done);
+
+            // Native bridge, Gradle templates, and C# bridge class name stay in sync
+            string androidDir = Path.Combine(Application.dataPath, "Plugins", "Android");
+            string bridgeJava = File.ReadAllText(Path.Combine(androidDir, "InkClashFirebaseAnalyticsBridge.java"));
+            Assert.IsTrue(bridgeJava.Contains("package com.emperorsmartsolutions.nonogramduelstudio;"));
+            Assert.IsTrue(bridgeJava.Contains("FirebaseAnalytics.getInstance"));
+            Assert.IsTrue(bridgeJava.Contains("EXECUTOR"), "Analytics calls must run off the UI/Unity thread.");
+            Assert.AreEqual("com.emperorsmartsolutions.nonogramduelstudio.InkClashFirebaseAnalyticsBridge", InkClashAnalytics.BridgeClass);
+            Assert.IsTrue(File.ReadAllText(Path.Combine(androidDir, "launcherTemplate.gradle")).Contains("com.google.gms.google-services"));
+            NonogramAndroidBuilder.ValidateSdkStackGradleOrThrow();
+
+            // App hooks wired (session, ads, match, login)
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "NonogramStudioApp.cs"));
+            StringAssert.Contains("InkClashAnalytics.LogSessionStart(", appSrc);
+            StringAssert.Contains("InkClashAnalytics.LogAdEvent(evType, fmt)", appSrc);
+            StringAssert.Contains("InkClashAnalytics.LogMatchStart(", appSrc);
+            StringAssert.Contains("InkClashAnalytics.LogMatchComplete(", appSrc);
+            StringAssert.Contains("InkClashAnalytics.LogSocialLogin(", appSrc);
         }
 
         [Test]
@@ -837,7 +883,42 @@ namespace Emperor.NonogramDuel.Tests
                 ctrl.ApplyNativeCheckJson("{invalid-json", 12);
                 Assert.IsTrue(ctrl.IsMandatoryUpdateRequired);
 
-                // Server minBinaryVersion trigger must also work independently
+                // Offline/API error MUST NEVER clear an active mandatory update (no airplane-mode bypass)
+                int clearedCount = 0;
+                ctrl.OnMandatoryUpdateCleared += () => clearedCount++;
+                ctrl.ApplyNativeCheckJson("{\"status\":\"error\",\"installedVersionCode\":12,\"updateAvailable\":false,\"availableVersionCode\":0}", 12);
+                Assert.IsTrue(ctrl.IsMandatoryUpdateRequired);
+                Assert.AreEqual(0, clearedCount);
+
+                // Runtime installedVersionCode from PackageManager overrides stale compile-time fallback
+                ctrl.ApplyNativeCheckJson("{\"status\":\"available\",\"installedVersionCode\":11,\"updateAvailable\":true,\"availableVersionCode\":12,\"immediateAllowed\":true,\"inProgress\":false}", 12);
+                Assert.IsTrue(ctrl.IsMandatoryUpdateRequired);
+                Assert.AreEqual(11, ctrl.InstalledPlayVersionCode);
+                Assert.AreEqual(12, ctrl.AvailablePlayVersionCode);
+
+                // Explicit Play Store UPDATE_NOT_AVAILABLE ("none") unlocks a Play-only block cleanly
+                ctrl.ApplyNativeCheckJson("{\"status\":\"none\",\"installedVersionCode\":12,\"updateAvailable\":false,\"availableVersionCode\":0}", 12);
+                Assert.IsFalse(ctrl.IsMandatoryUpdateRequired);
+                Assert.AreEqual(1, clearedCount);
+
+                // Native bridge & app UI lock invariants
+                string bridgeJava = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "InkClashPlayUpdateBridge.java"));
+                StringAssert.Contains("getLongVersionCode", bridgeJava);
+                StringAssert.Contains("\"installedVersionCode\"", bridgeJava);
+                StringAssert.Contains("\"status\"", bridgeJava);
+                StringAssert.Contains("sLatestUpdateInfo = null;", bridgeJava);
+                StringAssert.Contains("market://details?id=", bridgeJava);
+                StringAssert.Contains("https://play.google.com/store/apps/details?id=", bridgeJava);
+                StringAssert.Contains("finishAndRemoveTask", bridgeJava);
+
+                string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "NonogramStudioApp.cs"));
+                StringAssert.Contains("\"UPDATE NOW\"", appSrc);
+                StringAssert.Contains("\"CANCEL / EXIT\"", appSrc);
+                StringAssert.Contains("OnMandatoryUpdateCleared", appSrc);
+                StringAssert.Contains("KeyCode.Escape", appSrc);
+                StringAssert.Contains("IsMandatoryUpdateBlocking", appSrc);
+
+                // Server minBinaryVersion trigger must stay blocked even if Play reports "none"
                 var go2 = new GameObject("MandatoryUpdateServerTest");
                 try
                 {
@@ -847,6 +928,8 @@ namespace Emperor.NonogramDuel.Tests
                     ctrl2.NotifyServerUpdateRequired("2.3.0");
                     Assert.IsTrue(ctrl2.IsMandatoryUpdateRequired);
                     Assert.AreEqual("v2.3.0", srvLabel);
+                    ctrl2.ApplyNativeCheckJson("{\"status\":\"none\",\"installedVersionCode\":12,\"updateAvailable\":false,\"availableVersionCode\":0}", 12);
+                    Assert.IsTrue(ctrl2.IsMandatoryUpdateRequired, "Play 'none' must not clear a server-enforced minBinaryVersion gate.");
                 }
                 finally
                 {

@@ -17,8 +17,8 @@ namespace Emperor.CarromClash
     [CreateAssetMenu(fileName = "CarromBuildConfig", menuName = "Emperor/Carrom Clash Build Config")]
     public class CarromBuildConfig : ScriptableObject
     {
-        public const int CurrentAndroidVersionCode = 29;
-        public const int CurrentIosBuildNumber = 20;
+        public const int CurrentAndroidVersionCode = 30;
+        public const int CurrentIosBuildNumber = 22;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
@@ -34,6 +34,7 @@ namespace Emperor.CarromClash
         public string androidInterstitialUnitId = "ca-app-pub-9661048212416719/1395869265";
         public string androidRewardedUnitId = "ca-app-pub-9661048212416719/9463603533";
         public string androidAppOpenUnitId = "ca-app-pub-9661048212416719/5918358191";
+        public string androidNativeUnitId = "ca-app-pub-9661048212416719/4499206992";
 
         // Verified Google AdMob iOS Production IDs (Carrom Clash: Club Tour ~8127289374, Store ID 6843290784)
         public string iosAdMobAppId = "ca-app-pub-9661048212416719~8127289374";
@@ -41,6 +42,7 @@ namespace Emperor.CarromClash
         public string iosInterstitialUnitId = "ca-app-pub-9661048212416719/6459305283";
         public string iosRewardedUnitId = "ca-app-pub-9661048212416719/8199762365";
         public string iosAppOpenUnitId = "ca-app-pub-9661048212416719/2679842373";
+        public string iosNativeUnitId = "ca-app-pub-9661048212416719/1383098224";
 
         // Verified Unity Ads Fallback IDs (Direct SDK Waterfall when AdMob fails / no-fill + Mediation Bidding IDs)
         public string androidUnityAdsGameId = "800536583";

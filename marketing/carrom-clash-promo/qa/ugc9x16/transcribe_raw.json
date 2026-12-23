@@ -1,0 +1,53 @@
+{
+  "sdkHttpResponse": {
+    "headers": {
+      "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+      "content-encoding": "gzip",
+      "content-type": "application/json; charset=UTF-8",
+      "date": "Mon, 21 Dec 2026 15:08:10 GMT",
+      "server": "scaffolding on HTTPServer2",
+      "server-timing": "gfet4t7; dur=1193",
+      "transfer-encoding": "chunked",
+      "vary": "Origin, X-Origin, Referer",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "x-gemini-service-tier": "standard",
+      "x-xss-protection": "0"
+    }
+  },
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "Still upgrading boosted strikers in Carrom Maps? Stop wasting coins. Here, every striker has exact equal weight. Only your cut angle win wins. Pocket the crimson queen, cover it clean, and climb straight to Dubai. Play friends offline, crush 20 trick shots with zero timers. Download Carrom Clash free today.",
+            "audioTranscription": {
+              "text": "Still upgrading boosted strikers in Carrom Maps? Stop wasting coins. Here, every striker has exact equal weight. Only your cut angle win wins. Pocket the crimson queen, cover it clean, and climb straight to Dubai. Play friends offline, crush 20 trick shots with zero timers. Download Carrom Clash free today."
+            }
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "modelVersion": "gemini-3.5-transcribe",
+  "responseId": "2UApa6aJIvLM694Px_7_yAk",
+  "usageMetadata": {
+    "promptTokenCount": 561,
+    "candidatesTokenCount": 65,
+    "totalTokenCount": 626,
+    "promptTokensDetails": [
+      {
+        "modality": "AUDIO",
+        "tokenCount": 551
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 10
+      }
+    ],
+    "serviceTier": "standard"
+  }
+}

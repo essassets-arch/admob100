@@ -45,16 +45,16 @@ namespace Emperor.CarromClash
     }
 
     [Serializable]
-    public class WsRoomCreatedDto { public string roomId; public string roomCode; public string mode; public int playerCount; public WsSeatDto[] seats; }
+    public class WsRoomCreatedDto { public string roomId; public string roomCode; public string mode; public int playerCount; public string hostUserId; public WsSeatDto[] seats; }
 
     [Serializable]
-    public class WsMatchStartedDto { public string roomId; public string roomCode; public string clubId; public int entryCoins; public int prizeCoins; public string mode; public int playerCount; public int firstTurnSeat; public int turnDurationMs; public int turnRemainingMs; public int introCountdownMs; public string matchSeed; public WsSeatDto[] seats; public WsStateDto state; }
+    public class WsMatchStartedDto { public string roomId; public string roomCode; public string clubId; public int entryCoins; public int prizeCoins; public string mode; public int playerCount; public string hostUserId; public int firstTurnSeat; public int turnDurationMs; public int turnRemainingMs; public int introCountdownMs; public string matchSeed; public WsSeatDto[] seats; public WsStateDto state; }
 
     [Serializable]
     public class WsAimPreviewDto { public int seat; public long strikerSlideMicro; public long aimDirXMicro; public long aimDirYMicro; public long powerMicro; }
 
     [Serializable]
-    public class WsSeatDto { public int seat; public int team; public string userId; public string displayName; public int eloRating; public string equippedStrikerId; public bool isBot; public bool open; }
+    public class WsSeatDto { public int seat; public int team; public string userId; public string displayName; public int eloRating; public string equippedStrikerId; public string avatarUrl; public bool isBot; public bool open; }
 
     [Serializable]
     public class WsShotCmdDto
@@ -95,7 +95,7 @@ namespace Emperor.CarromClash
     public class WsShotResultDto { public int seat; public int clientShotSeq; public int turnDurationMs; public int turnRemainingMs; public WsShotCmdDto cmd; public WsStateDto state; }
 
     [Serializable]
-    public class WsRoomStateSyncDto { public string roomId; public string roomCode; public string clubId; public string mode; public int playerCount; public string status; public int turnDurationMs; public int turnRemainingMs; public WsSeatDto[] seats; public WsStateDto state; }
+    public class WsRoomStateSyncDto { public string roomId; public string roomCode; public string clubId; public string mode; public int playerCount; public string hostUserId; public string status; public int turnDurationMs; public int turnRemainingMs; public WsSeatDto[] seats; public WsStateDto state; }
 
     [Serializable]
     public class WsErrorDto { public string code; public string message; public string rejectReason; public int clientShotSeq; public int turnDurationMs; public int turnRemainingMs; public string clubId; public int currentCoins; public int requiredCoins; public int currentLevel; public int requiredLevel; public WsStateDto state; }
@@ -349,6 +349,8 @@ namespace Emperor.CarromClash
         private RectTransform _safeAreaRoot;
         private CarromSafeAreaFitter _safeAreaFitter;
         private GameObject _bannerGuardStrip;
+        private int _lastReportedNativeBannerPx = 0;
+        private int _lastBannerLayoutScreenH = -1;
 
         // 8 Screens + Universal Modals
         private GameObject _lobbyScreen;
@@ -539,6 +541,21 @@ namespace Emperor.CarromClash
         private readonly RectTransform[] _privWaitSeatNameRects = new RectTransform[4];
         private readonly RectTransform[] _privWaitSeatRoleRects = new RectTransform[4];
         private readonly RectTransform[] _privWaitSeatTagRects = new RectTransform[4];
+        private readonly CanvasGroup[] _privWaitSeatCanvasGroups = new CanvasGroup[4];
+        private readonly GameObject[] _privWaitSeatGripGos = new GameObject[4];
+        private readonly CarromWaitSeatDragHandler[] _privWaitSeatDraggers = new CarromWaitSeatDragHandler[4];
+        private GameObject _privWaitTeamHeaderRowGo;
+        private TMP_Text _privWaitTeamAHdrText;
+        private TMP_Text _privWaitTeamBHdrText;
+        private RectTransform _privWaitDragGhostRect;
+        private StudioCardSurface _privWaitDragGhostSurface;
+        private TMP_Text _privWaitDragGhostBadge;
+        private TMP_Text _privWaitDragGhostName;
+        private TMP_Text _privWaitDragGhostTag;
+        private string _activeRoomHostUserId = "";
+        private int _selectedPrivSwapSeat = -1;
+        private int _draggingPrivSeat = -1;
+        private int _privHoverDropSeat = -1;
         private bool _vsIsPublicSearch = false;
         private bool _vsMatchLocked = false;
         private float _vsSearchElapsed = 0f;
@@ -654,13 +671,25 @@ namespace Emperor.CarromClash
         private TMP_Text _hudP2AvatarInit;
         private GameObject _hudP3CardGo;
         private RectTransform _hudP3CardRect;
+        private StudioCardSurface _hudP3CardSurface;
         private Image _hudP3AvatarImg;
         private TMP_Text _hudP3AvatarInit;
         private Image _hudP3TimerRing;
         private TMP_Text _hudP3Name;
+        private RectTransform _hudP3NameRect;
         private TMP_Text _hudP3ScoreText;
         private Image _hudP3QueenBadge;
+        private Image _hudP3CoinBadge;
         private Image _hudP3TurnBar;
+        private GameObject _hudP4CardGo;
+        private RectTransform _hudP4CardRect;
+        private StudioCardSurface _hudP4CardSurface;
+        private Image _hudP4AvatarImg;
+        private TMP_Text _hudP4AvatarInit;
+        private Image _hudP4TimerRing;
+        private TMP_Text _hudP4Name;
+        private Image _hudP4CoinBadge;
+        private Image _hudP4TurnBar;
         private RectTransform _hudClockPillRect;
         private readonly string[] _matchSeatNames = { "You", "Challenger", "Friend 3", "Partner" };
         private readonly string[] _matchSeatAvatarUrls = new string[4];
@@ -838,6 +867,8 @@ namespace Emperor.CarromClash
                 buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidUnityAdsRewardedPlacement) ? buildCfg.androidUnityAdsRewardedPlacement : "Rewarded_Android");
 #endif
             _adMob.SetAllowBottomBannerInGameplay(false);
+            _adMob.SetAllowTopBannerInGameplay(false);
+            _adMob.SetBannerAtTop(true);
             _adMob.OnBannerHeightPxChanged += HandleBannerHeightPxChanged;
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
             {
@@ -959,12 +990,8 @@ namespace Emperor.CarromClash
             System.IO.Directory.CreateDirectory(outDir);
             yield return new WaitForSecondsRealtime(0.45f);
 
-            // Simulate realistic bottom AdMob banner dock (140px on 960p) so user sees zero-clip layout!
-            HandleBannerHeightPxChanged(88);
-            yield return new WaitForEndOfFrame();
-            yield return new WaitForEndOfFrame();
-
-            // 1. Club Lobby (English baseline — with realistic simulated bottom AdMob banner dock showing ZERO tab-bar overlap!)
+            // 1. Club Lobby (Clean without banner — banner lives strictly on top of Play Online non-gameplay screens)
+            HandleBannerHeightPxChanged(0);
             ApplyLanguageToEntireUi("en");
             ShowScreen("lobby");
             yield return CaptureFrame(outDir, "01_lobby.png");
@@ -1017,14 +1044,15 @@ namespace Emperor.CarromClash
             yield return CaptureFrame(outDir, "21_delete_account_confirm.png");
             SetModalVisible(_deleteAccountModal, false);
 
-            // 3. City Club Tour + Visible Tour Status Banner QA
+            // 3. City Club Tour (Play Online) + Top Banner Dock + Visible Tour Status Banner QA
             ShowScreen("tour");
+            HandleBannerHeightPxChanged(88);
             yield return CaptureFrame(outDir, "03_city_club_tour.png");
             ShowTourStatus(CarromLocalization.Tf("tour_locked_toast_fmt", CarromLocalization.GetClubName("delhi", "DELHI DURBAR"), 3), isError: true);
             yield return CaptureFrame(outDir, "03b_tour_locked_banner.png");
             if (_tourStatusBanner != null) _tourStatusBanner.SetActive(false);
 
-            // 4. High-Pulse Live VS Matchmaking
+            // 4. High-Pulse Live VS Matchmaking + Top Banner Dock
             _vsIsPublicSearch = true;
             _vsMatchLocked = false;
             _vsSearchElapsed = 1.4f;
@@ -1037,8 +1065,10 @@ namespace Emperor.CarromClash
             if (_vsP2Init != null) _vsP2Init.text = "AN";
             if (_vsPotAmountText != null) _vsPotAmountText.text = "200";
             ShowScreen("vs");
+            HandleBannerHeightPxChanged(88);
             yield return new WaitForSecondsRealtime(0.25f);
             yield return CaptureFrame(outDir, "04_live_vs_pulse.png");
+            HandleBannerHeightPxChanged(0);
             _vsIsPublicSearch = false;
 
             // 5. Dedicated Private Friend Table Modal (resting + keyboard-lifted clearance QA)
@@ -1052,19 +1082,87 @@ namespace Emperor.CarromClash
             yield return CaptureFrame(outDir, "05b_private_modal_keyboard_lifted.png");
             _qaForcePrivateKeyboardLift = false;
             UpdatePrivateModalKeyboardLift(instant: true);
+
+            // 5c. 4-Player Host Waiting Room (Team A vs Team B Columns + Drag Grip Handles) & After Host Move
+            string qaPrevUserId = _save.userId;
+            string qaPrevDisplayName = _save.displayName;
+            _save.userId = "qa_host_1";
+            _save.displayName = "Harsh";
+            _activeRoomCode = "CAR-4P9X";
+            _activeRoomWireCount = 4;
+            _activeRoomHumanTarget = 4;
+            _activeRoomHostUserId = "qa_host_1";
+            _activeRoomIsWaitingHost = true;
+            ApplyPrivateWaitingRoomSeats(new[]
+            {
+                new WsSeatDto { seat = 0, team = 0, userId = "qa_host_1", displayName = "Harsh" },
+                new WsSeatDto { seat = 1, team = 1, userId = "qa_f1", displayName = "Priya_Jaipur" },
+                new WsSeatDto { seat = 2, team = 0, userId = "qa_f2", displayName = "Arjun_Mumbai" },
+                new WsSeatDto { seat = 3, team = 1, open = true }
+            }, 4, ensureSelfSeat0: false);
+            SetPrivateModalView("waiting");
+            RefreshPrivateModalRoomStateUi();
+            SetPrivateModalStatus(FormatPrivateWaitingStatus(_activeRoomCode, 3, 4), isError: false);
+            yield return CaptureFrame(outDir, "31_private_wait_4p_host_drag.png");
+
+            // Host swaps self onto Seat 3 (Team B) -> HOST badge & drag handles move cleanly with Host!
+            _save.userId = "qa_host_1";
+            ApplyPrivateWaitingSwapLocal(_activeRoomSeats, 4, 0, 3);
+            RefreshPrivateModalRoomStateUi();
+            yield return CaptureFrame(outDir, "32_private_wait_4p_after_swap.png");
+            ClearPrivateWaitingRoomState();
+            _save.userId = qaPrevUserId;
+            _save.displayName = qaPrevDisplayName;
+            RefreshAllHudLabels();
             SetModalVisible(_privateRoomModal, false);
 
-            // 6. Live 3D Gameplay HUD (Glossy Lacquered Pieces, ZERO Banner during Gameplay!)
-            HandleBannerHeightPxChanged(0);
+            // 6. Live 3D Online Gameplay HUD (Fixed Top Banner Dock strictly ABOVE player names & controls!)
             _isOnlineMatch = true;
             _isPassAndPlay = false;
             _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
             _localSeat = 0;
             StartGameplayView(_save.displayName, "Anjali_Pure", CityClubs[0].BoardId);
+            HandleBannerHeightPxChanged(88);
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
             _turnClockSec = 18f;
             yield return new WaitForSecondsRealtime(0.25f);
             yield return CaptureFrame(outDir, "06_gameplay_3d_hud.png");
+
+            // 6b. 4-Player (2v2) Online Gameplay HUD showing Fixed Top Banner Dock + ALL 4 Player Names below it!
+            _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 4);
+            _localSeat = 0;
+            _matchSeatNames[0] = "Striker_4383";
+            _matchSeatNames[1] = "Priya_Jaipur";
+            _matchSeatNames[2] = "Arjun_Club";
+            _matchSeatNames[3] = "Kabir_Max";
+            Array.Clear(_matchSeatAvatarUrls, 0, _matchSeatAvatarUrls.Length);
+            _matchState.ActiveSeat = 2; // Highlight Partner shooting on Team A!
+            StartGameplayView("Striker_4383", "Priya_Jaipur", CityClubs[0].BoardId);
+            HandleBannerHeightPxChanged(88);
+            if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
+            _turnClockSec = 22f;
+            _lastPillClockActive = false;
+            _lastHudTimerStateKey = -1;
+            yield return new WaitForSecondsRealtime(0.25f);
+            yield return CaptureFrame(outDir, "33_gameplay_4p_all_names.png");
+
+            // 6c. Offline vs Bot Gameplay HUD (verifies ZERO top banner dock offline!)
+            _isOnlineMatch = false;
+            _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            _localSeat = 0;
+            StartGameplayView(_save.displayName, "Neha_Delhi", CityClubs[0].BoardId);
+            HandleBannerHeightPxChanged(0);
+            if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
+            yield return new WaitForSecondsRealtime(0.20f);
+            yield return CaptureFrame(outDir, "34_gameplay_offline_no_banner.png");
+
+            // Restore Online 1v1 for Aiming / Coach / Chat / Foul QA frames
+            _isOnlineMatch = true;
+            _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
+            _localSeat = 0;
+            StartGameplayView(_save.displayName, "Anjali_Pure", CityClubs[0].BoardId);
+            HandleBannerHeightPxChanged(88);
+            if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
 
             // 7. High-Contrast Dual-Layer Aiming Overlay + Live CANCEL SHOT Button!
             _tabletop3D.PreviewHighContrastAimForQa(0.76f, new Vector2(0.24f, 0.97f));
@@ -1139,13 +1237,14 @@ namespace Emperor.CarromClash
             yield return CaptureFrame(outDir, "08_safe_leave_confirm.png");
             SetModalVisible(_leaveConfirmModal, false);
 
-            // 9. Victory Podium (with Rewarded Video 2X Coins, Share & Club Home icons)
+            // 9. Victory Podium (with Top Banner Dock, Rewarded Video 2X Coins, Share & Club Home icons)
             _lastMatchCoinsWon = 200;
             ShowVictoryPodium(true, 24, 11, 24, 200);
+            HandleBannerHeightPxChanged(88);
             yield return CaptureFrame(outDir, "09_victory_podium.png");
 
-            // 10. Trick Shots Saga (with simulated bottom AdMob dock verifying ZERO nav overlap on every tab!)
-            HandleBannerHeightPxChanged(88);
+            // 10. Trick Shots Saga (Banner-free tab layout)
+            HandleBannerHeightPxChanged(0);
             CarromSaveStore.UpsertSagaProgress(_save, 1, 3, 2);
             CarromSaveStore.UpsertSagaProgress(_save, 2, 2, 3);
             ShowScreen("tricks");
@@ -1289,22 +1388,58 @@ namespace Emperor.CarromClash
 
         private void HandleBannerHeightPxChanged(int bannerHeightPx)
         {
-            float density = Screen.dpi > 0f ? (Screen.dpi / 160f) : 2.5f;
-            int minSafeBannerPx = bannerHeightPx > 0 ? Mathf.Max(bannerHeightPx, Mathf.RoundToInt(62f * density)) : 0;
-            int safetyGuardPx = minSafeBannerPx > 0 ? Mathf.RoundToInt(10f * density) : 0;
+            _lastReportedNativeBannerPx = Mathf.Max(0, bannerHeightPx);
+            RefreshBannerDockLayout();
+        }
+
+        private void RefreshBannerDockLayout()
+        {
+            bool atTop = _adMob == null || _adMob.BannerAtTop;
+            bool reserveFixedTopDock = atTop && ShouldReserveFixedTopBannerDock(_activeScreenId, _isOnlineMatch);
+            bool allowBannerHere = ShouldShowCarromBannerForScreen(_activeScreenId, IsAnyModalOpen(), _isOnlineMatch);
+            int reportedPx = allowBannerHere ? _lastReportedNativeBannerPx : 0;
+            int reservedPx = reserveFixedTopDock ? ComputeReservedTopBannerPx(Screen.height, Screen.dpi) : 0;
+            int effectiveBannerPx = Mathf.Max(reportedPx, reservedPx);
+
+            float density = Screen.dpi >= 160f ? (Screen.dpi / 160f) : (Application.isMobilePlatform ? 2.5f : 1.0f);
+            int minSafeBannerPx = effectiveBannerPx > 0 ? Mathf.Max(effectiveBannerPx, Mathf.RoundToInt(62f * density)) : 0;
+            int safetyGuardPx = minSafeBannerPx > 0 ? Mathf.RoundToInt(12f * density) : 0;
             int totalInsetPx = minSafeBannerPx + safetyGuardPx;
-            if (_safeAreaFitter != null) _safeAreaFitter.SetExtraBottomPx(totalInsetPx);
+            _lastBannerLayoutScreenH = Screen.height;
+
+            if (_safeAreaFitter != null)
+            {
+                _safeAreaFitter.SetExtraTopPx(atTop ? totalInsetPx : 0);
+                _safeAreaFitter.SetExtraBottomPx(atTop ? 0 : totalInsetPx);
+            }
             if (_bannerGuardStrip != null)
             {
                 _bannerGuardStrip.SetActive(minSafeBannerPx > 0);
                 var grt = _bannerGuardStrip.GetComponent<RectTransform>();
                 float normH = totalInsetPx / (float)Mathf.Max(1, Screen.height);
-                grt.anchorMin = new Vector2(0f, 0f);
-                grt.anchorMax = new Vector2(1f, Mathf.Clamp(normH, 0f, 0.24f));
+                if (atTop)
+                {
+                    float minY = _safeAreaFitter != null ? _safeAreaFitter.ComputedTopNorm : Mathf.Clamp01(1f - normH);
+                    grt.anchorMin = new Vector2(0f, minY);
+                    grt.anchorMax = Vector2.one;
+                }
+                else
+                {
+                    float maxY = _safeAreaFitter != null ? _safeAreaFitter.ComputedBottomNorm : Mathf.Clamp(normH, 0f, 0.24f);
+                    grt.anchorMin = Vector2.zero;
+                    grt.anchorMax = new Vector2(1f, maxY);
+                }
             }
             if (_tabletop3D != null)
             {
-                _tabletop3D.SetBottomBannerNormInset(totalInsetPx / (float)Mathf.Max(1, Screen.height));
+                float topDockNorm = (atTop && minSafeBannerPx > 0)
+                    ? (_safeAreaFitter != null ? (1f - _safeAreaFitter.ComputedTopNorm) : (totalInsetPx / (float)Mathf.Max(1, Screen.height)))
+                    : 0f;
+                float botDockNorm = (!atTop && minSafeBannerPx > 0)
+                    ? (totalInsetPx / (float)Mathf.Max(1, Screen.height))
+                    : 0f;
+                _tabletop3D.SetTopBannerNormInset(topDockNorm);
+                _tabletop3D.SetBottomBannerNormInset(botDockNorm);
             }
         }
 
@@ -1401,6 +1536,10 @@ namespace Emperor.CarromClash
                 }
 #endif
                 return;
+            }
+            if (_activeScreenId == "play" && _isOnlineMatch && Screen.height > 0 && Screen.height != _lastBannerLayoutScreenH)
+            {
+                RefreshBannerDockLayout();
             }
             if (_activeScreenId == "lobby" && !IsAnyModalOpen() && _adMob != null && _adMob.HasColdStartAppOpenPending)
             {
@@ -1502,14 +1641,19 @@ namespace Emperor.CarromClash
                 int dispSec = Mathf.Max(0, Mathf.CeilToInt(_turnClockSec));
                 int urgentTier = dispSec > 8 ? 0 : (dispSec > 3 ? 1 : 2);
                 bool is3P = _matchState.PlayerCount == 3;
+                bool is4P = _matchState.PlayerCount == 4;
                 int sRight = is3P ? ((_localSeat + 1) % 3) : -1;
                 int sThird = is3P ? ((_localSeat + 2) % 3) : -1;
-                bool p2Active = is3P ? (_matchState.ActiveSeat == sRight) : !p1Active;
-                bool p3Active = is3P && _matchState.ActiveSeat == sThird;
+                int sRival1 = is4P ? ((_localSeat + 1) % 4) : -1;
+                int sPartner = is4P ? ((_localSeat + 2) % 4) : -1;
+                int sRival2 = is4P ? ((_localSeat + 3) % 4) : -1;
+                bool p2Active = is4P ? (_matchState.ActiveSeat == sRival1) : (is3P ? (_matchState.ActiveSeat == sRight) : !p1Active);
+                bool p3Active = is4P ? (_matchState.ActiveSeat == sPartner) : (is3P && _matchState.ActiveSeat == sThird);
+                bool p4Active = is4P && _matchState.ActiveSeat == sRival2;
                 int timerStateKey = (_matchState.ActiveSeat & 7)
-                    | (is3P ? 8 : 0)
-                    | (urgentTier << 4)
-                    | (clockEnforced ? 64 : 0);
+                    | ((_matchState.PlayerCount & 7) << 3)
+                    | (urgentTier << 6)
+                    | (clockEnforced ? 256 : 0);
 
                 if (urgentTier == 2 || timerStateKey != _lastHudTimerStateKey || Mathf.Abs(frac - _lastHudTimerFrac) >= 0.008f)
                 {
@@ -1517,6 +1661,11 @@ namespace Emperor.CarromClash
                     bool barDirty = timerStateKey != _lastHudTimerStateKey;
                     _lastHudTimerStateKey = timerStateKey;
                     Color ringCol = dispSec > 8 ? ColEmeraldBright : dispSec > 3 ? ColGold : Color.Lerp(ColCrimson, Color.white, 0.35f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 10f)));
+                    Color p2RingCol = dispSec > 8 ? ColGold : ringCol;
+                    Color p3RingCol = is4P
+                        ? ringCol
+                        : (dispSec > 8 ? new Color(0.45f, 0.88f, 1f, 1f) : ringCol);
+                    Color p4RingCol = dispSec > 8 ? ColGold : ringCol;
                     if (_hudP1TimerRing != null)
                     {
                         float f1 = p1Active ? frac : 0f;
@@ -1527,20 +1676,27 @@ namespace Emperor.CarromClash
                     {
                         float f2 = p2Active ? frac : 0f;
                         if (barDirty || p2Active) _hudP2TimerRing.fillAmount = f2;
-                        if (barDirty || (p2Active && urgentTier == 2)) _hudP2TimerRing.color = ringCol;
+                        if (barDirty || (p2Active && urgentTier == 2)) _hudP2TimerRing.color = p2RingCol;
                     }
-                    if (_hudP3TimerRing != null && is3P)
+                    if (_hudP3TimerRing != null && (is3P || is4P))
                     {
                         float f3 = p3Active ? frac : 0f;
                         if (barDirty || p3Active) _hudP3TimerRing.fillAmount = f3;
-                        if (barDirty || (p3Active && urgentTier == 2)) _hudP3TimerRing.color = ringCol;
+                        if (barDirty || (p3Active && urgentTier == 2)) _hudP3TimerRing.color = p3RingCol;
+                    }
+                    if (_hudP4TimerRing != null && is4P)
+                    {
+                        float f4 = p4Active ? frac : 0f;
+                        if (barDirty || p4Active) _hudP4TimerRing.fillAmount = f4;
+                        if (barDirty || (p4Active && urgentTier == 2)) _hudP4TimerRing.color = p4RingCol;
                     }
                     if (barDirty || urgentTier == 2)
                     {
                         Color offCol = new Color(1f, 1f, 1f, 0f);
                         if (_hudP1TurnBar != null) _hudP1TurnBar.color = p1Active ? ringCol : offCol;
-                        if (_hudP2TurnBar != null) _hudP2TurnBar.color = p2Active ? ringCol : offCol;
-                        if (_hudP3TurnBar != null && is3P) _hudP3TurnBar.color = p3Active ? ringCol : offCol;
+                        if (_hudP2TurnBar != null) _hudP2TurnBar.color = p2Active ? p2RingCol : offCol;
+                        if (_hudP3TurnBar != null && (is3P || is4P)) _hudP3TurnBar.color = p3Active ? p3RingCol : offCol;
+                        if (_hudP4TurnBar != null && is4P) _hudP4TurnBar.color = p4Active ? p4RingCol : offCol;
                     }
                 }
 
@@ -1558,6 +1714,7 @@ namespace Emperor.CarromClash
                 {
                     int stateTier = (dispSec <= 3 && clockEnforced) ? 2 : ((dispSec <= 8 && clockEnforced) ? 1 : 0);
                     string locCode = CarromLocalization.CurrentCode;
+                    bool sameTeamActive = p1Active || (is4P && p3Active);
                     if (!_lastPillClockActive || dispSec != _lastPillClockSec || p1Active != _lastPillP1Active || _matchState.ActiveSeat != _lastPillActiveSeat || locCode != _lastPillLocCode)
                     {
                         _lastPillClockSec = dispSec;
@@ -1565,15 +1722,15 @@ namespace Emperor.CarromClash
                         _lastPillLocCode = locCode;
                         string turnLbl = p1Active
                             ? CarromLocalization.T("hud_your_turn")
-                            : (_matchState.PlayerCount == 3
+                            : ((is3P || is4P)
                                 ? ShortUpperSeatName(_matchState.ActiveSeat)
                                 : CarromLocalization.T("hud_rival_turn"));
                         _hudClockText.text = $"{turnLbl}  00:{dispSec:00}";
                     }
-                    bool styleChanged = !_lastPillClockActive || stateTier != _lastPillStateTier || p1Active != _lastPillP1Active;
+                    bool styleChanged = !_lastPillClockActive || stateTier != _lastPillStateTier || sameTeamActive != _lastPillP1Active;
                     _lastPillClockActive = true;
                     _lastPillStateTier = stateTier;
-                    _lastPillP1Active = p1Active;
+                    _lastPillP1Active = sameTeamActive;
 
                     if (stateTier == 2)
                     {
@@ -1592,7 +1749,7 @@ namespace Emperor.CarromClash
                     else if (styleChanged)
                     {
                         _hudClockText.color = ColInk;
-                        Color borderC = p1Active ? ColEmeraldBright : ColBorderBrass;
+                        Color borderC = sameTeamActive ? ColEmeraldBright : ColBorderBrass;
                         _hudClockPillSurface?.Configure(ColCardTop, ColCardBot, borderC, ColBgDeep, 0.48f, 0.012f, 0.04f, 0.16f, 0f);
                     }
                 }
@@ -2031,6 +2188,8 @@ namespace Emperor.CarromClash
                 _pendingPrivateAction = 0;
                 _pendingPrivateStartedAt = -1f;
                 _activeRoomIsWaitingHost = true;
+                _activeRoomHostUserId = dto != null && !string.IsNullOrEmpty(dto.hostUserId) ? dto.hostUserId : _save.userId;
+                _selectedPrivSwapSeat = -1;
                 _privateAutoStartSentForRoom = false;
                 if (dto != null)
                 {
@@ -2071,11 +2230,15 @@ namespace Emperor.CarromClash
                     int wireTarget = dto.playerCount == 4 ? 4 : (dto.playerCount == 3 ? 3 : 2);
                     _activeRoomWireCount = wireTarget;
                     _activeRoomHumanTarget = wireTarget;
+                    _selectedPrivSwapSeat = -1;
                     ApplyPrivateWaitingRoomSeats(dto.seats, wireTarget, ensureSelfSeat0: false);
-                    if (!_activeRoomIsWaitingHost && !string.IsNullOrEmpty(_save.userId) && dto.seats != null && dto.seats.Length > 0 && dto.seats[0] != null && dto.seats[0].userId == _save.userId)
-                    {
-                        _activeRoomIsWaitingHost = true;
-                    }
+                    _activeRoomIsWaitingHost = ResolveWaitingHostStatus(
+                        dto.hostUserId,
+                        dto.seats,
+                        _save.userId,
+                        _activeRoomHostUserId,
+                        out string resolvedHostId);
+                    _activeRoomHostUserId = resolvedHostId;
                     if (_privateRoomModal != null && _privateRoomModal.activeSelf && _activeRoomSeatedCount > 0 && !string.IsNullOrEmpty(_activeRoomCode))
                     {
                         SetPrivateModalStep(false);
@@ -2099,6 +2262,8 @@ namespace Emperor.CarromClash
                 _pendingPrivateAction = 0;
                 _pendingPrivateStartedAt = -1f;
                 _activeRoomIsWaitingHost = false;
+                _activeRoomHostUserId = "";
+                _selectedPrivSwapSeat = -1;
                 _privateAutoStartSentForRoom = false;
                 _activeRoomSeatedCount = 0;
                 Array.Clear(_activeRoomSeats, 0, _activeRoomSeats.Length);
@@ -2146,27 +2311,26 @@ namespace Emperor.CarromClash
                     for (int i = 0; i < dto.seats.Length; i++)
                     {
                         var st = dto.seats[i];
+                        if (st == null) continue;
                         if (st.userId == _save.userId) _localSeat = st.seat;
-                        if (st.seat >= 0 && st.seat < 4 && !string.IsNullOrEmpty(st.displayName))
-                            _matchSeatNames[st.seat] = st.displayName;
-                    }
-                }
-                if (dto.turnDurationMs > 0) _serverTurnDurationSec = Mathf.Clamp(dto.turnDurationMs / 1000f, 5f, 60f);
-                int myTeam = CarromEngine.GetTeamForSeat(_localSeat, matchPlayers);
-                string rivalName = matchPlayers == 3
-                    ? _matchSeatNames[(_localSeat + 1) % 3]
-                    : (_localSeat == 0 ? _matchSeatNames[1] : _matchSeatNames[0]);
-                if (matchPlayers == 4 && dto.seats != null)
-                {
-                    for (int i = 0; i < dto.seats.Length; i++)
-                    {
-                        if (CarromEngine.GetTeamForSeat(dto.seats[i].seat, 4) != myTeam && !string.IsNullOrEmpty(dto.seats[i].displayName))
+                        if (st.seat >= 0 && st.seat < 4)
                         {
-                            rivalName = dto.seats[i].displayName;
-                            break;
+                            if (!string.IsNullOrEmpty(st.displayName))
+                                _matchSeatNames[st.seat] = st.displayName;
+                            else if (st.userId == _save.userId && !string.IsNullOrWhiteSpace(_save.displayName))
+                                _matchSeatNames[st.seat] = _save.displayName.Trim();
+                            _matchSeatAvatarUrls[st.seat] = !string.IsNullOrEmpty(st.avatarUrl)
+                                ? st.avatarUrl
+                                : (st.userId == _save.userId ? _save.avatarUrl : "");
                         }
                     }
                 }
+                if (dto.turnDurationMs > 0) _serverTurnDurationSec = Mathf.Clamp(dto.turnDurationMs / 1000f, 5f, 60f);
+                string rivalName = matchPlayers == 4
+                    ? _matchSeatNames[(_localSeat + 1) % 4]
+                    : (matchPlayers == 3
+                        ? _matchSeatNames[(_localSeat + 1) % 3]
+                        : _matchSeatNames[(_localSeat + 1) % 2]);
                 string boardId = CityClubs[_activeMatchClubIndex].BoardId;
                 if (_vsScreen != null && _vsScreen.activeSelf && _vsIsPublicSearch)
                 {
@@ -2284,19 +2448,31 @@ namespace Emperor.CarromClash
                         _matchSeatNames[1] = "Player 2";
                         _matchSeatNames[2] = "Player 3";
                         _matchSeatNames[3] = "Player 4";
+                        Array.Clear(_matchSeatAvatarUrls, 0, _matchSeatAvatarUrls.Length);
                         if (dto.seats != null)
                         {
                             for (int i = 0; i < dto.seats.Length; i++)
                             {
                                 var st = dto.seats[i];
+                                if (st == null) continue;
                                 if (st.userId == _save.userId) _localSeat = st.seat;
-                                if (st.seat >= 0 && st.seat < 4 && !string.IsNullOrEmpty(st.displayName))
-                                    _matchSeatNames[st.seat] = st.displayName;
+                                if (st.seat >= 0 && st.seat < 4)
+                                {
+                                    if (!string.IsNullOrEmpty(st.displayName))
+                                        _matchSeatNames[st.seat] = st.displayName;
+                                    else if (st.userId == _save.userId && !string.IsNullOrWhiteSpace(_save.displayName))
+                                        _matchSeatNames[st.seat] = _save.displayName.Trim();
+                                    _matchSeatAvatarUrls[st.seat] = !string.IsNullOrEmpty(st.avatarUrl)
+                                        ? st.avatarUrl
+                                        : (st.userId == _save.userId ? _save.avatarUrl : "");
+                                }
                             }
                         }
-                        string rNameSync = pCount == 3
-                            ? _matchSeatNames[(_localSeat + 1) % 3]
-                            : (_localSeat == 0 ? _matchSeatNames[1] : _matchSeatNames[0]);
+                        string rNameSync = pCount == 4
+                            ? _matchSeatNames[(_localSeat + 1) % 4]
+                            : (pCount == 3
+                                ? _matchSeatNames[(_localSeat + 1) % 3]
+                                : _matchSeatNames[(_localSeat + 1) % 2]);
                         StartGameplayView(_save.displayName, rNameSync, CityClubs[_activeMatchClubIndex].BoardId, runIntroCountdown: false);
                     }
                     if (_vsMatchLocked)
@@ -2943,6 +3119,11 @@ namespace Emperor.CarromClash
             int firstSeat = PickFairOfflineFirstTurnSeat(_selectedPlayerCount);
             _matchState.ActiveSeat = firstSeat;
             _localSeat = firstSeat;
+            _matchSeatNames[0] = "Player 1";
+            _matchSeatNames[1] = "Player 2";
+            _matchSeatNames[2] = "Player 3";
+            _matchSeatNames[3] = "Player 4";
+            Array.Clear(_matchSeatAvatarUrls, 0, _matchSeatAvatarUrls.Length);
             _activeMatchClubIndex = ResolveSafeOfflineClubIndex(_selectedClubIndex, _save.playerLevel, _save.coins);
             _activeMatchIsPrivateFree = false;
             CityClubDef club = CityClubs[_activeMatchClubIndex];
@@ -2988,20 +3169,29 @@ namespace Emperor.CarromClash
             // Coin-toss result is announced inside the 3-2-1 countdown; a bot breaking first only moves AFTER "BREAK!".
         }
 
+        private void LaunchLobbyPlayActionWithClosableInterstitial(string placementId, Action onProceed, bool playTap = true)
+        {
+            if (_isStartingVsBotAfterAd) return;
+            if (playTap) _sound?.PlayTap();
+            if (_adMob == null)
+            {
+                onProceed?.Invoke();
+                return;
+            }
+            _isStartingVsBotAfterAd = true;
+            _adMob.ShowInterstitialThen(placementId, () =>
+            {
+                _isStartingVsBotAfterAd = false;
+                onProceed?.Invoke();
+            });
+        }
+
         private void LaunchOfflineVsBotWithInterstitial()
         {
             if (_isStartingVsBotAfterAd) return;
             SetModalVisible(_offlinePickerModal, false);
-            _sound?.PlayTap();
-            if (_adMob == null)
+            LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_play_computer", () =>
             {
-                StartOfflineVsBotInternal(playTap: false);
-                return;
-            }
-            _isStartingVsBotAfterAd = true;
-            _adMob.ShowInterstitialThen("interstitial_lobby_play_computer", () =>
-            {
-                _isStartingVsBotAfterAd = false;
                 StartOfflineVsBotInternal(playTap: false);
             });
         }
@@ -3271,13 +3461,13 @@ namespace Emperor.CarromClash
             int idx = Mathf.Clamp(seatIndex, 0, 3);
             if (wireCount == 4)
             {
-                // 2v2 Teams: Team A (Seats 0 & 2) on Left column, Team B (Seats 1 & 3) on Right column
+                // 2v2 Teams: Team A (Seats 0 & 2) on Left column, Team B (Seats 1 & 3) on Right column below TEAM A/B headers
                 bool isRightCol = (idx % 2) == 1;
                 bool isTopRow = idx < 2;
                 float xMin = isRightCol ? 0.515f : 0.00f;
                 float xMax = isRightCol ? 1.00f : 0.485f;
-                float yMin = isTopRow ? 0.52f : 0.02f;
-                float yMax = isTopRow ? 0.98f : 0.48f;
+                float yMin = isTopRow ? 0.465f : 0.020f;
+                float yMax = isTopRow ? 0.875f : 0.430f;
                 anchorMin = new Vector2(xMin, yMin);
                 anchorMax = new Vector2(xMax, yMax);
                 return;
@@ -3296,6 +3486,65 @@ namespace Emperor.CarromClash
             anchorMax = new Vector2(1.00f, pair == 0 ? 0.96f : 0.48f);
         }
 
+        public static bool CanHostDragWaitingSeat(bool isHost, int wireCount, WsSeatDto[] seats, int seatIndex)
+        {
+            if (!isHost || wireCount != 4 || seats == null || seatIndex < 0 || seatIndex >= 4 || seatIndex >= seats.Length)
+                return false;
+            var s = seats[seatIndex];
+            return s != null && !s.open && !string.IsNullOrEmpty(s.userId);
+        }
+
+        public static string BuildSwapWaitingSeatsJson(int fromSeat, int toSeat)
+        {
+            int a = Mathf.Clamp(fromSeat, 0, 3);
+            int b = Mathf.Clamp(toSeat, 0, 3);
+            return $"{{\"type\":\"SWAP_WAITING_SEATS\",\"fromSeat\":{a},\"toSeat\":{b}}}";
+        }
+
+        public static bool ApplyPrivateWaitingSwapLocal(WsSeatDto[] seats, int playerCount, int fromSeat, int toSeat)
+        {
+            if (seats == null || playerCount != 4 || fromSeat < 0 || fromSeat >= 4 || toSeat < 0 || toSeat >= 4 || fromSeat == toSeat)
+                return false;
+            if (fromSeat >= seats.Length || toSeat >= seats.Length) return false;
+            var a = seats[fromSeat];
+            var b = seats[toSeat];
+            bool aEmpty = a == null || a.open || string.IsNullOrEmpty(a.userId);
+            bool bEmpty = b == null || b.open || string.IsNullOrEmpty(b.userId);
+            if (aEmpty && bEmpty)
+                return false;
+            seats[fromSeat] = b;
+            seats[toSeat] = a;
+            if (a != null)
+            {
+                a.seat = toSeat;
+                a.team = CarromEngine.GetTeamForSeat(toSeat, playerCount);
+            }
+            if (b != null)
+            {
+                b.seat = fromSeat;
+                b.team = CarromEngine.GetTeamForSeat(fromSeat, playerCount);
+            }
+            return true;
+        }
+
+        public static bool ResolveWaitingHostStatus(
+            string payloadHostUserId,
+            WsSeatDto[] seats,
+            string localUserId,
+            string currentHostUserId,
+            out string resolvedHostUserId)
+        {
+            if (!string.IsNullOrEmpty(payloadHostUserId))
+                resolvedHostUserId = payloadHostUserId;
+            else if (!string.IsNullOrEmpty(currentHostUserId))
+                resolvedHostUserId = currentHostUserId;
+            else if (seats != null && seats.Length > 0 && seats[0] != null && !string.IsNullOrEmpty(seats[0].userId))
+                resolvedHostUserId = seats[0].userId;
+            else
+                resolvedHostUserId = "";
+            return !string.IsNullOrEmpty(localUserId) && localUserId == resolvedHostUserId;
+        }
+
         public static void FormatPrivateWaitSeatDisplay(
             WsSeatDto seat,
             int seatIndex,
@@ -3308,7 +3557,24 @@ namespace Emperor.CarromClash
             out string subtitle,
             out string tag)
         {
-            occupied = seat != null && !string.IsNullOrEmpty(seat.userId);
+            FormatPrivateWaitSeatDisplay(seat, seatIndex, wireCount, localUserId, null, roomCode,
+                out occupied, out badge, out title, out subtitle, out tag);
+        }
+
+        public static void FormatPrivateWaitSeatDisplay(
+            WsSeatDto seat,
+            int seatIndex,
+            int wireCount,
+            string localUserId,
+            string hostUserId,
+            string roomCode,
+            out bool occupied,
+            out string badge,
+            out string title,
+            out string subtitle,
+            out string tag)
+        {
+            occupied = seat != null && !seat.open && !string.IsNullOrEmpty(seat.userId);
             if (wireCount == 4)
             {
                 tag = (seatIndex % 2 == 0) ? "TEAM A" : "TEAM B";
@@ -3333,9 +3599,10 @@ namespace Emperor.CarromClash
                 badge = ch.ToString();
                 title = rawName;
                 bool isSelf = !string.IsNullOrEmpty(localUserId) && seat.userId == localUserId;
+                bool isSeatHost = !string.IsNullOrEmpty(hostUserId) ? (seat.userId == hostUserId) : (seatIndex == 0);
                 if (seat.isBot) subtitle = "CLUB BOT · READY";
-                else if (seatIndex == 0 && isSelf) subtitle = "YOU · HOST · READY";
-                else if (seatIndex == 0) subtitle = "TABLE HOST · READY";
+                else if (isSeatHost && isSelf) subtitle = "YOU · HOST · READY";
+                else if (isSeatHost) subtitle = "TABLE HOST · READY";
                 else if (isSelf) subtitle = "YOU · JOINED";
                 else subtitle = "FRIEND · JOINED";
             }
@@ -3359,7 +3626,9 @@ namespace Emperor.CarromClash
             }
             if (target == 4)
             {
-                return $"TABLE {codeStr} ({seated}/4) · WAIT OR TAP START + BOT";
+                return _activeRoomIsWaitingHost
+                    ? CarromLocalization.Tf("priv_wait_drag_hint_fmt", seated)
+                    : CarromLocalization.Tf("priv_wait_guest_4p_fmt", codeStr, seated);
             }
             return $"WAITING FOR FRIEND ({seated}/2) · SHARE {codeStr}";
         }
@@ -3372,6 +3641,9 @@ namespace Emperor.CarromClash
         private void ClearPrivateWaitingRoomState()
         {
             _activeRoomIsWaitingHost = false;
+            _activeRoomHostUserId = "";
+            _selectedPrivSwapSeat = -1;
+            CancelPrivSeatDragPreview();
             _privateAutoStartSentForRoom = false;
             _activeRoomSeatedCount = 0;
             _activeRoomCode = "";
@@ -3568,6 +3840,15 @@ namespace Emperor.CarromClash
             }
 
             bool isFourPlayer = _activeRoomWireCount == 4;
+            if (_privWaitTeamHeaderRowGo != null)
+            {
+                _privWaitTeamHeaderRowGo.SetActive(isFourPlayer);
+                if (isFourPlayer)
+                {
+                    if (_privWaitTeamAHdrText != null) _privWaitTeamAHdrText.text = CarromLocalization.T("priv_wait_team_a");
+                    if (_privWaitTeamBHdrText != null) _privWaitTeamBHdrText.text = CarromLocalization.T("priv_wait_team_b");
+                }
+            }
             for (int i = 0; i < 4; i++)
             {
                 var cardRect = _privWaitSeatRects[i];
@@ -3582,25 +3863,53 @@ namespace Emperor.CarromClash
                 cardRect.offsetMin = Vector2.zero;
                 cardRect.offsetMax = Vector2.zero;
 
-                FormatPrivateWaitSeatDisplay(_activeRoomSeats[i], i, _activeRoomWireCount, _save.userId, _activeRoomCode,
+                FormatPrivateWaitSeatDisplay(_activeRoomSeats[i], i, _activeRoomWireCount, _save.userId, _activeRoomHostUserId, _activeRoomCode,
                     out bool occupied, out string badge, out string title, out string subtitle, out string tag);
+
+                bool canDrag = CanHostDragWaitingSeat(_activeRoomIsWaitingHost, _activeRoomWireCount, _activeRoomSeats, i);
+                if (_privWaitSeatGripGos[i] != null) _privWaitSeatGripGos[i].SetActive(canDrag);
+                if (_privWaitSeatDraggers[i] != null)
+                {
+                    _privWaitSeatDraggers[i].SeatIndex = i;
+                    _privWaitSeatDraggers[i].CanDrag = canDrag;
+                    _privWaitSeatDraggers[i].AllowTap = _activeRoomIsWaitingHost && isFourPlayer && (canDrag || _selectedPrivSwapSeat >= 0);
+                }
+                if (_privWaitSeatCanvasGroups[i] != null)
+                {
+                    _privWaitSeatCanvasGroups[i].alpha = (_draggingPrivSeat == i) ? 0.40f : 1f;
+                }
+
+                bool isDropHighlight = (_draggingPrivSeat >= 0 && _privHoverDropSeat == i && _draggingPrivSeat != i)
+                    || (_selectedPrivSwapSeat == i);
+                bool isTeamA = (i % 2) == 0;
 
                 if (_privWaitSeatSurfaces[i] != null)
                 {
+                    Color cardTop = isDropHighlight
+                        ? ColCardWarmTop
+                        : (occupied ? ColCardWarmTop : ColCardBot);
+                    Color cardBot = occupied ? ColCardTop : ColBgDeep;
+                    Color rimLip = isDropHighlight
+                        ? ColSaffronLip
+                        : (occupied ? (isFourPlayer && !isTeamA ? ColSaffronLip : ColEmeraldLip) : ColBorderBrass);
+                    Color rimBorder = isDropHighlight
+                        ? ColGold
+                        : (occupied ? (isFourPlayer && !isTeamA ? ColGold : ColEmeraldBright) : ColBorderWarm);
                     _privWaitSeatSurfaces[i].Configure(
-                        occupied ? ColCardWarmTop : ColCardBot,
-                        occupied ? ColCardTop : ColBgDeep,
-                        occupied ? ColEmeraldLip : ColBorderBrass,
-                        occupied ? ColEmeraldBright : ColBorderWarm,
-                        0.18f, occupied ? 0.015f : 0.010f, 0.04f, occupied ? 0.25f : 0.08f, 0f);
+                        cardTop,
+                        cardBot,
+                        rimLip,
+                        rimBorder,
+                        0.18f, isDropHighlight ? 0.024f : (occupied ? 0.015f : 0.010f), 0.05f, isDropHighlight ? 0.34f : (occupied ? 0.24f : 0.08f), 0f);
                 }
                 if (_privWaitSeatBadgeSurfaces[i] != null)
                 {
+                    bool teamBBadge = isFourPlayer && !isTeamA && occupied;
                     _privWaitSeatBadgeSurfaces[i].Configure(
-                        occupied ? ColEmeraldTop : ColCardWarmTop,
-                        occupied ? ColEmeraldBot : ColBgDeep,
-                        occupied ? ColEmeraldLip : ColBorderBrass,
-                        occupied ? ColEmeraldBright : ColBorderWarm,
+                        occupied ? (teamBBadge ? ColSaffronTop : ColEmeraldTop) : ColCardWarmTop,
+                        occupied ? (teamBBadge ? ColSaffronBot : ColEmeraldBot) : ColBgDeep,
+                        occupied ? (teamBBadge ? ColSaffronLip : ColEmeraldLip) : ColBorderBrass,
+                        occupied ? (teamBBadge ? ColGold : ColEmeraldBright) : ColBorderWarm,
                         0.32f, 0.015f, 0.05f, 0.18f, 0f);
                 }
                 if (_privWaitSeatBadgeRects[i] != null && _privWaitSeatNameRects[i] != null &&
@@ -3608,14 +3917,14 @@ namespace Emperor.CarromClash
                 {
                     if (isFourPlayer)
                     {
-                        _privWaitSeatBadgeRects[i].anchorMin = new Vector2(0.06f, 0.52f);
-                        _privWaitSeatBadgeRects[i].anchorMax = new Vector2(0.28f, 0.88f);
-                        _privWaitSeatTagRects[i].anchorMin = new Vector2(0.32f, 0.56f);
-                        _privWaitSeatTagRects[i].anchorMax = new Vector2(0.94f, 0.84f);
-                        _privWaitSeatNameRects[i].anchorMin = new Vector2(0.06f, 0.26f);
-                        _privWaitSeatNameRects[i].anchorMax = new Vector2(0.94f, 0.52f);
-                        _privWaitSeatRoleRects[i].anchorMin = new Vector2(0.06f, 0.06f);
-                        _privWaitSeatRoleRects[i].anchorMax = new Vector2(0.94f, 0.26f);
+                        _privWaitSeatBadgeRects[i].anchorMin = new Vector2(0.05f, 0.50f);
+                        _privWaitSeatBadgeRects[i].anchorMax = new Vector2(0.24f, 0.90f);
+                        _privWaitSeatTagRects[i].anchorMin = new Vector2(0.27f, 0.56f);
+                        _privWaitSeatTagRects[i].anchorMax = new Vector2(canDrag ? 0.79f : 0.94f, 0.86f);
+                        _privWaitSeatNameRects[i].anchorMin = new Vector2(0.06f, 0.25f);
+                        _privWaitSeatNameRects[i].anchorMax = new Vector2(0.94f, 0.50f);
+                        _privWaitSeatRoleRects[i].anchorMin = new Vector2(0.06f, 0.05f);
+                        _privWaitSeatRoleRects[i].anchorMax = new Vector2(0.94f, 0.25f);
                     }
                     else
                     {
@@ -3636,7 +3945,7 @@ namespace Emperor.CarromClash
                 if (_privWaitSeatBadges[i] != null)
                 {
                     _privWaitSeatBadges[i].text = badge;
-                    _privWaitSeatBadges[i].color = occupied ? Color.white : ColGold;
+                    _privWaitSeatBadges[i].color = (occupied && isFourPlayer && !isTeamA) ? ColDarkText : (occupied ? Color.white : ColGold);
                 }
                 if (_privWaitSeatNames[i] != null)
                 {
@@ -3645,15 +3954,134 @@ namespace Emperor.CarromClash
                 }
                 if (_privWaitSeatRoles[i] != null)
                 {
-                    _privWaitSeatRoles[i].text = subtitle;
-                    _privWaitSeatRoles[i].color = occupied ? ColEmeraldBright : ColInkMuted;
+                    _privWaitSeatRoles[i].text = _selectedPrivSwapSeat == i ? "TAP ANOTHER SEAT TO SWAP" : subtitle;
+                    _privWaitSeatRoles[i].color = _selectedPrivSwapSeat == i ? ColGold : (occupied ? (isFourPlayer && !isTeamA ? ColGold : ColEmeraldBright) : ColInkMuted);
                 }
                 if (_privWaitSeatTags[i] != null)
                 {
                     _privWaitSeatTags[i].text = tag;
-                    _privWaitSeatTags[i].color = occupied ? ColGold : ColInkMuted;
+                    _privWaitSeatTags[i].color = occupied ? (isFourPlayer && isTeamA ? ColEmeraldBright : ColGold) : ColInkMuted;
                 }
             }
+        }
+
+        private void CancelPrivSeatDragPreview()
+        {
+            _draggingPrivSeat = -1;
+            _privHoverDropSeat = -1;
+            if (_privWaitDragGhostRect != null) _privWaitDragGhostRect.gameObject.SetActive(false);
+        }
+
+        private int ResolveHoveredPrivSeat(Vector2 screenPos, Camera cam, int ignoreSeat)
+        {
+            for (int i = 0; i < 4 && i < _activeRoomWireCount; i++)
+            {
+                if (i == ignoreSeat || _privWaitSeatRects[i] == null || !_privWaitSeatRects[i].gameObject.activeSelf) continue;
+                if (RectTransformUtility.RectangleContainsScreenPoint(_privWaitSeatRects[i], screenPos, cam))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private void HandlePrivSeatDragBegan(int seatIndex, Vector2 screenPos, Camera cam)
+        {
+            if (!CanHostDragWaitingSeat(_activeRoomIsWaitingHost, _activeRoomWireCount, _activeRoomSeats, seatIndex))
+                return;
+            _sound?.PlayTap();
+            _selectedPrivSwapSeat = -1;
+            _draggingPrivSeat = seatIndex;
+            _privHoverDropSeat = -1;
+            if (_privWaitDragGhostRect != null && _privWaitingRoomView != null)
+            {
+                FormatPrivateWaitSeatDisplay(_activeRoomSeats[seatIndex], seatIndex, _activeRoomWireCount, _save.userId, _activeRoomHostUserId, _activeRoomCode,
+                    out _, out string badge, out string title, out _, out string tag);
+                if (_privWaitDragGhostBadge != null) _privWaitDragGhostBadge.text = badge;
+                if (_privWaitDragGhostName != null) _privWaitDragGhostName.text = title;
+                if (_privWaitDragGhostTag != null) _privWaitDragGhostTag.text = tag;
+                _privWaitDragGhostRect.gameObject.SetActive(true);
+                PositionPrivDragGhost(screenPos, cam);
+            }
+            RefreshPrivateModalRoomStateUi();
+        }
+
+        private void HandlePrivSeatDragMoved(int seatIndex, Vector2 screenPos, Camera cam)
+        {
+            if (_draggingPrivSeat != seatIndex) return;
+            PositionPrivDragGhost(screenPos, cam);
+            int hovered = ResolveHoveredPrivSeat(screenPos, cam, seatIndex);
+            if (hovered != _privHoverDropSeat)
+            {
+                _privHoverDropSeat = hovered;
+                RefreshPrivateModalRoomStateUi();
+            }
+        }
+
+        private void HandlePrivSeatDragEnded(int seatIndex, Vector2 screenPos, Camera cam)
+        {
+            if (_draggingPrivSeat != seatIndex) return;
+            int targetSeat = ResolveHoveredPrivSeat(screenPos, cam, seatIndex);
+            CancelPrivSeatDragPreview();
+            if (targetSeat >= 0 && targetSeat != seatIndex)
+            {
+                SendPrivateSeatSwap(seatIndex, targetSeat);
+            }
+            else
+            {
+                RefreshPrivateModalRoomStateUi();
+            }
+        }
+
+        private void HandlePrivSeatClicked(int seatIndex)
+        {
+            if (!_activeRoomIsWaitingHost || _activeRoomWireCount != 4 || _draggingPrivSeat >= 0) return;
+            if (_selectedPrivSwapSeat < 0)
+            {
+                if (!CanHostDragWaitingSeat(_activeRoomIsWaitingHost, _activeRoomWireCount, _activeRoomSeats, seatIndex)) return;
+                _sound?.PlayTap();
+                _selectedPrivSwapSeat = seatIndex;
+                RefreshPrivateModalRoomStateUi();
+                return;
+            }
+            if (_selectedPrivSwapSeat == seatIndex)
+            {
+                _sound?.PlayTap();
+                _selectedPrivSwapSeat = -1;
+                RefreshPrivateModalRoomStateUi();
+                return;
+            }
+            int fromSeat = _selectedPrivSwapSeat;
+            _selectedPrivSwapSeat = -1;
+            SendPrivateSeatSwap(fromSeat, seatIndex);
+        }
+
+        private void PositionPrivDragGhost(Vector2 screenPos, Camera cam)
+        {
+            if (_privWaitDragGhostRect == null || _privWaitingRoomView == null) return;
+            var viewRect = _privWaitingRoomView.transform as RectTransform;
+            if (viewRect == null) return;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(viewRect, screenPos, cam, out Vector2 localPt))
+            {
+                _privWaitDragGhostRect.anchoredPosition = localPt;
+            }
+        }
+
+        private void SendPrivateSeatSwap(int fromSeat, int toSeat)
+        {
+            if (!_activeRoomIsWaitingHost || _activeRoomWireCount != 4 || fromSeat == toSeat) return;
+            if (_ws == null || !_ws.IsConnected)
+            {
+                SetPrivateModalStatus("RECONNECTING TO CLUB LOUNGE...", isError: true);
+                _sound?.PlayFoul();
+                return;
+            }
+            if (ApplyPrivateWaitingSwapLocal(_activeRoomSeats, _activeRoomWireCount, fromSeat, toSeat))
+            {
+                _sound?.PlayTap();
+                RefreshPrivateModalRoomStateUi();
+            }
+            _ws.SendJson(BuildSwapWaitingSeatsJson(fromSeat, toSeat));
         }
 
         private void LeaveWaitingPrivateRoomAction()
@@ -3771,7 +4199,7 @@ namespace Emperor.CarromClash
             }
             else if (!string.IsNullOrEmpty(_activeRoomCode))
             {
-                SetPrivateModalStatus(CarromLocalization.Tf("priv_waiting_friends_fmt", _activeRoomCode, Mathf.Max(1, _activeRoomSeatedCount), Mathf.Max(2, _activeRoomHumanTarget)), isError: false);
+                SetPrivateModalStatus(FormatPrivateWaitingStatus(_activeRoomCode, Mathf.Max(1, _activeRoomSeatedCount), Mathf.Max(2, _activeRoomHumanTarget)), isError: false);
             }
             else
             {
@@ -3922,31 +4350,63 @@ namespace Emperor.CarromClash
                 _topSliderStrikerKnob.color = Color.white;
             }
 
-            bool is3PView = _matchState != null && _matchState.PlayerCount == 3;
-            if (_hudP3CardGo != null) _hudP3CardGo.SetActive(is3PView);
+            int pCount = _matchState != null ? _matchState.PlayerCount : 2;
+            bool is3PView = pCount == 3;
+            bool is4PView = pCount == 4;
+            ComputeHudRow2Anchors(pCount, out Vector2 p3Min, out Vector2 p3Max, out Vector2 clockMin, out Vector2 clockMax, out Vector2 p4Min, out Vector2 p4Max);
+
+            if (_hudP3CardGo != null) _hudP3CardGo.SetActive(is3PView || is4PView);
+            if (_hudP3CardRect != null && (is3PView || is4PView))
+            {
+                _hudP3CardRect.anchorMin = p3Min;
+                _hudP3CardRect.anchorMax = p3Max;
+                _hudP3CardRect.offsetMin = Vector2.zero;
+                _hudP3CardRect.offsetMax = Vector2.zero;
+            }
+            if (_hudP4CardGo != null) _hudP4CardGo.SetActive(is4PView);
+            if (_hudP4CardRect != null && is4PView)
+            {
+                _hudP4CardRect.anchorMin = p4Min;
+                _hudP4CardRect.anchorMax = p4Max;
+                _hudP4CardRect.offsetMin = Vector2.zero;
+                _hudP4CardRect.offsetMax = Vector2.zero;
+            }
             if (_hudClockPillRect != null)
             {
-                _hudClockPillRect.anchorMin = new Vector2(is3PView ? 0.346f : 0.320f, 0.862f);
-                _hudClockPillRect.anchorMax = new Vector2(0.680f, 0.898f);
+                _hudClockPillRect.anchorMin = clockMin;
+                _hudClockPillRect.anchorMax = clockMax;
                 _hudClockPillRect.offsetMin = Vector2.zero;
                 _hudClockPillRect.offsetMax = Vector2.zero;
             }
-            if (is3PView && _matchState != null)
+            if (_hudP3NameRect != null)
             {
-                int sRight = (_localSeat + 1) % 3;
-                int sThird = (_localSeat + 2) % 3;
-                RefreshMatchAvatars(
-                    _save.avatarUrl,
-                    _matchSeatAvatarUrls[sRight],
-                    _save.displayName,
-                    _matchSeatNames[sRight],
-                    sRight + 1);
-                if (_hudP3AvatarImg != null)
-                {
-                    Sprite s3p = LoadCharacterPortrait(1 + (sThird % 3)) ?? CarromAvatarLoader.GetDefaultCircularCrest(sThird);
-                    _hudP3AvatarImg.sprite = s3p;
-                    _hudP3AvatarImg.color = Color.white;
-                }
+                _hudP3NameRect.anchorMin = is4PView ? new Vector2(0.285f, 0.10f) : new Vector2(0.24f, 0.14f);
+                _hudP3NameRect.anchorMax = is4PView ? new Vector2(0.830f, 0.90f) : new Vector2(0.68f, 0.88f);
+                _hudP3NameRect.offsetMin = Vector2.zero;
+                _hudP3NameRect.offsetMax = Vector2.zero;
+            }
+            if (_hudP3Name != null)
+            {
+                _hudP3Name.fontSizeMin = is4PView ? 10.5f : 10f;
+                _hudP3Name.fontSizeMax = is4PView ? 16.5f : 15f;
+            }
+            if (_hudP3ScoreText != null) _hudP3ScoreText.gameObject.SetActive(is3PView);
+            if (_hudP3CoinBadge != null) _hudP3CoinBadge.gameObject.SetActive(is4PView && _matchState.Mode != CarromMode.TrickShot);
+            if (_hudP4CoinBadge != null) _hudP4CoinBadge.gameObject.SetActive(is4PView && _matchState.Mode != CarromMode.TrickShot);
+            if (_hudP3CardSurface != null && (is3PView || is4PView))
+            {
+                _hudP3CardSurface.Configure(
+                    ColCardTop, ColCardBot,
+                    is4PView ? ColBorderBrass : ColBorderBrass,
+                    ColBgDeep, 0.34f, 0.012f, 0.04f, 0.16f, 0f);
+            }
+            if (_matchState != null && _isOnlineMatch)
+            {
+                RefreshAllMatchAvatarsForCurrentMode();
+            }
+            else if (_matchState != null && _isPassAndPlay)
+            {
+                RefreshAllMatchAvatarsForCurrentMode();
             }
 
             string boardToUse = !string.IsNullOrEmpty(boardOverrideId) ? boardOverrideId : _save.equippedBoardId;
@@ -3984,9 +4444,12 @@ namespace Emperor.CarromClash
             if (useIntroCountdown)
             {
                 if (_firstBreakCoachCard != null) _firstBreakCoachCard.SetActive(false);
+                string activeBreakerName = _matchState.PlayerCount >= 3
+                    ? FormatSeatHudLabel(_matchState.ActiveSeat, _localSeat, _isPassAndPlay ? null : _save.displayName, _matchSeatNames, 16)
+                    : _hudRivalDisplayName;
                 string breakerSub = _isPassAndPlay
-                    ? CarromLocalization.Tf("hud_rival_breaks_fmt", $"P{_matchState.ActiveSeat + 1}")
-                    : (myTurn ? CarromLocalization.T("hud_you_break_first") : CarromLocalization.Tf("hud_rival_breaks_fmt", _hudRivalDisplayName.ToUpperInvariant()));
+                    ? CarromLocalization.Tf("hud_rival_breaks_fmt", _matchState.PlayerCount == 4 ? activeBreakerName.ToUpperInvariant() : $"P{_matchState.ActiveSeat + 1}")
+                    : (myTurn ? CarromLocalization.T("hud_you_break_first") : CarromLocalization.Tf("hud_rival_breaks_fmt", activeBreakerName.ToUpperInvariant()));
                 BeginMatchIntroCountdown(breakerSub, OnMatchIntroCountdownFinished);
                 return;
             }
@@ -4731,6 +5194,8 @@ namespace Emperor.CarromClash
                 _tabletop3D.SetCanShoot(true);
                 HandleStrikerSlideSynced(_tabletop3D.CurrentSlideNormalized);
                 RefreshPassAndPlayRails();
+                RefreshAllMatchAvatarsForCurrentMode();
+                UpdateGameplayHud();
                 CarromBaselineSpec b = CarromWorldGeometry.GetBaselineForSeat(_matchState.ActiveSeat, _matchState.PlayerCount);
                 if (_hudTurnLabel != null) _hudTurnLabel.text = $"P{_matchState.ActiveSeat + 1} · {b.Name}";
                 if (_hudToastText != null) _hudToastText.text = _save.passPlayRotateBoard
@@ -4891,6 +5356,16 @@ namespace Emperor.CarromClash
                 return;
             }
 
+            bool is4P = _matchState.PlayerCount == 4;
+            int s1 = _localSeat;
+            int s2 = is4P ? ((_localSeat + 1) % 4) : 1;
+            int sPartner = is4P ? ((_localSeat + 2) % 4) : -1;
+            int sRival2 = is4P ? ((_localSeat + 3) % 4) : -1;
+            if (is4P)
+            {
+                ResolveFourPlayerHudSeats(_localSeat, out s1, out s2, out sPartner, out sRival2);
+            }
+
             int myPocketed = localTeam == 0 ? whitePocketed : blackPocketed;
             int rivalPocketed = localTeam == 0 ? blackPocketed : whitePocketed;
 
@@ -4903,28 +5378,53 @@ namespace Emperor.CarromClash
             string myProgress = myCoveredQueen ? $"{myPocketed}/9 + Q" : $"{myPocketed}/9";
             string rivalProgress = rivalCoveredQueen ? $"{rivalPocketed}/9 + Q" : $"{rivalPocketed}/9";
 
+            Sprite myTeamCoin = localTeam == 0
+                ? ProceduralCarromPieces3D.GetWhiteCoinSprite()
+                : ProceduralCarromPieces3D.GetBlackCoinSprite();
+            Sprite rivalTeamCoin = localTeam == 0
+                ? ProceduralCarromPieces3D.GetBlackCoinSprite()
+                : ProceduralCarromPieces3D.GetWhiteCoinSprite();
+
             if (_hudP1CoinTypeImg != null)
             {
                 bool showCoinBadge = _matchState.Mode != CarromMode.TrickShot;
                 _hudP1CoinTypeImg.gameObject.SetActive(showCoinBadge);
-                if (showCoinBadge)
-                    _hudP1CoinTypeImg.sprite = localTeam == 0
-                        ? ProceduralCarromPieces3D.GetWhiteCoinSprite()
-                        : ProceduralCarromPieces3D.GetBlackCoinSprite();
+                if (showCoinBadge) _hudP1CoinTypeImg.sprite = myTeamCoin;
             }
             if (_hudP2CoinTypeImg != null)
             {
                 bool showCoinBadge = _matchState.Mode != CarromMode.TrickShot;
                 _hudP2CoinTypeImg.gameObject.SetActive(showCoinBadge);
-                if (showCoinBadge)
-                    _hudP2CoinTypeImg.sprite = localTeam == 0
-                        ? ProceduralCarromPieces3D.GetBlackCoinSprite()
-                        : ProceduralCarromPieces3D.GetWhiteCoinSprite();
+                if (showCoinBadge) _hudP2CoinTypeImg.sprite = rivalTeamCoin;
+            }
+            if (is4P)
+            {
+                bool show4PCoins = _matchState.Mode != CarromMode.TrickShot;
+                if (_hudP3CoinBadge != null)
+                {
+                    _hudP3CoinBadge.gameObject.SetActive(show4PCoins);
+                    if (show4PCoins) _hudP3CoinBadge.sprite = myTeamCoin;
+                }
+                if (_hudP4CoinBadge != null)
+                {
+                    _hudP4CoinBadge.gameObject.SetActive(show4PCoins);
+                    if (show4PCoins) _hudP4CoinBadge.sprite = rivalTeamCoin;
+                }
+                if (_hudP3Name != null)
+                {
+                    _hudP3Name.text = FormatSeatHudLabel(sPartner, _localSeat, null, _matchSeatNames, 13);
+                }
+                if (_hudP4Name != null)
+                {
+                    _hudP4Name.text = FormatSeatHudLabel(sRival2, _localSeat, null, _matchSeatNames, 13);
+                }
             }
 
             if (_hudP1Name != null)
             {
-                string baseN = string.IsNullOrWhiteSpace(_save.displayName) ? CarromLocalization.T("hud_you") : _save.displayName.Trim();
+                string baseN = is4P
+                    ? FormatSeatHudLabel(s1, _localSeat, _isPassAndPlay ? null : _save.displayName, _matchSeatNames, 12)
+                    : (string.IsNullOrWhiteSpace(_save.displayName) ? CarromLocalization.T("hud_you") : _save.displayName.Trim());
                 if (baseN.Length > 12) baseN = baseN.Substring(0, 12);
                 _hudP1Name.text = _matchState.Mode == CarromMode.TrickShot
                     ? $"{baseN} · {_matchState.Team0Score}"
@@ -4938,7 +5438,9 @@ namespace Emperor.CarromClash
                 }
                 else
                 {
-                    string rivN = string.IsNullOrEmpty(_hudRivalDisplayName) ? CarromLocalization.T("hud_rival") : _hudRivalDisplayName.Trim();
+                    string rivN = is4P
+                        ? FormatSeatHudLabel(s2, _localSeat, null, _matchSeatNames, 12)
+                        : (string.IsNullOrEmpty(_hudRivalDisplayName) ? CarromLocalization.T("hud_rival") : _hudRivalDisplayName.Trim());
                     if (rivN.Length > 12) rivN = rivN.Substring(0, 12);
                     _hudP2Name.text = $"{rivN}  {rivalProgress}";
                 }
@@ -5017,8 +5519,24 @@ namespace Emperor.CarromClash
             }
 
             bool myTurn = _matchState.ActiveSeat == _localSeat;
-            if (_hudP1TurnBar != null) _hudP1TurnBar.color = myTurn ? ColEmeraldBright : new Color(1f, 1f, 1f, 0f);
-            if (_hudP2TurnBar != null) _hudP2TurnBar.color = !myTurn ? ColGold : new Color(1f, 1f, 1f, 0f);
+            Color offBarCol = new Color(1f, 1f, 1f, 0f);
+            if (is4P)
+            {
+                bool p2Turn = _matchState.ActiveSeat == s2;
+                bool p3Turn = _matchState.ActiveSeat == sPartner;
+                bool p4Turn = _matchState.ActiveSeat == sRival2;
+                if (_hudP1TurnBar != null) _hudP1TurnBar.color = myTurn ? ColEmeraldBright : offBarCol;
+                if (_hudP2TurnBar != null) _hudP2TurnBar.color = p2Turn ? ColGold : offBarCol;
+                if (_hudP3TurnBar != null) _hudP3TurnBar.color = p3Turn ? ColEmeraldBright : offBarCol;
+                if (_hudP4TurnBar != null) _hudP4TurnBar.color = p4Turn ? ColGold : offBarCol;
+            }
+            else
+            {
+                if (_hudP1TurnBar != null) _hudP1TurnBar.color = myTurn ? ColEmeraldBright : offBarCol;
+                if (_hudP2TurnBar != null) _hudP2TurnBar.color = !myTurn ? ColGold : offBarCol;
+                if (_hudP3TurnBar != null) _hudP3TurnBar.color = offBarCol;
+                if (_hudP4TurnBar != null) _hudP4TurnBar.color = offBarCol;
+            }
             if (_hudTurnLabel != null) _hudTurnLabel.text = myTurn ? "YOUR TURN" : $"SEAT {_matchState.ActiveSeat + 1}";
 
             if (_hudQueenPillText != null)
@@ -5217,6 +5735,131 @@ namespace Emperor.CarromClash
                 _tacPowerShotLabel.text = _uiArmedPowerShot ? "POWER · ARMED" : canPower ? "POWER · 1" : "USED";
             if (_tacProSightLabel != null)
                 _tacProSightLabel.text = _uiArmedProSight ? "SIGHT · ON" : canSight ? "SIGHT · 1" : "USED";
+        }
+
+        public static void ResolveFourPlayerHudSeats(
+            int localSeat,
+            out int p1Seat,
+            out int p2Seat,
+            out int partnerSeat,
+            out int rival2Seat)
+        {
+            int safe = ((localSeat % 4) + 4) % 4;
+            p1Seat = safe;
+            p2Seat = (safe + 1) % 4;
+            partnerSeat = (safe + 2) % 4;
+            rival2Seat = (safe + 3) % 4;
+        }
+
+        public static string FormatSeatHudLabel(
+            int seatIndex,
+            int localSeat,
+            string localDisplayName,
+            string[] seatNames,
+            int maxLen = 12)
+        {
+            int idx = Mathf.Clamp(seatIndex, 0, 3);
+            string raw = (idx == localSeat && !string.IsNullOrWhiteSpace(localDisplayName))
+                ? localDisplayName.Trim()
+                : (seatNames != null && idx < seatNames.Length ? seatNames[idx] : null);
+            if (string.IsNullOrWhiteSpace(raw)) raw = $"Player {idx + 1}";
+            raw = raw.Trim();
+            return (maxLen > 0 && raw.Length > maxLen) ? raw.Substring(0, maxLen) : raw;
+        }
+
+        public static void ComputeHudRow2Anchors(
+            int playerCount,
+            out Vector2 p3Min,
+            out Vector2 p3Max,
+            out Vector2 clockMin,
+            out Vector2 clockMax,
+            out Vector2 p4Min,
+            out Vector2 p4Max)
+        {
+            if (playerCount == 4)
+            {
+                p3Min = new Vector2(0.025f, 0.854f);
+                p3Max = new Vector2(0.322f, 0.902f);
+                clockMin = new Vector2(0.330f, 0.860f);
+                clockMax = new Vector2(0.670f, 0.898f);
+                p4Min = new Vector2(0.678f, 0.854f);
+                p4Max = new Vector2(0.975f, 0.902f);
+                return;
+            }
+            if (playerCount == 3)
+            {
+                p3Min = new Vector2(0.025f, 0.858f);
+                p3Max = new Vector2(0.334f, 0.902f);
+                clockMin = new Vector2(0.346f, 0.862f);
+                clockMax = new Vector2(0.680f, 0.898f);
+                p4Min = clockMax;
+                p4Max = clockMax;
+                return;
+            }
+            p3Min = Vector2.zero;
+            p3Max = Vector2.zero;
+            clockMin = new Vector2(0.320f, 0.862f);
+            clockMax = new Vector2(0.680f, 0.898f);
+            p4Min = Vector2.zero;
+            p4Max = Vector2.zero;
+        }
+
+        private void RefreshAllMatchAvatarsForCurrentMode()
+        {
+            if (_matchState == null) return;
+            int pCount = _matchState.PlayerCount;
+            if (pCount == 4)
+            {
+                ResolveFourPlayerHudSeats(_localSeat, out int s1, out int s2, out int s3, out int s4);
+                string n1 = FormatSeatHudLabel(s1, _localSeat, _isPassAndPlay ? null : _save.displayName, _matchSeatNames, 16);
+                string n2 = FormatSeatHudLabel(s2, _localSeat, null, _matchSeatNames, 16);
+                string n3 = FormatSeatHudLabel(s3, _localSeat, null, _matchSeatNames, 16);
+                string n4 = FormatSeatHudLabel(s4, _localSeat, null, _matchSeatNames, 16);
+                string a1 = _isPassAndPlay ? "" : (!string.IsNullOrEmpty(_matchSeatAvatarUrls[s1]) ? _matchSeatAvatarUrls[s1] : _save.avatarUrl);
+                RefreshMatchAvatars(a1, _matchSeatAvatarUrls[s2], n1, n2, s2 + 1);
+                RefreshAuxiliarySeatAvatar(_hudP3AvatarImg, _hudP3AvatarInit, _matchSeatAvatarUrls[s3], n3, s3);
+                RefreshAuxiliarySeatAvatar(_hudP4AvatarImg, _hudP4AvatarInit, _matchSeatAvatarUrls[s4], n4, s4);
+            }
+            else if (pCount == 3)
+            {
+                int sRight = (_localSeat + 1) % 3;
+                int sThird = (_localSeat + 2) % 3;
+                string n3 = FormatSeatHudLabel(sThird, _localSeat, null, _matchSeatNames, 16);
+                RefreshMatchAvatars(_save.avatarUrl, _matchSeatAvatarUrls[sRight], _save.displayName, _matchSeatNames[sRight], sRight + 1);
+                RefreshAuxiliarySeatAvatar(_hudP3AvatarImg, _hudP3AvatarInit, _matchSeatAvatarUrls[sThird], n3, sThird);
+            }
+            else
+            {
+                int sOpp = (_localSeat + 1) % 2;
+                string oppUrl = _isOnlineMatch ? _matchSeatAvatarUrls[sOpp] : "";
+                string oppName = _isOnlineMatch ? _matchSeatNames[sOpp] : _hudRivalDisplayName;
+                RefreshMatchAvatars(_isPassAndPlay ? "" : _save.avatarUrl, oppUrl, _isPassAndPlay ? "Player 1" : _save.displayName, oppName, sOpp + 1);
+            }
+        }
+
+        private void RefreshAuxiliarySeatAvatar(Image img, TMP_Text initText, string avatarUrl, string seatName, int seatSeed)
+        {
+            Sprite fallback = LoadCharacterPortrait(1 + (Mathf.Abs(seatSeed) % 3)) ?? CarromAvatarLoader.GetDefaultCircularCrest(Mathf.Abs(seatSeed));
+            if (initText != null)
+            {
+                string trimmed = string.IsNullOrWhiteSpace(seatName) ? $"P{seatSeed + 1}" : seatName.Trim();
+                initText.text = trimmed.Substring(0, Math.Min(2, trimmed.Length)).ToUpperInvariant();
+                initText.gameObject.SetActive(fallback == null);
+            }
+            if (img == null) return;
+            if (CarromAvatarLoader.IsTrustedAvatarUrl(avatarUrl))
+            {
+                StartCoroutine(CarromAvatarLoader.LoadCircularAvatarRoutine(avatarUrl, img, Mathf.Abs(seatSeed), loadedRemote =>
+                {
+                    if (!loadedRemote && fallback != null) img.sprite = fallback;
+                    if (initText != null) initText.gameObject.SetActive(!loadedRemote && fallback == null);
+                }));
+            }
+            else
+            {
+                img.sprite = fallback;
+                img.color = Color.white;
+            }
         }
 
         private void RefreshMatchAvatars(string p1AvatarUrl, string p2AvatarUrl, string p1Name, string p2Name, int p2Seed = 1)
@@ -5485,12 +6128,39 @@ namespace Emperor.CarromClash
             if (modal != null) _modalAnimCoroutines.Remove(modal);
         }
 
+        public static bool ShouldReserveFixedTopBannerDock(string screenId, bool isOnlineMatch)
+        {
+            return screenId == "play" && isOnlineMatch;
+        }
+
+        public static int ComputeReservedTopBannerPx(int screenHeightPx, float screenDpi)
+        {
+            if (screenHeightPx <= 0) return 0;
+            if (screenDpi >= 160f)
+            {
+                float density = screenDpi / 160f;
+                return Mathf.RoundToInt(64f * density);
+            }
+            return Mathf.Max(64, Mathf.RoundToInt(screenHeightPx * 0.075f));
+        }
+
+        public static bool ShouldShowCarromBannerForScreen(string screenId, bool anyModalOpen, bool isOnlineMatch = false)
+        {
+            if (anyModalOpen || string.IsNullOrEmpty(screenId)) return false;
+            if (screenId == "play") return isOnlineMatch;
+            return screenId == "tour" || screenId == "vs" || screenId == "victory";
+        }
+
         private void SyncBannerVisibilityForCurrentView()
         {
-            if (_adMob == null) return;
-            bool isBannerAllowedScreen = _activeScreenId == "lobby" || _activeScreenId == "tour" || _activeScreenId == "tricks" || _activeScreenId == "kitbag" || _activeScreenId == "ranks";
-            bool hideBanner = !isBannerAllowedScreen || IsAnyModalOpen();
-            _adMob.SetModalOverlayOpen(hideBanner);
+            if (_adMob != null)
+            {
+                bool allowOnlineGameplayTop = _activeScreenId == "play" && _isOnlineMatch;
+                _adMob.SetAllowTopBannerInGameplay(allowOnlineGameplayTop);
+                bool isBannerAllowedScreen = ShouldShowCarromBannerForScreen(_activeScreenId, IsAnyModalOpen(), _isOnlineMatch);
+                _adMob.SetModalOverlayOpen(!isBannerAllowedScreen);
+            }
+            RefreshBannerDockLayout();
         }
 
         private void ShowScreen(string id)
@@ -5579,7 +6249,18 @@ namespace Emperor.CarromClash
             if (_coinRescueModal != null) _coinRescueModal.SetActive(false);
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
 
-            _adMob?.SetGameplayActive(isPlay);
+            if (isPlay)
+            {
+                _adMob?.SetAllowTopBannerInGameplay(_isOnlineMatch);
+                _adMob?.SetModalOverlayOpen(!ShouldShowCarromBannerForScreen(id, IsAnyModalOpen(), _isOnlineMatch));
+                _adMob?.SetGameplayActive(true);
+            }
+            else
+            {
+                _adMob?.SetAllowTopBannerInGameplay(false);
+                _adMob?.SetModalOverlayOpen(!ShouldShowCarromBannerForScreen(id, IsAnyModalOpen(), _isOnlineMatch));
+                _adMob?.SetGameplayActive(false);
+            }
             SyncBannerVisibilityForCurrentView();
             UpdateScreenWakeLock();
 
@@ -5815,17 +6496,28 @@ namespace Emperor.CarromClash
             _safeAreaFitter = safeGo.GetComponent<CarromSafeAreaFitter>();
             _safeAreaFitter.ApplySafeArea(force: true);
 
-            // Non-clickable Luxury Obsidian #0B0D12 safety dock behind the bottom AdMob Banner (zero overlap with BottomTabBar!)
-            _bannerGuardStrip = new GameObject("BottomAdSafetyGuard", typeof(RectTransform), typeof(Image));
+            // Non-clickable fixed top safety dock behind the AdMob Banner (zero overlap with Play Online headers & match HUD!)
+            _bannerGuardStrip = new GameObject("TopAdSafetyGuard", typeof(RectTransform), typeof(Image));
             _bannerGuardStrip.transform.SetParent(transform, false);
             var guardRt = _bannerGuardStrip.GetComponent<RectTransform>();
-            guardRt.anchorMin = Vector2.zero;
-            guardRt.anchorMax = new Vector2(1f, 0.08f);
+            guardRt.anchorMin = new Vector2(0f, 0.90f);
+            guardRt.anchorMax = Vector2.one;
             guardRt.offsetMin = Vector2.zero;
             guardRt.offsetMax = Vector2.zero;
             var guardImg = _bannerGuardStrip.GetComponent<Image>();
             guardImg.color = ColBgDeep;
             guardImg.raycastTarget = true;
+            var guardDivider = new GameObject("TopAdSafetyDivider", typeof(RectTransform), typeof(Image));
+            guardDivider.transform.SetParent(_bannerGuardStrip.transform, false);
+            var divRt = guardDivider.GetComponent<RectTransform>();
+            divRt.anchorMin = new Vector2(0f, 0f);
+            divRt.anchorMax = new Vector2(1f, 0f);
+            divRt.pivot = new Vector2(0.5f, 0f);
+            divRt.offsetMin = Vector2.zero;
+            divRt.offsetMax = new Vector2(0f, 2f);
+            var divImg = guardDivider.GetComponent<Image>();
+            divImg.color = new Color(ColBorderBrass.r, ColBorderBrass.g, ColBorderBrass.b, 0.55f);
+            divImg.raycastTarget = false;
             _bannerGuardStrip.SetActive(false);
 
             _lobbyScreen = CreateScreenRoot("01_Dark_Club_Home_Lounge");
@@ -6011,9 +6703,7 @@ namespace Emperor.CarromClash
                 new Vector2(0.045f, 0.310f), new Vector2(0.955f, 0.410f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 38, 0.12f, 0.75f,
                 "Icons3D/icon_play_online_3d", () =>
                 {
-                    _sound?.PlayTap();
-                    ShowScreen("tour");
-                    TryShowActionInterstitial("interstitial_lobby_play_online");
+                    LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_play_online", () => ShowScreen("tour"));
                 });
             BindBtnLoc(onlineBtn, "lobby_play_online", "lobby_play_online_sub");
 
@@ -6035,8 +6725,7 @@ namespace Emperor.CarromClash
                 new Vector2(0.045f, 0.130f), new Vector2(0.488f, 0.208f), ColCardWarmTop, ColCardWarmBot, ColBorderBrass, ColInk, 24, 0.10f, 0f,
                 "Icons3D/icon_offline_passplay", () =>
                 {
-                    OpenOfflinePickerModal();
-                    TryShowActionInterstitial("interstitial_lobby_play_offline");
+                    LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_play_offline", OpenOfflinePickerModal);
                 });
             BindBtnLoc(offBtn, "lobby_pass_play", "lobby_pass_play_sub");
 
@@ -6044,8 +6733,7 @@ namespace Emperor.CarromClash
                 new Vector2(0.512f, 0.130f), new Vector2(0.955f, 0.208f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 24, 0.10f, 0f,
                 "Icons3D/icon_friends_club_3d", () =>
                 {
-                    OpenPrivateRoomModal();
-                    TryShowActionInterstitial("interstitial_lobby_private_table");
+                    LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_private_table", OpenPrivateRoomModal);
                 });
             BindBtnLoc(privBtn, "lobby_private_table", "lobby_private_table_sub");
 
@@ -8019,30 +8707,62 @@ namespace Emperor.CarromClash
                 CarromUtilityIconKind.Share, Color.white, ShareActivePrivateRoomCode), "priv_invite");
 
             var seatsGrid = CreateRect("PrivWaitSeatsGrid", _privWaitingRoomView.transform, new Vector2(0.06f, 0.215f), new Vector2(0.94f, 0.665f), Vector2.zero, Vector2.zero);
+
+            var teamHdrRow = CreateRect("PrivWaitTeamHeaders", seatsGrid, new Vector2(0.00f, 0.895f), new Vector2(1.00f, 1.00f), Vector2.zero, Vector2.zero);
+            _privWaitTeamHeaderRowGo = teamHdrRow.gameObject;
+            var teamABadge = CreateStudioCard("PrivTeamABadge", teamHdrRow, new Vector2(0.00f, 0.00f), new Vector2(0.485f, 1.00f), ColEmeraldBot, ColBgDeep, ColEmeraldBright, 0.28f, 0.04f);
+            _privWaitTeamAHdrText = CreateText("PrivTeamAHdrTxt", teamABadge.transform, CarromLocalization.T("priv_wait_team_a"), _fontMono, 13, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
+            _privWaitTeamAHdrText.enableAutoSizing = true; _privWaitTeamAHdrText.fontSizeMin = 9f; _privWaitTeamAHdrText.fontSizeMax = 13f;
+            var teamBBadge = CreateStudioCard("PrivTeamBBadge", teamHdrRow, new Vector2(0.515f, 0.00f), new Vector2(1.00f, 1.00f), new Color(0.52f, 0.34f, 0.03f, 0.92f), new Color(0.22f, 0.14f, 0.02f, 0.96f), ColGold, 0.28f, 0.04f);
+            _privWaitTeamBHdrText = CreateText("PrivTeamBHdrTxt", teamBBadge.transform, CarromLocalization.T("priv_wait_team_b"), _fontMono, 13, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f));
+            _privWaitTeamBHdrText.enableAutoSizing = true; _privWaitTeamBHdrText.fontSizeMin = 9f; _privWaitTeamBHdrText.fontSizeMax = 13f;
+            _privWaitTeamHeaderRowGo.SetActive(false);
+
             for (int i = 0; i < 4; i++)
             {
                 var seatCard = CreateStudioCard($"PrivSeatCard_{i}", seatsGrid, Vector2.zero, Vector2.one, ColCardBot, ColBgDeep, ColBorderBrass, 0.18f);
+                var seatCardImg = seatCard.GetComponent<Image>();
+                if (seatCardImg != null) seatCardImg.raycastTarget = true;
                 _privWaitSeatRects[i] = seatCard.GetComponent<RectTransform>();
                 _privWaitSeatSurfaces[i] = seatCard.GetComponent<StudioCardSurface>();
+                _privWaitSeatCanvasGroups[i] = seatCard.AddComponent<CanvasGroup>();
+                var dragger = seatCard.AddComponent<CarromWaitSeatDragHandler>();
+                dragger.SeatIndex = i;
+                dragger.OnDragBegan = HandlePrivSeatDragBegan;
+                dragger.OnDragMoved = HandlePrivSeatDragMoved;
+                dragger.OnDragEnded = HandlePrivSeatDragEnded;
+                dragger.OnSeatClicked = HandlePrivSeatClicked;
+                _privWaitSeatDraggers[i] = dragger;
 
                 var badgeGo = CreateStudioCard($"SeatBadge_{i}", seatCard.transform, new Vector2(0.03f, 0.16f), new Vector2(0.15f, 0.84f), ColCardWarmTop, ColBgDeep, ColBorderBrass, 0.32f);
+                var badgeBgImg = badgeGo.GetComponent<Image>(); if (badgeBgImg != null) badgeBgImg.raycastTarget = false;
                 _privWaitSeatBadgeRects[i] = badgeGo.GetComponent<RectTransform>();
                 _privWaitSeatBadgeSurfaces[i] = badgeGo.GetComponent<StudioCardSurface>();
                 _privWaitSeatBadges[i] = CreateText($"SeatBadgeTxt_{i}", badgeGo.transform, "?", _fontDisplay, 24, ColGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
                 _privWaitSeatBadges[i].enableAutoSizing = true; _privWaitSeatBadges[i].fontSizeMin = 14f; _privWaitSeatBadges[i].fontSizeMax = 24f;
+                _privWaitSeatBadges[i].raycastTarget = false;
 
                 _privWaitSeatNames[i] = CreateText($"SeatName_{i}", seatCard.transform, $"SEAT {i + 1} · WAITING", _fontBody, 20, ColInkSub, TextAlignmentOptions.Left, new Vector2(0.18f, 0.46f), new Vector2(0.70f, 0.88f));
                 _privWaitSeatNames[i].enableAutoSizing = true; _privWaitSeatNames[i].fontSizeMin = 12f; _privWaitSeatNames[i].fontSizeMax = 20f;
+                _privWaitSeatNames[i].raycastTarget = false;
                 _privWaitSeatNameRects[i] = _privWaitSeatNames[i].GetComponent<RectTransform>();
 
                 _privWaitSeatRoles[i] = CreateText($"SeatRole_{i}", seatCard.transform, "WAITING FOR PLAYER...", _fontMono, 13, ColInkMuted, TextAlignmentOptions.Left, new Vector2(0.18f, 0.12f), new Vector2(0.70f, 0.46f));
                 _privWaitSeatRoles[i].enableAutoSizing = true; _privWaitSeatRoles[i].fontSizeMin = 9f; _privWaitSeatRoles[i].fontSizeMax = 13f;
+                _privWaitSeatRoles[i].raycastTarget = false;
                 _privWaitSeatRoleRects[i] = _privWaitSeatRoles[i].GetComponent<RectTransform>();
 
                 var tagBox = CreateStudioCard($"SeatTag_{i}", seatCard.transform, new Vector2(0.72f, 0.24f), new Vector2(0.97f, 0.76f), ColCardWarmTop, ColCardBot, ColBorderWarm, 0.28f);
+                var tagBgImg = tagBox.GetComponent<Image>(); if (tagBgImg != null) tagBgImg.raycastTarget = false;
                 _privWaitSeatTagRects[i] = tagBox.GetComponent<RectTransform>();
                 _privWaitSeatTags[i] = CreateText($"SeatTagTxt_{i}", tagBox.transform, "OPEN", _fontMono, 13, ColInkMuted, TextAlignmentOptions.Center, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
                 _privWaitSeatTags[i].enableAutoSizing = true; _privWaitSeatTags[i].fontSizeMin = 9f; _privWaitSeatTags[i].fontSizeMax = 13f;
+                _privWaitSeatTags[i].raycastTarget = false;
+
+                var gripImg = CreateUtilityIconImage($"SeatGrip_{i}", seatCard.transform, CarromUtilityIconKind.DragGrip, ColGold, new Vector2(0.81f, 0.56f), new Vector2(0.95f, 0.86f));
+                gripImg.raycastTarget = false;
+                _privWaitSeatGripGos[i] = gripImg.gameObject;
+                _privWaitSeatGripGos[i].SetActive(false);
             }
 
             _privWaitStatusText = CreateText("PrivWaitStatusTxt", _privWaitingRoomView.transform, "WAITING FOR FRIENDS...", _fontBody, 16, ColEmeraldBright, TextAlignmentOptions.Center, new Vector2(0.06f, 0.145f), new Vector2(0.94f, 0.208f));
@@ -8055,6 +8775,27 @@ namespace Emperor.CarromClash
             _privWaitStartBotsBtnGo = waitStartBotsBtn.gameObject;
             _privWaitStartBotsLabel = waitStartBotsBtn.transform.Find("Label")?.GetComponent<TMP_Text>();
             _privWaitStartBotsBtnGo.SetActive(false);
+
+            var dragGhost = CreateStudioCard("PrivDragGhost", _privWaitingRoomView.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), ColCardWarmTop, ColCardTop, ColGold, 0.22f, 0.08f);
+            _privWaitDragGhostRect = dragGhost.GetComponent<RectTransform>();
+            _privWaitDragGhostRect.sizeDelta = new Vector2(260f, 108f);
+            _privWaitDragGhostRect.localScale = new Vector3(1.04f, 1.04f, 1f);
+            _privWaitDragGhostSurface = dragGhost.GetComponent<StudioCardSurface>();
+            var ghostCg = dragGhost.AddComponent<CanvasGroup>();
+            ghostCg.blocksRaycasts = false;
+            ghostCg.interactable = false;
+            ghostCg.alpha = 0.94f;
+            var ghostBgImg = dragGhost.GetComponent<Image>(); if (ghostBgImg != null) ghostBgImg.raycastTarget = false;
+            var gBadge = CreateStudioCard("GhostBadge", dragGhost.transform, new Vector2(0.05f, 0.20f), new Vector2(0.24f, 0.80f), ColSaffronTop, ColSaffronBot, ColGold, 0.34f);
+            if (gBadge.GetComponent<Image>() != null) gBadge.GetComponent<Image>().raycastTarget = false;
+            _privWaitDragGhostBadge = CreateText("GhostBadgeTxt", gBadge.transform, "H", _fontDisplay, 22, ColDarkText, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            _privWaitDragGhostBadge.raycastTarget = false;
+            _privWaitDragGhostName = CreateText("GhostNameTxt", dragGhost.transform, "PLAYER", _fontBody, 18, Color.white, TextAlignmentOptions.Left, new Vector2(0.28f, 0.42f), new Vector2(0.95f, 0.86f));
+            _privWaitDragGhostName.enableAutoSizing = true; _privWaitDragGhostName.fontSizeMin = 12f; _privWaitDragGhostName.fontSizeMax = 18f;
+            _privWaitDragGhostName.raycastTarget = false;
+            _privWaitDragGhostTag = CreateText("GhostTagTxt", dragGhost.transform, "TEAM A", _fontMono, 12, ColGold, TextAlignmentOptions.Left, new Vector2(0.28f, 0.14f), new Vector2(0.95f, 0.42f));
+            _privWaitDragGhostTag.raycastTarget = false;
+            dragGhost.SetActive(false);
 
             _privWaitingRoomView.SetActive(false);
 
@@ -9201,11 +9942,12 @@ namespace Emperor.CarromClash
             CreateArtImage("HudPotCoin3D", potPill.transform, "Icons3D/icon_coin_gold", new Vector2(0.06f, 0.12f), new Vector2(0.32f, 0.88f));
             _hudPotBadgeText = CreateText("HudPotTxt", potPill.transform, "200", _fontMono, 18, ColDarkText, TextAlignmentOptions.Center, new Vector2(0.32f, 0f), new Vector2(0.96f, 1f));
 
-            // Compact 3rd Player HUD Card shown exclusively during true 3-Player matches (Row 2 left alongside Shot Clock)
+            // Compact 3rd Player / Team A Partner HUD Card (Row 2 left alongside Shot Clock)
             var p3Card = CreateStudioCard("HudP3", root, new Vector2(0.025f, 0.858f), new Vector2(0.334f, 0.902f), ColCardTop, ColCardBot, ColBorderBrass, 0.34f, 0.04f);
             p3Card.GetComponent<Image>().raycastTarget = false;
             _hudP3CardGo = p3Card;
             _hudP3CardRect = p3Card.GetComponent<RectTransform>();
+            _hudP3CardSurface = p3Card.GetComponent<StudioCardSurface>();
             var p3RingGo = new GameObject("HudP3TimerRing", typeof(RectTransform), typeof(Image));
             p3RingGo.transform.SetParent(p3Card.transform, false);
             var p3RingRt = p3RingGo.GetComponent<RectTransform>();
@@ -9239,11 +9981,57 @@ namespace Emperor.CarromClash
             _hudP3Name = CreateText("P3Name", p3Card.transform, "Friend 3", _fontDisplay, 15, ColInk, TextAlignmentOptions.Left, new Vector2(0.24f, 0.14f), new Vector2(0.68f, 0.88f));
             _hudP3Name.enableAutoSizing = true; _hudP3Name.fontSizeMin = 10f; _hudP3Name.fontSizeMax = 15f;
             _hudP3Name.overflowMode = TextOverflowModes.Ellipsis;
+            _hudP3NameRect = _hudP3Name.GetComponent<RectTransform>();
             _hudP3ScoreText = CreateText("P3Score", p3Card.transform, "0", _fontMono, 16, ColGold, TextAlignmentOptions.Right, new Vector2(0.67f, 0.12f), new Vector2(0.86f, 0.88f));
             _hudP3QueenBadge = CreateBadgeImage("HudP3QueenBadge", p3Card.transform, ProceduralCarromPieces3D.GetQueenSprite(), new Vector2(0.86f, 0.16f), new Vector2(0.97f, 0.84f));
             _hudP3QueenBadge.gameObject.SetActive(false);
+            _hudP3CoinBadge = CreateBadgeImage("HudP3CoinBadge", p3Card.transform, ProceduralCarromPieces3D.GetWhiteCoinSprite(), new Vector2(0.845f, 0.16f), new Vector2(0.965f, 0.84f));
+            _hudP3CoinBadge.gameObject.SetActive(false);
             _hudP3TurnBar = CreateTurnIndicatorBar("HudP3TurnBar", p3Card.transform, new Color(1f, 1f, 1f, 0f));
             p3Card.SetActive(false);
+
+            // Compact 4th Player (Team B Rival 2) HUD Card mirrored on Row 2 Right exclusively during 4-Player 2v2 matches
+            var p4Card = CreateStudioCard("HudP4", root, new Vector2(0.678f, 0.858f), new Vector2(0.975f, 0.902f), ColCardTop, ColCardBot, ColBorderWarm, 0.34f, 0.04f);
+            p4Card.GetComponent<Image>().raycastTarget = false;
+            _hudP4CardGo = p4Card;
+            _hudP4CardRect = p4Card.GetComponent<RectTransform>();
+            _hudP4CardSurface = p4Card.GetComponent<StudioCardSurface>();
+            var p4RingGo = new GameObject("HudP4TimerRing", typeof(RectTransform), typeof(Image));
+            p4RingGo.transform.SetParent(p4Card.transform, false);
+            var p4RingRt = p4RingGo.GetComponent<RectTransform>();
+            p4RingRt.anchorMin = new Vector2(1f, 0.5f); p4RingRt.anchorMax = new Vector2(1f, 0.5f);
+            p4RingRt.sizeDelta = new Vector2(44f, 44f); p4RingRt.anchoredPosition = new Vector2(-24f, 0f);
+            _hudP4TimerRing = p4RingGo.GetComponent<Image>();
+            _hudP4TimerRing.sprite = _circleSprite;
+            _hudP4TimerRing.type = Image.Type.Filled;
+            _hudP4TimerRing.fillMethod = Image.FillMethod.Radial360;
+            _hudP4TimerRing.fillOrigin = (int)Image.Origin360.Top;
+            _hudP4TimerRing.fillClockwise = false;
+            _hudP4TimerRing.color = ColGold;
+            _hudP4TimerRing.fillAmount = 0f;
+            _hudP4TimerRing.raycastTarget = false;
+
+            var p4Av = CreateStudioCard("HudP4Avatar", p4Card.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), ColCrimson, new Color(0.53f, 0.07f, 0.21f, 1f), ColBorderBrass, 0.50f);
+            var p4AvRt = p4Av.GetComponent<RectTransform>();
+            p4AvRt.sizeDelta = new Vector2(36f, 36f); p4AvRt.anchoredPosition = new Vector2(-24f, 0f);
+            var p4PhotoGo = new GameObject("HudP4Photo", typeof(RectTransform), typeof(Image));
+            p4PhotoGo.transform.SetParent(p4Av.transform, false);
+            var p4PhotoRt = p4PhotoGo.GetComponent<RectTransform>();
+            p4PhotoRt.anchorMin = new Vector2(0.06f, 0.06f); p4PhotoRt.anchorMax = new Vector2(0.94f, 0.94f);
+            p4PhotoRt.offsetMin = Vector2.zero; p4PhotoRt.offsetMax = Vector2.zero;
+            _hudP4AvatarImg = p4PhotoGo.GetComponent<Image>();
+            _hudP4AvatarImg.sprite = LoadCharacterPortrait(3) ?? CarromAvatarLoader.GetDefaultCircularCrest(3);
+            _hudP4AvatarImg.preserveAspect = true;
+            _hudP4AvatarImg.raycastTarget = false;
+            _hudP4AvatarInit = CreateText("P4Init", p4Av.transform, "P4", _fontDisplay, 14, Color.white, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+            _hudP4AvatarInit.gameObject.SetActive(false);
+
+            _hudP4CoinBadge = CreateBadgeImage("HudP4CoinBadge", p4Card.transform, ProceduralCarromPieces3D.GetBlackCoinSprite(), new Vector2(0.035f, 0.16f), new Vector2(0.155f, 0.84f));
+            _hudP4Name = CreateText("P4Name", p4Card.transform, "Friend 4", _fontDisplay, 16, ColInk, TextAlignmentOptions.Right, new Vector2(0.170f, 0.10f), new Vector2(0.715f, 0.90f));
+            _hudP4Name.enableAutoSizing = true; _hudP4Name.fontSizeMin = 10.5f; _hudP4Name.fontSizeMax = 16.5f;
+            _hudP4Name.overflowMode = TextOverflowModes.Ellipsis;
+            _hudP4TurnBar = CreateTurnIndicatorBar("HudP4TurnBar", p4Card.transform, new Color(1f, 1f, 1f, 0f));
+            p4Card.SetActive(false);
 
             // Always-Visible Authoritative Numeric Shot-Clock Pill cleanly centered above the board (Emerald -> Gold -> Pulsing Crimson)
             _hudClockPillGo = CreateStudioCard("HudShotClockPill", root, new Vector2(0.320f, 0.862f), new Vector2(0.680f, 0.898f), ColCardTop, ColCardBot, ColEmeraldBright, 0.48f, 0.05f);

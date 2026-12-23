@@ -32,6 +32,10 @@ namespace Emperor.CarromClash
         private float _lastWebRight = -1f;
         private int _extraBottomPx = 0;
         private int _lastExtraBottomPx = -1;
+        private int _extraTopPx = 0;
+        private int _lastExtraTopPx = -1;
+        public float ComputedTopNorm { get; private set; } = 1f;
+        public float ComputedBottomNorm { get; private set; } = 0f;
 #if UNITY_WEBGL && !UNITY_EDITOR
         private float _nextWebPollAt = -1f;
 #endif
@@ -41,6 +45,14 @@ namespace Emperor.CarromClash
             int clamped = Mathf.Max(0, px);
             if (clamped == _extraBottomPx) return;
             _extraBottomPx = clamped;
+            ApplySafeArea(force: true);
+        }
+
+        public void SetExtraTopPx(int px)
+        {
+            int clamped = Mathf.Max(0, px);
+            if (clamped == _extraTopPx) return;
+            _extraTopPx = clamped;
             ApplySafeArea(force: true);
         }
 
@@ -93,7 +105,8 @@ namespace Emperor.CarromClash
                 Mathf.Approximately(webBottom, _lastWebBottom) &&
                 Mathf.Approximately(webLeft, _lastWebLeft) &&
                 Mathf.Approximately(webRight, _lastWebRight) &&
-                _extraBottomPx == _lastExtraBottomPx)
+                _extraBottomPx == _lastExtraBottomPx &&
+                _extraTopPx == _lastExtraTopPx)
             {
                 return;
             }
@@ -106,16 +119,19 @@ namespace Emperor.CarromClash
             _lastWebLeft = webLeft;
             _lastWebRight = webRight;
             _lastExtraBottomPx = _extraBottomPx;
+            _lastExtraTopPx = _extraTopPx;
 
             float insetLeft = Mathf.Max(sa.xMin, webLeft);
             float insetBottom = Mathf.Max(sa.yMin, webBottom) + _extraBottomPx;
             float insetRight = Mathf.Max(w - sa.xMax, webRight);
-            float insetTop = Mathf.Max(h - sa.yMax, webTop);
+            float insetTop = Mathf.Max(h - sa.yMax, webTop) + _extraTopPx;
 
             float minX = Mathf.Clamp(insetLeft / w, 0f, 0.12f);
             float maxX = Mathf.Clamp(1f - (insetRight / w), 0.88f, 1f);
             float minY = Mathf.Clamp(Mathf.Max(insetBottom / h, minBottomNormalized), 0f, 0.24f);
-            float maxY = Mathf.Clamp(1f - Mathf.Max(insetTop / h, minTopNormalized), 0.86f, 1f);
+            float maxY = Mathf.Clamp(1f - Mathf.Max(insetTop / h, minTopNormalized), 0.70f, 1f);
+            ComputedTopNorm = maxY;
+            ComputedBottomNorm = minY;
 
             _rt.anchorMin = new Vector2(minX, minY);
             _rt.anchorMax = new Vector2(maxX, maxY);

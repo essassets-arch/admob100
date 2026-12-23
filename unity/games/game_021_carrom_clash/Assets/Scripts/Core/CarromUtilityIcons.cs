@@ -25,7 +25,8 @@ namespace Emperor.CarromClash
         KitBriefcase,
         RankPodium,
         OnlineGlobe,
-        FriendsPeople
+        FriendsPeople,
+        DragGrip
     }
 
     /// <summary>
@@ -238,6 +239,21 @@ namespace Emperor.CarromClash
                     float eq = r <= 0.56f ? Mathf.Abs(y) - 0.052f : 1f;
                     float mer = r <= 0.56f ? Mathf.Abs(Mathf.Abs(x) - 0.26f * Mathf.Sqrt(Mathf.Max(0f, 1f - (y / 0.56f) * (y / 0.56f)))) - 0.052f : 1f;
                     return Mathf.Min(outer, Mathf.Min(eq, mer));
+                }
+                case CarromUtilityIconKind.DragGrip:
+                {
+                    float d = 1f;
+                    for (int row = -1; row <= 1; row++)
+                    {
+                        float cy = row * 0.36f;
+                        for (int col = -1; col <= 1; col += 2)
+                        {
+                            float cx = col * 0.24f;
+                            float dot = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - 0.115f;
+                            if (dot < d) d = dot;
+                        }
+                    }
+                    return d;
                 }
                 case CarromUtilityIconKind.FriendsPeople:
                 default:

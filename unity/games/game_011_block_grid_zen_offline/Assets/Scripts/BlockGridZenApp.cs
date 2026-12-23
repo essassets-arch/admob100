@@ -109,6 +109,7 @@ namespace Emperor.BlockGridZen
         private BlockGridEngine _engine;
         private AdMobManager _adMob;
         private EssPlatformCoreClient _coreClient;
+        private BlockGridMandatoryUpdateController _mandatoryUpdate;
         private BlockGridSoundStudio _sound;
         private BlockGridSafeAreaFitter _safeAreaFitter;
 
@@ -254,6 +255,10 @@ namespace Emperor.BlockGridZen
         private TMP_Text _settingsResetBtnText;
         private BlockGridCardSurface _settingsResetSurface;
 
+        private GameObject _mandatoryUpdateBackdrop;
+        private GameObject _mandatoryUpdateModal;
+        private TMP_Text _mandatoryUpdateSubText;
+
         // Active Drag State
         private int _draggingSlot = -1;
         private int _hoverRow = -1;
@@ -284,10 +289,15 @@ namespace Emperor.BlockGridZen
             if (_sound == null) _sound = gameObject.AddComponent<BlockGridSoundStudio>();
 
             InitAdMobAndSuperAdmin();
+            InitMandatoryUpdateGate();
             LoadResources();
             LoadProfile();
             BuildCanvasUi();
             ShowHubTab(HubTab.Home);
+            if (_mandatoryUpdate != null && _mandatoryUpdate.IsMandatoryUpdateRequired)
+            {
+                ShowMandatoryUpdatePopup(_mandatoryUpdate.RequiredVersionLabel);
+            }
         }
 
         private void Start()
@@ -309,7 +319,15 @@ namespace Emperor.BlockGridZen
         {
             if (!hasFocus) return;
             UpdateScreenWakeLock();
-            // 4-hour cooldown App Open Ad strictly on non-gameplay return (never interrupts active play!)
+            if (_mandatoryUpdate != null)
+            {
+                if (_mandatoryUpdate.IsMandatoryUpdateRequired)
+                {
+                    ShowMandatoryUpdatePopup(_mandatoryUpdate.RequiredVersionLabel);
+                }
+                _mandatoryUpdate.CheckForMandatoryUpdate(force: _mandatoryUpdate.IsMandatoryUpdateRequired);
+            }
+            // 4-hour cooldown App Open Ad strictly on non-gameplay return (never interrupts active play or mandatory update!)
             if (!_inGameplay && !IsAnyModalOpen())
             {
                 _adMob?.TryShowAppOpen("app_open_resume");
@@ -318,6 +336,20 @@ namespace Emperor.BlockGridZen
 
         private void Update()
         {
+            if (_mandatoryUpdate != null && _mandatoryUpdate.IsMandatoryUpdateRequired)
+            {
+                // Keep mandatory update popup strictly locked; ignore Android hardware Back so old version cannot be used.
+                if (_mandatoryUpdateModal != null && !_mandatoryUpdateModal.activeSelf)
+                {
+                    ShowMandatoryUpdatePopup(_mandatoryUpdate.RequiredVersionLabel);
+                }
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    _sound?.PlayWoodReject();
+                }
+                return;
+            }
+
             if (_resetConfirmStep > 0 && Time.unscaledTime > _resetConfirmExpiry)
             {
                 _resetConfirmStep = 0;
@@ -367,6 +399,12 @@ namespace Emperor.BlockGridZen
                 BlockGridBuildConfig.AndroidRewardedUnitId,
                 BlockGridBuildConfig.AndroidAppOpenUnitId
             );
+            _adMob.ConfigureUnityAdsFallback(
+                BlockGridBuildConfig.AndroidUnityAdsGameId,
+                BlockGridBuildConfig.AndroidUnityAdsBannerPlacement,
+                BlockGridBuildConfig.AndroidUnityAdsInterstitialPlacement,
+                BlockGridBuildConfig.AndroidUnityAdsRewardedPlacement
+            );
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.SetMasterAdsEnabled(BlockGridBuildConfig.AdsEnabledInRelease);
             _adMob.OnBannerHeightPxChanged += HandleBannerHeightChanged;
@@ -382,11 +420,28 @@ namespace Emperor.BlockGridZen
             // Connect live to ONE AWS Master Super Admin (works 100% offline gracefully if unreachable)
             _coreClient.FetchGameBootstrap(BlockGridBuildConfig.PlatformGameId, (boot, _) =>
             {
+                if (boot != null && boot.remoteConfig != null && boot.remoteConfig.minSupportedVersionCode > BlockGridBuildConfig.CurrentAndroidVersionCode)
+                {
+                    _mandatoryUpdate?.NotifyServerUpdateRequired(boot.remoteConfig.minSupportedVersionCode);
+                }
                 if (boot != null && boot.admob != null && BlockGridBuildConfig.AdsEnabledInRelease && (!boot.admob.enabled || boot.bibleVersion >= 2))
                 {
                     _adMob?.ApplyRemotePolicy(boot.admob);
                 }
             });
+        }
+
+        private void InitMandatoryUpdateGate()
+        {
+            _mandatoryUpdate = FindFirstObjectByType<BlockGridMandatoryUpdateController>();
+            if (_mandatoryUpdate == null)
+            {
+                var updGo = new GameObject(BlockGridMandatoryUpdateController.DefaultGameObjectName);
+                DontDestroyOnLoad(updGo);
+                _mandatoryUpdate = updGo.AddComponent<BlockGridMandatoryUpdateController>();
+            }
+            _mandatoryUpdate.OnMandatoryUpdateRequired -= ShowMandatoryUpdatePopup;
+            _mandatoryUpdate.OnMandatoryUpdateRequired += ShowMandatoryUpdatePopup;
         }
 
         private void HandleBannerHeightChanged(int bannerPx)
@@ -1667,6 +1722,7 @@ namespace Emperor.BlockGridZen
             BuildResultModal();
             BuildRefillModal();
             BuildSettingsModal();
+            BuildMandatoryUpdateModal();
         }
 
         private GameObject CreateModalShell(string name, float width, float height, string title, Action onClose)
@@ -1870,6 +1926,93 @@ namespace Emperor.BlockGridZen
 
             var verTmp = CreateTmp("VerInfo", stack.transform, $"Block Grid Zen  v{BlockGridBuildConfig.AndroidVersionName}  -  Kyoto Tactile Craft Studio", _fontUi, 20f, ColInkSub, TextAlignmentOptions.Center, false);
             verTmp.gameObject.AddComponent<LayoutElement>().preferredHeight = 44f;
+        }
+
+        private void BuildMandatoryUpdateModal()
+        {
+            // Full-bleed edge-to-edge non-dismissible backdrop (no click listener, no Close X, blocks all taps beneath)
+            _mandatoryUpdateBackdrop = CreateUiObject("MandatoryUpdateBackdrop", _canvas.transform);
+            StretchFull(_mandatoryUpdateBackdrop);
+            var bgImg = _mandatoryUpdateBackdrop.AddComponent<Image>();
+            bgImg.color = new Color(0.059f, 0.090f, 0.145f, 0.84f);
+            bgImg.raycastTarget = true;
+            _mandatoryUpdateBackdrop.SetActive(false);
+
+            _mandatoryUpdateModal = CreateCard("MandatoryUpdateModal", _mandatoryUpdateBackdrop.transform,
+                Color.white, new Color(0.976f, 0.968f, 0.945f, 1f), ColCardBorder,
+                0.055f, 0.008f, 0.02f, 0.12f);
+            var rt = _mandatoryUpdateModal.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(880f, 680f);
+            rt.anchoredPosition = Vector2.zero;
+
+            var iconGo = CreateUiObject("UpdateIcon", _mandatoryUpdateModal.transform);
+            var irt = iconGo.GetComponent<RectTransform>();
+            irt.anchorMin = new Vector2(0.5f, 1f);
+            irt.anchorMax = new Vector2(0.5f, 1f);
+            irt.pivot = new Vector2(0.5f, 1f);
+            irt.sizeDelta = new Vector2(148f, 148f);
+            irt.anchoredPosition = new Vector2(0f, -52f);
+            var iImg = iconGo.AddComponent<Image>();
+            iImg.preserveAspect = true;
+            iImg.raycastTarget = false;
+            var crown = Resources.Load<Sprite>("Art/Icons/icon_crown_kintsugi") ?? Resources.Load<Sprite>("Art/Icons/icon_daily_gift");
+            if (crown != null) iImg.sprite = crown;
+
+            var titleTmp = CreateTmp("UpdateTitle", _mandatoryUpdateModal.transform, "Update Required", _fontDisplay, 46f, ColInkDark, TextAlignmentOptions.Center, false);
+            AnchorBox(titleTmp.gameObject, 0f, 1f, 1f, 1f, 0f, -252f, -96f, 68f);
+
+            _mandatoryUpdateSubText = CreateTmp("UpdateDesc", _mandatoryUpdateModal.transform,
+                "A newer version of Block Grid Zen is available on Google Play. Please update to keep playing.",
+                _fontUi, 28f, ColInkSub, TextAlignmentOptions.Center, false);
+            _mandatoryUpdateSubText.textWrappingMode = TextWrappingModes.Normal;
+            AnchorBox(_mandatoryUpdateSubText.gameObject, 0f, 1f, 1f, 1f, 0f, -384f, -120f, 148f);
+
+            var btnRow = CreateUiObject("UpdateBtnRow", _mandatoryUpdateModal.transform);
+            AnchorBox(btnRow, 0f, 0f, 1f, 0f, 0f, 114f, -96f, 118f);
+            var hlg = btnRow.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 22f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+
+            var exitBtn = CreateTactileButton("UpdateCancelExitBtn", btnRow.transform,
+                new Color(0.992f, 0.937f, 0.937f, 1f), new Color(0.960f, 0.870f, 0.870f, 1f),
+                new Color(0.875f, 0.610f, 0.610f, 1f), 0.22f, 0.12f,
+                () =>
+                {
+                    _sound?.PlayUiTap();
+                    _mandatoryUpdate?.CancelAndExitApp();
+                });
+            CreateTmp("ExitLbl", exitBtn.transform, "CANCEL / EXIT", _fontDisplay, 26f, new Color(0.68f, 0.12f, 0.12f, 1f), TextAlignmentOptions.Center, true);
+
+            var updateNowBtn = CreateTactileButton("UpdateNowBtn", btnRow.transform,
+                ColEmeraldTop, ColEmeraldBot, new Color(0.035f, 0.365f, 0.205f, 1f), 0.22f, 0.12f,
+                () =>
+                {
+                    _sound?.PlayUiTap();
+                    _mandatoryUpdate?.TriggerStoreUpdate();
+                });
+            CreateTmp("UpdLbl", updateNowBtn.transform, "UPDATE NOW", _fontDisplay, 28f, Color.white, TextAlignmentOptions.Center, true);
+
+            _mandatoryUpdateModal.SetActive(false);
+        }
+
+        private void ShowMandatoryUpdatePopup(string requiredVersionLabel)
+        {
+            if (_mandatoryUpdateBackdrop == null || _mandatoryUpdateModal == null) return;
+            if (_mandatoryUpdateSubText != null)
+            {
+                _mandatoryUpdateSubText.text = string.IsNullOrWhiteSpace(requiredVersionLabel)
+                    ? "A newer version of Block Grid Zen is available on Google Play. Please update to keep playing."
+                    : $"A newer version of Block Grid Zen ({requiredVersionLabel}) is available on Google Play. Please update to keep playing.";
+            }
+            _mandatoryUpdateBackdrop.transform.SetAsLastSibling();
+            _mandatoryUpdateBackdrop.SetActive(true);
+            _mandatoryUpdateModal.SetActive(true);
+            _adMob?.SetModalOverlayOpen(true);
         }
 
         // =========================================================================
@@ -2953,6 +3096,7 @@ namespace Emperor.BlockGridZen
         }
 
         private bool IsAnyModalOpen() =>
+            (_mandatoryUpdateModal != null && _mandatoryUpdateModal.activeSelf) ||
             (_resultModal != null && _resultModal.activeSelf) ||
             (_refillModal != null && _refillModal.activeSelf) ||
             (_settingsModal != null && _settingsModal.activeSelf);
@@ -2963,7 +3107,8 @@ namespace Emperor.BlockGridZen
             if (_resultModal != null) _resultModal.SetActive(false);
             if (_refillModal != null) _refillModal.SetActive(false);
             if (_settingsModal != null) _settingsModal.SetActive(false);
-            if (!_inGameplay) _adMob?.SetModalOverlayOpen(false);
+            bool keepLockedForUpdate = _mandatoryUpdate != null && _mandatoryUpdate.IsMandatoryUpdateRequired;
+            if (!_inGameplay && !keepLockedForUpdate) _adMob?.SetModalOverlayOpen(false);
         }
 
         // =========================================================================

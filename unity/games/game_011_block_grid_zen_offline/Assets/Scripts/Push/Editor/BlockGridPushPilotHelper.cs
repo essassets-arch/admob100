@@ -20,8 +20,15 @@ namespace Emperor.BlockGridZen.Push.Editor
     /// </summary>
     public static class BlockGridPushPilotHelper
     {
-        private const string AssetPath = "Assets/Resources/ESSNotificationSettings.asset";
+        private const string AssetPath             = "Assets/Resources/ESSNotificationSettings.asset";
+        private const string GameDisplayName       = "Block Grid Zen";
+        private const string ExpectedPackageName   = "com.emperorsmartsolutions.block_grid_zen_offline";
+        private const string ExpectedFirebaseAppId = "1:403886749307:android:84e86a26eebf5b0a96d4de";
+        private const string DefaultChannelId      = "ess_block_grid_alerts";
+        private const string DefaultChannelName    = "Block Grid Zen Alerts";
+        private const string GameDeepLinkScheme    = "blockgrid";
 
+        [MenuItem("Emperor/Push Notifications/1. Generate or Sync ESSNotificationSettings.asset")]
         public static ESSNotificationSettings EnsurePilotSettingsAsset()
         {
             Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Application.dataPath, "Resources")));
@@ -32,35 +39,37 @@ namespace Emperor.BlockGridZen.Push.Editor
                 AssetDatabase.CreateAsset(asset, AssetPath);
             }
 
-            asset.GameDisplayName = "Block Grid Zen";
-            asset.ExpectedPackageName = "com.emperorsmartsolutions.block_grid_zen_offline";
-            asset.ExpectedFirebaseProjectId = "ess-multigame-notifications";
-            asset.ExpectedFirebaseAppId = "1:403886749307:android:84e86a26eebf5b0a96d4de";
-            asset.BackendBaseUrl = "https://push-api.emperorsmartsolutions.com";
-            asset.RegistrationEndpointPath = "/api/v1/installations/register";
-            asset.RevocationEndpointPath = "/api/v1/installations/revoke";
-            asset.TelemetryEndpointPath = "/api/v1/events/ingest";
-            asset.AllowCleartextHttpInDevBuilds = false; // Preserves Block Grid Zen usesCleartextTraffic="false"
-            asset.EnableNotifications = true;
-            asset.EnableBackendRegistration = true;
-            asset.EnableTelemetryReporting = true;
-            asset.EnableDebugLogging = true;
-            asset.ProviderPreference = ESSPushProviderPreference.NativeAndroidFidBridge;
-            asset.EnablePlayIntegrityAppCheck = true;
-            asset.AllowDebugAppCheckInDevBuilds = false;
-            asset.PermissionPromptMode = ESSPermissionPromptMode.ManualOnly;
-            asset.DefaultChannelId = "ess_block_grid_alerts";
-            asset.DefaultChannelName = "Block Grid Zen Alerts";
-            asset.DefaultChannelDescription = "Daily puzzle alerts, rewards, and updates for Block Grid Zen.";
-            asset.AllowedDeepLinkSchemes = new[] { "essgame", "blockgrid", "https" };
+            asset.GameDisplayName                 = GameDisplayName;
+            asset.ExpectedPackageName             = ExpectedPackageName;
+            asset.ExpectedFirebaseProjectId       = "ess-multigame-notifications";
+            asset.ExpectedFirebaseAppId           = ExpectedFirebaseAppId;
+            asset.BackendBaseUrl                  = "https://push-api.emperorsmartsolutions.com";
+            asset.RegistrationEndpointPath        = "/api/v1/installations/register";
+            asset.RevocationEndpointPath          = "/api/v1/installations/revoke";
+            asset.TelemetryEndpointPath           = "/api/v1/events/ingest";
+            asset.AllowCleartextHttpInDevBuilds   = false; // Preserves Block Grid Zen usesCleartextTraffic="false"
+            asset.EnableNotifications             = true;
+            asset.EnableBackendRegistration       = true;
+            asset.EnableTelemetryReporting        = true;
+            asset.EnableDebugLogging              = false;
+            asset.ProviderPreference              = ESSPushProviderPreference.NativeAndroidFidBridge;
+            asset.EnablePlayIntegrityAppCheck     = true;
+            asset.AllowDebugAppCheckInDevBuilds   = false;
+            asset.PermissionPromptMode            = ESSPermissionPromptMode.PromptOnceOnFirstInit;
+            asset.DefaultChannelId                = DefaultChannelId;
+            asset.DefaultChannelName              = DefaultChannelName;
+            asset.DefaultChannelDescription       = $"Daily puzzle alerts, rewards, and updates for {GameDisplayName}.";
+            asset.AllowedDeepLinkSchemes          = new[] { "essgame", GameDeepLinkScheme, "https" };
             asset.ReservedNonPushDeepLinkPrefixes = new[] { "carromclash://oauth" };
 
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            Debug.Log($"[ESS Push] Synced {AssetPath} for {GameDisplayName} ({ExpectedPackageName}).");
             return asset;
         }
 
+        [MenuItem("Emperor/Push Notifications/2. Validate Push Setup Or Throw")]
         [MenuItem("Emperor/Block Grid Zen/Validate Push Pilot Setup")]
         public static void ValidatePilotSetupOrThrow()
         {
@@ -73,7 +82,7 @@ namespace Emperor.BlockGridZen.Push.Editor
                 settings,
                 projectRoot,
                 androidPkg,
-                isReleaseBuild: false);
+                isReleaseBuild: true);
 
             foreach (ESSValidationIssue issue in report.Issues)
             {
@@ -85,10 +94,10 @@ namespace Emperor.BlockGridZen.Push.Editor
                 string errs = string.Join("; ", report.Issues
                     .Where(i => i.Severity == ESSValidationSeverity.Error)
                     .Select(i => $"{i.Code}: {i.Message}"));
-                throw new Exception($"Block Grid Zen push pilot validation failed: {errs}");
+                throw new Exception($"Block Grid Zen push validation failed: {errs}");
             }
 
-            Debug.Log("[BlockGridPushPilot] PASS: Block Grid Zen push setup & AdMob manifest guards verified cleanly.");
+            Debug.Log("[BlockGridPushPilot] PASS: Block Grid Zen production push setup & AdMob manifest guards verified cleanly.");
         }
 
         [MenuItem("Emperor/Block Grid Zen/Build Push Pilot Development APK")]

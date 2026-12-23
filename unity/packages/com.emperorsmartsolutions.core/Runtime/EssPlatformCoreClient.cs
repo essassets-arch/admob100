@@ -30,6 +30,7 @@ namespace Emperor.Core
         public string interstitial = "";
         public string banner = "";
         public string appOpen = "";
+        public string native = "";
     }
 
     [Serializable]

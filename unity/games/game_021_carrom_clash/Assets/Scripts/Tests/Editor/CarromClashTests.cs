@@ -203,15 +203,100 @@ namespace Emperor.CarromClash.Tests
                 Assert.GreaterOrEqual(mgr.PostRewardedSuppressionSec, 15f, "Requires >= 15s post-rewarded suppression.");
                 Assert.AreEqual(1, mgr.AdFreeFirstNGames, "Skip Match 1 only so Match 2+ can monetize cleanly.");
 
-                // Lobby visible when idle; strictly hidden in gameplay OR whenever any modal is open!
+                // Lobby visible when idle; hidden in gameplay by default OR whenever any modal is open!
                 Assert.IsTrue(mgr.IsLobbyBannerVisible);
                 mgr.SetModalOverlayOpen(true);
                 Assert.IsFalse(mgr.IsLobbyBannerVisible, "Banner MUST hide while Lucky Spin / Coin Bucket / Settings modal is open!");
                 mgr.SetModalOverlayOpen(false);
                 Assert.IsTrue(mgr.IsLobbyBannerVisible);
                 mgr.SetGameplayActive(true);
-                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Banner MUST NEVER show during active gameplay!");
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Default gameplay MUST stay banner-free unless explicitly opted into top-docked online gameplay banner!");
+                mgr.SetBannerAtTop(true);
+                Assert.IsTrue(mgr.BannerAtTop);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Top banner stays off in gameplay until SetAllowTopBannerInGameplay(true) is explicitly enabled!");
+                mgr.SetAllowTopBannerInGameplay(true);
+                Assert.IsTrue(mgr.AllowTopBannerInGameplay);
+                Assert.IsTrue(mgr.IsLobbyBannerVisible, "Online Carrom gameplay with reserved fixed top dock MUST display top banner!");
+                Assert.IsFalse(mgr.CanShowInterstitialNow(), "Interstitials MUST remain blocked during active gameplay even when fixed top banner is visible!");
+                mgr.SetModalOverlayOpen(true);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Opening Settings/Leave modal during online gameplay MUST hide top banner!");
+                mgr.SetModalOverlayOpen(false);
+                Assert.IsTrue(mgr.IsLobbyBannerVisible, "Closing modal during online gameplay MUST restore top banner!");
+                mgr.ApplyRemotePolicy(new Emperor.Core.EssRemoteAdMobPolicyDto { enabled = true, bannerInGameplay = false, bannerAllowedScreens = new[] { "LOBBY" } });
+                Assert.IsTrue(mgr.IsLobbyBannerVisible, "Remote bootstrap policy refresh must NOT strip explicit online fixed-top-dock banner while ads are enabled!");
+                mgr.ApplyRemotePolicy(new Emperor.Core.EssRemoteAdMobPolicyDto { enabled = false });
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Master kill-switch MUST disable online gameplay top banner immediately!");
+                mgr.ApplyRemotePolicy(new Emperor.Core.EssRemoteAdMobPolicyDto { enabled = true, bannerAllowedScreens = new[] { "LOBBY" } });
+                mgr.SetAllowTopBannerInGameplay(false);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Offline gameplay MUST remain banner-free!");
                 mgr.SetGameplayActive(false);
+
+                // Play Online top banner contract: enabled on tour / vs / victory + ONLINE play ONLY; NEVER offline play, lobby, or open modals
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("tour", false));
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("vs", false));
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("victory", false));
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("play", false, isOnlineMatch: true), "Online matches MUST enable fixed top banner.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("play", false, isOnlineMatch: false), "Offline matches MUST NOT enable gameplay banners.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("play", true, isOnlineMatch: true), "Modals during online matches MUST suppress banner.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("lobby", false));
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("tour", true), "Modals must suppress banner.");
+
+                // Reserved fixed top banner dock contract (Online play only -> zero layout jump on ad load/refresh)
+                Assert.IsTrue(CarromClashApp.ShouldReserveFixedTopBannerDock("play", isOnlineMatch: true));
+                Assert.IsFalse(CarromClashApp.ShouldReserveFixedTopBannerDock("play", isOnlineMatch: false));
+                Assert.IsFalse(CarromClashApp.ShouldReserveFixedTopBannerDock("lobby", isOnlineMatch: true));
+                Assert.AreEqual(168, CarromClashApp.ComputeReservedTopBannerPx(2400, 420f), "420dpi phone reserves 64dp (168px) fixed top banner dock.");
+                Assert.GreaterOrEqual(CarromClashApp.ComputeReservedTopBannerPx(960, 96f), 64);
+
+                // SafeArea top padding shrinks ComputedTopNorm cleanly below top banner
+                var fitterGo = new GameObject("TestSafeAreaTop", typeof(RectTransform), typeof(CarromSafeAreaFitter));
+                try
+                {
+                    var fitter = fitterGo.GetComponent<CarromSafeAreaFitter>();
+                    fitter.SetExtraTopPx(160);
+                    Assert.Less(fitter.ComputedTopNorm, 0.99f);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(fitterGo);
+                }
+
+                // 3D Carrom board framing stays strictly between Row-2 HUD bottom (0.858) and Slider top (0.118) with fixed top banner across 16:9, 19.5:9 & 20:9!
+                float[] testAspects = { 0.45f, 0.461f, 0.5625f };
+                float[] testTopInsets = { 0.125f, 0.210f };
+                for (int ai = 0; ai < testAspects.Length; ai++)
+                {
+                    for (int ti = 0; ti < testTopInsets.Length; ti++)
+                    {
+                        float asp = testAspects[ai];
+                        float topIn = testTopInsets[ti];
+                        CarromTabletop3D.ComputeBoardFraming(asp, 22f, topIn, 0f, out float dist, out float upShift);
+                        Assert.Greater(upShift, 0f, $"Top banner dock (topIn={topIn}) must shift camera lookTarget along +upDir so board clears lowered HUD.");
+                        float tanHalfV = Mathf.Tan(11f * Mathf.Deg2Rad);
+                        float fullH = 2f * dist * tanHalfV;
+                        float boardCenterY = 0.50f - (upShift / fullH);
+                        float boardHalfH = 5.20f / fullH;
+                        float safeTopY = 1f - topIn;
+                        float safeBotY = 0.014f;
+                        float safeH = safeTopY - safeBotY;
+                        float hudBottomY = safeBotY + 0.858f * safeH;
+                        float sliderTopY = safeBotY + 0.118f * safeH;
+                        Assert.Less(boardCenterY + boardHalfH, hudBottomY, $"Board top edge must stay strictly below Row-2 HUD bottom (asp={asp}, topIn={topIn}).");
+                        Assert.Greater(boardCenterY - boardHalfH, sliderTopY, $"Board bottom edge must stay strictly above Striker Slider top (asp={asp}, topIn={topIn}).");
+                    }
+                }
+
+                // Native top banner bridges exist on both Android & iOS with retry, elevation, and diagnostics
+                string pkgPlugins = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins"));
+                string androidBridgeSrc = File.ReadAllText(Path.Combine(pkgPlugins, "Android", "EssAdMobBridge.java"));
+                string iosBridgeSrc = File.ReadAllText(Path.Combine(pkgPlugins, "iOS", "EssAdMobBridge.mm"));
+                Assert.IsTrue(androidBridgeSrc.Contains("setBannerAtTop"));
+                Assert.IsTrue(androidBridgeSrc.Contains("scheduleVisibleBannerRetryLocked"));
+                Assert.IsTrue(androidBridgeSrc.Contains("setElevation(64f)"));
+                Assert.IsTrue(androidBridgeSrc.Contains("gma_banner_load_fail:"));
+                Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_SetBannerAtTop"));
+                Assert.IsTrue(iosBridgeSrc.Contains("loadUnityBannerFallbackIfEligible"));
+                Assert.IsTrue(iosBridgeSrc.Contains("[self.bannerView layoutIfNeeded]"));
 
                 // Match 1 NEVER shows an interstitial
                 Assert.IsFalse(mgr.RecordCompletedMatchAndTryShowInterstitial(), "Match 1 must NEVER fire an interstitial.");
@@ -381,10 +466,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1027_Android29_Ios20_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1028_Android30_Ios22_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(29, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.27 Android release requires versionCode 29.");
-            Assert.AreEqual(20, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.22 iOS release requires build number 20.");
+            Assert.AreEqual(30, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.28 Android release requires versionCode 30.");
+            Assert.AreEqual(22, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.23 iOS release requires build number 22.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -802,6 +887,77 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
+        public void FourPlayerHud_AllFourNamesAndNonOverlappingRow2Anchors_Verified()
+        {
+            for (int localSeat = 0; localSeat < 4; localSeat++)
+            {
+                CarromClashApp.ResolveFourPlayerHudSeats(localSeat, out int p1Seat, out int p2Seat, out int partnerSeat, out int rival2Seat);
+                Assert.AreEqual(localSeat, p1Seat);
+                Assert.AreEqual(CarromEngine.GetTeamForSeat(p1Seat, 4), CarromEngine.GetTeamForSeat(partnerSeat, 4),
+                    $"Partner seat {partnerSeat} must share Team with local seat {p1Seat}.");
+                Assert.AreEqual(CarromEngine.GetTeamForSeat(p2Seat, 4), CarromEngine.GetTeamForSeat(rival2Seat, 4),
+                    $"Rival 2 seat {rival2Seat} must share Team with Rival 1 seat {p2Seat}.");
+                Assert.AreNotEqual(CarromEngine.GetTeamForSeat(p1Seat, 4), CarromEngine.GetTeamForSeat(p2Seat, 4),
+                    "Left HUD column Team must oppose Right HUD column Team.");
+            }
+
+            string[] seatNames = { "Harsh", "Priya_Jaipur", "Arjun_Partner", "Kabir_Rival2" };
+            Assert.AreEqual("Harsh", CarromClashApp.FormatSeatHudLabel(0, 0, "Harsh", seatNames, 13));
+            Assert.AreEqual("Priya_Jaipur", CarromClashApp.FormatSeatHudLabel(1, 0, "Harsh", seatNames, 13));
+            Assert.AreEqual("Arjun_Partner", CarromClashApp.FormatSeatHudLabel(2, 0, "Harsh", seatNames, 13));
+            Assert.AreEqual("Kabir_Rival2", CarromClashApp.FormatSeatHudLabel(3, 0, "Harsh", seatNames, 13));
+
+            CarromClashApp.ComputeHudRow2Anchors(4, out Vector2 p3Min, out Vector2 p3Max, out Vector2 clkMin, out Vector2 clkMax, out Vector2 p4Min, out Vector2 p4Max);
+            Assert.Less(p3Max.x, clkMin.x, "4P Partner card (HudP3) must not overlap center Shot Clock pill.");
+            Assert.Less(clkMax.x, p4Min.x, "Center Shot Clock pill must not overlap Rival 2 card (HudP4).");
+
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(appSrc.Contains("\"HudP4\"") && appSrc.Contains("_hudP4Name") && appSrc.Contains("_hudP3CoinBadge"),
+                "4P HUD must build HudP4 card and populate both HudP3 (Partner) and HudP4 (Rival 2) names.");
+        }
+
+        [Test]
+        public void PrivateWaitingRoom4P_HostDragAndDropSwap_AuthorizesHostPreservesHostBadgeAndRejectsGuests()
+        {
+            var seats = new WsSeatDto[4];
+            seats[0] = new WsSeatDto { seat = 0, team = 0, userId = "u_host", displayName = "Harsh" };
+            seats[1] = new WsSeatDto { seat = 1, team = 1, userId = "u_friend1", displayName = "Priya" };
+            seats[2] = new WsSeatDto { seat = 2, team = 0, userId = "u_friend2", displayName = "Arjun" };
+            seats[3] = new WsSeatDto { seat = 3, team = 1, open = true };
+
+            Assert.IsTrue(CarromClashApp.CanHostDragWaitingSeat(true, 4, seats, 0));
+            Assert.IsTrue(CarromClashApp.CanHostDragWaitingSeat(true, 4, seats, 1));
+            Assert.IsFalse(CarromClashApp.CanHostDragWaitingSeat(true, 4, seats, 3), "Empty open slot cannot originate a drag.");
+            Assert.IsFalse(CarromClashApp.CanHostDragWaitingSeat(false, 4, seats, 0), "Non-host guest must never drag waiting room players.");
+            Assert.IsFalse(CarromClashApp.CanHostDragWaitingSeat(true, 3, seats, 0), "3P table has no team drag-and-drop.");
+
+            // Host swaps Seat 1 (Priya Team B) <-> Seat 2 (Arjun Team A)
+            Assert.IsTrue(CarromClashApp.ApplyPrivateWaitingSwapLocal(seats, 4, 1, 2));
+            Assert.AreEqual("u_friend1", seats[2].userId);
+            Assert.AreEqual(0, seats[2].team, "Seat 2 must assign Team 0 (Team A).");
+            Assert.AreEqual("u_friend2", seats[1].userId);
+            Assert.AreEqual(1, seats[1].team, "Seat 1 must assign Team 1 (Team B).");
+
+            // Host drags self from Seat 0 (Team A) -> empty Seat 3 (Team B) -> must STILL stay Host!
+            Assert.IsTrue(CarromClashApp.ApplyPrivateWaitingSwapLocal(seats, 4, 0, 3));
+            Assert.IsTrue(seats[0] == null || seats[0].open || string.IsNullOrEmpty(seats[0].userId), "Vacated Seat 0 must become OPEN.");
+            Assert.AreEqual("u_host", seats[3].userId);
+            Assert.AreEqual(1, seats[3].team);
+            Assert.IsTrue(CarromClashApp.ResolveWaitingHostStatus("u_host", seats, "u_host", "u_host", out string resolvedHost));
+            Assert.AreEqual("u_host", resolvedHost);
+            Assert.IsFalse(CarromClashApp.ResolveWaitingHostStatus("u_host", seats, "u_friend1", "u_host", out _));
+
+            CarromClashApp.FormatPrivateWaitSeatDisplay(seats[3], 3, 4, "u_host", "u_host", "CAR-99AB",
+                out bool occ3, out _, out _, out string sub3, out string tag3);
+            Assert.IsTrue(occ3);
+            Assert.AreEqual("TEAM B", tag3);
+            Assert.IsTrue(sub3.Contains("HOST"), "Moved Host on Seat 3 (Team B) must retain HOST subtitle.");
+
+            Assert.AreEqual("{\"type\":\"SWAP_WAITING_SEATS\",\"fromSeat\":1,\"toSeat\":2}",
+                CarromClashApp.BuildSwapWaitingSeatsJson(1, 2));
+        }
+
+        [Test]
         public void PrivateModalKeyboardLift_KeepsJoinRowAboveAndroidKeyboard()
         {
             // Resting state centered
@@ -968,6 +1124,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 9, false, 0, isIos: true), "Backend minSupportedIosBuildNumber > installed must force iOS update.");
             Assert.IsTrue(CarromClashApp.ShouldForceMandatoryUpdate(17, 8, 18, 8, false, 0, isIos: true, iosAppStoreUpdateAvailable: true), "App Store live lookup newer version must force iOS update automatically.");
 
+            Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.23", "1.0.22"), 0);
             Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.22", "1.0.21"), 0);
             Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.21", "1.0.20"), 0);
             Assert.Greater(CarromClashApp.CompareSemanticVersions("1.0.20", "1.0.19"), 0);
@@ -1109,11 +1266,11 @@ namespace Emperor.CarromClash.Tests
                     appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_2x\"") &&
                     appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_double_coins\"") &&
                     appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_armory_trial\"") &&
-                    appSrc.Contains("TryShowActionInterstitial(\"interstitial_lobby_play_online\")") &&
+                    appSrc.Contains("LaunchLobbyPlayActionWithClosableInterstitial(\"interstitial_lobby_play_online\"") &&
                     appSrc.Contains("LaunchOfflineVsBotWithInterstitial") &&
-                    appSrc.Contains("TryShowActionInterstitial(\"interstitial_lobby_play_offline\")") &&
-                    appSrc.Contains("TryShowActionInterstitial(\"interstitial_lobby_private_table\")"),
-                    "CarromClashApp must trigger short Interstitials on Lobby entry & 7 bonus buttons.");
+                    appSrc.Contains("LaunchLobbyPlayActionWithClosableInterstitial(\"interstitial_lobby_play_offline\"") &&
+                    appSrc.Contains("LaunchLobbyPlayActionWithClosableInterstitial(\"interstitial_lobby_private_table\""),
+                    "CarromClashApp must trigger Closable Interstitials (ShowInterstitialThen) on all 4 Lobby Play buttons & 7 bonus buttons.");
                 Assert.IsFalse(appSrc.Contains("interstitial_city_club_play"),
                     "City Club play buttons (Mumbai, Jaipur, Kolkata, Dubai, Tokyo, Royal) must enter directly with no ad.");
                 Assert.IsFalse(appSrc.Contains("QUEEN COVERED · 8 COINS WIN"), "Stale 8-coin Queen label must not reappear.");
@@ -1223,7 +1380,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.22\""), "CarromIosBuilder must target marketing version 1.0.22.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.23\""), "CarromIosBuilder must target marketing version 1.0.23.");
             Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
                 "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");

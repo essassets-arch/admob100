@@ -70,9 +70,13 @@ public final class EssAdMobBridge {
     private static FrameLayout sBannerContainer;
     private static AdView sBannerView;
     private static volatile boolean sBannerShouldBeVisible = false;
+    private static volatile boolean sBannerAtTop = false;
     private static volatile boolean sBannerLoaded = false;
     private static volatile boolean sAdMobBannerFailed = false;
+    private static volatile boolean sBannerLoading = false;
+    private static volatile boolean sBannerRetryScheduled = false;
     private static volatile int sBannerHeightPx = 0;
+    private static volatile int sBannerTopInsetPx = 0;
     private static volatile int sBannerBottomInsetPx = 0;
     private static volatile int sLastReportedBannerPx = -1;
 
@@ -114,6 +118,7 @@ public final class EssAdMobBridge {
     private static volatile boolean sUnityBannerLoaded = false;
     private static volatile boolean sUnityBannerLoading = false;
     private static volatile int sUnityBannerHeightPx = 0;
+    private static volatile int sUnityTopInsetPx = 0;
     private static volatile int sUnityBottomInsetPx = 0;
     private static volatile boolean sRewardedInFlight = false;
     private static final AtomicBoolean REWARDED_CALLBACK_SENT = new AtomicBoolean(true);
@@ -275,6 +280,10 @@ public final class EssAdMobBridge {
                     MAIN_HANDLER.post(() -> {
                         if (!isActivityAlive(sActivity)) return;
                         syncBannerContainersOnUiThread();
+                        notifyBannerHeightToUnity();
+                        if (sBannerShouldBeVisible && !sBannerLoaded && !sUnityBannerLoaded) {
+                            setBannerVisible(true);
+                        }
                     });
                 }
 
@@ -336,6 +345,13 @@ public final class EssAdMobBridge {
         }
     }
 
+    private static void emitDiagnosticToUnity(final String detail) {
+        if (detail == null || detail.isEmpty()) return;
+        try {
+            UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativeAdDiagnostic", detail);
+        } catch (Throwable ignored) {}
+    }
+
     private static void emitInterstitialClosed() {
         try {
             UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativeInterstitialClosed", "1");
@@ -366,6 +382,8 @@ public final class EssAdMobBridge {
             sBannerContainer = null;
         }
         sBannerLoaded = false;
+        sBannerLoading = false;
+        sBannerRetryScheduled = false;
         sBannerHeightPx = 0;
         sBannerBottomInsetPx = 0;
     }
@@ -432,13 +450,13 @@ public final class EssAdMobBridge {
                     if (sBannerView != null && sBannerView.getHeight() > 0) {
                         contentPx = Math.max(contentPx, sBannerView.getHeight());
                     }
-                    reported = contentPx + Math.max(0, sBannerBottomInsetPx);
+                    reported = sBannerAtTop ? contentPx : (contentPx + Math.max(0, sBannerBottomInsetPx));
                 } else if (sUnityBannerLoaded) {
                     int contentPx = sUnityBannerHeightPx;
                     if (sUnityBannerView != null && sUnityBannerView.getHeight() > 0) {
                         contentPx = Math.max(contentPx, sUnityBannerView.getHeight());
                     }
-                    reported = contentPx + Math.max(0, sUnityBottomInsetPx);
+                    reported = sBannerAtTop ? contentPx : (contentPx + Math.max(0, sUnityBottomInsetPx));
                 }
             }
             int clamped = Math.max(0, reported);
@@ -450,16 +468,82 @@ public final class EssAdMobBridge {
         }
     }
 
+    private static void applyBannerContainerPosition(FrameLayout container, int topInsetPx, int bottomInsetPx) {
+        if (container == null) return;
+        ViewGroup.LayoutParams rawLp = container.getLayoutParams();
+        if (rawLp instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) rawLp;
+            int desiredGravity = (sBannerAtTop ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL;
+            if (flp.gravity != desiredGravity) {
+                flp.gravity = desiredGravity;
+                container.setLayoutParams(flp);
+            }
+        }
+        int pt = sBannerAtTop ? Math.max(0, topInsetPx) : 0;
+        int pb = sBannerAtTop ? 0 : Math.max(0, bottomInsetPx);
+        if (container.getPaddingTop() != pt || container.getPaddingBottom() != pb) {
+            container.setPadding(0, pt, 0, pb);
+        }
+    }
+
+    public static void setBannerAtTop(final boolean top) {
+        sBannerAtTop = top;
+        if (!isActivityAlive(sActivity)) return;
+        sActivity.runOnUiThread(() -> {
+            if (!isActivityAlive(sActivity)) return;
+            applyBannerContainerPosition(sBannerContainer, sBannerTopInsetPx, sBannerBottomInsetPx);
+            applyBannerContainerPosition(sUnityBannerContainer, sUnityTopInsetPx, sUnityBottomInsetPx);
+            sLastReportedBannerPx = -1;
+            notifyBannerHeightToUnity();
+        });
+    }
+
+    private static void scheduleVisibleBannerRetryLocked(final int epoch, final long delayMs) {
+        if (sBannerRetryScheduled || !sBannerShouldBeVisible || sBannerLoaded) return;
+        sBannerRetryScheduled = true;
+        long clampedDelay = Math.max(1500L, delayMs);
+        MAIN_HANDLER.postDelayed(() -> {
+            sBannerRetryScheduled = false;
+            if (epoch != sActivityEpoch || !isActivityAlive(sActivity) || !sBannerShouldBeVisible || sBannerLoaded) {
+                return;
+            }
+            if (sBannerView == null && INITIALIZED.get()) {
+                preloadBanner(sActivity);
+                return;
+            }
+            if (sBannerView != null && !sBannerLoading) {
+                try {
+                    sBannerLoading = true;
+                    sLastBannerAttemptMs = System.currentTimeMillis();
+                    sBannerView.loadAd(new AdRequest.Builder().build());
+                } catch (Throwable ignored) {
+                    sBannerLoading = false;
+                }
+            }
+            if (!sUnityBannerLoaded && !sUnityBannerLoading) {
+                preloadUnityBannerIfEligible(sActivity);
+            }
+        }, clampedDelay);
+    }
+
     private static void syncBannerContainersOnUiThread() {
         boolean showAdMob = sBannerShouldBeVisible && sBannerLoaded && sBannerContainer != null;
         boolean showUnity = sBannerShouldBeVisible && !sBannerLoaded && sUnityBannerLoaded && sUnityBannerContainer != null;
         if (sBannerContainer != null) {
             int targetVis = showAdMob ? View.VISIBLE : View.GONE;
+            boolean becameVisible = showAdMob && sBannerContainer.getVisibility() != View.VISIBLE;
             if (sBannerContainer.getVisibility() != targetVis) {
                 sBannerContainer.setVisibility(targetVis);
             }
             if (showAdMob) {
-                try { sBannerContainer.bringToFront(); } catch (Throwable ignored) {}
+                try {
+                    if (Build.VERSION.SDK_INT >= 21) sBannerContainer.setElevation(64f);
+                    sBannerContainer.bringToFront();
+                    if (becameVisible) {
+                        sBannerContainer.requestLayout();
+                        sBannerContainer.invalidate();
+                    }
+                } catch (Throwable ignored) {}
             }
         }
         if (sBannerView != null) {
@@ -470,11 +554,19 @@ public final class EssAdMobBridge {
         }
         if (sUnityBannerContainer != null) {
             int targetVis = showUnity ? View.VISIBLE : View.GONE;
+            boolean becameVisible = showUnity && sUnityBannerContainer.getVisibility() != View.VISIBLE;
             if (sUnityBannerContainer.getVisibility() != targetVis) {
                 sUnityBannerContainer.setVisibility(targetVis);
             }
             if (showUnity) {
-                try { sUnityBannerContainer.bringToFront(); } catch (Throwable ignored) {}
+                try {
+                    if (Build.VERSION.SDK_INT >= 21) sUnityBannerContainer.setElevation(64f);
+                    sUnityBannerContainer.bringToFront();
+                    if (becameVisible) {
+                        sUnityBannerContainer.requestLayout();
+                        sUnityBannerContainer.invalidate();
+                    }
+                } catch (Throwable ignored) {}
             }
         }
     }
@@ -491,6 +583,7 @@ public final class EssAdMobBridge {
             int adWidthDp = Math.max(320, (int) (dm.widthPixels / dm.density));
             AdSize adaptiveSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, adWidthDp);
             sBannerHeightPx = Math.max(adaptiveSize.getHeightInPixels(activity), (int) Math.ceil(54f * dm.density));
+            sBannerLoading = true;
             sLastBannerAttemptMs = System.currentTimeMillis();
 
             sBannerView = new AdView(activity);
@@ -500,6 +593,7 @@ public final class EssAdMobBridge {
                 @Override
                 public void onAdLoaded() {
                     if (epoch != sActivityEpoch) return;
+                    sBannerLoading = false;
                     sBannerLoaded = true;
                     sAdMobBannerFailed = false;
                     sBannerRetryAttempt = 0;
@@ -526,22 +620,17 @@ public final class EssAdMobBridge {
                 @Override
                 public void onAdFailedToLoad(@NonNull LoadAdError error) {
                     if (epoch != sActivityEpoch) return;
+                    sBannerLoading = false;
                     sBannerLoaded = false;
                     sAdMobBannerFailed = true;
                     Log.w(TAG, "Banner load failed: " + error.getMessage() + " — activating Unity Ads banner fallback");
+                    emitDiagnosticToUnity("gma_banner_load_fail:" + error.getCode() + ":" + error.getMessage());
                     syncBannerContainersOnUiThread();
                     notifyBannerHeightToUnity();
                     preloadUnityBannerIfEligible(sActivity);
                     if (sBannerRetryAttempt < RETRY_BACKOFF_MS.length && sBannerShouldBeVisible && isActivityAlive(sActivity)) {
                         long delay = RETRY_BACKOFF_MS[sBannerRetryAttempt++];
-                        MAIN_HANDLER.postDelayed(() -> {
-                            if (epoch == sActivityEpoch && isActivityAlive(sActivity) && sBannerView != null && sBannerShouldBeVisible && !sBannerLoaded) {
-                                try {
-                                    sLastBannerAttemptMs = System.currentTimeMillis();
-                                    sBannerView.loadAd(new AdRequest.Builder().build());
-                                } catch (Throwable ignored) {}
-                            }
-                        }, delay);
+                        scheduleVisibleBannerRetryLocked(epoch, delay);
                     }
                 }
             });
@@ -549,15 +638,21 @@ public final class EssAdMobBridge {
             sBannerContainer = new FrameLayout(activity);
             sBannerContainer.setBackgroundColor(Color.parseColor("#081432"));
             sBannerContainer.setOnApplyWindowInsetsListener((v, insets) -> {
+                int topInset;
                 int bottomInset;
                 if (Build.VERSION.SDK_INT >= 30) {
+                    topInset = insets.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
                     bottomInset = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout()).bottom;
                 } else {
+                    topInset = insets.getSystemWindowInsetTop();
                     bottomInset = insets.getSystemWindowInsetBottom();
                 }
-                if (v.getPaddingBottom() != bottomInset) {
-                    sBannerBottomInsetPx = bottomInset;
-                    v.setPadding(0, 0, 0, bottomInset);
+                sBannerTopInsetPx = Math.max(0, topInset);
+                sBannerBottomInsetPx = Math.max(0, bottomInset);
+                int pt = sBannerAtTop ? sBannerTopInsetPx : 0;
+                int pb = sBannerAtTop ? 0 : sBannerBottomInsetPx;
+                if (v.getPaddingTop() != pt || v.getPaddingBottom() != pb) {
+                    v.setPadding(0, pt, 0, pb);
                     if (sBannerShouldBeVisible && sBannerLoaded) {
                         v.post(EssAdMobBridge::notifyBannerHeightToUnity);
                     }
@@ -578,7 +673,7 @@ public final class EssAdMobBridge {
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+                    (sBannerAtTop ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL
             );
             // Always start GONE until onAdLoaded completes so an empty #081432 dock never shows prematurely
             sBannerContainer.setVisibility(View.GONE);
@@ -603,21 +698,45 @@ public final class EssAdMobBridge {
                 if (!isActivityAlive(sActivity)) return;
                 if (visible) {
                     maybeRetryUnityAdsInit(sActivity);
+                    final int epoch = sActivityEpoch;
                     long now = System.currentTimeMillis();
+                    if (sBannerLoading && sLastBannerAttemptMs > 0L && (now - sLastBannerAttemptMs) >= 15000L) {
+                        sBannerLoading = false;
+                    }
                     if (!sBannerLoaded) {
-                        if (sBannerRetryAttempt >= RETRY_BACKOFF_MS.length && (now - sLastBannerAttemptMs) >= RETRY_COOLDOWN_RESET_MS) {
-                            sBannerRetryAttempt = 0;
-                        }
-                        if (sBannerView != null && sAdMobBannerFailed && sBannerRetryAttempt == 0 && (now - sLastBannerAttemptMs) >= 12000L) {
-                            sBannerRetryAttempt = 1;
-                            sLastBannerAttemptMs = now;
-                            try { sBannerView.loadAd(new AdRequest.Builder().build()); } catch (Throwable ignored) {}
+                        if (sBannerView == null && INITIALIZED.get()) {
+                            preloadBanner(sActivity);
+                        } else if (sBannerView != null && !sBannerLoading) {
+                            if (sBannerRetryAttempt >= RETRY_BACKOFF_MS.length && (now - sLastBannerAttemptMs) >= RETRY_COOLDOWN_RESET_MS) {
+                                sBannerRetryAttempt = 0;
+                            }
+                            long elapsed = now - sLastBannerAttemptMs;
+                            if (sAdMobBannerFailed) {
+                                if (elapsed >= 12000L) {
+                                    sBannerLoading = true;
+                                    sBannerRetryAttempt = Math.min(sBannerRetryAttempt + 1, RETRY_BACKOFF_MS.length);
+                                    sLastBannerAttemptMs = now;
+                                    try { sBannerView.loadAd(new AdRequest.Builder().build()); } catch (Throwable ignored) { sBannerLoading = false; }
+                                } else {
+                                    scheduleVisibleBannerRetryLocked(epoch, 12500L - elapsed);
+                                }
+                            } else if (elapsed >= 20000L) {
+                                sBannerLoading = true;
+                                sLastBannerAttemptMs = now;
+                                try { sBannerView.loadAd(new AdRequest.Builder().build()); } catch (Throwable ignored) { sBannerLoading = false; }
+                            }
                         }
                         if (sUnityBannerRetryAttempt >= RETRY_BACKOFF_MS.length && (now - sLastUnityBannerAttemptMs) >= RETRY_COOLDOWN_RESET_MS) {
                             sUnityBannerRetryAttempt = 0;
                         }
-                        if (sBannerUnitId.isEmpty() || sAdMobBannerFailed || sBannerRetryAttempt > 0 || (sLastBannerAttemptMs > 0L && (now - sLastBannerAttemptMs) >= 10000L)) {
+                        if (sBannerUnitId.isEmpty() || sAdMobBannerFailed || sBannerRetryAttempt > 0 || (sLastBannerAttemptMs > 0L && (now - sLastBannerAttemptMs) >= 6000L)) {
                             preloadUnityBannerIfEligible(sActivity);
+                        } else if (!sUnityBannerLoaded && !sUnityBannerLoading) {
+                            MAIN_HANDLER.postDelayed(() -> {
+                                if (epoch == sActivityEpoch && isActivityAlive(sActivity) && sBannerShouldBeVisible && !sBannerLoaded && !sUnityBannerLoaded) {
+                                    preloadUnityBannerIfEligible(sActivity);
+                                }
+                            }, 6000L);
                         }
                     }
                 }
@@ -1430,6 +1549,7 @@ public final class EssAdMobBridge {
                     final String finalErr = errMsg;
                     MAIN_HANDLER.post(() -> {
                         Log.w(TAG, "Unity Banner load failed: " + finalErr);
+                        emitDiagnosticToUnity("unity_banner_load_fail:" + finalErr);
                         destroyUnityBannerViewOnly();
                         syncBannerContainersOnUiThread();
                         notifyBannerHeightToUnity();
@@ -1452,15 +1572,21 @@ public final class EssAdMobBridge {
                 sUnityBannerContainer = new FrameLayout(activity);
                 sUnityBannerContainer.setBackgroundColor(Color.parseColor("#081432"));
                 sUnityBannerContainer.setOnApplyWindowInsetsListener((v, insets) -> {
+                    int topInset;
                     int bottomInset;
                     if (Build.VERSION.SDK_INT >= 30) {
+                        topInset = insets.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
                         bottomInset = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout()).bottom;
                     } else {
+                        topInset = insets.getSystemWindowInsetTop();
                         bottomInset = insets.getSystemWindowInsetBottom();
                     }
-                    if (v.getPaddingBottom() != bottomInset) {
-                        sUnityBottomInsetPx = bottomInset;
-                        v.setPadding(0, 0, 0, bottomInset);
+                    sUnityTopInsetPx = Math.max(0, topInset);
+                    sUnityBottomInsetPx = Math.max(0, bottomInset);
+                    int pt = sBannerAtTop ? sUnityTopInsetPx : 0;
+                    int pb = sBannerAtTop ? 0 : sUnityBottomInsetPx;
+                    if (v.getPaddingTop() != pt || v.getPaddingBottom() != pb) {
+                        v.setPadding(0, pt, 0, pb);
                         if (sBannerShouldBeVisible && !sBannerLoaded && sUnityBannerLoaded) {
                             v.post(EssAdMobBridge::notifyBannerHeightToUnity);
                         }
@@ -1481,7 +1607,7 @@ public final class EssAdMobBridge {
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
-                        Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+                        (sBannerAtTop ? Gravity.TOP : Gravity.BOTTOM) | Gravity.CENTER_HORIZONTAL
                 );
                 sUnityBannerContainer.setVisibility(View.GONE);
                 activity.addContentView(sUnityBannerContainer, lp);

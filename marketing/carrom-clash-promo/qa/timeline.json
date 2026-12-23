@@ -1,0 +1,287 @@
+{
+  "brandName": "Carrom Clash: Club Tour",
+  "shortName": "Carrom Clash",
+  "width": 1080,
+  "height": 1920,
+  "fps": 60,
+  "totalDurationSec": 23.923,
+  "voiceoverFile": "audio/voiceover_master.wav",
+  "musicAndSfxFile": "audio/carrom_bed_and_sfx.wav",
+  "accentColor": "#F5B841",
+  "secondaryAccentColor": "#22D3EE",
+  "emeraldCtaColor": "#25B865",
+  "stageBgColor": "#09173D",
+  "beats": [
+    {
+      "id": "hook-break",
+      "label": "Break Shot Hook",
+      "clipFile": "clip_01_break.mp4",
+      "captionPlacement": "upper-demo",
+      "stickyHookText": "CAN YOU CLEAR THE BOARD?",
+      "featurePill": "TRUE TABLETOP PHYSICS",
+      "ttsText": "Can you clear the board? Welcome to Carrom Clash.",
+      "captionText": "Can you CLEAR the board? Welcome to Carrom Clash.",
+      "startSec": 0,
+      "endSec": 2.96,
+      "durationSec": 2.96,
+      "words": [
+        {
+          "word": "Can",
+          "startSec": 0.4,
+          "endSec": 0.6
+        },
+        {
+          "word": "you",
+          "startSec": 0.6,
+          "endSec": 0.7
+        },
+        {
+          "word": "CLEAR",
+          "startSec": 0.7,
+          "endSec": 0.9
+        },
+        {
+          "word": "the",
+          "startSec": 0.9,
+          "endSec": 1
+        },
+        {
+          "word": "board?",
+          "startSec": 1,
+          "endSec": 1.4
+        },
+        {
+          "word": "Welcome",
+          "startSec": 1.4,
+          "endSec": 1.9
+        },
+        {
+          "word": "to",
+          "startSec": 1.9,
+          "endSec": 2.1
+        },
+        {
+          "word": "Carrom",
+          "startSec": 2.1,
+          "endSec": 2.5
+        },
+        {
+          "word": "Clash.",
+          "startSec": 2.5,
+          "endSec": 3
+        }
+      ]
+    },
+    {
+      "id": "how-aim-queen",
+      "label": "Aim, Fire & Queen Cover",
+      "clipFile": "clip_02_queen_cover.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "SLIDE • PULL TO AIM • COVER QUEEN",
+      "ttsText": "Slide your striker, pull back to aim, and unleash crisp tabletop physics. Pocket and cover the Queen.",
+      "captionText": "Slide Striker. Aim & Fire! Pocket & Cover Queen.",
+      "startSec": 2.96,
+      "endSec": 10.36,
+      "durationSec": 7.4,
+      "words": [
+        {
+          "word": "Slide",
+          "startSec": 3.1,
+          "endSec": 3.5
+        },
+        {
+          "word": "Striker.",
+          "startSec": 3.6,
+          "endSec": 4.1
+        },
+        {
+          "word": "Aim",
+          "startSec": 4.6,
+          "endSec": 4.9
+        },
+        {
+          "word": "&",
+          "startSec": 4.9,
+          "endSec": 5.8
+        },
+        {
+          "word": "Fire!",
+          "startSec": 5.8,
+          "endSec": 7.6
+        },
+        {
+          "word": "Pocket",
+          "startSec": 7.6,
+          "endSec": 8
+        },
+        {
+          "word": "&",
+          "startSec": 8,
+          "endSec": 8.3
+        },
+        {
+          "word": "Cover",
+          "startSec": 8.3,
+          "endSec": 8.6
+        },
+        {
+          "word": "Queen.",
+          "startSec": 8.7,
+          "endSec": 9
+        }
+      ]
+    },
+    {
+      "id": "modes-tour",
+      "label": "Online & Offline Modes",
+      "clipFile": "clip_03_modes_tour.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "ONLINE CLUBS • VS COMPUTER • 20 TRICK SHOTS",
+      "ttsText": "Challenge players worldwide in one v one and two v two clubs, practice offline versus Computer, or master twenty Trick Shots.",
+      "captionText": "1v1 & 2v2 Clubs • Play vs Computer • 20 Trick Shots",
+      "startSec": 10.36,
+      "endSec": 16.36,
+      "durationSec": 6,
+      "words": [
+        {
+          "word": "1v1",
+          "startSec": 10.5,
+          "endSec": 11.2
+        },
+        {
+          "word": "&",
+          "startSec": 11.2,
+          "endSec": 11.5
+        },
+        {
+          "word": "2v2",
+          "startSec": 11.5,
+          "endSec": 12
+        },
+        {
+          "word": "Clubs",
+          "startSec": 12,
+          "endSec": 12.5
+        },
+        {
+          "word": "Play",
+          "startSec": 12.5,
+          "endSec": 13.3
+        },
+        {
+          "word": "vs",
+          "startSec": 13.3,
+          "endSec": 13.6
+        },
+        {
+          "word": "Computer",
+          "startSec": 13.6,
+          "endSec": 14.1
+        },
+        {
+          "word": "20",
+          "startSec": 15.1,
+          "endSec": 15.7
+        },
+        {
+          "word": "Trick",
+          "startSec": 15.7,
+          "endSec": 16
+        },
+        {
+          "word": "Shots",
+          "startSec": 16,
+          "endSec": 16.5
+        }
+      ]
+    },
+    {
+      "id": "rewards-victory",
+      "label": "Rewards, Armory & Victory",
+      "clipFile": "clip_04_rewards_victory.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "LUCKY WHEEL • ARMORY • LIVE CHAT",
+      "ttsText": "Spin for rewards, unlock custom strikers, chat live, and claim victory.",
+      "captionText": "Lucky Wheel • Custom Strikers • Live Chat • Victory!",
+      "startSec": 16.36,
+      "endSec": 20.56,
+      "durationSec": 4.2,
+      "words": [
+        {
+          "word": "Lucky",
+          "startSec": 16.5,
+          "endSec": 17.2
+        },
+        {
+          "word": "Wheel",
+          "startSec": 17.2,
+          "endSec": 17.9
+        },
+        {
+          "word": "Custom",
+          "startSec": 17.9,
+          "endSec": 18.2
+        },
+        {
+          "word": "Strikers",
+          "startSec": 18.2,
+          "endSec": 18.8
+        },
+        {
+          "word": "Live",
+          "startSec": 19.1,
+          "endSec": 19.5
+        },
+        {
+          "word": "Chat",
+          "startSec": 19.5,
+          "endSec": 20.1
+        },
+        {
+          "word": "Victory!",
+          "startSec": 20.1,
+          "endSec": 20.6
+        }
+      ]
+    },
+    {
+      "id": "cta-store",
+      "label": "Download CTA",
+      "clipFile": "cta-endcard",
+      "captionPlacement": "upper-demo",
+      "featurePill": "GOOGLE PLAY & APP STORE",
+      "ttsText": "Download Carrom Clash free today.",
+      "captionText": "Download Carrom Clash Free Today!",
+      "startSec": 20.56,
+      "endSec": 23.923,
+      "durationSec": 3.363,
+      "words": [
+        {
+          "word": "Download",
+          "startSec": 20.7,
+          "endSec": 21
+        },
+        {
+          "word": "Carrom",
+          "startSec": 21,
+          "endSec": 21.3
+        },
+        {
+          "word": "Clash",
+          "startSec": 21.3,
+          "endSec": 21.7
+        },
+        {
+          "word": "Free",
+          "startSec": 21.8,
+          "endSec": 22
+        },
+        {
+          "word": "Today!",
+          "startSec": 22,
+          "endSec": 22.2
+        }
+      ]
+    }
+  ]
+}

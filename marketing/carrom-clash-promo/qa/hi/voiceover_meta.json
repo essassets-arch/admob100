@@ -1,0 +1,8 @@
+{
+  "lang": "hi",
+  "model": "gemini-3.8-flash-lite-tts",
+  "voice": "hi-in-podcaster-8",
+  "rawDurationSec": 21.66,
+  "trimmedDurationSec": 19.289,
+  "generatedAt": "2026-12-21T13:29:56.005Z"
+}

@@ -1,0 +1,36 @@
+{
+  "name": "carrom-clash-promo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "20-25s 9:16 Gameplay Explainer & Showcase Video Pipeline for Carrom Clash: Club Tour",
+  "scripts": {
+    "gen:vo": "tsx pipeline/generate-voiceover.ts",
+    "align:captions": "tsx pipeline/align-captions.ts",
+    "gen:audio": "tsx pipeline/compose-music-and-sfx.ts",
+    "render:lookbook": "tsx pipeline/render-lookbook.ts",
+    "render:promo": "tsx pipeline/render-promo.ts",
+    "master:qa": "tsx pipeline/master-and-qa.ts",
+    "trailer16x9:audio": "tsx pipeline/compose-trailer16x9-audio.ts",
+    "trailer16x9:all": "tsx pipeline/compose-trailer16x9-audio.ts && tsx pipeline/render-and-qa-trailer16x9.ts",
+    "trailer9x16:render": "tsx pipeline/render-and-qa-trailer9x16.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@remotion/bundler": "^4.0.280",
+    "@remotion/cli": "^4.0.280",
+    "@remotion/media-utils": "^4.0.280",
+    "@remotion/renderer": "^4.0.280",
+    "ffmpeg-static": "^5.2.0",
+    "ffprobe-static": "^3.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.280"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.8.2"
+  }
+}

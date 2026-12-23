@@ -1,0 +1,68 @@
+{
+  "campaign": {
+    "brandName": "Carrom Clash: Club Tour",
+    "shortName": "Carrom Clash",
+    "niche": "mobile-game",
+    "aspectRatio": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "targetMinSec": 20.0,
+    "targetMaxSec": 25.0,
+    "audioContinuityMode": "MODE_C_CONTINUOUS_STUDIO_VOICE",
+    "language": "en-IN",
+    "voiceStyle": "energetic, confident young Indian sports-gaming host recording a punchy App Store & Instagram Reel showcase for a luxury tabletop carrom club game, crisp studio enunciation, smooth momentum with tiny natural phrasing breaks, warm clear Indian English",
+    "accentColor": "#F5B841",
+    "secondaryAccentColor": "#22D3EE",
+    "emeraldCtaColor": "#25B865",
+    "stageBgColor": "#09173D"
+  },
+  "beats": [
+    {
+      "id": "hook-break",
+      "label": "Break Shot Hook",
+      "clipFile": "clip_01_break.mp4",
+      "captionPlacement": "upper-demo",
+      "stickyHookText": "CAN YOU CLEAR THE BOARD?",
+      "featurePill": "TRUE TABLETOP PHYSICS",
+      "ttsText": "Can you clear the board? Welcome to Carrom Clash.",
+      "captionText": "Can you CLEAR the board? Welcome to Carrom Clash."
+    },
+    {
+      "id": "how-aim-queen",
+      "label": "Aim, Fire & Queen Cover",
+      "clipFile": "clip_02_queen_cover.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "SLIDE • PULL TO AIM • COVER QUEEN",
+      "ttsText": "Slide your striker, pull back to aim, and unleash crisp tabletop physics. Pocket and cover the Queen.",
+      "captionText": "Slide Striker. Aim & Fire! Pocket & Cover Queen."
+    },
+    {
+      "id": "modes-tour",
+      "label": "Online & Offline Modes",
+      "clipFile": "clip_03_modes_tour.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "ONLINE CLUBS • VS COMPUTER • 20 TRICK SHOTS",
+      "ttsText": "Challenge players worldwide in one v one and two v two clubs, practice offline versus Computer, or master twenty Trick Shots.",
+      "captionText": "1v1 & 2v2 Clubs • Play vs Computer • 20 Trick Shots"
+    },
+    {
+      "id": "rewards-victory",
+      "label": "Rewards, Armory & Victory",
+      "clipFile": "clip_04_rewards_victory.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "LUCKY WHEEL • ARMORY • LIVE CHAT",
+      "ttsText": "Spin for rewards, unlock custom strikers, chat live, and claim victory.",
+      "captionText": "Lucky Wheel • Custom Strikers • Live Chat • Victory!"
+    },
+    {
+      "id": "cta-store",
+      "label": "Download CTA",
+      "clipFile": "cta-endcard",
+      "captionPlacement": "upper-demo",
+      "featurePill": "GOOGLE PLAY & APP STORE",
+      "ttsText": "Download Carrom Clash free today.",
+      "captionText": "Download Carrom Clash Free Today!"
+    }
+  ]
+}

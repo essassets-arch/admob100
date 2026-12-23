@@ -61,6 +61,39 @@ namespace Emperor.NonogramDuel.Editor
             {
                 throw new Exception("AndroidManifest.xml regression guard failed — AdsEnabledInRelease=false requires MobileAdsInitProvider tools:node=\"remove\".");
             }
+            ValidateSdkStackGradleOrThrow();
+        }
+
+        /// <summary>
+        /// Guards the 4-SDK stack (AdMob + Unity Ads mediation, Firebase push, Firebase Google Analytics)
+        /// so a template regression can never silently ship a build missing any of them.
+        /// </summary>
+        public static void ValidateSdkStackGradleOrThrow()
+        {
+            string androidDir = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "Android"));
+            string mainTpl = File.ReadAllText(Path.Combine(androidDir, "mainTemplate.gradle"));
+            string launcherTpl = File.ReadAllText(Path.Combine(androidDir, "launcherTemplate.gradle"));
+            string[] mainTokens =
+            {
+                "com.google.android.gms:play-services-ads:",
+                "com.google.android.ump:user-messaging-platform:",
+                "com.unity3d.ads:unity-ads:",
+                "com.google.ads.mediation:unity:",
+                "com.google.firebase:firebase-bom:",
+                "com.google.firebase:firebase-analytics",
+                "com.google.firebase:firebase-messaging",
+                "com.google.firebase:firebase-appcheck-playintegrity"
+            };
+            foreach (string token in mainTokens)
+            {
+                if (!mainTpl.Contains(token, StringComparison.Ordinal))
+                    throw new Exception($"mainTemplate.gradle SDK guard failed — missing: {token}");
+            }
+            if (!launcherTpl.Contains("com.google.gms.google-services", StringComparison.Ordinal))
+                throw new Exception("launcherTemplate.gradle SDK guard failed — google-services plugin must be applied for Firebase push + Analytics.");
+            if (!File.Exists(Path.Combine(androidDir, "InkClashFirebaseAnalyticsBridge.java")))
+                throw new Exception("Firebase Analytics guard failed — Assets/Plugins/Android/InkClashFirebaseAnalyticsBridge.java missing.");
+            // google-services.json (Git-ignored) is enforced at build time by the SDK's ESSAndroidPushPreprocessValidator.
         }
 
         public static void ValidateShadersNotUrpLockedOrThrow()

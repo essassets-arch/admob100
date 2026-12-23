@@ -25,11 +25,11 @@ MonoBehaviour:
   EnableNotifications: 1
   EnableBackendRegistration: 1
   EnableTelemetryReporting: 1
-  EnableDebugLogging: 1
+  EnableDebugLogging: 0
   ProviderPreference: 1
   EnablePlayIntegrityAppCheck: 1
   AllowDebugAppCheckInDevBuilds: 0
-  PermissionPromptMode: 0
+  PermissionPromptMode: 1
   DefaultChannelId: ess_block_grid_alerts
   DefaultChannelName: Block Grid Zen Alerts
   DefaultChannelDescription: Daily puzzle alerts, rewards, and updates for Block

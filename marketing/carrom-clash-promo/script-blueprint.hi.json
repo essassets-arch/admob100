@@ -1,0 +1,74 @@
+{
+  "campaign": {
+    "brandName": "Carrom Clash: Club Tour",
+    "shortName": "Carrom Clash",
+    "niche": "mobile-game",
+    "aspectRatio": "9:16",
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "targetMinSec": 20.0,
+    "targetMaxSec": 25.0,
+    "audioContinuityMode": "MODE_C_CONTINUOUS_STUDIO_VOICE",
+    "language": "hi-IN",
+    "voiceStyle": "energetic, confident young Indian male host recording a punchy Instagram Reel showcase in natural conversational Hindi with crisp studio enunciation, punchy momentum, and warm Mumbai-Delhi club energy",
+    "accentColor": "#F5B841",
+    "secondaryAccentColor": "#22D3EE",
+    "emeraldCtaColor": "#25B865",
+    "stageBgColor": "#09173D",
+    "tagline": "CARROM CLASH • 8 भाषाएँ • ऑनलाइन और ऑफलाइन",
+    "ctaTitle": "CARROM CLASH",
+    "ctaSubtitle": "CLUB TOUR",
+    "ctaChips": ["1v1 और 2v2 ऑनलाइन", "कंप्यूटर से खेलें", "20 ट्रिक शॉट्स"],
+    "ctaButtonText": "अभी फ्री खेलें",
+    "ctaStoreBadges": ["GOOGLE PLAY पर डाउनलोड करें", "APP STORE पर डाउनलोड करें"]
+  },
+  "beats": [
+    {
+      "id": "hook-break",
+      "label": "Break Shot Hook",
+      "clipFile": "clip_01_break_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "stickyHookText": "क्या आप बोर्ड साफ़ कर सकते हैं?",
+      "featurePill": "असली कैरम फिजिक्स",
+      "ttsText": "Kya aap board saaf kar sakte hain? Swagat hai Carrom Clash mein.",
+      "captionText": "क्या आप बोर्ड साफ़ कर सकते हैं? स्वागत है Carrom Clash में!"
+    },
+    {
+      "id": "how-aim-queen",
+      "label": "Aim, Fire & Queen Cover",
+      "clipFile": "clip_02_queen_cover_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "स्लाइड • एम • और क्वीन कवर",
+      "ttsText": "Striker slide karein, nishana lagayein, aur Queen pocket karke cover karein.",
+      "captionText": "Striker स्लाइड करें, निशाना लगाएं, और Queen पॉकेट करके कवर करें!"
+    },
+    {
+      "id": "modes-tour",
+      "label": "Online & Offline Modes",
+      "clipFile": "clip_03_modes_tour_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "ऑनलाइन क्लब्स • कंप्यूटर • 20 ट्रिक शॉट्स",
+      "ttsText": "Duniya bhar mein one v one aur two v two online, offline Computer, aur bees Trick Shots khelein.",
+      "captionText": "1v1 और 2v2 ऑनलाइन, ऑफलाइन Computer, और 20 Trick Shots खेलें!"
+    },
+    {
+      "id": "rewards-victory",
+      "label": "Rewards, Armory & Victory",
+      "clipFile": "clip_04_rewards_victory_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "लकी व्हील • स्ट्राइकर्स • लाइव चैट",
+      "ttsText": "Rewards spin karein, strikers kholein, live chat, aur victory paayein.",
+      "captionText": "Rewards स्पिन करें, Strikers खोलें, लाइव चैट और Victory पाएं!"
+    },
+    {
+      "id": "cta-store",
+      "label": "Download CTA",
+      "clipFile": "cta-endcard",
+      "captionPlacement": "upper-demo",
+      "featurePill": "GOOGLE PLAY और APP STORE",
+      "ttsText": "Aaj hi Carrom Clash free download karein.",
+      "captionText": "आज ही Carrom Clash फ्री डाउनलोड करें!"
+    }
+  ]
+}

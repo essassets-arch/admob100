@@ -460,6 +460,7 @@ namespace Emperor.NonogramDuel
         private SeasonTrackManager _season;
         private DailyRewardManager _daily;
         private AdMobManager _adMob;
+        private string _analyticsMatchMode = "saga";
         private InkClashAdPolicyController _adPolicy;
         private AwsLiveClient _aws;
         private OtaLiveOpsManager _ota;
@@ -632,6 +633,7 @@ namespace Emperor.NonogramDuel
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
             {
                 _coreClient?.TrackTelemetryEvent(InkClashBuildConfig.PlatformGameId, evType, SystemInfo.deviceUniqueIdentifier, "IN", $"{{\"format\":\"{fmt}\"}}");
+                InkClashAnalytics.LogAdEvent(evType, fmt);
             };
             if (!InkClashBuildConfig.AdsEnabledInRelease)
             {
@@ -654,6 +656,7 @@ namespace Emperor.NonogramDuel
                 _mandatoryUpdate = updGo.GetComponent<InkClashMandatoryUpdateController>();
             }
             _mandatoryUpdate.OnMandatoryUpdateRequired += ShowMandatoryUpdateModal;
+            _mandatoryUpdate.OnMandatoryUpdateCleared += HideMandatoryUpdateModal;
             if (_mandatoryUpdate.IsMandatoryUpdateRequired)
             {
                 ShowMandatoryUpdateModal(_mandatoryUpdate.RequiredVersionLabel);
@@ -739,6 +742,8 @@ namespace Emperor.NonogramDuel
                 }
             });
             _coreClient?.TrackTelemetryEvent(InkClashBuildConfig.PlatformGameId, "SESSION_START", SystemInfo.deviceUniqueIdentifier, "IN");
+            InkClashAnalytics.Initialize();
+            InkClashAnalytics.LogSessionStart(Application.version, Application.platform.ToString());
             ApplyAudioSettingsToStudio();
             SyncChestDockState();
             _activeRoomCode = "";
@@ -820,6 +825,7 @@ namespace Emperor.NonogramDuel
             if (_mandatoryUpdate != null)
             {
                 _mandatoryUpdate.OnMandatoryUpdateRequired -= ShowMandatoryUpdateModal;
+                _mandatoryUpdate.OnMandatoryUpdateCleared -= HideMandatoryUpdateModal;
             }
         }
 
@@ -934,6 +940,8 @@ namespace Emperor.NonogramDuel
                 {
                     _save.authProvider = resp.provider;
                 }
+                InkClashAnalytics.SetUserId(resp.userId);
+                InkClashAnalytics.SetAuthProviderProperty(string.IsNullOrEmpty(resp.provider) ? "guest" : resp.provider);
                 SaveLocalPersistentState();
                 ConnectDuelSocketIfNeeded();
                 if (_save.pendingSagaSync != null && _save.pendingSagaSync.Count > 0)
@@ -1180,8 +1188,24 @@ namespace Emperor.NonogramDuel
             _waitingForMatchFound = false;
         }
 
+        private bool IsMandatoryUpdateBlocking =>
+            (_mandatoryUpdate != null && _mandatoryUpdate.IsMandatoryUpdateRequired) ||
+            (_mandatoryUpdateModal != null && _mandatoryUpdateModal.activeSelf);
+
         private void Update()
         {
+            if (IsMandatoryUpdateBlocking)
+            {
+                // Hardware Back / Escape MUST never dismiss or skip the mandatory update popup; close the app instead.
+#if ENABLE_LEGACY_INPUT_MANAGER
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    _mandatoryUpdate?.CancelAndExitApp();
+                }
+#endif
+                return;
+            }
+
             if (sagaMapScreen != null && sagaMapScreen.activeSelf && sagaMapContent != null)
             {
                 float curW = sagaMapContent.rect.width;
@@ -1953,6 +1977,11 @@ namespace Emperor.NonogramDuel
         private void HandleRoomDeepLinkActivated(string roomCode)
         {
             if (string.IsNullOrWhiteSpace(roomCode)) return;
+            if (IsMandatoryUpdateBlocking)
+            {
+                _pendingDeepLinkRoomCode = NormalizeRoomCode(roomCode);
+                return;
+            }
             OpenFriendRoomFromDeepLink(roomCode);
             if (_aws != null && _aws.IsOnlineConnected && !string.IsNullOrEmpty(_aws.AccessToken))
             {
@@ -2375,6 +2404,9 @@ namespace Emperor.NonogramDuel
                 if (profileStatusText != null) profileStatusText.text = msg;
                 if (ok)
                 {
+                    InkClashAnalytics.LogSocialLogin(provider);
+                    InkClashAnalytics.SetAuthProviderProperty(provider);
+                    if (!string.IsNullOrEmpty(_aws.UserId)) InkClashAnalytics.SetUserId(_aws.UserId);
                     SaveLocalPersistentState();
                     // Force WebSocket reconnect with newly issued Google/Apple/Facebook/Snapchat JWT + userId!
                     ConnectDuelSocketIfNeeded(forceReconnect: true);
@@ -2874,6 +2906,8 @@ namespace Emperor.NonogramDuel
             SetGameplayAdState(true);
             AdaptiveMusicDirector.Instance?.TransitionTo(isDuel ? MusicMood.DuelLive : MusicMood.SagaFocus, 0.65f);
             _ua?.SetScreenContext("03_Live_1v1_Battle_Board", activeGameplay: true);
+            _analyticsMatchMode = ResolveAnalyticsMatchMode(isDuel);
+            InkClashAnalytics.LogMatchStart(_analyticsMatchMode, puzzle.Size);
 
             var myCh = _roster.GetEquipped();
             if (!isDuel && myCh != null)
@@ -3727,8 +3761,17 @@ namespace Emperor.NonogramDuel
             _adMob.OnMatchResultAcknowledged("post_match_interstitial");
         }
 
+        private string ResolveAnalyticsMatchMode(bool isDuel)
+        {
+            if (_isOfflinePassAndPlay) return "offline_pass_and_play";
+            if (_isOfflineBotPractice) return "offline_bot";
+            if (_isAuthoritativeWsMatch) return string.IsNullOrEmpty(_activeRoomCode) ? "online_ranked" : "online_friend_room";
+            return isDuel ? "duel_ghost" : "saga";
+        }
+
         private void ShowVictoryPodium(bool won, bool leveledUp, int eloDelta, int coinsGain, BrainSpeedReport bsi, float solveSec)
         {
+            InkClashAnalytics.LogMatchComplete(_analyticsMatchMode, _activePuzzle != null ? _activePuzzle.Size : 5, won, eloDelta, coinsGain, solveSec, _matchMistakes);
             _lastMatchWon = won;
             _lastMatchBsi = bsi;
             _lastMatchSolveSec = solveSec;
@@ -5448,10 +5491,19 @@ namespace Emperor.NonogramDuel
                 _mandatoryUpdateVersionText.text = $"INSTALLED v{installed} -> {target}";
             }
             _matchRunning = false;
+            StopAllMatchCoroutines();
             _ota?.HideProgressOverlay();
             _adMob?.SetModalOverlayOpen(true);
             SetActiveSafe(_mandatoryUpdateModal, true);
             _mandatoryUpdateModal.transform.SetAsLastSibling();
+        }
+
+        public void HideMandatoryUpdateModal()
+        {
+            if (_mandatoryUpdateModal != null && _mandatoryUpdateModal.activeSelf)
+            {
+                SetActiveSafe(_mandatoryUpdateModal, false);
+            }
         }
 
         private void BuildWashiMandatoryUpdateModal()
@@ -5541,7 +5593,7 @@ namespace Emperor.NonogramDuel
             CreateRuntimeBtn(
                 card.transform,
                 "CancelExitBtn",
-                "CANCEL",
+                "CANCEL / EXIT",
                 crimsonTop,
                 crimsonBot,
                 hinoki,

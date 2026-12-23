@@ -1,0 +1,356 @@
+{
+  "lang": "hi",
+  "brandName": "Carrom Clash: Club Tour",
+  "shortName": "Carrom Clash",
+  "width": 1080,
+  "height": 1920,
+  "fps": 60,
+  "totalDurationSec": 21.239,
+  "voiceoverFile": "audio/voiceover_master_hi.wav",
+  "musicAndSfxFile": "audio/carrom_bed_and_sfx_hi.wav",
+  "accentColor": "#F5B841",
+  "secondaryAccentColor": "#22D3EE",
+  "emeraldCtaColor": "#25B865",
+  "stageBgColor": "#09173D",
+  "tagline": "CARROM CLASH • 8 भाषाएँ • ऑनलाइन और ऑफलाइन",
+  "ctaTitle": "CARROM CLASH",
+  "ctaSubtitle": "CLUB TOUR",
+  "ctaChips": [
+    "1v1 और 2v2 ऑनलाइन",
+    "कंप्यूटर से खेलें",
+    "20 ट्रिक शॉट्स"
+  ],
+  "ctaButtonText": "अभी फ्री खेलें",
+  "ctaStoreBadges": [
+    "GOOGLE PLAY पर डाउनलोड करें",
+    "APP STORE पर डाउनलोड करें"
+  ],
+  "beats": [
+    {
+      "id": "hook-break",
+      "label": "Break Shot Hook",
+      "clipFile": "clip_01_break_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "stickyHookText": "क्या आप बोर्ड साफ़ कर सकते हैं?",
+      "featurePill": "असली कैरम फिजिक्स",
+      "ttsText": "Kya aap board saaf kar sakte hain? Swagat hai Carrom Clash mein.",
+      "captionText": "क्या आप बोर्ड साफ़ कर सकते हैं? स्वागत है Carrom Clash में!",
+      "startSec": 0,
+      "endSec": 3.46,
+      "durationSec": 3.46,
+      "words": [
+        {
+          "word": "क्या",
+          "startSec": 0.4,
+          "endSec": 0.7
+        },
+        {
+          "word": "आप",
+          "startSec": 0.7,
+          "endSec": 0.76
+        },
+        {
+          "word": "बोर्ड",
+          "startSec": 0.7,
+          "endSec": 1
+        },
+        {
+          "word": "साफ़",
+          "startSec": 1,
+          "endSec": 1.3
+        },
+        {
+          "word": "कर",
+          "startSec": 1.3,
+          "endSec": 1.4
+        },
+        {
+          "word": "सकते",
+          "startSec": 1.4,
+          "endSec": 1.6
+        },
+        {
+          "word": "हैं?",
+          "startSec": 1.6,
+          "endSec": 1.8
+        },
+        {
+          "word": "स्वागत",
+          "startSec": 1.8,
+          "endSec": 2.4
+        },
+        {
+          "word": "है",
+          "startSec": 2.4,
+          "endSec": 2.6
+        },
+        {
+          "word": "Carrom",
+          "startSec": 2.6,
+          "endSec": 3.029
+        },
+        {
+          "word": "Clash",
+          "startSec": 3.029,
+          "endSec": 3.386
+        },
+        {
+          "word": "में!",
+          "startSec": 3.386,
+          "endSec": 3.6
+        }
+      ]
+    },
+    {
+      "id": "how-aim-queen",
+      "label": "Aim, Fire & Queen Cover",
+      "clipFile": "clip_02_queen_cover_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "स्लाइड • एम • और क्वीन कवर",
+      "ttsText": "Striker slide karein, nishana lagayein, aur Queen pocket karke cover karein.",
+      "captionText": "Striker स्लाइड करें, निशाना लगाएं, और Queen पॉकेट करके कवर करें!",
+      "startSec": 3.46,
+      "endSec": 8.06,
+      "durationSec": 4.6,
+      "words": [
+        {
+          "word": "Striker",
+          "startSec": 3.6,
+          "endSec": 4.1
+        },
+        {
+          "word": "स्लाइड",
+          "startSec": 4.1,
+          "endSec": 4.4
+        },
+        {
+          "word": "करें,",
+          "startSec": 4.4,
+          "endSec": 4.7
+        },
+        {
+          "word": "निशाना",
+          "startSec": 4.7,
+          "endSec": 5.2
+        },
+        {
+          "word": "लगाएं,",
+          "startSec": 5.2,
+          "endSec": 5.7
+        },
+        {
+          "word": "और",
+          "startSec": 5.7,
+          "endSec": 6
+        },
+        {
+          "word": "Queen",
+          "startSec": 6,
+          "endSec": 6.3
+        },
+        {
+          "word": "पॉकेट",
+          "startSec": 6.3,
+          "endSec": 6.6
+        },
+        {
+          "word": "करके",
+          "startSec": 6.6,
+          "endSec": 6.9
+        },
+        {
+          "word": "कवर",
+          "startSec": 6.9,
+          "endSec": 7.2
+        },
+        {
+          "word": "करें!",
+          "startSec": 7.2,
+          "endSec": 7.5
+        }
+      ]
+    },
+    {
+      "id": "modes-tour",
+      "label": "Online & Offline Modes",
+      "clipFile": "clip_03_modes_tour_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "ऑनलाइन क्लब्स • कंप्यूटर • 20 ट्रिक शॉट्स",
+      "ttsText": "Duniya bhar mein one v one aur two v two online, offline Computer, aur bees Trick Shots khelein.",
+      "captionText": "1v1 और 2v2 ऑनलाइन, ऑफलाइन Computer, और 20 Trick Shots खेलें!",
+      "startSec": 8.06,
+      "endSec": 13.26,
+      "durationSec": 5.2,
+      "words": [
+        {
+          "word": "1v1",
+          "startSec": 8.2,
+          "endSec": 9
+        },
+        {
+          "word": "और",
+          "startSec": 9,
+          "endSec": 9.2
+        },
+        {
+          "word": "2v2",
+          "startSec": 9.2,
+          "endSec": 9.8
+        },
+        {
+          "word": "ऑनलाइन,",
+          "startSec": 9.8,
+          "endSec": 10.5
+        },
+        {
+          "word": "ऑफलाइन",
+          "startSec": 10.5,
+          "endSec": 11.2
+        },
+        {
+          "word": "Computer,",
+          "startSec": 11.2,
+          "endSec": 11.8
+        },
+        {
+          "word": "और",
+          "startSec": 11.8,
+          "endSec": 12
+        },
+        {
+          "word": "20",
+          "startSec": 12,
+          "endSec": 12.5
+        },
+        {
+          "word": "Trick",
+          "startSec": 12.5,
+          "endSec": 12.8
+        },
+        {
+          "word": "Shots",
+          "startSec": 12.8,
+          "endSec": 13.1
+        },
+        {
+          "word": "खेलें!",
+          "startSec": 13.1,
+          "endSec": 13.4
+        }
+      ]
+    },
+    {
+      "id": "rewards-victory",
+      "label": "Rewards, Armory & Victory",
+      "clipFile": "clip_04_rewards_victory_hi.mp4",
+      "captionPlacement": "upper-demo",
+      "featurePill": "लकी व्हील • स्ट्राइकर्स • लाइव चैट",
+      "ttsText": "Rewards spin karein, strikers kholein, live chat, aur victory paayein.",
+      "captionText": "Rewards स्पिन करें, Strikers खोलें, लाइव चैट और Victory पाएं!",
+      "startSec": 13.26,
+      "endSec": 17.06,
+      "durationSec": 3.8,
+      "words": [
+        {
+          "word": "Rewards",
+          "startSec": 13.4,
+          "endSec": 13.9
+        },
+        {
+          "word": "स्पिन",
+          "startSec": 13.9,
+          "endSec": 14.1
+        },
+        {
+          "word": "करें,",
+          "startSec": 14.1,
+          "endSec": 14.4
+        },
+        {
+          "word": "Strikers",
+          "startSec": 14.4,
+          "endSec": 14.9
+        },
+        {
+          "word": "खोलें,",
+          "startSec": 14.9,
+          "endSec": 15.3
+        },
+        {
+          "word": "लाइव",
+          "startSec": 15.4,
+          "endSec": 15.7
+        },
+        {
+          "word": "चैट",
+          "startSec": 15.7,
+          "endSec": 16.1
+        },
+        {
+          "word": "और",
+          "startSec": 16.1,
+          "endSec": 16.5
+        },
+        {
+          "word": "Victory",
+          "startSec": 16.5,
+          "endSec": 16.9
+        },
+        {
+          "word": "पाएं!",
+          "startSec": 16.9,
+          "endSec": 17.2
+        }
+      ]
+    },
+    {
+      "id": "cta-store",
+      "label": "Download CTA",
+      "clipFile": "cta-endcard",
+      "captionPlacement": "upper-demo",
+      "featurePill": "GOOGLE PLAY और APP STORE",
+      "ttsText": "Aaj hi Carrom Clash free download karein.",
+      "captionText": "आज ही Carrom Clash फ्री डाउनलोड करें!",
+      "startSec": 17.06,
+      "endSec": 21.239,
+      "durationSec": 4.179,
+      "words": [
+        {
+          "word": "आज",
+          "startSec": 17.2,
+          "endSec": 17.6
+        },
+        {
+          "word": "ही",
+          "startSec": 17.6,
+          "endSec": 17.8
+        },
+        {
+          "word": "Carrom",
+          "startSec": 17.8,
+          "endSec": 18.291
+        },
+        {
+          "word": "Clash",
+          "startSec": 18.291,
+          "endSec": 18.7
+        },
+        {
+          "word": "फ्री",
+          "startSec": 18.7,
+          "endSec": 18.9
+        },
+        {
+          "word": "डाउनलोड",
+          "startSec": 18.9,
+          "endSec": 19.3
+        },
+        {
+          "word": "करें!",
+          "startSec": 19.3,
+          "endSec": 19.5
+        }
+      ]
+    }
+  ]
+}

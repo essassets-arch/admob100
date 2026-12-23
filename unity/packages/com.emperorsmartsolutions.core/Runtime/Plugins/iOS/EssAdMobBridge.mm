@@ -192,6 +192,9 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) BOOL adsStarted;
 @property (nonatomic, assign) BOOL attPromptDispatched;
 @property (nonatomic, assign) BOOL bannerShouldShow;
+@property (nonatomic, assign) BOOL bannerAtTop;
+@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *adMobBannerConstraints;
+@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *unityBannerConstraints;
 @property (nonatomic, assign) BOOL bannerLoaded;
 @property (nonatomic, assign) BOOL bannerFailed;
 @property (nonatomic, assign) BOOL bannerLoading;
@@ -712,10 +715,8 @@ static NSString *EssSafeString(const char *cstr) {
                 __strong typeof(weakSelf) strongSelf = weakSelf;
                 if (!strongSelf) return;
                 [strongSelf startUnityAdsIfConfigured];
-                if (strongSelf.bannerShouldShow) {
-                    [strongSelf setupAdaptiveBannerIfNeeded];
-                    [strongSelf requestBannerLoadIfEligible];
-                }
+                [strongSelf setupAdaptiveBannerIfNeeded];
+                [strongSelf requestBannerLoadIfEligible];
                 [strongSelf loadInterstitial];
                 [strongSelf loadRewarded];
                 [strongSelf loadAppOpen];
@@ -727,20 +728,91 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)attachBannerConstraints:(GADBannerView *)banner inViewController:(UIViewController *)vc {
-    [banner removeFromSuperview];
-    [vc.view addSubview:banner];
-    if (@available(iOS 11.0, *)) {
-        [NSLayoutConstraint activateConstraints:@[
-            [banner.bottomAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.bottomAnchor],
-            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor]
-        ]];
-    } else {
-        [NSLayoutConstraint activateConstraints:@[
-            [banner.bottomAnchor constraintEqualToAnchor:vc.view.bottomAnchor],
-            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor]
-        ]];
+    if (self.adMobBannerConstraints.count > 0) {
+        [NSLayoutConstraint deactivateConstraints:self.adMobBannerConstraints];
+        self.adMobBannerConstraints = nil;
     }
+    if (banner.superview != vc.view) {
+        [banner removeFromSuperview];
+        [vc.view addSubview:banner];
+    }
+    NSArray<NSLayoutConstraint *> *constraints;
+    if (@available(iOS 11.0, *)) {
+        NSLayoutConstraint *edge = self.bannerAtTop
+            ? [banner.topAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.topAnchor]
+            : [banner.bottomAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.bottomAnchor];
+        constraints = @[
+            edge,
+            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor]
+        ];
+    } else {
+        NSLayoutConstraint *edge = self.bannerAtTop
+            ? [banner.topAnchor constraintEqualToAnchor:vc.view.topAnchor]
+            : [banner.bottomAnchor constraintEqualToAnchor:vc.view.bottomAnchor];
+        constraints = @[
+            edge,
+            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor]
+        ];
+    }
+    self.adMobBannerConstraints = constraints;
+    [NSLayoutConstraint activateConstraints:constraints];
     [vc.view bringSubviewToFront:banner];
+}
+
+- (void)attachUnityBannerConstraints:(UIView *)bannerView inViewController:(UIViewController *)vc {
+    if (self.unityBannerConstraints.count > 0) {
+        [NSLayoutConstraint deactivateConstraints:self.unityBannerConstraints];
+        self.unityBannerConstraints = nil;
+    }
+    if (bannerView.superview != vc.view) {
+        [bannerView removeFromSuperview];
+        [vc.view addSubview:bannerView];
+    }
+    NSArray<NSLayoutConstraint *> *constraints;
+    if (@available(iOS 11.0, *)) {
+        NSLayoutConstraint *edge = self.bannerAtTop
+            ? [bannerView.topAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.topAnchor]
+            : [bannerView.bottomAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.bottomAnchor];
+        constraints = @[
+            edge,
+            [bannerView.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor],
+            [bannerView.widthAnchor constraintEqualToConstant:320.0],
+            [bannerView.heightAnchor constraintEqualToConstant:50.0]
+        ];
+    } else {
+        NSLayoutConstraint *edge = self.bannerAtTop
+            ? [bannerView.topAnchor constraintEqualToAnchor:vc.view.topAnchor]
+            : [bannerView.bottomAnchor constraintEqualToAnchor:vc.view.bottomAnchor];
+        constraints = @[
+            edge,
+            [bannerView.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor],
+            [bannerView.widthAnchor constraintEqualToConstant:320.0],
+            [bannerView.heightAnchor constraintEqualToConstant:50.0]
+        ];
+    }
+    self.unityBannerConstraints = constraints;
+    [NSLayoutConstraint activateConstraints:constraints];
+    [vc.view bringSubviewToFront:bannerView];
+}
+
+- (void)setBannerAtTop:(BOOL)top {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self->_bannerAtTop = top;
+        UIViewController *vc = EssRootUnityViewController();
+        if (vc && vc.view) {
+            if (self.bannerView != nil) {
+                self.bannerView.rootViewController = vc;
+                [self attachBannerConstraints:self.bannerView inViewController:vc];
+            }
+#if ESS_HAS_UNITY_ADS_SDK
+            if (self.unityBannerAd != nil) {
+                [self attachUnityBannerConstraints:self.unityBannerAd.view inViewController:vc];
+            }
+#endif
+            [vc.view setNeedsLayout];
+        }
+        [self updateBannerVisibility];
+    });
 }
 
 - (void)setupAdaptiveBannerIfNeeded {
@@ -784,11 +856,26 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)requestBannerLoadIfEligible {
-    if (!self.adsStarted || !self.bannerShouldShow || !self.bannerView) return;
+    if (!self.adsStarted || !self.bannerView) return;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (self.bannerLoading && self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) >= 15.0) {
+        self.bannerLoading = NO;
+    }
     if (self.bannerLoaded || self.bannerLoading) return;
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    if (self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) < 12.0) return;
+    if (self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) < 12.0) {
+        if (self.bannerShouldShow) {
+            NSTimeInterval remaining = MAX(1.5, 12.5 - (now - self.lastBannerLoadAt));
+            __weak typeof(self) weakSelf = self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(remaining * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) retrySelf = weakSelf;
+                if (retrySelf && retrySelf.bannerShouldShow && !retrySelf.bannerLoaded) {
+                    [retrySelf requestBannerLoadIfEligible];
+                }
+            });
+        }
+        return;
+    }
 
     self.bannerLoading = YES;
     self.lastBannerLoadAt = now;
@@ -811,6 +898,14 @@ static NSString *EssSafeString(const char *cstr) {
             [self requestBannerLoadIfEligible];
             if (!self.bannerLoaded && (self.bannerUnitId.length == 0 || self.bannerFailed || (self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) >= 5.0))) {
                 [self loadUnityBannerFallbackIfEligible];
+            } else if (!self.bannerLoaded) {
+                __weak typeof(self) weakSelf = self;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    __strong typeof(weakSelf) fbSelf = weakSelf;
+                    if (fbSelf && fbSelf.bannerShouldShow && !fbSelf.bannerLoaded) {
+                        [fbSelf loadUnityBannerFallbackIfEligible];
+                    }
+                });
             }
         }
         [self updateBannerVisibility];
@@ -834,6 +929,7 @@ static NSString *EssSafeString(const char *cstr) {
         self.bannerView.hidden = !showAdMob;
         if (showAdMob && self.bannerView.superview) {
             [self.bannerView.superview bringSubviewToFront:self.bannerView];
+            [self.bannerView layoutIfNeeded];
         }
     }
 
@@ -1703,22 +1799,7 @@ static NSString *EssSafeString(const char *cstr) {
             strongSelf.unityBannerAd = banner;
             banner.view.translatesAutoresizingMaskIntoConstraints = NO;
             banner.view.hidden = !strongSelf.bannerShouldShow;
-            [vcNow.view addSubview:banner.view];
-            if (@available(iOS 11.0, *)) {
-                [NSLayoutConstraint activateConstraints:@[
-                    [banner.view.bottomAnchor constraintEqualToAnchor:vcNow.view.safeAreaLayoutGuide.bottomAnchor],
-                    [banner.view.centerXAnchor constraintEqualToAnchor:vcNow.view.centerXAnchor],
-                    [banner.view.widthAnchor constraintEqualToConstant:320.0],
-                    [banner.view.heightAnchor constraintEqualToConstant:50.0]
-                ]];
-            } else {
-                [NSLayoutConstraint activateConstraints:@[
-                    [banner.view.bottomAnchor constraintEqualToAnchor:vcNow.view.bottomAnchor],
-                    [banner.view.centerXAnchor constraintEqualToAnchor:vcNow.view.centerXAnchor],
-                    [banner.view.widthAnchor constraintEqualToConstant:320.0],
-                    [banner.view.heightAnchor constraintEqualToConstant:50.0]
-                ]];
-            }
+            [strongSelf attachUnityBannerConstraints:banner.view inViewController:vcNow];
             [strongSelf updateBannerVisibility];
         });
     }];
@@ -1767,6 +1848,12 @@ void EssIosAdMob_UpdateUnitIds(const char *bannerId, const char *interId, const 
 void EssIosAdMob_SetBannerVisible(bool visible) {
 #if ESS_HAS_GMA_SDK
     [[EssIosAdMobController shared] setBannerVisible:visible ? YES : NO];
+#endif
+}
+
+void EssIosAdMob_SetBannerAtTop(bool top) {
+#if ESS_HAS_GMA_SDK
+    [[EssIosAdMobController shared] setBannerAtTop:top ? YES : NO];
 #endif
 }
 

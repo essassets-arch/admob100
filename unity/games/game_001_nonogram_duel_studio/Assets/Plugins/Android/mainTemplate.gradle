@@ -13,8 +13,9 @@ dependencies {
     implementation 'com.google.ads.mediation:unity:4.22.0.0'
     // Official Google Play In-App Updates SDK (Mandatory Update Detection & Immediate Update Launch)
     implementation 'com.google.android.play:app-update:2.1.0'
-    // ESS Multi-Game Push Notifications (Firebase Android BoM 35.3.0 -> firebase-messaging 26.0.3 FID + Play Integrity App Check)
+    // Firebase Google Analytics + ESS Multi-Game Push Notifications (Firebase Android BoM 35.3.0 -> firebase-messaging 26.0.3 FID + Play Integrity App Check)
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-analytics'
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-appcheck-playintegrity'
 **DEPS**}

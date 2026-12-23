@@ -1,0 +1,57 @@
+{
+  "finalMp4": "D:\\projects\\admob100\\marketing\\carrom-clash-promo\\out\\CarromClash_Promo_24s_9x16.mp4",
+  "srtFile": "D:\\projects\\admob100\\marketing\\carrom-clash-promo\\out\\CarromClash_Promo_24s_9x16.srt",
+  "contactSheet": "D:\\projects\\admob100\\marketing\\carrom-clash-promo\\qa\\contact_sheet_8frames.png",
+  "ffprobe": {
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "width": 1080,
+        "height": 1920,
+        "r_frame_rate": "60/1",
+        "avg_frame_rate": "60/1"
+      },
+      {
+        "codec_name": "aac",
+        "r_frame_rate": "0/0",
+        "avg_frame_rate": "0/0"
+      }
+    ],
+    "format": {
+      "duration": "24.000000",
+      "size": "34776596"
+    }
+  },
+  "audioMetrics": {
+    "lufs": -14.1,
+    "peak": -5.6,
+    "silenceSec": 0,
+    "durationSec": 24
+  },
+  "sampleTimestampsSec": [
+    0.35,
+    3.68,
+    7.01,
+    10.34,
+    13.66,
+    16.99,
+    20.32,
+    23.65
+  ],
+  "multimodalVerdict": {
+    "modelUsed": "gemini-3.1-flash-lite",
+    "overallScore": 9,
+    "voiceCleanlinessScore": 10,
+    "captionsAccuracyScore": 10,
+    "editingPaceScore": 9,
+    "safeZoneClearanceOk": true,
+    "audioSyncedWithGameplay": true,
+    "zeroJargonOrGlitches": true,
+    "summary": "This is an effective and well-paced mobile game trailer. The audio is crisp, the captions are accurate, and the visual assets align well with the target gaming audience.",
+    "issues": [
+      "The editing pace is excellent but could be slightly faster during the transition between game modes to keep viewer retention at its peak."
+    ],
+    "pass": true
+  }
+}

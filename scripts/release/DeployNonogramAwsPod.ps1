@@ -107,6 +107,8 @@ services:
       ESS_INTERNAL_SERVICE_KEY: ${ESS_INTERNAL_SERVICE_KEY}
       PLATFORM_CORE_URL: ${PLATFORM_CORE_URL}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS},https://nonogram.emperorsmartsolutions.com
+      APPLE_CLIENT_IDS: com.emperorsmartsolutions.nonogramduelstudio
+      MIN_BINARY_VERSION: "1.0.0"
 YAML
 
 echo "=== Pushing Prisma schema pod_nonogram and starting nonogram_api ==="

@@ -39,6 +39,7 @@ namespace Emperor.Core
         [DllImport("__Internal")] private static extern void EssIosAdMob_Initialize(string unityObj, string bannerId, string interId, string rewardId, string appOpenId);
         [DllImport("__Internal")] private static extern void EssIosAdMob_UpdateUnitIds(string bannerId, string interId, string rewardId, string appOpenId);
         [DllImport("__Internal")] private static extern void EssIosAdMob_SetBannerVisible(bool visible);
+        [DllImport("__Internal")] private static extern void EssIosAdMob_SetBannerAtTop(bool top);
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsInterstitialReady();
         [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpInterstitial();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowInterstitial();
@@ -67,6 +68,8 @@ namespace Emperor.Core
         [SerializeField] private int adFreeFirstNGames = 1;
         [SerializeField] private int appOpenCooldownHours = 1;
         [SerializeField] private bool allowBottomBannerInGameplay = false;
+        [SerializeField] private bool allowTopBannerInGameplay = false;
+        [SerializeField] private bool bannerAtTop = false;
         private const float RewardedTapWaitTimeoutSec = 6.0f;
         private const float BonusInterstitialTapWaitTimeoutSec = 3.5f;
         private const float ColdStartAppOpenWindowSec = 12.0f;
@@ -141,6 +144,8 @@ namespace Emperor.Core
         public bool ConsentReady { get; private set; }
         public bool NonPersonalizedAdsOnly { get; private set; } = true;
         public bool IsGameplayActive { get; private set; }
+        public bool BannerAtTop => bannerAtTop;
+        public bool AllowTopBannerInGameplay => allowTopBannerInGameplay;
         public bool IsModalOverlayOpen { get; private set; }
         public int CurrentBannerHeightPx { get; private set; }
         public int CompletedMatchesThisSession => _completedMatchesThisSession;
@@ -170,8 +175,10 @@ namespace Emperor.Core
             get
             {
                 if (!_masterAdsEnabled || !ConsentReady || IsModalOverlayOpen) return false;
-                if (IsGameplayActive && !allowBottomBannerInGameplay) return false;
+                bool gameplayTopAllowed = IsGameplayActive && bannerAtTop && allowTopBannerInGameplay;
+                if (IsGameplayActive && !allowBottomBannerInGameplay && !gameplayTopAllowed) return false;
                 if (!IsPlacementEnabled("lobby_banner")) return false;
+                if (gameplayTopAllowed) return true;
                 return IsCurrentScreenBannerAllowed();
             }
         }
@@ -264,6 +271,13 @@ namespace Emperor.Core
             UpdateNativeBannerVisibility();
         }
 
+        public void SetAllowTopBannerInGameplay(bool allow)
+        {
+            if (allowTopBannerInGameplay == allow) return;
+            allowTopBannerInGameplay = allow;
+            UpdateNativeBannerVisibility();
+        }
+
         public void SetModalOverlayOpen(bool modalOpen)
         {
             if (IsModalOverlayOpen == modalOpen) return;
@@ -340,6 +354,7 @@ namespace Emperor.Core
             _unityRewardedPlacement = string.IsNullOrWhiteSpace(rewardedPlacement) ? string.Empty : rewardedPlacement.Trim();
             _unityTestModeOverride = forceTestMode;
             PushUnityAdsFallbackConfigToNative();
+            PushBannerPositionToNative();
         }
 
         public bool ResolveEffectiveUnityTestMode()
@@ -601,6 +616,21 @@ namespace Emperor.Core
             UpdateNativeBannerVisibility();
         }
 
+        public void SetBannerAtTop(bool top)
+        {
+            bannerAtTop = top;
+            PushBannerPositionToNative();
+        }
+
+        private void PushBannerPositionToNative()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try { GetAndroidBridge()?.CallStatic("setBannerAtTop", bannerAtTop); } catch { }
+#elif UNITY_IOS && !UNITY_EDITOR
+            try { EssIosAdMob_SetBannerAtTop(bannerAtTop); } catch { }
+#endif
+        }
+
         public void WarmUpInterstitialIfEligible()
         {
             if (!_masterAdsEnabled || _sessionInterstitialCount >= maxInterstitialsPerSession) return;
@@ -798,6 +828,7 @@ namespace Emperor.Core
                 return;
             }
             PushUnityAdsFallbackConfigToNative();
+            PushBannerPositionToNative();
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {

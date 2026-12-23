@@ -24,11 +24,13 @@ MonoBehaviour:
   androidInterstitialUnitId: ca-app-pub-9661048212416719/1395869265
   androidRewardedUnitId: ca-app-pub-9661048212416719/9463603533
   androidAppOpenUnitId: ca-app-pub-9661048212416719/5918358191
+  androidNativeUnitId: ca-app-pub-9661048212416719/4499206992
   iosAdMobAppId: ca-app-pub-9661048212416719~8127289374
   iosBannerUnitId: ca-app-pub-9661048212416719/8391334054
   iosInterstitialUnitId: ca-app-pub-9661048212416719/6459305283
   iosRewardedUnitId: ca-app-pub-9661048212416719/8199762365
   iosAppOpenUnitId: ca-app-pub-9661048212416719/2679842373
+  iosNativeUnitId: ca-app-pub-9661048212416719/1383098224
   androidUnityAdsGameId: 800536583
   androidUnityAdsBannerPlacement: Banner_Android
   androidUnityAdsInterstitialPlacement: Interstitial_Android

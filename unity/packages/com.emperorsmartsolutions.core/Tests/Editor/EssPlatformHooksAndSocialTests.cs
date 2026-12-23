@@ -177,6 +177,10 @@ namespace Emperor.Core.Tests
                 Assert.IsFalse(mgr.IsLobbyBannerVisible, "SHOP is not in bannerAllowedScreens.");
                 mgr.SetScreenContext(EssAdScreen.Gameplay);
                 Assert.IsFalse(mgr.IsLobbyBannerVisible, "Gameplay banner MUST remain hard-locked false.");
+                mgr.SetBannerAtTop(true);
+                Assert.IsTrue(mgr.BannerAtTop);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible, "Gameplay banner MUST stay false even when BannerAtTop is true.");
+                mgr.SetBannerAtTop(false);
                 mgr.SetScreenContext(EssAdScreen.Lobby);
                 Assert.IsTrue(mgr.IsLobbyBannerVisible);
 
