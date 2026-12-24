@@ -14,15 +14,15 @@ on:
       xcode_release_tag:
         description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
         required: false
-        default: "ios-xcode-v1.0.23-b22"
+        default: "ios-xcode-v1.0.24-b27"
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "22"
+        default: "27"
       bundle_version:
         description: "iOS CFBundleShortVersionString marketing version"
         required: false
-        default: "1.0.23"
+        default: "1.0.24"
       upload_to_testflight:
         description: "Upload signed .ipa directly to App Store Connect / TestFlight"
         required: true
@@ -146,7 +146,7 @@ jobs:
           test -f "$IOS_ROOT/Info.plist"
           test -f "$IOS_ROOT/Podfile"
           test -f "$IOS_ROOT/PrivacyInfo.xcprivacy"
-          grep -q "ca-app-pub-9661048212416719~8127289374" "$IOS_ROOT/Info.plist"
+          grep -q "ca-app-pub-9242941777849545~2247928657" "$IOS_ROOT/Info.plist"
           grep -q "NSUserTrackingUsageDescription" "$IOS_ROOT/Info.plist"
           ! grep -q "3940256099942544" "$IOS_ROOT/Info.plist"
 
