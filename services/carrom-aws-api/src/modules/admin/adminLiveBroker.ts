@@ -57,6 +57,7 @@ export class AdminLiveBroker {
       breakdown: this.hub.getTelemetryBreakdown(),
       clubCounts: this.hub.getClubLiveCounts(),
       rooms: this.hub.getLiveRoomsSnapshot(),
+      onlineUserIds: this.hub.getConnectedUserIds(),
     };
   }
 

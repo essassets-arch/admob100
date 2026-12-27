@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { adminRequest, setStoredToken, setUnauthorizedHandler } from "./api";
+import { adminRequest, formatClockTime, setStoredToken, setUnauthorizedHandler } from "./api";
 import {
   CarromLogoMark,
   IconAds,
@@ -21,6 +21,7 @@ import {
 } from "./components/Icons";
 import { Modal, ToastStack, type ToastItem } from "./components/UiPrimitives";
 import { useAdminLiveSocket } from "./hooks/useAdminLiveSocket";
+import { useLiveClock } from "./hooks/useLiveClock";
 import { AdsControlPage } from "./pages/AdsControlPage";
 import { ArmoryPage } from "./pages/ArmoryPage";
 import { ClubsRulesPage } from "./pages/ClubsRulesPage";
@@ -102,6 +103,7 @@ export const App: React.FC = () => {
     onMaintenanceMode: setMaintenanceActive,
     onAttentionCount: setAttentionBadge,
   });
+  const nowMs = useLiveClock(1000);
 
   // Ctrl+K Quick Jump Command Palette
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -349,6 +351,9 @@ export const App: React.FC = () => {
               <span className="cc-cmd-label">Quick jump or find player...</span>
               <span className="cc-kbd">Ctrl K</span>
             </button>
+            <span className="cc-live-clock" title="Current local time">
+              {formatClockTime(nowMs)}
+            </span>
             <span
               className={`cc-live-pill ${live.status}`}
               title={
@@ -430,6 +435,7 @@ export const App: React.FC = () => {
               selectedPlayerId={selectedPlayerId}
               initialStatus={statusFilter}
               refreshSignal={refreshSignal + live.signals.players}
+              onlineUserIds={live.liveTelemetry?.onlineUserIds}
               onSelectPlayer={(id) => {
                 setSelectedPlayerId(id);
                 syncUrl("players", id);

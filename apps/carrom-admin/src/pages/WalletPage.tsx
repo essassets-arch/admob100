@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { adminRequest, formatDateTime, formatNum } from "../api";
+import { adminRequest, formatDateTime, formatNum, formatRelativeTime } from "../api";
 import { IconSearch } from "../components/Icons";
 import { EmptyState, ErrorCard, MiniAreaChart, PaginationBar, SkeletonRows, StatusBadge } from "../components/UiPrimitives";
+import { useLiveClock } from "../hooks/useLiveClock";
 import type { LedgerRow, Paginated, WalletSummaryPayload } from "../types";
 
 interface WalletPageProps {
@@ -13,6 +14,7 @@ export const WalletPage: React.FC<WalletPageProps> = ({ refreshSignal, onOpenPla
   const [range, setRange] = useState<"7d" | "30d">("7d");
   const [summary, setSummary] = useState<WalletSummaryPayload | null>(null);
   const [ledger, setLedger] = useState<Paginated<LedgerRow> | null>(null);
+  const nowMs = useLiveClock(1000);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -199,7 +201,12 @@ export const WalletPage: React.FC<WalletPageProps> = ({ refreshSignal, onOpenPla
                 <tbody>
                   {ledger.items.map((l) => (
                     <tr key={l.id}>
-                      <td className="mono" style={{ fontSize: 12 }}>{formatDateTime(l.createdAt)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div className="cc-cell-primary mono" style={{ fontSize: 12 }}>
+                          {formatDateTime(l.createdAt)}
+                        </div>
+                        <div className="cc-cell-sub mono">{formatRelativeTime(l.createdAt, nowMs)}</div>
+                      </td>
                       <td>
                         <button type="button" className="cc-link-btn" onClick={() => onOpenPlayer(l.userId)}>
                           {l.displayName}

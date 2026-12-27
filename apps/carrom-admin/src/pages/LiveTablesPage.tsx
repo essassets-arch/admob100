@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { adminRequest, formatNum } from "../api";
+import { adminRequest, formatDurationSec, formatNum } from "../api";
 import { EmptyState, ErrorCard, Modal, SkeletonRows, SlideDrawer, StatusBadge } from "../components/UiPrimitives";
+import { useLiveClock } from "../hooks/useLiveClock";
 import type {
   AdminRole,
   LiveRoomItem,
@@ -27,6 +28,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
   onOpenPlayer,
 }) => {
   const [data, setData] = useState<LiveTablesPayload | null>(null);
+  const nowMs = useLiveClock(1000);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
@@ -246,7 +248,10 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
                       {formatNum(r.entryCoins)} / {formatNum(r.prizeCoins)}
                     </td>
                     <td className="right mono">
-                      {r.shotCount} shots · {r.elapsedSec}s
+                      {r.shotCount} shots ·{" "}
+                      {formatDurationSec(
+                        Math.max(r.elapsedSec, Math.floor((nowMs - Date.parse(r.createdAt)) / 1000))
+                      )}
                     </td>
                     <td className="right">
                       <div className="cc-actions-row" style={{ justifyContent: "flex-end" }}>

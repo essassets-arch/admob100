@@ -133,6 +133,7 @@ export interface LiveTelemetrySnapshot {
   };
   clubCounts: Record<string, { players: number; tables: number }>;
   rooms: LiveRoomItem[];
+  onlineUserIds?: string[];
 }
 
 export interface LiveTablesPayload {

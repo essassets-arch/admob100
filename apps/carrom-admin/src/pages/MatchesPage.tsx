@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { adminRequest, formatDateTime, formatNum } from "../api";
+import { adminRequest, formatDateTime, formatNum, formatRelativeTime } from "../api";
 import { IconSearch } from "../components/Icons";
 import { EmptyState, ErrorCard, Modal, PaginationBar, SkeletonRows, SlideDrawer, StatusBadge } from "../components/UiPrimitives";
+import { useLiveClock } from "../hooks/useLiveClock";
 import type { AdminRole, MatchRow, Paginated } from "../types";
 
 interface MatchesPageProps {
@@ -28,6 +29,7 @@ export const MatchesPage: React.FC<MatchesPageProps> = ({
   const [page, setPage] = useState(1);
 
   const [data, setData] = useState<Paginated<MatchRow> | null>(null);
+  const nowMs = useLiveClock(1000);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedMatch, setSelectedMatch] = useState<MatchRow | null>(null);
@@ -204,7 +206,12 @@ export const MatchesPage: React.FC<MatchesPageProps> = ({
                           <StatusBadge tone="success" label="Settled" />
                         )}
                       </td>
-                      <td className="mono" style={{ fontSize: 12 }}>{formatDateTime(m.startedAt)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div className="cc-cell-primary mono" style={{ fontSize: 12 }}>
+                          {formatDateTime(m.startedAt)}
+                        </div>
+                        <div className="cc-cell-sub mono">{formatRelativeTime(m.startedAt, nowMs)}</div>
+                      </td>
                       <td className="right">
                         <button type="button" className="cc-btn cc-btn-sm" onClick={() => setSelectedMatch(m)}>
                           Details

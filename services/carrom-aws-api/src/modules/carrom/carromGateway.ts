@@ -383,6 +383,15 @@ export class AuthoritativeCarromHub {
     };
   }
 
+  getConnectedUserIds(): string[] {
+    const ids: string[] = [];
+    for (const uid of this.clients.keys()) {
+      ids.push(uid);
+      if (ids.length >= 2000) break;
+    }
+    return ids;
+  }
+
   updateMatchmakingRuntime(next: {
     botFallbackDelayMs?: number;
     turnTimeoutMs?: number;

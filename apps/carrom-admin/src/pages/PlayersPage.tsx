@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { adminRequest, formatDateTime, formatNum, formatRelativeTime } from "../api";
 import { IconChevronLeft, IconSearch } from "../components/Icons";
 import { EmptyState, ErrorCard, Modal, PaginationBar, SkeletonRows, StatusBadge } from "../components/UiPrimitives";
+import { useLiveClock } from "../hooks/useLiveClock";
 import type { AdminRole, ArmoryItem, Paginated, PlayerDetailPayload, PlayerRow } from "../types";
 
 interface PlayersPageProps {
@@ -9,6 +10,7 @@ interface PlayersPageProps {
   selectedPlayerId: string | null;
   initialStatus?: string;
   refreshSignal: number;
+  onlineUserIds?: string[];
   onSelectPlayer: (userId: string | null) => void;
   onToast: (kind: "success" | "error", msg: string) => void;
 }
@@ -18,9 +20,12 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
   selectedPlayerId,
   initialStatus = "ALL",
   refreshSignal,
+  onlineUserIds,
   onSelectPlayer,
   onToast,
 }) => {
+  const nowMs = useLiveClock(1000);
+  const onlineSet = useMemo(() => new Set(onlineUserIds ?? []), [onlineUserIds]);
   const [search, setSearch] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [provider, setProvider] = useState("ALL");
@@ -730,7 +735,25 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
                           label={u.status}
                         />
                       </td>
-                      <td className="mono" style={{ fontSize: 12 }}>{formatRelativeTime(u.updatedAt)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {onlineSet.has(u.userId) ? (
+                          <>
+                            <StatusBadge tone="success" label="Online now" />
+                            <div className="cc-cell-sub mono" style={{ marginTop: 2 }}>
+                              {formatDateTime(u.updatedAt)}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="cc-cell-primary mono" style={{ fontSize: 12 }}>
+                              {formatDateTime(u.updatedAt)}
+                            </div>
+                            <div className="cc-cell-sub mono">
+                              {formatRelativeTime(u.updatedAt, nowMs)}
+                            </div>
+                          </>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
