@@ -227,7 +227,58 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
       expect(d.loginSplit.guest).toBe(1);
       expect(d.attention.openChatReports).toBe(1);
 
-      // 2. Players list + 360 Detail + Atomic Wallet Adjustment + Cosmetic Grant
+      // 2. Players summary KPIs + filtered Players list + 360 Detail + Atomic Wallet Adjustment + Cosmetic Grant
+      const unauthSummary = await app.inject({ method: "GET", url: "/v1/admin/players/summary" });
+      expect(unauthSummary.statusCode).toBe(401);
+
+      const playersSummary = await app.inject({
+        method: "GET",
+        url: "/v1/admin/players/summary",
+        headers: adminAuth,
+      });
+      expect(playersSummary.statusCode).toBe(200);
+      const ps = playersSummary.json();
+      expect(ps.totalPlayers).toBe(2);
+      expect(ps.activePlayers).toBe(2);
+      expect(ps.registeredPlayers).toBe(1);
+      expect(ps.guestPlayers).toBe(1);
+      expect(ps.newToday).toBe(2);
+      expect(ps.activeLast24h).toBe(2);
+      expect(ps.totalCoinsHeld).toBeGreaterThan(0);
+      expect(ps.topCountries.length).toBeGreaterThanOrEqual(1);
+
+      const registeredOnly = await app.inject({
+        method: "GET",
+        url: "/v1/admin/players?provider=registered",
+        headers: adminAuth,
+      });
+      expect(registeredOnly.statusCode).toBe(200);
+      expect(registeredOnly.json().total).toBe(1);
+
+      const guestOnly = await app.inject({
+        method: "GET",
+        url: "/v1/admin/players?provider=guest",
+        headers: adminAuth,
+      });
+      expect(guestOnly.statusCode).toBe(200);
+      expect(guestOnly.json().total).toBe(1);
+
+      const joinedToday = await app.inject({
+        method: "GET",
+        url: "/v1/admin/players?activity=today&sortBy=updatedAt",
+        headers: adminAuth,
+      });
+      expect(joinedToday.statusCode).toBe(200);
+      expect(joinedToday.json().total).toBe(2);
+
+      const onlineOnly = await app.inject({
+        method: "GET",
+        url: "/v1/admin/players?activity=online",
+        headers: adminAuth,
+      });
+      expect(onlineOnly.statusCode).toBe(200);
+      expect(onlineOnly.json().total).toBe(0);
+
       const players = await app.inject({
         method: "GET",
         url: "/v1/admin/players?q=Aarav&provider=google",

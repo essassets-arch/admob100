@@ -3,7 +3,7 @@ import { adminRequest, formatDateTime, formatNum, formatRelativeTime } from "../
 import { IconChevronLeft, IconSearch } from "../components/Icons";
 import { EmptyState, ErrorCard, Modal, PaginationBar, SkeletonRows, StatusBadge } from "../components/UiPrimitives";
 import { useLiveClock } from "../hooks/useLiveClock";
-import type { AdminRole, ArmoryItem, Paginated, PlayerDetailPayload, PlayerRow } from "../types";
+import type { AdminRole, ArmoryItem, NavPageId, Paginated, PlayerDetailPayload, PlayerRow, PlayersSummaryPayload } from "../types";
 
 interface PlayersPageProps {
   role: AdminRole;
@@ -12,7 +12,14 @@ interface PlayersPageProps {
   refreshSignal: number;
   onlineUserIds?: string[];
   onSelectPlayer: (userId: string | null) => void;
+  onNavigate?: (page: NavPageId, query?: Record<string, string>) => void;
   onToast: (kind: "success" | "error", msg: string) => void;
+}
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 export const PlayersPage: React.FC<PlayersPageProps> = ({
@@ -22,6 +29,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
   refreshSignal,
   onlineUserIds,
   onSelectPlayer,
+  onNavigate,
   onToast,
 }) => {
   const nowMs = useLiveClock(1000);
@@ -30,9 +38,12 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
   const [debouncedQ, setDebouncedQ] = useState("");
   const [provider, setProvider] = useState("ALL");
   const [status, setStatus] = useState(initialStatus);
+  const [activity, setActivity] = useState<"ALL" | "online" | "today" | "active24h">("ALL");
+  const [country, setCountry] = useState("ALL");
   const [sortBy, setSortBy] = useState("createdAt");
   const [page, setPage] = useState(1);
 
+  const [summary, setSummary] = useState<PlayersSummaryPayload | null>(null);
   const [list, setList] = useState<Paginated<PlayerRow> | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [listErr, setListErr] = useState("");
@@ -84,16 +95,22 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
       if (debouncedQ) qs.set("q", debouncedQ);
       if (provider !== "ALL") qs.set("provider", provider);
       if (status !== "ALL") qs.set("status", status);
-      const res = await adminRequest<Paginated<PlayerRow>>(`/v1/admin/players?${qs.toString()}`);
+      if (activity !== "ALL") qs.set("activity", activity);
+      if (country !== "ALL") qs.set("country", country);
+      const [res, sumRes] = await Promise.all([
+        adminRequest<Paginated<PlayerRow>>(`/v1/admin/players?${qs.toString()}`),
+        adminRequest<PlayersSummaryPayload>("/v1/admin/players/summary").catch(() => null),
+      ]);
       if (isCancelled?.()) return;
       setList(res);
+      if (sumRes) setSummary(sumRes);
     } catch (err) {
       if (isCancelled?.()) return;
       setListErr(err instanceof Error ? err.message : "Unable to load players.");
     } finally {
       if (!isCancelled?.()) setLoadingList(false);
     }
-  }, [debouncedQ, provider, status, sortBy, page]);
+  }, [debouncedQ, provider, status, activity, country, sortBy, page]);
 
   const loadDetail = useCallback(async () => {
     if (!selectedPlayerId) return;
@@ -636,6 +653,83 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
   // DIRECTORY LIST VIEW
   if (listErr) return <ErrorCard message={listErr} onRetry={() => void loadList()} />;
 
+  const liveOnlineCount = onlineUserIds ? onlineUserIds.length : (summary?.onlineNow ?? 0);
+  const hasActiveFilters = Boolean(
+    debouncedQ || provider !== "ALL" || status !== "ALL" || activity !== "ALL" || country !== "ALL"
+  );
+
+  function clearAllFilters() {
+    setSearch("");
+    setDebouncedQ("");
+    setProvider("ALL");
+    setStatus("ALL");
+    setActivity("ALL");
+    setCountry("ALL");
+    setSortBy("createdAt");
+    setPage(1);
+  }
+
+  function handleExportCsv() {
+    if (!list || list.items.length === 0) {
+      onToast("error", "No players in current view to export.");
+      return;
+    }
+    const headers = [
+      "Player ID",
+      "Display Name",
+      "Country",
+      "Sign-In",
+      "Email",
+      "Level",
+      "ELO",
+      "Coins",
+      "Matches",
+      "Win Rate %",
+      "Status",
+      "Joined",
+      "Last Active",
+    ];
+    const rows = list.items.map((u) => [
+      u.userId,
+      u.displayName,
+      u.countryCode,
+      u.primaryProvider,
+      u.emailMasked ?? "",
+      u.playerLevel,
+      u.eloRating,
+      u.coins,
+      u.totalMatches,
+      u.winRatePct,
+      u.status,
+      u.createdAt,
+      u.updatedAt,
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `carrom-players-page-${list.page}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onToast("success", `Exported ${list.items.length} players from page ${list.page}.`);
+  }
+
+  const registeredPct =
+    summary && summary.totalPlayers > 0
+      ? Math.round((summary.registeredPlayers / summary.totalPlayers) * 100)
+      : 0;
+  const guestPct =
+    summary && summary.totalPlayers > 0
+      ? Math.round((summary.guestPlayers / summary.totalPlayers) * 100)
+      : 0;
+  const topRegionSummary = summary?.topCountries?.length
+    ? summary.topCountries
+        .slice(0, 3)
+        .map((c) => `${c.countryCode} (${formatNum(c.count)})`)
+        .join(" · ")
+    : "All regions";
+
   return (
     <>
       <div className="cc-page-head">
@@ -643,7 +737,245 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
           <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Players Directory</h2>
           <p className="cc-page-sub">Search accounts, check sign-in methods, inspect coin balances, and open full 360° profiles.</p>
         </div>
+        <div className="cc-actions-row">
+          <button
+            type="button"
+            className="cc-btn cc-btn-sm"
+            disabled={!list || list.items.length === 0}
+            onClick={handleExportCsv}
+          >
+            Export Page CSV
+          </button>
+        </div>
       </div>
+
+      {/* Top Clickable KPI Cards */}
+      <div className="cc-kpi-grid-3">
+        {loadingList && !summary ? (
+          Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="cc-kpi-card">
+              <div className="cc-skeleton" style={{ width: "52%" }} />
+              <div className="cc-skeleton" style={{ height: 28, width: "60%" }} />
+              <div className="cc-skeleton" style={{ width: "78%" }} />
+            </div>
+          ))
+        ) : summary ? (
+          <>
+            <button
+              type="button"
+              className={`cc-kpi-card ${!hasActiveFilters ? "active" : ""}`}
+              onClick={clearAllFilters}
+            >
+              <div className="cc-kpi-top">
+                <span>Total Players</span>
+                <StatusBadge
+                  tone={summary.newToday > 0 ? "success" : "neutral"}
+                  label={`+${formatNum(summary.newToday)} today`}
+                />
+              </div>
+              <div className="cc-kpi-val">{formatNum(summary.totalPlayers)}</div>
+              <div className="cc-kpi-foot">
+                <span>{formatNum(summary.activePlayers)} active · +{formatNum(summary.newLast7d)} in 7d</span>
+                <span>All →</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`cc-kpi-card ${activity === "online" || activity === "active24h" ? "active" : ""}`}
+              onClick={() => {
+                setProvider("ALL");
+                setStatus("ALL");
+                setCountry("ALL");
+                setActivity(liveOnlineCount > 0 ? "online" : "active24h");
+                setSortBy("updatedAt");
+                setPage(1);
+              }}
+            >
+              <div className="cc-kpi-top">
+                <span>Online Now</span>
+                <StatusBadge tone="success" label="Live" />
+              </div>
+              <div className="cc-kpi-val">{formatNum(liveOnlineCount)}</div>
+              <div className="cc-kpi-foot">
+                <span>{formatNum(summary.activeLast24h)} active 24h · {formatNum(summary.activeLast7d)} in 7d</span>
+                <span>{liveOnlineCount > 0 ? "Filter →" : "Recent →"}</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`cc-kpi-card ${provider === "registered" ? "active" : ""}`}
+              onClick={() => {
+                setProvider("registered");
+                setStatus("ALL");
+                setActivity("ALL");
+                setPage(1);
+              }}
+            >
+              <div className="cc-kpi-top">
+                <span>Registered Accounts</span>
+                <StatusBadge tone="info" label={`${registeredPct}% linked`} />
+              </div>
+              <div className="cc-kpi-val">{formatNum(summary.registeredPlayers)}</div>
+              <div className="cc-kpi-foot">
+                <span>
+                  {formatNum(summary.providerSplit.google)} Google · {formatNum(summary.providerSplit.apple)} Apple
+                  {summary.providerSplit.facebook > 0 ? ` · ${formatNum(summary.providerSplit.facebook)} FB` : ""}
+                </span>
+                <span>Filter →</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`cc-kpi-card ${provider === "guest" ? "active" : ""}`}
+              onClick={() => {
+                setProvider("guest");
+                setStatus("ALL");
+                setActivity("ALL");
+                setPage(1);
+              }}
+            >
+              <div className="cc-kpi-top">
+                <span>Guest Accounts</span>
+                <StatusBadge tone="neutral" label={`${guestPct}% guest`} />
+              </div>
+              <div className="cc-kpi-val">{formatNum(summary.guestPlayers)}</div>
+              <div className="cc-kpi-foot">
+                <span>Unlinked device profiles</span>
+                <span>Filter →</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`cc-kpi-card ${status === "SUSPENDED" ? "active" : ""}`}
+              onClick={() => {
+                setStatus("SUSPENDED");
+                setProvider("ALL");
+                setActivity("ALL");
+                setPage(1);
+              }}
+            >
+              <div className="cc-kpi-top">
+                <span>Suspended Accounts</span>
+                <StatusBadge
+                  tone={summary.suspendedPlayers > 0 ? "danger" : "success"}
+                  label={summary.suspendedPlayers > 0 ? "Needs review" : "All clear"}
+                />
+              </div>
+              <div className="cc-kpi-val">{formatNum(summary.suspendedPlayers)}</div>
+              <div className="cc-kpi-foot">
+                <span>{formatNum(summary.deletedPlayers)} deleted accounts</span>
+                <span>Filter →</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="cc-kpi-card"
+              onClick={() => onNavigate?.("wallet")}
+            >
+              <div className="cc-kpi-top">
+                <span>Coins in Player Wallets</span>
+                <StatusBadge tone="warning" label={`Avg ${formatNum(summary.avgCoinsPerPlayer)}`} />
+              </div>
+              <div className="cc-kpi-val">{formatNum(summary.totalCoinsHeld)}</div>
+              <div className="cc-kpi-foot">
+                <span>Top: {topRegionSummary}</span>
+                <span>Wallet →</span>
+              </div>
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      {/* Quick Filter Chips & Top Country Filters */}
+      {summary ? (
+        <div className="cc-quick-filters">
+          <div className="cc-chip-row">
+            <button
+              type="button"
+              className={`cc-filter-chip ${!hasActiveFilters ? "active" : ""}`}
+              onClick={clearAllFilters}
+            >
+              All <span className="cc-filter-chip-count">{formatNum(summary.totalPlayers)}</span>
+            </button>
+            <button
+              type="button"
+              className={`cc-filter-chip ${activity === "online" ? "active" : ""}`}
+              onClick={() => {
+                setActivity(activity === "online" ? "ALL" : "online");
+                setSortBy("updatedAt");
+                setPage(1);
+              }}
+            >
+              Online Now <span className="cc-filter-chip-count">{formatNum(liveOnlineCount)}</span>
+            </button>
+            <button
+              type="button"
+              className={`cc-filter-chip ${activity === "today" ? "active" : ""}`}
+              onClick={() => {
+                setActivity(activity === "today" ? "ALL" : "today");
+                setPage(1);
+              }}
+            >
+              Joined Today <span className="cc-filter-chip-count">{formatNum(summary.newToday)}</span>
+            </button>
+            <button
+              type="button"
+              className={`cc-filter-chip ${activity === "active24h" ? "active" : ""}`}
+              onClick={() => {
+                setActivity(activity === "active24h" ? "ALL" : "active24h");
+                setSortBy("updatedAt");
+                setPage(1);
+              }}
+            >
+              Active 24h <span className="cc-filter-chip-count">{formatNum(summary.activeLast24h)}</span>
+            </button>
+            <button
+              type="button"
+              className={`cc-filter-chip ${provider === "registered" ? "active" : ""}`}
+              onClick={() => {
+                setProvider(provider === "registered" ? "ALL" : "registered");
+                setPage(1);
+              }}
+            >
+              Registered <span className="cc-filter-chip-count">{formatNum(summary.registeredPlayers)}</span>
+            </button>
+            <button
+              type="button"
+              className={`cc-filter-chip ${provider === "guest" ? "active" : ""}`}
+              onClick={() => {
+                setProvider(provider === "guest" ? "ALL" : "guest");
+                setPage(1);
+              }}
+            >
+              Guests <span className="cc-filter-chip-count">{formatNum(summary.guestPlayers)}</span>
+            </button>
+          </div>
+
+          {summary.topCountries.length > 0 ? (
+            <div className="cc-chip-row">
+              {summary.topCountries.slice(0, 4).map((c) => (
+                <button
+                  key={c.countryCode}
+                  type="button"
+                  className={`cc-filter-chip ${country === c.countryCode ? "active" : ""}`}
+                  onClick={() => {
+                    setCountry(country === c.countryCode ? "ALL" : c.countryCode);
+                    setPage(1);
+                  }}
+                  title={`Filter players in ${c.countryCode}`}
+                >
+                  {c.countryCode} <span className="cc-filter-chip-count">{formatNum(c.count)}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="cc-card">
         <div className="cc-toolbar">
@@ -656,8 +988,9 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className="cc-select" style={{ width: 145 }} value={provider} onChange={(e) => { setProvider(e.target.value); setPage(1); }}>
+          <select className="cc-select" style={{ width: 150 }} value={provider} onChange={(e) => { setProvider(e.target.value); setPage(1); }}>
             <option value="ALL">All Sign-Ins</option>
+            <option value="registered">All Registered</option>
             <option value="google">Google</option>
             <option value="apple">Apple</option>
             <option value="guest">Guest</option>
@@ -669,17 +1002,18 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
             <option value="SUSPENDED">Suspended</option>
             <option value="DELETED">Deleted</option>
           </select>
-          <select className="cc-select" style={{ width: 155 }} value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+          <select className="cc-select" style={{ width: 155 }} value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1); }}>
             <option value="createdAt">Newest Joined</option>
+            <option value="updatedAt">Recently Active</option>
             <option value="eloRating">Highest ELO</option>
             <option value="playerLevel">Highest Level</option>
             <option value="totalMatches">Most Matches</option>
           </select>
-          {(debouncedQ || provider !== "ALL" || status !== "ALL") ? (
+          {hasActiveFilters ? (
             <button
               type="button"
               className="cc-btn cc-btn-sm cc-btn-ghost"
-              onClick={() => { setSearch(""); setDebouncedQ(""); setProvider("ALL"); setStatus("ALL"); setPage(1); }}
+              onClick={clearAllFilters}
             >
               Clear filters
             </button>
@@ -691,9 +1025,9 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
         ) : !list || list.items.length === 0 ? (
           <EmptyState
             title="No players found"
-            description={debouncedQ || provider !== "ALL" || status !== "ALL" ? "No accounts matched those filters." : "Players appear here automatically as soon as they open Carrom Clash."}
-            actionLabel={debouncedQ || provider !== "ALL" || status !== "ALL" ? "Clear filters" : undefined}
-            onAction={debouncedQ || provider !== "ALL" || status !== "ALL" ? () => { setSearch(""); setDebouncedQ(""); setProvider("ALL"); setStatus("ALL"); } : undefined}
+            description={hasActiveFilters ? "No accounts matched those filters." : "Players appear here automatically as soon as they open Carrom Clash."}
+            actionLabel={hasActiveFilters ? "Clear filters" : undefined}
+            onAction={hasActiveFilters ? clearAllFilters : undefined}
           />
         ) : (
           <>

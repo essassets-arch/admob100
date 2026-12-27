@@ -640,10 +640,194 @@ export class CarromAdminStore {
     };
   }
 
+  async getPlayersSummary(onlineUserIds: string[]): Promise<{
+    totalPlayers: number;
+    activePlayers: number;
+    suspendedPlayers: number;
+    deletedPlayers: number;
+    onlineNow: number;
+    newToday: number;
+    newLast7d: number;
+    activeLast24h: number;
+    activeLast7d: number;
+    registeredPlayers: number;
+    guestPlayers: number;
+    providerSplit: {
+      google: number;
+      apple: number;
+      facebook: number;
+      snapchat: number;
+      guest: number;
+    };
+    totalCoinsHeld: number;
+    avgCoinsPerPlayer: number;
+    topCountries: Array<{ countryCode: string; count: number }>;
+  }> {
+    const now = new Date();
+    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const since24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const socialProviders = ["google", "apple", "facebook", "snapchat"];
+
+    if (this.prisma) {
+      const [
+        totalPlayers,
+        activePlayers,
+        suspendedPlayers,
+        deletedPlayers,
+        newToday,
+        newLast7d,
+        activeLast24h,
+        activeLast7d,
+        registeredPlayers,
+        providerGroups,
+        coinAgg,
+        countryGroups,
+      ] = await Promise.all([
+        this.prisma.user.count(),
+        this.prisma.user.count({ where: { status: "ACTIVE" } }),
+        this.prisma.user.count({ where: { status: "SUSPENDED" } }),
+        this.prisma.user.count({ where: { status: "DELETED" } }),
+        this.prisma.user.count({ where: { createdAt: { gte: todayStart } } }),
+        this.prisma.user.count({ where: { createdAt: { gte: since7d } } }),
+        this.prisma.user.count({ where: { updatedAt: { gte: since24h } } }),
+        this.prisma.user.count({ where: { updatedAt: { gte: since7d } } }),
+        this.prisma.user.count({
+          where: { identities: { some: { provider: { in: socialProviders } } } },
+        }),
+        this.prisma.oAuthIdentity.groupBy({
+          by: ["provider"],
+          where: { provider: { in: socialProviders } },
+          _count: { userId: true },
+        }),
+        this.prisma.walletLedger.aggregate({
+          where: { currency: "coins" },
+          _sum: { deltaAmount: true },
+        }),
+        this.prisma.carromProfile.groupBy({
+          by: ["countryCode"],
+          _count: { userId: true },
+          orderBy: { _count: { userId: "desc" } },
+          take: 5,
+        }),
+      ]);
+
+      const guestPlayers = Math.max(0, totalPlayers - registeredPlayers);
+      const providerSplit = { google: 0, apple: 0, facebook: 0, snapchat: 0, guest: guestPlayers };
+      for (const g of providerGroups) {
+        if (g.provider === "google") providerSplit.google = g._count.userId;
+        if (g.provider === "apple") providerSplit.apple = g._count.userId;
+        if (g.provider === "facebook") providerSplit.facebook = g._count.userId;
+        if (g.provider === "snapchat") providerSplit.snapchat = g._count.userId;
+      }
+
+      const totalCoinsHeld = Math.max(0, coinAgg._sum.deltaAmount ?? 0);
+      return {
+        totalPlayers,
+        activePlayers,
+        suspendedPlayers,
+        deletedPlayers,
+        onlineNow: onlineUserIds.length,
+        newToday,
+        newLast7d,
+        activeLast24h,
+        activeLast7d,
+        registeredPlayers,
+        guestPlayers,
+        providerSplit,
+        totalCoinsHeld,
+        avgCoinsPerPlayer: totalPlayers > 0 ? Math.round(totalCoinsHeld / totalPlayers) : 0,
+        topCountries: countryGroups.map((c) => ({
+          countryCode: (c.countryCode || "IN").trim().toUpperCase(),
+          count: c._count.userId,
+        })),
+      };
+    }
+
+    // In-memory store summary
+    const users = [...(this.inMem?.users.values() ?? [])];
+    const totalPlayers = users.length;
+    let activePlayers = 0;
+    let suspendedPlayers = 0;
+    let deletedPlayers = 0;
+    let newToday = 0;
+    let newLast7d = 0;
+    let activeLast24h = 0;
+    let activeLast7d = 0;
+    let registeredPlayers = 0;
+    let totalCoinsHeld = 0;
+    const providerSplit = { google: 0, apple: 0, facebook: 0, snapchat: 0, guest: 0 };
+    const countryMap = new Map<string, number>();
+
+    for (const u of users) {
+      if (u.status === "ACTIVE") activePlayers += 1;
+      else if (u.status === "SUSPENDED") suspendedPlayers += 1;
+      else if (u.status === "DELETED") deletedPlayers += 1;
+
+      const createdIso = this.inMem?.userCreatedAt.get(u.userId);
+      const updatedIso = this.inMem?.userUpdatedAt.get(u.userId) ?? createdIso;
+      if (createdIso) {
+        const createdMs = Date.parse(createdIso);
+        if (createdMs >= todayStart.getTime()) newToday += 1;
+        if (createdMs >= since7d.getTime()) newLast7d += 1;
+      }
+      if (updatedIso) {
+        const updatedMs = Date.parse(updatedIso);
+        if (updatedMs >= since24h.getTime()) activeLast24h += 1;
+        if (updatedMs >= since7d.getTime()) activeLast7d += 1;
+      }
+
+      const linked = [...(this.inMem?.linkedProvidersByUser.get(u.userId) ?? [])].filter((p) =>
+        socialProviders.includes(p)
+      );
+      if (linked.length > 0) {
+        registeredPlayers += 1;
+        for (const p of linked) {
+          if (p === "google") providerSplit.google += 1;
+          else if (p === "apple") providerSplit.apple += 1;
+          else if (p === "facebook") providerSplit.facebook += 1;
+          else if (p === "snapchat") providerSplit.snapchat += 1;
+        }
+      } else {
+        providerSplit.guest += 1;
+      }
+
+      totalCoinsHeld += Math.max(0, u.coins);
+      const cc = (u.countryCode || "IN").trim().toUpperCase();
+      countryMap.set(cc, (countryMap.get(cc) ?? 0) + 1);
+    }
+
+    const topCountries = [...countryMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([countryCode, count]) => ({ countryCode, count }));
+
+    return {
+      totalPlayers,
+      activePlayers,
+      suspendedPlayers,
+      deletedPlayers,
+      onlineNow: onlineUserIds.length,
+      newToday,
+      newLast7d,
+      activeLast24h,
+      activeLast7d,
+      registeredPlayers,
+      guestPlayers: Math.max(0, totalPlayers - registeredPlayers),
+      providerSplit,
+      totalCoinsHeld,
+      avgCoinsPerPlayer: totalPlayers > 0 ? Math.round(totalCoinsHeld / totalPlayers) : 0,
+      topCountries,
+    };
+  }
+
   async listPlayers(params: {
     q?: string;
     provider?: string;
     status?: string;
+    activity?: string;
+    country?: string;
+    onlineUserIds?: string[];
     minLevel?: number;
     minElo?: number;
     sortBy?: string;
@@ -654,21 +838,48 @@ export class CarromAdminStore {
     const { page, limit, offset } = clampPage(params.page, params.limit);
     const q = params.q?.trim().toLowerCase() ?? "";
     const dir = params.sortDir === "asc" ? "asc" : "desc";
+    const activity = params.activity?.trim().toLowerCase() ?? "";
+    const country = params.country && /^[A-Z]{2}$/.test(params.country.trim().toUpperCase())
+      ? params.country.trim().toUpperCase()
+      : "";
+    const now = new Date();
+    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const since24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const socialProviders = ["google", "apple", "facebook", "snapchat"];
+
+    if (activity === "online" && (!params.onlineUserIds || params.onlineUserIds.length === 0)) {
+      return { items: [], total: 0, page, limit, totalPages: 1 };
+    }
 
     if (this.prisma) {
       const where: Prisma.UserWhereInput = {};
       if (params.status && ["ACTIVE", "SUSPENDED", "DELETED"].includes(params.status.toUpperCase())) {
         where.status = params.status.toUpperCase();
       }
-      if (params.provider && ["google", "apple", "facebook", "snapchat", "guest"].includes(params.provider.toLowerCase())) {
+      if (
+        params.provider &&
+        ["registered", "google", "apple", "facebook", "snapchat", "guest"].includes(params.provider.toLowerCase())
+      ) {
         const prov = params.provider.toLowerCase();
         if (prov === "guest") {
-          where.identities = { none: { provider: { in: ["google", "apple", "facebook", "snapchat"] } } };
+          where.identities = { none: { provider: { in: socialProviders } } };
+        } else if (prov === "registered") {
+          where.identities = { some: { provider: { in: socialProviders } } };
         } else {
           where.identities = { some: { provider: prov } };
         }
       }
+      if (activity === "online" && params.onlineUserIds) {
+        where.id = { in: params.onlineUserIds };
+      } else if (activity === "today") {
+        where.createdAt = { gte: todayStart };
+      } else if (activity === "active24h") {
+        where.updatedAt = { gte: since24h };
+      }
       const profileWhere: Prisma.CarromProfileWhereInput = {};
+      if (country) {
+        profileWhere.countryCode = country;
+      }
       if (typeof params.minLevel === "number" && params.minLevel > 0) {
         profileWhere.playerLevel = { gte: params.minLevel };
       }
@@ -806,10 +1017,24 @@ export class CarromAdminStore {
     }
     if (params.provider && params.provider !== "ALL") {
       const prov = params.provider.toLowerCase();
-      rows =
-        prov === "guest"
-          ? rows.filter((r) => r.linkedProviders.length === 0)
-          : rows.filter((r) => r.linkedProviders.includes(prov) || r.primaryProvider === prov);
+      if (prov === "guest") {
+        rows = rows.filter((r) => r.linkedProviders.length === 0);
+      } else if (prov === "registered") {
+        rows = rows.filter((r) => r.linkedProviders.some((p) => socialProviders.includes(p)));
+      } else {
+        rows = rows.filter((r) => r.linkedProviders.includes(prov) || r.primaryProvider === prov);
+      }
+    }
+    if (activity === "online" && params.onlineUserIds) {
+      const set = new Set(params.onlineUserIds);
+      rows = rows.filter((r) => set.has(r.userId));
+    } else if (activity === "today") {
+      rows = rows.filter((r) => Date.parse(r.createdAt) >= todayStart.getTime());
+    } else if (activity === "active24h") {
+      rows = rows.filter((r) => Date.parse(r.updatedAt) >= since24h.getTime());
+    }
+    if (country) {
+      rows = rows.filter((r) => r.countryCode.toUpperCase() === country);
     }
     if (typeof params.minLevel === "number" && params.minLevel > 0) {
       rows = rows.filter((r) => r.playerLevel >= params.minLevel!);
@@ -838,6 +1063,8 @@ export class CarromAdminStore {
           return (a.totalMatches - b.totalMatches) * mult;
         case "coins":
           return (a.coins - b.coins) * mult;
+        case "updatedAt":
+          return a.updatedAt.localeCompare(b.updatedAt) * mult;
         default:
           return a.createdAt.localeCompare(b.createdAt) * mult;
       }

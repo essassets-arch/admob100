@@ -440,6 +440,7 @@ export const App: React.FC = () => {
                 setSelectedPlayerId(id);
                 syncUrl("players", id);
               }}
+              onNavigate={navigate}
               onToast={pushToast}
             />
           ) : null}

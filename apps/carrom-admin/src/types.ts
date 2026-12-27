@@ -171,6 +171,30 @@ export interface MatchRow {
   }>;
 }
 
+export interface PlayersSummaryPayload {
+  totalPlayers: number;
+  activePlayers: number;
+  suspendedPlayers: number;
+  deletedPlayers: number;
+  onlineNow: number;
+  newToday: number;
+  newLast7d: number;
+  activeLast24h: number;
+  activeLast7d: number;
+  registeredPlayers: number;
+  guestPlayers: number;
+  providerSplit: {
+    google: number;
+    apple: number;
+    facebook: number;
+    snapchat: number;
+    guest: number;
+  };
+  totalCoinsHeld: number;
+  avgCoinsPerPlayer: number;
+  topCountries: Array<{ countryCode: string; count: number }>;
+}
+
 export interface PlayerRow {
   userId: string;
   displayName: string;

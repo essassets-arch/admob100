@@ -807,6 +807,13 @@ export function registerCarromAdminRoutes(
   // ---------------------------------------------------------------------------
   // 4. PLAYERS DIRECTORY & 360 DETAIL
   // ---------------------------------------------------------------------------
+  app.get("/v1/admin/players/summary", async (req, reply) => {
+    const claims = await requireCarromAdmin(req, reply, adminTokens, ALL_ROLES);
+    if (!claims) return;
+    const summary = await adminStore.getPlayersSummary(hub.getConnectedUserIds());
+    return reply.send(summary);
+  });
+
   app.get("/v1/admin/players", async (req, reply) => {
     const claims = await requireCarromAdmin(req, reply, adminTokens, ALL_ROLES);
     if (!claims) return;
@@ -815,6 +822,9 @@ export function registerCarromAdminRoutes(
       q: q.q,
       provider: q.provider,
       status: q.status,
+      activity: q.activity,
+      country: q.country,
+      onlineUserIds: q.activity === "online" ? hub.getConnectedUserIds() : undefined,
       minLevel: q.minLevel ? Number(q.minLevel) : undefined,
       minElo: q.minElo ? Number(q.minElo) : undefined,
       sortBy: q.sortBy,
