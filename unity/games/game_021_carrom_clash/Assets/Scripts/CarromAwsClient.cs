@@ -646,6 +646,21 @@ namespace Emperor.CarromClash
             StartCoroutine(SendJsonRequest("POST", "/v1/offline/sync-xp", body, true, _ => { }, _ => { }));
         }
 
+        public void RegisterPushToken(string token, string countryCode, string appVersion)
+        {
+            if (!IsOnlineAuthenticated || string.IsNullOrWhiteSpace(token) || token.Trim().Length < 16) return;
+#if UNITY_IOS
+            const string platform = "ios";
+#else
+            const string platform = "android";
+#endif
+            string cc = string.IsNullOrWhiteSpace(countryCode) ? "IN" : countryCode.Trim().ToUpperInvariant();
+            if (cc.Length > 2) cc = cc.Substring(0, 2);
+            string ver = string.IsNullOrWhiteSpace(appVersion) ? Application.version : appVersion.Trim();
+            string body = $"{{\"token\":\"{Escape(token.Trim())}\",\"platform\":\"{platform}\",\"countryCode\":\"{Escape(cc)}\",\"appVersion\":\"{Escape(ver)}\"}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/push/register", body, true, _ => { }, _ => { }));
+        }
+
         public void ClaimChest(
             string chestId,
             bool instantViaRewardedAd,

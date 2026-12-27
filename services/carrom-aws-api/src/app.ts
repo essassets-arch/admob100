@@ -10,6 +10,9 @@ import { TokenService } from "./modules/auth/tokenService.js";
 import { AuthoritativeCarromHub, registerCarromWsRoutes } from "./modules/carrom/carromGateway.js";
 import { registerLeaderboardRoutes } from "./modules/leaderboard/leaderboardRoutes.js";
 import { registerLiveOpsRoutes } from "./modules/liveops/liveopsRoutes.js";
+import { registerCarromAdminRoutes } from "./modules/admin/adminRoutes.js";
+import { AdminLiveBroker } from "./modules/admin/adminLiveBroker.js";
+import { createCarromAdminStore } from "./modules/admin/adminStore.js";
 import { CARROM_APP_ADS_TXT } from "./modules/appAdsTxt.js";
 import type { AdMobSsvVerifier } from "./modules/progression/admobSsvService.js";
 import { registerProgressionRoutes } from "./modules/progression/progressionRoutes.js";
@@ -32,6 +35,19 @@ export async function buildCarromApp(
   const store = customStore ?? createCarromStore(env.DATABASE_URL, env.REDIS_URL);
   const tokens = new TokenService(env);
   const hub = new AuthoritativeCarromHub(store, env.NODE_ENV === "test", env);
+  const adminStore = createCarromAdminStore(store, env);
+  hub.setAdminStore(adminStore);
+  const liveBroker = new AdminLiveBroker(adminStore, hub);
+  adminStore.setAuditListener((action, entityType, entityId) => {
+    liveBroker.handleAuditEvent(action, entityType, entityId);
+  });
+  hub.setLiveEventSink((ev) => {
+    if (ev.kind === "match") {
+      liveBroker.publish("match", { matchId: ev.matchId ?? null });
+    } else {
+      liveBroker.scheduleTelemetryBroadcast();
+    }
+  });
   const stopHeartbeat = startPlatformHeartbeatLoop(env, "carrom_clash_021", () => hub.getTelemetryBreakdown());
 
   const app = Fastify({
@@ -49,6 +65,8 @@ export async function buildCarromApp(
                 "req.body.idToken",
                 "req.body.refreshToken",
                 "req.body.pollSecret",
+                "req.body.password",
+                "req.body.newPassword",
                 "res.body.accessToken",
                 "res.body.refreshToken",
                 "res.body.pollSecret",
@@ -144,47 +162,72 @@ export async function buildCarromApp(
   });
 
   app.get("/v1/config/version", async (_req, reply) => {
-    const coreCfg = await fetchRemoteConfigFromCore(env, "carrom_clash_021");
+    const [coreCfg, adminCfg] = await Promise.all([
+      fetchRemoteConfigFromCore(env, "carrom_clash_021"),
+      adminStore.getConfig(),
+    ]);
     const minSupportedVersionCode = Math.max(
       1,
-      Number(coreCfg?.minSupportedVersionCode ?? process.env.CARROM_MIN_VERSION_CODE ?? "5") || 5
+      Number(
+        adminCfg.appControl.minAndroidVersionCode ??
+          coreCfg?.minSupportedVersionCode ??
+          process.env.CARROM_MIN_VERSION_CODE ??
+          "5"
+      ) || 5
     );
     const minSupportedIosBuildNumber = Math.max(
       1,
-      Number(process.env.CARROM_MIN_IOS_BUILD_NUMBER ?? "1") || 1
+      Number(adminCfg.appControl.minIosBuildNumber ?? process.env.CARROM_MIN_IOS_BUILD_NUMBER ?? "1") || 1
     );
     const latestVersionName =
-      coreCfg?.latestVersionName || process.env.CARROM_LATEST_VERSION_NAME || "1.0.9";
+      adminCfg.appControl.latestVersionName ||
+      coreCfg?.latestVersionName ||
+      process.env.CARROM_LATEST_VERSION_NAME ||
+      "1.0.41";
     const playStoreUrl =
+      adminCfg.appControl.playStoreUrl ||
       coreCfg?.playStoreUrl ||
       process.env.CARROM_PLAY_STORE_URL ||
       "https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.carromclash";
     const appStoreUrl =
+      adminCfg.appControl.appStoreUrl ||
       process.env.CARROM_APP_STORE_URL ||
-      "https://carrom.emperorsmartsolutions.com";
+      "https://apps.apple.com/app/id6843290784";
+    const maintenanceMessage =
+      adminCfg.appControl.maintenanceMessage ||
+      "Carrom Clash servers are undergoing quick maintenance. Back in a few minutes.";
     const message =
+      (adminCfg.appControl.maintenanceMode ? maintenanceMessage : "") ||
       coreCfg?.message ||
       process.env.CARROM_FORCE_UPDATE_MSG ||
       "A mandatory Carrom Clash update is live with critical online fixes. Please update to continue.";
-    return reply.code(200).send({
-      minSupportedVersionCode,
-      minSupportedIosBuildNumber,
-      latestVersionName,
-      playStoreUrl,
-      appStoreUrl,
-      forceUpdate: coreCfg?.forceUpdate ?? true,
-      message,
-      bannerInGameplayEnabled: coreCfg?.bannerInGameplayEnabled ?? false,
-      interstitialCooldownSec: coreCfg?.interstitialCooldownSec ?? 180,
-      globalAudioKillSwitch: coreCfg?.globalAudioKillSwitch ?? false,
-    });
+    return reply
+      .header("Cache-Control", "no-store")
+      .code(200)
+      .send({
+        minSupportedVersionCode,
+        minSupportedIosBuildNumber,
+        latestVersionName,
+        playStoreUrl,
+        appStoreUrl,
+        forceUpdate: adminCfg.appControl.forceUpdate,
+        maintenanceMode: adminCfg.appControl.maintenanceMode,
+        maintenanceMessage,
+        lobbyAnnouncementBanner: adminCfg.appControl.lobbyAnnouncementBanner,
+        eventCoinMultiplier: adminCfg.appControl.eventCoinMultiplier,
+        message,
+        bannerInGameplayEnabled: adminCfg.ads.bannerTopInGameplayEnabled,
+        interstitialCooldownSec: adminCfg.ads.interstitialCooldownSec,
+        globalAudioKillSwitch: adminCfg.moderation.globalVoiceMute,
+      });
   });
 
-  registerLiveOpsRoutes(app, env, store, hub);
-  registerAuthRoutes(app, store, tokens, env, hub);
-  registerProgressionRoutes(app, store, tokens, env, hub, customSsvVerifier);
+  registerLiveOpsRoutes(app, env, store, hub, adminStore);
+  registerAuthRoutes(app, store, tokens, env, hub, adminStore, liveBroker);
+  registerProgressionRoutes(app, store, tokens, env, hub, customSsvVerifier, adminStore, liveBroker);
   registerLeaderboardRoutes(app, store);
   registerCarromWsRoutes(app, env, store, tokens, hub);
+  registerCarromAdminRoutes(app, env, store, adminStore, hub, liveBroker);
 
   // Google AdMob & Unity Ads mandatory public compliance endpoints
   app.get("/app-ads.txt", async (_req, reply) => {
@@ -210,6 +253,7 @@ export async function buildCarromApp(
 
   app.addHook("onClose", async () => {
     stopHeartbeat();
+    liveBroker.closeAll();
     await hub.drainAndClose();
     await store.close();
   });

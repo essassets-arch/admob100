@@ -518,10 +518,40 @@ export function pickChestRarity(totalWins: number): ChestRarity {
 
 export class InMemoryCarromStore implements ICarromStore {
   private users = new Map<string, PlayerSnapshot>();
+  private userCreatedAt = new Map<string, string>();
+  private userUpdatedAt = new Map<string, string>();
   private identityToUser = new Map<string, string>(); // `${provider}:${subject}` -> userId
   private linkedProvidersByUser = new Map<string, Set<string>>();
   private bucketStartedAtByUser = new Map<string, Date>();
   private spinsByUserDay = new Map<string, { freeUsed: number; rewardedUsed: number }>();
+  private spinRecords: Array<{
+    id: string;
+    userId: string;
+    utcDate: string;
+    segmentIndex: number;
+    usedRewardedAd: boolean;
+    coinsAwarded: number;
+    keysAwarded: number;
+    createdAt: string;
+  }> = [];
+  private dailyClaimRecords: Array<{
+    userId: string;
+    utcDate: string;
+    streakDay: number;
+    doubled: boolean;
+    claimedAt: string;
+  }> = [];
+  private adminAuditLogs: Array<{
+    id: string;
+    userId: string | null;
+    action: string;
+    entityType: string;
+    entityId: string | null;
+    metaJson: Record<string, unknown> | null;
+    ipHash: string | null;
+    createdAt: string;
+  }> = [];
+  private remoteConfigJson: Record<string, unknown> | null = null;
   private missionsByUser = new Map<string, { utcDate: string; missions: DailyMissionProgress[] }>();
   private rewardedCapsByUserDay = new Map<string, Record<string, number>>();
   private ssvGrants = new Map<
@@ -547,7 +577,12 @@ export class InMemoryCarromStore implements ICarromStore {
     createdAt: string;
   }> = [];
   private refreshTokens = new Map<string, RefreshTokenRecord>();
-  private matches: Array<MatchSettlementInput & { settledAt: string }> = [];
+  private matches: Array<
+    MatchSettlementInput & {
+      settledAt: string;
+      perUserSettlement?: MatchSettlementResult["perUser"];
+    }
+  > = [];
 
   async isHealthy(): Promise<boolean> {
     return true;
@@ -557,6 +592,36 @@ export class InMemoryCarromStore implements ICarromStore {
 
   getRedisClient(): Redis | null {
     return null;
+  }
+
+  getInMemoryAdminHandle() {
+    return {
+      users: this.users,
+      userCreatedAt: this.userCreatedAt,
+      userUpdatedAt: this.userUpdatedAt,
+      linkedProvidersByUser: this.linkedProvidersByUser,
+      bucketStartedAtByUser: this.bucketStartedAtByUser,
+      spinRecords: this.spinRecords,
+      ssvGrants: this.ssvGrants,
+      ledgerLog: this.ledgerLog,
+      ledgerKeys: this.ledgerKeys,
+      matches: this.matches,
+      refreshTokens: this.refreshTokens,
+      auditLogs: this.adminAuditLogs,
+      dailyClaimRecords: this.dailyClaimRecords,
+      getRemoteConfigJson: () => this.remoteConfigJson,
+      setRemoteConfigJson: (cfg: Record<string, unknown>) => {
+        this.remoteConfigJson = cfg;
+      },
+      clonePlayer: (p: PlayerSnapshot) => this.clone(p),
+      addLedgerEntry: (
+        user: PlayerSnapshot,
+        currency: "coins" | "freezes",
+        deltaAmount: number,
+        reason: string,
+        idempotencyKey: string
+      ) => this.addLedger(user, currency, deltaAmount, reason, idempotencyKey),
+    };
   }
 
   private getOrInitMissions(userId: string, nowUtc: Date = new Date()): DailyMissionProgress[] {
@@ -724,6 +789,8 @@ export class InMemoryCarromStore implements ICarromStore {
     };
 
     this.users.set(userId, profile);
+    this.userCreatedAt.set(userId, now.toISOString());
+    this.userUpdatedAt.set(userId, now.toISOString());
     this.identityToUser.set(key, userId);
     this.ledgerLog.push({
       userId,
@@ -1106,6 +1173,13 @@ export class InMemoryCarromStore implements ICarromStore {
     }
     user.dailyStreakDay = nextStreak;
     user.lastDailyClaimUtc = today;
+    this.dailyClaimRecords.push({
+      userId,
+      utcDate: today,
+      streakDay: nextStreak,
+      doubled,
+      claimedAt: nowUtc.toISOString(),
+    });
 
     return {
       snapshot: this.clone(user, nowUtc),
@@ -1195,7 +1269,11 @@ export class InMemoryCarromStore implements ICarromStore {
   }
 
   async settleMatch(input: MatchSettlementInput): Promise<MatchSettlementResult> {
-    this.matches.push({ ...input, settledAt: new Date().toISOString() });
+    const matchEntry: MatchSettlementInput & {
+      settledAt: string;
+      perUserSettlement?: MatchSettlementResult["perUser"];
+    } = { ...input, settledAt: new Date().toISOString() };
+    this.matches.push(matchEntry);
     const perUser: MatchSettlementResult["perUser"] = {};
 
     const humans = input.participants.filter((p) => !p.isBot);
@@ -1307,6 +1385,7 @@ export class InMemoryCarromStore implements ICarromStore {
       };
     }
 
+    matchEntry.perUserSettlement = perUser;
     return { perUser };
   }
 
@@ -1460,6 +1539,16 @@ export class InMemoryCarromStore implements ICarromStore {
     if (seg.keys > 0) {
       user.goldenKeys += seg.keys;
     }
+    this.spinRecords.push({
+      id: crypto.randomUUID(),
+      userId,
+      utcDate: today,
+      segmentIndex: seg.index,
+      usedRewardedAd,
+      coinsAwarded: seg.coins,
+      keysAwarded: seg.keys,
+      createdAt: nowUtc.toISOString(),
+    });
 
     return {
       segmentIndex: seg.index,

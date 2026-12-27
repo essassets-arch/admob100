@@ -78,6 +78,7 @@ data "aws_ami" "al2023_arm64" {
 locals {
   ecr_repos = toset([
     "ess-super-admin",
+    "carrom-admin",
     "ess-platform-core-api",
     "carrom-aws-api",
     "flipora-pod",
@@ -322,7 +323,7 @@ resource "aws_instance" "ess_host" {
     ESS_INTERNAL_SERVICE_KEY=${random_password.internal_hmac.result}
     ADMIN_SUPER_EMAIL=founder@${var.root_domain}
     ADMIN_SUPER_PASSWORD=${random_password.super_admin_pass.result}
-    CORS_ALLOWED_ORIGINS=https://admin.${var.root_domain},https://carrom.${var.root_domain},https://flipora.${var.root_domain},https://${var.root_domain}
+    CORS_ALLOWED_ORIGINS=https://admin.${var.root_domain},https://carrom-admin.${var.root_domain},https://carrom.${var.root_domain},https://flipora.${var.root_domain},https://${var.root_domain}
     PLATFORM_CORE_URL=http://platform_core:4250
     IMAGE_TAG=latest
     ENVEOF
@@ -355,6 +356,19 @@ resource "aws_instance" "ess_host" {
     carrom.${var.root_domain} {
       encode zstd gzip
       reverse_proxy carrom_api:4201
+    }
+
+    carrom-admin.${var.root_domain} {
+      encode zstd gzip
+      handle /v1/* {
+        reverse_proxy carrom_api:4201
+      }
+      handle /health {
+        reverse_proxy carrom_api:4201
+      }
+      handle {
+        reverse_proxy carrom_admin:3310
+      }
     }
 
     flipora.${var.root_domain} {
@@ -452,6 +466,10 @@ resource "aws_instance" "ess_host" {
           DATABASE_URL: $${DATABASE_URL}?schema=carrom_021
           REDIS_URL: $${REDIS_URL}
           JWT_SECRET: $${JWT_SECRET}
+          ADMIN_JWT_SECRET: $${ADMIN_JWT_SECRET}
+          ADMIN_SUPER_EMAIL: $${ADMIN_SUPER_EMAIL}
+          ADMIN_SUPER_PASSWORD: $${ADMIN_SUPER_PASSWORD}
+          FCM_SERVICE_ACCOUNT_JSON: $${FCM_SERVICE_ACCOUNT_JSON:-}
           ESS_INTERNAL_SERVICE_KEY: $${ESS_INTERNAL_SERVICE_KEY}
           PLATFORM_CORE_URL: $${PLATFORM_CORE_URL}
           CORS_ALLOWED_ORIGINS: $${CORS_ALLOWED_ORIGINS}
@@ -483,6 +501,11 @@ resource "aws_instance" "ess_host" {
         restart: unless-stopped
         logging: *default-logging
 
+      carrom_admin:
+        image: $${ECR_BASE}/carrom-admin:$${IMAGE_TAG}
+        restart: unless-stopped
+        logging: *default-logging
+
       caddy:
         image: caddy:2.9-alpine
         restart: unless-stopped
@@ -496,6 +519,7 @@ resource "aws_instance" "ess_host" {
           - /opt/ess/caddy_config:/config
         depends_on:
           - super_admin
+          - carrom_admin
           - platform_core
           - carrom_api
           - flipora_pod

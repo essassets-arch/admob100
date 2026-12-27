@@ -20,7 +20,7 @@ const EnvSchema = z.object({
   CORS_ALLOWED_ORIGINS: z
     .string()
     .default(
-      "http://127.0.0.1:4176,http://localhost:4176,https://carrom.emperorsmartsolutions.com,https://admin.emperorsmartsolutions.com"
+      "http://127.0.0.1:4176,http://localhost:4176,http://127.0.0.1:3310,http://localhost:3310,https://carrom.emperorsmartsolutions.com,https://carrom-admin.emperorsmartsolutions.com,https://admin.emperorsmartsolutions.com"
     ),
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
@@ -37,6 +37,13 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
+  ADMIN_JWT_SECRET: z.string().optional().default(""),
+  ADMIN_SUPER_EMAIL: z.string().email().optional().default("admin@emperorsmartsolutions.com"),
+  ADMIN_SUPER_PASSWORD: z.string().optional().default(""),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional().default(""),
+  ESS_PUSH_API_URL: z.string().optional().default(""),
+  ESS_PUSH_ADMIN_TOKEN: z.string().optional().default(""),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

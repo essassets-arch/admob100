@@ -1,0 +1,25 @@
+{
+  "name": "@emperor/carrom-admin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Carrom Clash Admin — Dedicated Live-Ops, Players, Economy, Ads & Moderation Control Studio",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 3310 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 3310",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

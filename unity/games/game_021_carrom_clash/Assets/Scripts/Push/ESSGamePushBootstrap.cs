@@ -28,6 +28,9 @@ namespace Emperor.CarromClash.Push
         private const string CentralFirebaseProjectId = "ess-multigame-notifications";
         private const string CentralBackendBaseUrl    = "https://push-api.emperorsmartsolutions.com";
 
+        public static string LatestPushToken { get; private set; }
+        public static event System.Action<string> OnPushTokenCaptured;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void InitializePushNotifications()
         {
@@ -102,6 +105,11 @@ namespace Emperor.CarromClash.Push
 
             manager.OnRegistrationUpdated += reg =>
             {
+                if (!string.IsNullOrWhiteSpace(reg.Identifier))
+                {
+                    LatestPushToken = reg.Identifier.Trim();
+                    OnPushTokenCaptured?.Invoke(LatestPushToken);
+                }
                 ESSNotificationLogger.Info(
                     $"{GameDisplayName} push registered ({reg.RegistrationType}, {ESSNotificationLogger.MaskIdentifier(reg.Identifier)}).");
             };

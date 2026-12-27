@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppEnv } from "../../config/env.js";
@@ -6,6 +7,8 @@ import { CLUB_STAKES } from "../../lib/clubStakes.js";
 import { COSMETICS_CATALOG } from "../../lib/cosmeticsCatalog.js";
 import { submitSocialReportToCore, syncOfflineXpToCore } from "../../lib/platformCoreSync.js";
 import { LUCKY_WHEEL_SEGMENTS, type ICarromStore } from "../../store/dataStore.js";
+import type { AdminLiveBroker } from "../admin/adminLiveBroker.js";
+import type { CarromAdminStore } from "../admin/adminStore.js";
 import { requireActivePlayer } from "../auth/authRoutes.js";
 import type { TokenService } from "../auth/tokenService.js";
 import type { AuthoritativeCarromHub } from "../carrom/carromGateway.js";
@@ -94,13 +97,24 @@ const OfflineSyncXpSchema = z
   })
   .strict();
 
+const PushRegisterSchema = z
+  .object({
+    token: z.string().trim().min(16).max(512),
+    platform: z.enum(["android", "ios", "ANDROID", "IOS"]).default("android"),
+    countryCode: z.string().trim().min(2).max(2).optional(),
+    appVersion: z.string().trim().max(32).optional(),
+  })
+  .strict();
+
 export function registerProgressionRoutes(
   app: FastifyInstance,
   store: ICarromStore,
   tokens: TokenService,
   env: AppEnv,
   hub?: AuthoritativeCarromHub,
-  customSsvVerifier?: AdMobSsvVerifier
+  customSsvVerifier?: AdMobSsvVerifier,
+  adminStore?: CarromAdminStore,
+  liveBroker?: AdminLiveBroker
 ) {
   const ssvVerifier = customSsvVerifier ?? new AdMobSsvVerifier();
 
@@ -151,6 +165,10 @@ export function registerProgressionRoutes(
       rewardType: verification.data.rewardType,
       rewardAmount: verification.data.rewardAmount,
     });
+    if (recorded) {
+      liveBroker?.publish("player", { action: "ADMOB_SSV_GRANT", userId: verification.data.userId });
+      liveBroker?.publish("config", { section: "ads_ssv" });
+    }
     return reply.code(200).send({
       ok: true,
       recorded,
@@ -161,9 +179,11 @@ export function registerProgressionRoutes(
   // Real-time club stakes catalog + live player counts from authoritative room hub
   app.get("/v1/clubs/live-counts", async (_req, reply) => {
     const liveCounts = hub ? hub.getClubLiveCounts() : {};
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const clubsSource = cfg ? cfg.clubs.filter((c) => c.enabled) : CLUB_STAKES;
     reply.header("Cache-Control", "public, max-age=5");
     return reply.send({
-      clubs: CLUB_STAKES.map((club) => ({
+      clubs: clubsSource.map((club) => ({
         ...club,
         activePlayers: liveCounts[club.id]?.players ?? 0,
         activeTables: liveCounts[club.id]?.tables ?? 0,
@@ -172,26 +192,47 @@ export function registerProgressionRoutes(
   });
 
   app.get("/v1/catalog/cosmetics", async (_req, reply) => {
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const items = COSMETICS_CATALOG.map((item) => {
+      const ov = cfg?.armoryOverrides[item.id];
+      return ov
+        ? {
+            ...item,
+            coinCost: ov.coinCost,
+            requiredLevel: ov.requiredLevel,
+            rarity: ov.rarity,
+            allow24hTrial: ov.allow24hTrial,
+            featured: ov.featured,
+            enabled: ov.enabled,
+          }
+        : item;
+    }).filter((item) => !("enabled" in item) || item.enabled !== false);
     return reply.send({
       version: "1.0.5",
       zeroPayToWinGuarantee: true,
-      items: COSMETICS_CATALOG,
+      items,
     });
   });
 
   app.get("/v1/saga/catalog", async (_req, reply) => {
-    return reply.send({
-      totalLevels: TRICK_SHOT_CATALOG.length,
-      levels: TRICK_SHOT_CATALOG.map((t) => ({
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const levels = TRICK_SHOT_CATALOG.map((t) => {
+      const ov = cfg?.trickShotOverrides[String(t.id)];
+      return {
         id: t.id,
         chapter: t.chapter,
         title: t.title,
-        parShots: t.parShots,
-        maxShots: t.maxShots,
-        coinReward: t.coinReward,
+        parShots: ov?.parShots ?? t.parShots,
+        maxShots: ov?.maxShots ?? t.maxShots,
+        coinReward: ov?.coinReward ?? t.coinReward,
+        enabled: ov?.enabled ?? true,
         requireQueenCover: t.requireQueenCover,
         pieceCount: t.pieces.length,
-      })),
+      };
+    }).filter((l) => l.enabled);
+    return reply.send({
+      totalLevels: levels.length,
+      levels,
     });
   });
 
@@ -453,6 +494,24 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
+    if (adminStore) {
+      const cfg = await adminStore.getConfig();
+      const reportedPlayer = await store.getPlayer(parsed.data.reportedUserId).catch(() => null);
+      cfg.moderation.chatReports.unshift({
+        id: crypto.randomUUID(),
+        reporterUserId: player.userId,
+        reportedUserId: parsed.data.reportedUserId,
+        reportedDisplayName: reportedPlayer?.displayName,
+        reason: parsed.data.reason,
+        roomId: parsed.data.roomId,
+        transcript: parsed.data.transcript,
+        status: "OPEN",
+        createdAt: new Date().toISOString(),
+      });
+      if (cfg.moderation.chatReports.length > 500) cfg.moderation.chatReports.length = 500;
+      await adminStore.saveConfig(cfg);
+      void liveBroker?.publishAttentionAndMaintenanceSnapshot();
+    }
     const accepted = await submitSocialReportToCore(env, {
       gameId: "carrom_clash_021",
       reporterUserId: player.userId,
@@ -504,11 +563,25 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
+    const adminCfg = adminStore ? await adminStore.getConfig() : null;
+    const ov = adminCfg?.trickShotOverrides[String(levelDef.id)];
+    if (ov && !ov.enabled) {
+      return reply.code(403).send({
+        statusCode: 403,
+        code: "LEVEL_DISABLED",
+        message: "This Trick-Shot level is temporarily disabled.",
+        requestId: req.id,
+      });
+    }
+    const effectivePar = ov?.parShots ?? levelDef.parShots;
+    const baseReward = ov?.coinReward ?? levelDef.coinReward;
+    const eventMult = Math.max(1, Math.min(5, Number(adminCfg?.appControl.eventCoinMultiplier ?? 1) || 1));
+    const effectiveReward = Math.round(baseReward * eventMult);
     // Validate stars cannot exceed actual par rules
     const maxAllowedStars =
-      parsed.data.shotsUsed <= levelDef.parShots
+      parsed.data.shotsUsed <= effectivePar
         ? 3
-        : parsed.data.shotsUsed <= levelDef.parShots + 1
+        : parsed.data.shotsUsed <= effectivePar + 1
           ? 2
           : 1;
     const clampedStars = Math.min(parsed.data.stars, maxAllowedStars);
@@ -518,12 +591,55 @@ export function registerProgressionRoutes(
       levelDef.id,
       clampedStars,
       parsed.data.shotsUsed,
-      levelDef.coinReward
+      effectiveReward
     );
     return reply.send({
       coinsAwarded: res.coinsAwarded,
       starsAwarded: clampedStars,
       player: res.snapshot,
     });
+  });
+
+  // Register player device push token so Push & System campaigns can deliver to Android/iOS phones
+  app.post("/v1/push/register", async (req, reply) => {
+    const player = await requireActivePlayer(req, store, tokens);
+    const parsed = PushRegisterSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({
+        statusCode: 400,
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid push registration payload.",
+        requestId: req.id,
+      });
+    }
+    if (!adminStore) {
+      return reply.code(200).send({ registered: false, totalDevices: 0 });
+    }
+    const cfg = await adminStore.getConfig();
+    const normPlatform: "ANDROID" | "IOS" =
+      parsed.data.platform.toUpperCase() === "IOS" ? "IOS" : "ANDROID";
+    const normCountry = (parsed.data.countryCode || player.countryCode || "IN").toUpperCase().slice(0, 2);
+    const nowIso = new Date().toISOString();
+    const existingIdx = cfg.pushDevices.findIndex((d) => d.token === parsed.data.token);
+    const record = {
+      token: parsed.data.token,
+      userId: player.userId,
+      platform: normPlatform,
+      countryCode: normCountry,
+      appVersion: parsed.data.appVersion || "unknown",
+      updatedAt: nowIso,
+    };
+    if (existingIdx >= 0) {
+      cfg.pushDevices[existingIdx] = record;
+    } else {
+      cfg.pushDevices.unshift(record);
+      if (cfg.pushDevices.length > 10_000) cfg.pushDevices.length = 10_000;
+    }
+    await adminStore.saveConfig(cfg);
+    liveBroker?.publish("push", {
+      action: "PUSH_DEVICE_REGISTERED",
+      totalDevices: cfg.pushDevices.length,
+    });
+    return reply.code(200).send({ registered: true, totalDevices: cfg.pushDevices.length });
   });
 }

@@ -8,6 +8,9 @@ import {
   syncPlayerToCore,
 } from "../../lib/platformCoreSync.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
+import { extractTrustedClientIp } from "../admin/adminSecurity.js";
+import type { AdminLiveBroker } from "../admin/adminLiveBroker.js";
+import type { CarromAdminStore } from "../admin/adminStore.js";
 import type { AuthoritativeCarromHub } from "../carrom/carromGateway.js";
 import { registerOAuthBrokerRoutes } from "./oauthBrokerRoutes.js";
 import { sha256Hex, type TokenService } from "./tokenService.js";
@@ -82,7 +85,9 @@ export function registerAuthRoutes(
   store: ICarromStore,
   tokens: TokenService,
   env?: AppEnv,
-  hub?: AuthoritativeCarromHub
+  hub?: AuthoritativeCarromHub,
+  adminStore?: CarromAdminStore,
+  liveBroker?: AdminLiveBroker
 ) {
   if (env) {
     registerOAuthBrokerRoutes(app, store, tokens, env);
@@ -98,11 +103,50 @@ export function registerAuthRoutes(
       });
     }
 
+    const clientIp = extractTrustedClientIp(req, env?.TRUST_PROXY_HOPS ?? 1);
+    const ipHash = sha256Hex(clientIp);
+    if (adminStore) {
+      const preBan = await adminStore.checkActiveAdminBan({ deviceKey: parsed.data.deviceKey, ipHash });
+      if (preBan.banned) {
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: preBan.reason || "This device is suspended.",
+          requestId: req.id,
+        });
+      }
+    }
+
     const player = await store.createOrLoadGuest(
       parsed.data.deviceKey,
       parsed.data.displayName,
       parsed.data.countryCode
     );
+    if (adminStore) {
+      const userBan = await adminStore.checkActiveAdminBan({ userId: player.userId });
+      if (userBan.banned) {
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: userBan.reason || "This account is suspended.",
+          requestId: req.id,
+        });
+      }
+    }
+    if (adminStore) {
+      const clientIp = extractTrustedClientIp(req, env?.TRUST_PROXY_HOPS ?? 1);
+      const ipHash = sha256Hex(clientIp);
+      const adminBan = await adminStore.checkActiveAdminBan({ userId: player.userId, ipHash });
+      if (adminBan.banned) {
+        await store.revokeAllRefreshTokens(player.userId);
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: adminBan.reason || "This account is suspended.",
+          requestId: req.id,
+        });
+      }
+    }
     if (env) {
       const banCheck = await checkGlobalBanWithCore(env, player.userId);
       if (banCheck.banned) {
@@ -185,6 +229,20 @@ export function registerAuthRoutes(
         message: "Account unavailable.",
         requestId: req.id,
       });
+    }
+    if (adminStore) {
+      const clientIp = extractTrustedClientIp(req, env?.TRUST_PROXY_HOPS ?? 1);
+      const ipHash = sha256Hex(clientIp);
+      const adminBan = await adminStore.checkActiveAdminBan({ userId: player.userId, ipHash });
+      if (adminBan.banned) {
+        await store.revokeAllRefreshTokens(player.userId);
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: adminBan.reason || "This account is suspended.",
+          requestId: req.id,
+        });
+      }
     }
     if (env) {
       const banCheck = await checkGlobalBanWithCore(env, player.userId);
@@ -295,6 +353,20 @@ export function registerAuthRoutes(
       verified.avatarProvider,
       parsed.data.countryCode
     );
+    if (adminStore) {
+      const clientIp = extractTrustedClientIp(req, env?.TRUST_PROXY_HOPS ?? 1);
+      const ipHash = sha256Hex(clientIp);
+      const adminBan = await adminStore.checkActiveAdminBan({ userId: player.userId, ipHash });
+      if (adminBan.banned) {
+        await store.revokeAllRefreshTokens(player.userId);
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: adminBan.reason || "This account is suspended.",
+          requestId: req.id,
+        });
+      }
+    }
     if (env) {
       const banCheck = await checkGlobalBanWithCore(env, player.userId);
       if (banCheck.banned) {
@@ -333,6 +405,7 @@ export function registerAuthRoutes(
         coins: player.coins,
       });
     }
+    liveBroker?.publish("player", { action: "PLAYER_SIGNED_IN", userId: player.userId });
 
     reply.header("Cache-Control", "private, no-store");
     return reply.send({
@@ -360,6 +433,7 @@ export function registerAuthRoutes(
     const player = await requireActivePlayer(req, store, tokens);
     await store.eraseUserAccount(player.userId);
     hub?.disconnectUser(player.userId);
+    liveBroker?.publish("player", { action: "PLAYER_ERASED", userId: player.userId });
     if (env) {
       void eraseUserInCore(env, player.userId);
     }

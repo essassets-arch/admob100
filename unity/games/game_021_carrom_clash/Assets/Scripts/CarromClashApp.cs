@@ -147,6 +147,17 @@ namespace Emperor.CarromClash
         public string playStoreUrl;
         public string appStoreUrl;
         public bool forceUpdate;
+        public bool maintenanceMode;
+        public string maintenanceMessage;
+        public string lobbyAnnouncementBanner;
+        public float eventCoinMultiplier;
+        public string message;
+    }
+
+    [Serializable]
+    public class WsMaintenanceModeDto
+    {
+        public bool enabled;
         public string message;
     }
 
@@ -726,6 +737,14 @@ namespace Emperor.CarromClash
         private string _hudRivalDisplayName = "Rival";
         private GameObject _forceUpdateModal;
         private TMP_Text _forceUpdateBodyText;
+        private GameObject _maintenanceModal;
+        private TMP_Text _maintenanceBodyText;
+        private bool _maintenanceModeActive;
+        private string _maintenanceMessage = "";
+        private GameObject _lobbyClubChipObj;
+        private GameObject _lobbyAnnouncementBar;
+        private TMP_Text _lobbyAnnouncementText;
+        private string _lastSyncedPushToken = "";
         private bool _isCheckingForceUpdate;
         private bool _isCheckingIosStore;
         private bool _playStoreUpdateAvailable;
@@ -1330,6 +1349,7 @@ namespace Emperor.CarromClash
         private void OnDestroy()
         {
             Application.deepLinkActivated -= HandleDeepLinkActivated;
+            Emperor.CarromClash.Push.ESSGamePushBootstrap.OnPushTokenCaptured -= HandlePushTokenCaptured;
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
         }
 
@@ -1354,7 +1374,8 @@ namespace Emperor.CarromClash
             float awaySec = _backgroundedAtRealtime > 0f ? (Time.realtimeSinceStartup - _backgroundedAtRealtime) : 0f;
             _backgroundedAtRealtime = -1f;
             bool forceOpen = _forceUpdateModal != null && _forceUpdateModal.activeSelf;
-            if (forceOpen || _mandatoryUpdateFlowLaunched || (_activeScreenId != "play" && awaySec >= 20f))
+            bool maintOpen = _maintenanceModal != null && _maintenanceModal.activeSelf;
+            if (forceOpen || maintOpen || _mandatoryUpdateFlowLaunched || (_activeScreenId != "play" && awaySec >= 20f))
             {
                 _mandatoryUpdateFlowLaunched = false;
                 TriggerMandatoryUpdateCheck(includePlayStoreNative: true);
@@ -1558,7 +1579,8 @@ namespace Emperor.CarromClash
 
         private void Update()
         {
-            if (_forceUpdateModal != null && _forceUpdateModal.activeSelf)
+            if ((_forceUpdateModal != null && _forceUpdateModal.activeSelf) ||
+                (_maintenanceModal != null && _maintenanceModal.activeSelf))
             {
 #if ENABLE_LEGACY_INPUT_MANAGER
                 if (Input.GetKeyDown(KeyCode.Escape))
@@ -2077,6 +2099,7 @@ namespace Emperor.CarromClash
             _save.userId = dto.userId;
             _save.provider = dto.provider;
             _save.displayName = dto.displayName;
+            TrySyncPushTokenToCarromApi();
             if (!string.IsNullOrEmpty(dto.avatarUrl)) _save.avatarUrl = dto.avatarUrl;
             else if (string.Equals(dto.avatarProvider, "default", StringComparison.OrdinalIgnoreCase)) _save.avatarUrl = "";
             if (!string.IsNullOrEmpty(dto.avatarProvider)) _save.avatarProvider = dto.avatarProvider;
@@ -2218,6 +2241,13 @@ namespace Emperor.CarromClash
         private void HandleWsMessage(string type, string rawJson)
         {
             if (type == "PONG") return;
+
+            if (type == "MAINTENANCE_MODE")
+            {
+                var mDto = JsonUtility.FromJson<WsMaintenanceModeDto>(rawJson);
+                ApplyMaintenanceModeState(mDto != null && mDto.enabled, mDto?.message);
+                return;
+            }
 
             if (type == "QUEUE_JOINED")
             {
@@ -2629,6 +2659,11 @@ namespace Emperor.CarromClash
             else if (type == "SHOT_REJECTED" || type == "ERROR")
             {
                 var err = JsonUtility.FromJson<WsErrorDto>(rawJson);
+                if (err != null && err.code == "MAINTENANCE_MODE")
+                {
+                    ApplyMaintenanceModeState(true, err.message);
+                    return;
+                }
                 if (err != null && _privateRoomModal != null && _privateRoomModal.activeSelf &&
                     (err.code == "ROOM_NOT_FOUND" || err.code == "ROOM_UNAVAILABLE" || err.code == "ROOM_FULL" || err.code == "INVALID_ROOM_CODE" || err.code == "INVALID_PAYLOAD" || err.code == "RATE_LIMITED" || err.code == "NO_BOTS_IN_3P" || err.code == "NOT_HOST" || err.code == "SEATS_OPEN" || err.code == "ROOM_EXPIRED" || err.code == "NO_ACTIVE_ROOM" || err.code == "NOT_IN_ROOM"))
                 {
@@ -6267,6 +6302,7 @@ namespace Emperor.CarromClash
                 || (_privateRoomModal != null && _privateRoomModal.activeSelf)
                 || (_rematchInviteModal != null && _rematchInviteModal.activeSelf)
                 || (_forceUpdateModal != null && _forceUpdateModal.activeSelf)
+                || (_maintenanceModal != null && _maintenanceModal.activeSelf)
                 || (_deleteAccountModal != null && _deleteAccountModal.activeSelf)
                 || (_dailyStreakModal != null && _dailyStreakModal.activeSelf)
                 || (_dailyMissionsModal != null && _dailyMissionsModal.activeSelf)
@@ -6757,6 +6793,8 @@ namespace Emperor.CarromClash
             BuildLeaveConfirmModal();
             BuildCoinRescueModal();
             BuildForceUpdateModal();
+            BuildMaintenanceModal();
+            Emperor.CarromClash.Push.ESSGamePushBootstrap.OnPushTokenCaptured += HandlePushTokenCaptured;
 
             // Top-most Coin-Fly VFX overlay layer (soars cleanly above every modal into HUD wallet!)
             var fxGo = new GameObject("CoinFlyVfxLayer", typeof(RectTransform), typeof(CarromCoinFlyVfx));
@@ -6860,7 +6898,17 @@ namespace Emperor.CarromClash
             CreateText("HeroBrand", root, "CARROM CLASH", _fontDisplay, 58, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0.754f), new Vector2(0.96f, 0.824f));
             var clubChipGo = CreateStudioCard("HeroClubChip", root, new Vector2(0.18f, 0.714f), new Vector2(0.82f, 0.750f), ColCardBot, ColBgDeep, ColBorderBrass, 0.48f);
             clubChipGo.GetComponent<Image>().raycastTarget = false;
+            _lobbyClubChipObj = clubChipGo;
             _lobbyHeroClubBadge = CreateText("HeroClubBadge", clubChipGo.transform, ResolveHeroClubBadgeLabel(_selectedClubIndex, _save.playerLevel, _save.coins), _fontDisplay, 19, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+
+            _lobbyAnnouncementBar = CreateStudioCard("LobbyAnnouncementBar", root, new Vector2(0.06f, 0.712f), new Vector2(0.94f, 0.752f), ColCardWarmTop, ColCardBot, ColGold, 0.45f);
+            _lobbyAnnouncementBar.GetComponent<Image>().raycastTarget = false;
+            _lobbyAnnouncementText = CreateText("LobbyAnnouncementText", _lobbyAnnouncementBar.transform, "", _fontDisplay, 17, ColGold, TextAlignmentOptions.Center, new Vector2(0.04f, 0f), new Vector2(0.96f, 1f));
+            _lobbyAnnouncementText.enableAutoSizing = true;
+            _lobbyAnnouncementText.fontSizeMin = 12f;
+            _lobbyAnnouncementText.fontSizeMax = 18f;
+            _lobbyAnnouncementText.overflowMode = TextOverflowModes.Ellipsis;
+            _lobbyAnnouncementBar.SetActive(false);
 
             var spotGo = new GameObject("HeroStageSpotlight", typeof(RectTransform), typeof(Image));
             spotGo.transform.SetParent(root, false);
@@ -7179,7 +7227,8 @@ namespace Emperor.CarromClash
             _firstLaunchRegisterEvaluated = true;
 
             bool prefSeen = PlayerPrefs.GetInt(PrefFirstLaunchRegisterSeen, 0) != 0;
-            bool forceUpdateActive = _forceUpdateModal != null && _forceUpdateModal.activeSelf;
+            bool forceUpdateActive = (_forceUpdateModal != null && _forceUpdateModal.activeSelf)
+                || (_maintenanceModal != null && _maintenanceModal.activeSelf);
             if (!ShouldShowFirstLaunchRegisterPrompt(_save, prefSeen, _isQaCaptureActive, forceUpdateActive))
             {
                 MarkFirstLaunchRegisterPromptSeen();
@@ -7794,6 +7843,108 @@ namespace Emperor.CarromClash
             _forceUpdateModal.SetActive(false);
         }
 
+        private void BuildMaintenanceModal()
+        {
+            Transform uiRoot = _safeAreaRoot != null ? _safeAreaRoot : transform;
+            _maintenanceModal = CreateStudioCard("MaintenanceBlockingModal", uiRoot, Vector2.zero, Vector2.one, new Color(0.02f, 0.03f, 0.07f, 0.96f), new Color(0.01f, 0.01f, 0.03f, 0.99f), Color.clear, 0f);
+            var blockerImg = _maintenanceModal.GetComponent<Image>();
+            if (blockerImg != null) blockerImg.raycastTarget = true;
+
+            var card = CreateStudioCard("MaintenanceCard", _maintenanceModal.transform, new Vector2(0.06f, 0.24f), new Vector2(0.94f, 0.76f), ColCardTop, ColCardBot, ColGold, 0.12f);
+            CreateArtImage("MaintCrest", card.transform, "Icons3D/icon_club_crest", new Vector2(0.37f, 0.73f), new Vector2(0.63f, 0.93f));
+            var maintTitle = CreateText("MaintTitle", card.transform, "SCHEDULED MAINTENANCE", _fontDisplay, 34, ColGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.58f), new Vector2(0.95f, 0.72f));
+            maintTitle.enableAutoSizing = true; maintTitle.fontSizeMin = 20f; maintTitle.fontSizeMax = 34f;
+
+            _maintenanceBodyText = CreateText("MaintBody", card.transform, "Carrom Clash servers are undergoing quick maintenance. Back in a few minutes.", _fontDisplay, 22, ColInk, TextAlignmentOptions.Center, new Vector2(0.07f, 0.34f), new Vector2(0.93f, 0.57f));
+            _maintenanceBodyText.textWrappingMode = TextWrappingModes.Normal;
+            _maintenanceBodyText.enableAutoSizing = true; _maintenanceBodyText.fontSizeMin = 14f; _maintenanceBodyText.fontSizeMax = 22f;
+
+            CreateTactileButton("MaintExitBtn", card.transform, "EXIT", "", new Vector2(0.06f, 0.15f), new Vector2(0.40f, 0.30f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 22, 0.08f, 0f, ExitAppFromForceUpdate);
+            CreateTactileButton("MaintRetryBtn", card.transform, "RETRY CONNECTION", "", new Vector2(0.43f, 0.15f), new Vector2(0.94f, 0.30f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 22, 0.10f, 0.65f, RetryMaintenanceConnection);
+
+            var subLbl = CreateText("MaintSub", card.transform, "Your coins, trophies and progress are completely safe.", _fontDisplay, 14, ColInkSub, TextAlignmentOptions.Center, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.13f));
+            subLbl.enableAutoSizing = true; subLbl.fontSizeMin = 11f; subLbl.fontSizeMax = 15f;
+            _maintenanceModal.SetActive(false);
+        }
+
+        public static bool ShouldShowMaintenanceOverlay(bool maintenanceMode) => maintenanceMode;
+
+        private void ApplyMaintenanceModeState(bool enabled, string message)
+        {
+            _maintenanceModeActive = ShouldShowMaintenanceOverlay(enabled);
+            if (!string.IsNullOrWhiteSpace(message))
+            {
+                _maintenanceMessage = message.Trim();
+            }
+            else if (string.IsNullOrWhiteSpace(_maintenanceMessage))
+            {
+                _maintenanceMessage = "Carrom Clash servers are undergoing quick maintenance. Back in a few minutes.";
+            }
+
+            if (_maintenanceBodyText != null)
+            {
+                _maintenanceBodyText.text = _maintenanceMessage;
+            }
+
+            if (_maintenanceModal == null) return;
+
+            if (_maintenanceModeActive)
+            {
+                _pendingAutoQueueOnConnect = false;
+                _pendingQueueConnectStartedAt = -1f;
+                _vsIsPublicSearch = false;
+                _pendingPrivateAction = 0;
+                _maintenanceModal.transform.SetAsLastSibling();
+                if (!_maintenanceModal.activeSelf)
+                {
+                    SetModalVisible(_maintenanceModal, true);
+                }
+                _adMob?.SetModalOverlayOpen(true);
+            }
+            else if (_maintenanceModal.activeSelf)
+            {
+                SetModalVisible(_maintenanceModal, false);
+                _adMob?.SetModalOverlayOpen(IsAnyModalOpen());
+                ShowLobbyToast("SERVERS BACK ONLINE · WELCOME BACK!");
+            }
+        }
+
+        private void ApplyLobbyAnnouncementBanner(string bannerText)
+        {
+            string trimmed = bannerText != null ? bannerText.Trim() : "";
+            bool hasBanner = !string.IsNullOrEmpty(trimmed);
+            if (_lobbyAnnouncementText != null) _lobbyAnnouncementText.text = trimmed;
+            if (_lobbyAnnouncementBar != null) _lobbyAnnouncementBar.SetActive(hasBanner);
+            if (_lobbyClubChipObj != null) _lobbyClubChipObj.SetActive(!hasBanner);
+        }
+
+        private void RetryMaintenanceConnection()
+        {
+            _sound?.PlayTap();
+            if (_maintenanceBodyText != null)
+            {
+                _maintenanceBodyText.text = "Checking server status...";
+            }
+            TriggerMandatoryUpdateCheck(includePlayStoreNative: false);
+        }
+
+        private void HandlePushTokenCaptured(string token)
+        {
+            TrySyncPushTokenToCarromApi(token);
+        }
+
+        private void TrySyncPushTokenToCarromApi(string explicitToken = null)
+        {
+            string tok = !string.IsNullOrWhiteSpace(explicitToken)
+                ? explicitToken.Trim()
+                : Emperor.CarromClash.Push.ESSGamePushBootstrap.LatestPushToken;
+            if (string.IsNullOrWhiteSpace(tok) || tok == _lastSyncedPushToken) return;
+            if (_aws == null || !_aws.IsOnlineAuthenticated) return;
+            _lastSyncedPushToken = tok;
+            string cc = _save != null && !string.IsNullOrWhiteSpace(_save.countryCode) ? _save.countryCode : "IN";
+            _aws.RegisterPushToken(tok, cc, Application.version);
+        }
+
         public const string CanonicalIosAppStoreUrl = "https://apps.apple.com/app/id6843290784";
 
         public static string ResolveIosAppStoreUrl(string serverAppStoreUrl)
@@ -8047,7 +8198,14 @@ namespace Emperor.CarromClash
                     _serverMinVersionCode = dto.minSupportedVersionCode;
                     _serverMinIosBuild = dto.minSupportedIosBuildNumber;
                     if (!string.IsNullOrEmpty(dto.message)) _serverForceUpdateMessage = dto.message;
-                    EvaluateAndApplyMandatoryUpdateModal();
+                    string maintMsg = !string.IsNullOrWhiteSpace(dto.maintenanceMessage) ? dto.maintenanceMessage : dto.message;
+                    ApplyMaintenanceModeState(dto.maintenanceMode, maintMsg);
+                    ApplyLobbyAnnouncementBanner(dto.lobbyAnnouncementBanner);
+                    if (!dto.maintenanceMode)
+                    {
+                        EvaluateAndApplyMandatoryUpdateModal();
+                    }
+                    TrySyncPushTokenToCarromApi();
                 }
             }
             finally

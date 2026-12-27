@@ -75,6 +75,10 @@ export class PrismaCarromStore implements ICarromStore {
     return this.redis;
   }
 
+  getPrismaClient(): PrismaClient {
+    return this.prisma;
+  }
+
   async isHealthy(): Promise<boolean> {
     try {
       await this.prisma.$queryRaw`SELECT 1`;

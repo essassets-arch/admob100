@@ -548,10 +548,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1040_Android42_Ios31_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1041_Android43_Ios32_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(42, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.40 Android release requires versionCode 42.");
-            Assert.AreEqual(31, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.27 iOS release requires build number 31.");
+            Assert.AreEqual(43, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.41 Android release requires versionCode 43.");
+            Assert.AreEqual(32, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.27 iOS release requires build number 32.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -2656,6 +2656,21 @@ namespace Emperor.CarromClash.Tests
             string tsBody = appSrc.Substring(tsStart, tsEnd - tsStart);
             Assert.IsTrue(tsBody.Contains("_isPassAndPlay = false;"), "StartTrickShotLevel must reset _isPassAndPlay=false.");
             Assert.IsTrue(appSrc.Contains("LAST COIN RETURNED TO CENTER · OUT OF SHOTS"), "Trick Shot final-shot foul must show crimson STRIKER FOUL hold before podium.");
+        }
+
+        [Test]
+        public void MaintenanceMode_AndPushTokenSync_AreWiredEndToEnd()
+        {
+            Assert.IsTrue(CarromClashApp.ShouldShowMaintenanceOverlay(true), "maintenanceMode=true must show Maintenance overlay.");
+            Assert.IsFalse(CarromClashApp.ShouldShowMaintenanceOverlay(false), "maintenanceMode=false must hide Maintenance overlay.");
+
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            Assert.IsTrue(appSrc.Contains("BuildMaintenanceModal()"), "CarromClashApp must build _maintenanceModal.");
+            Assert.IsTrue(appSrc.Contains("type == \"MAINTENANCE_MODE\""), "CarromClashApp must react to live WS MAINTENANCE_MODE broadcasts.");
+            Assert.IsTrue(appSrc.Contains("ApplyLobbyAnnouncementBanner(dto.lobbyAnnouncementBanner)"), "CarromClashApp must render Lobby Announcement Banner from /v1/config/version.");
+
+            string awsSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromAwsClient.cs"));
+            Assert.IsTrue(awsSrc.Contains("/v1/push/register"), "CarromAwsClient must sync push device tokens to /v1/push/register.");
         }
     }
 }

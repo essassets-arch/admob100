@@ -1,13 +1,15 @@
 import type { FastifyInstance } from "fastify";
 import type { AppEnv } from "../../config/env.js";
 import type { ICarromStore } from "../../store/dataStore.js";
+import type { CarromAdminStore } from "../admin/adminStore.js";
 import type { AuthoritativeCarromHub } from "../carrom/carromGateway.js";
 
 export function registerLiveOpsRoutes(
   app: FastifyInstance,
   env: AppEnv,
   store: ICarromStore,
-  hub: AuthoritativeCarromHub
+  hub: AuthoritativeCarromHub,
+  adminStore?: CarromAdminStore
 ) {
   app.get("/health", async () => ({
     status: "ok",
@@ -28,22 +30,29 @@ export function registerLiveOpsRoutes(
     });
   });
 
-  app.get("/v1/liveops/config", async () => ({
-    brandName: "Carrom Clash",
-    environment: env.NODE_ENV,
-    minBinaryVersion: env.MIN_BINARY_VERSION,
-    liveopsSeason: env.LIVEOPS_SEASON,
-    addressablesCatalogUrl: env.ADDRESSABLES_CDN_URL,
-    featureFlags: {
-      enableDiscPool: true,
-      enableClassicQueen: true,
-      enableFreestyle: true,
-      enable2v2Teams: true,
-      enablePrivateRooms: true,
-      enableTrickShotSaga: true,
-      zeroPayToWinEnforced: true,
-      zeroGameplayBanners: true,
-      botFallbackDelaySec: 5,
-    },
-  }));
+  app.get("/v1/liveops/config", async () => {
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    return {
+      brandName: "Carrom Clash",
+      environment: env.NODE_ENV,
+      minBinaryVersion: cfg?.appControl.latestVersionName ?? env.MIN_BINARY_VERSION,
+      liveopsSeason: env.LIVEOPS_SEASON,
+      addressablesCatalogUrl: env.ADDRESSABLES_CDN_URL,
+      maintenanceMode: cfg?.appControl.maintenanceMode ?? false,
+      maintenanceMessage: cfg?.appControl.maintenanceMessage ?? "",
+      lobbyAnnouncementBanner: cfg?.appControl.lobbyAnnouncementBanner ?? "",
+      eventCoinMultiplier: cfg?.appControl.eventCoinMultiplier ?? 1,
+      featureFlags: {
+        enableDiscPool: true,
+        enableClassicQueen: true,
+        enableFreestyle: true,
+        enable2v2Teams: cfg?.playModes.online2v2 ?? true,
+        enablePrivateRooms: cfg?.playModes.onlinePrivateRoom ?? true,
+        enableTrickShotSaga: cfg?.playModes.trickShots ?? true,
+        zeroPayToWinEnforced: true,
+        zeroGameplayBanners: !(cfg?.ads.bannerTopInGameplayEnabled ?? false),
+        botFallbackDelaySec: Math.round((cfg?.matchmaking.botFallbackDelayMs ?? 5000) / 1000),
+      },
+    };
+  });
 }

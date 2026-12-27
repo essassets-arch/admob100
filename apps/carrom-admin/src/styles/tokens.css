@@ -1,0 +1,114 @@
+:root {
+  /* Heritage Club Operations Studio — Warm Ivory & Rosewood Surface Ladder */
+  --bg-canvas: #f6f3ec;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #fffdf9;
+  --bg-subtle: #efeae0;
+  --bg-hover: #f4f0e8;
+
+  /* Deep Rosewood Sidebar Rail */
+  --rail-bg: #16120f;
+  --rail-surface: #211b17;
+  --rail-border: rgba(247, 236, 214, 0.09);
+  --rail-text: #f5efe3;
+  --rail-muted: #a69989;
+
+  /* Hairline Borders */
+  --border-subtle: #e9e2d6;
+  --border-default: #ddd4c5;
+  --border-strong: #c4b7a3;
+
+  /* High-Contrast Typography Ladder (>= 7:1 primary) */
+  --text-primary: #1a1512;
+  --text-secondary: #53483f;
+  --text-muted: #76685c;
+
+  /* Brand & Semantic Palette */
+  --brand: #0f6e4a;
+  --brand-hover: #0b563a;
+  --brand-soft: #e6f4ee;
+  --brand-border: #b6dfd0;
+
+  --brass: #b07419;
+  --brass-soft: #fdf4e3;
+  --brass-border: #efd7a8;
+
+  --danger: #c1243d;
+  --danger-hover: #9f1b30;
+  --danger-soft: #fcebef;
+  --danger-border: #f4bcc6;
+
+  --info: #1d5d9b;
+  --info-soft: #e9f2fb;
+  --info-border: #bdd7f2;
+
+  /* Typography */
+  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii & Motion */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 9999px;
+  --shadow-sm: 0 1px 2px rgba(22, 18, 15, 0.05);
+  --shadow-md: 0 8px 24px rgba(22, 18, 15, 0.09);
+  --shadow-lg: 0 20px 48px rgba(22, 18, 15, 0.18);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

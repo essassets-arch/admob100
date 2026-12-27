@@ -30,6 +30,7 @@ import {
   type PodHeartbeatMetrics,
 } from "../../lib/platformCoreSync.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
+import type { CarromAdminStore } from "../admin/adminStore.js";
 import type { TokenService } from "../auth/tokenService.js";
 import { pickFemaleBotsForMatch, type FemaleBotPersona } from "./botRoster100.js";
 import { computeSmartBotShotAsync, resolveBotTierFromElo } from "./carromBotBrain.js";
@@ -322,7 +323,10 @@ export class AuthoritativeCarromHub {
   private readonly userActiveRoom = new Map<string, string>(); // userId -> active roomId (survives brief WS drops)
   private readonly queues = new Map<string, QueueTicket[]>();
   private readonly enqueueGen = new Map<string, number>();
-  private readonly botFallbackDelayMs: number;
+  private botFallbackDelayMs: number;
+  private clubBotDifficulty: Record<string, "casual" | "club" | "pro" | "master"> = {};
+  private adminStore?: CarromAdminStore;
+  private liveEventSink?: (event: { kind: "telemetry" | "match"; matchId?: string }) => void;
   /** Client-side faded 3-2-1 stopwatch countdown length shown before the opening break. */
   private readonly matchIntroCountdownMs: number;
   private turnTimeoutMs: number;
@@ -346,6 +350,14 @@ export class AuthoritativeCarromHub {
   }
 
   /** Test hooks so automated suites can verify real turn timeouts & disconnect grace in milliseconds. */
+  setAdminStore(adminStore: CarromAdminStore): void {
+    this.adminStore = adminStore;
+  }
+
+  setLiveEventSink(sink: (event: { kind: "telemetry" | "match"; matchId?: string }) => void): void {
+    this.liveEventSink = sink;
+  }
+
   setTurnTimeoutMsForTest(ms: number): void {
     this.turnTimeoutMs = Math.max(50, ms);
   }
@@ -360,6 +372,103 @@ export class AuthoritativeCarromHub {
       connectedClients: this.clients.size,
       activeRooms: this.rooms.size,
       queuedPlayers: [...this.queues.values()].reduce((acc, q) => acc + q.length, 0),
+    };
+  }
+
+  getMatchmakingRuntime() {
+    return {
+      botFallbackDelayMs: this.botFallbackDelayMs,
+      turnTimeoutMs: this.turnTimeoutMs,
+      clubBotDifficulty: { ...this.clubBotDifficulty },
+    };
+  }
+
+  updateMatchmakingRuntime(next: {
+    botFallbackDelayMs?: number;
+    turnTimeoutMs?: number;
+    clubBotDifficulty?: Record<string, "casual" | "club" | "pro" | "master">;
+  }): void {
+    if (typeof next.botFallbackDelayMs === "number" && Number.isFinite(next.botFallbackDelayMs)) {
+      this.botFallbackDelayMs = Math.max(400, Math.min(30_000, Math.round(next.botFallbackDelayMs)));
+    }
+    if (typeof next.turnTimeoutMs === "number" && Number.isFinite(next.turnTimeoutMs)) {
+      this.turnTimeoutMs = Math.max(10_000, Math.min(90_000, Math.round(next.turnTimeoutMs)));
+    }
+    if (next.clubBotDifficulty) {
+      this.clubBotDifficulty = { ...this.clubBotDifficulty, ...next.clubBotDifficulty };
+    }
+  }
+
+  getLiveRoomsSnapshot() {
+    const now = Date.now();
+    return [...this.rooms.values()]
+      .sort((a, b) => b.createdAtMs - a.createdAtMs)
+      .map((room) => {
+        const occupied = room.seats.filter((s): s is SeatSlot => s !== null);
+        const humanCount = occupied.filter((s) => !s.isBot).length;
+        const botCount = occupied.filter((s) => s.isBot).length;
+        const format = room.playerCount === 4 ? "2v2" : room.playerCount === 3 ? "3p" : "1v1";
+        return {
+          roomId: room.id,
+          roomCode: room.roomCode,
+          clubId: room.clubId ?? "private",
+          mode: room.mode,
+          format,
+          status: room.status,
+          entryCoins: room.entryCoins,
+          prizeCoins: room.prizeCoins,
+          shotCount: room.state?.shotCount ?? 0,
+          turnSeat: room.state?.activeSeat ?? 0,
+          createdAt: new Date(room.createdAtMs).toISOString(),
+          elapsedSec: Math.max(0, Math.floor((now - room.createdAtMs) / 1000)),
+          hasBot: botCount > 0,
+          humanCount,
+          botCount,
+          seats: occupied.map((s) => ({
+            seat: s.seat,
+            team: s.team,
+            userId: s.userId,
+            displayName: s.displayName,
+            eloRating: s.eloRating,
+            isBot: s.isBot,
+            connected: s.connected,
+            pocketsCount: s.pocketsCount,
+            queenCovered: s.queenCovered,
+          })),
+        };
+      });
+  }
+
+  async forceCloseRoom(
+    roomId: string,
+    reason: string
+  ): Promise<{ closed: boolean; refundedPlayers: number; entryCoinsRefunded: number; roomCode: string | null }> {
+    const room = this.rooms.get(roomId);
+    if (!room) {
+      return { closed: false, refundedPlayers: 0, entryCoinsRefunded: 0, roomCode: null };
+    }
+    let refundedPlayers = 0;
+    const entryCoins = room.entryCoins;
+    if (entryCoins > 0 && room.status !== "FINISHED") {
+      for (const slot of room.seats) {
+        if (!slot || slot.isBot) continue;
+        await this.store.refundMatchEntry(slot.userId, entryCoins, `admin_close_${room.id}_${room.matchSeq}`);
+        refundedPlayers++;
+      }
+    }
+    this.broadcastRoom(room, {
+      type: "ROOM_CLOSED_BY_ADMIN",
+      roomId: room.id,
+      reason,
+      refundedCoins: entryCoins,
+    });
+    const roomCode = room.roomCode;
+    this.destroyRoom(room);
+    return {
+      closed: true,
+      refundedPlayers,
+      entryCoinsRefunded: refundedPlayers * entryCoins,
+      roomCode,
     };
   }
 
@@ -431,6 +540,65 @@ export class AuthoritativeCarromHub {
         // ignore
       }
     }
+  }
+
+  /**
+   * Immediately broadcasts Maintenance Mode transitions to all connected WebSocket clients
+   * and (when turning ON) cancels queued matchmaking tickets and optionally closes waiting rooms.
+   */
+  notifyMaintenanceStateChanged(
+    enabled: boolean,
+    message: string,
+    options?: { clearQueues?: boolean; closeWaitingRooms?: boolean }
+  ): { notifiedClients: number; clearedQueues: number; closedWaitingRooms: number } {
+    const cleanMsg =
+      message?.trim() || "Carrom Clash servers are undergoing quick maintenance. Back in a few minutes.";
+    let clearedQueues = 0;
+    let closedWaitingRooms = 0;
+
+    if (enabled && options?.clearQueues !== false) {
+      for (const [key, list] of this.queues.entries()) {
+        for (const ticket of list) {
+          if (ticket.fallbackTimer) {
+            clearTimeout(ticket.fallbackTimer);
+            ticket.fallbackTimer = undefined;
+          }
+          clearedQueues += 1;
+          this.send(ticket.client.socket, {
+            type: "QUEUE_LEFT",
+            reason: "MAINTENANCE_MODE",
+            message: cleanMsg,
+          });
+        }
+        this.queues.delete(key);
+      }
+    }
+
+    if (enabled && options?.closeWaitingRooms) {
+      for (const room of [...this.rooms.values()]) {
+        if (room.status !== "WAITING") continue;
+        closedWaitingRooms += 1;
+        this.broadcastRoom(room, {
+          type: "ROOM_CLOSED",
+          roomId: room.id,
+          reason: "MAINTENANCE_MODE",
+          message: cleanMsg,
+        });
+        this.destroyRoom(room);
+      }
+    }
+
+    let notifiedClients = 0;
+    for (const client of this.clients.values()) {
+      notifiedClients += 1;
+      this.send(client.socket, {
+        type: "MAINTENANCE_MODE",
+        enabled,
+        message: enabled ? cleanMsg : "",
+      });
+    }
+
+    return { notifiedClients, clearedQueues, closedWaitingRooms };
   }
 
   private reapIdleRooms(): void {
@@ -542,6 +710,7 @@ export class AuthoritativeCarromHub {
       giftTimestamps: [],
     };
     this.clients.set(profile.userId, client);
+    this.liveEventSink?.({ kind: "telemetry" });
 
     this.send(socket, {
       type: "WELCOME",
@@ -716,11 +885,11 @@ export class AuthoritativeCarromHub {
         return;
 
       case "CREATE_ROOM":
-        this.createPrivateRoom(client, msg.mode, msg.playerCount);
+        await this.createPrivateRoom(client, msg.mode, msg.playerCount);
         return;
 
       case "JOIN_ROOM":
-        this.joinPrivateRoom(client, msg.roomCode);
+        await this.joinPrivateRoom(client, msg.roomCode);
         return;
 
       case "REJOIN_ROOM":
@@ -736,7 +905,7 @@ export class AuthoritativeCarromHub {
         return;
 
       case "START_ROOM":
-        this.startPrivateRoom(client, msg.fillBots);
+        await this.startPrivateRoom(client, msg.fillBots);
         return;
 
       case "SUBMIT_SHOT":
@@ -748,7 +917,7 @@ export class AuthoritativeCarromHub {
         return;
 
       case "CHAT_SEND":
-        this.handleSocialChat(client, msg.kind, msg.body);
+        await this.handleSocialChat(client, msg.kind, msg.body);
         return;
 
       case "AUDIO_MEME":
@@ -853,6 +1022,32 @@ export class AuthoritativeCarromHub {
     allowBotFallback: boolean,
     requestedClubId?: string
   ) {
+    if (this.adminStore) {
+      const cfg = await this.adminStore.getConfig();
+      if (cfg.appControl.maintenanceMode) {
+        this.send(client.socket, {
+          type: "ERROR",
+          code: "MAINTENANCE_MODE",
+          message: cfg.appControl.maintenanceMessage || "Servers are under maintenance.",
+        });
+        return;
+      }
+      if (playerCount === 2 && !cfg.playModes.online1v1) {
+        this.send(client.socket, { type: "ERROR", code: "MODE_DISABLED", message: "Online 1v1 is temporarily disabled." });
+        return;
+      }
+      if (playerCount === 4 && !cfg.playModes.online2v2) {
+        this.send(client.socket, { type: "ERROR", code: "MODE_DISABLED", message: "Online 2v2 is temporarily disabled." });
+        return;
+      }
+      if (requestedClubId) {
+        const clubCfg = cfg.clubs.find((c) => c.id === requestedClubId.trim().toLowerCase());
+        if (clubCfg && !clubCfg.enabled) {
+          this.send(client.socket, { type: "ERROR", code: "CLUB_DISABLED", message: `${clubCfg.name} is temporarily closed.` });
+          return;
+        }
+      }
+    }
     this.removeFromQueues(client.userId);
     const myGen = (this.enqueueGen.get(client.userId) ?? 0) + 1;
     this.enqueueGen.set(client.userId, myGen);
@@ -923,6 +1118,7 @@ export class AuthoritativeCarromHub {
       playerCount,
       position: list.length,
     });
+    this.liveEventSink?.({ kind: "telemetry" });
 
     if (list.length >= playerCount) {
       const matched = list.splice(0, playerCount);
@@ -1094,7 +1290,22 @@ export class AuthoritativeCarromHub {
     }
   }
 
-  private createPrivateRoom(client: ConnectedClient, mode: ModeWire, playerCount: 2 | 3 | 4) {
+  private async createPrivateRoom(client: ConnectedClient, mode: ModeWire, playerCount: 2 | 3 | 4) {
+    if (this.adminStore) {
+      const cfg = await this.adminStore.getConfig();
+      if (cfg.appControl.maintenanceMode) {
+        this.send(client.socket, {
+          type: "ERROR",
+          code: "MAINTENANCE_MODE",
+          message: cfg.appControl.maintenanceMessage || "Servers are under maintenance.",
+        });
+        return;
+      }
+      if (!cfg.playModes.onlinePrivateRoom) {
+        this.send(client.socket, { type: "ERROR", code: "MODE_DISABLED", message: "Private rooms are temporarily disabled." });
+        return;
+      }
+    }
     this.removeFromQueues(client.userId);
     // Detach cleanly from any previous room & enforce max 1 WAITING room per host (anti-leak DoS)
     if (client.roomId) {
@@ -1149,9 +1360,25 @@ export class AuthoritativeCarromHub {
     this.userActiveRoom.set(client.userId, roomId);
 
     this.send(client.socket, this.buildWaitingRoomPayload(room, "ROOM_CREATED"));
+    this.liveEventSink?.({ kind: "telemetry" });
   }
 
-  private joinPrivateRoom(client: ConnectedClient, roomCode: string) {
+  private async joinPrivateRoom(client: ConnectedClient, roomCode: string) {
+    if (this.adminStore) {
+      const cfg = await this.adminStore.getConfig();
+      if (cfg.appControl.maintenanceMode) {
+        this.send(client.socket, {
+          type: "ERROR",
+          code: "MAINTENANCE_MODE",
+          message: cfg.appControl.maintenanceMessage || "Servers are under maintenance.",
+        });
+        return;
+      }
+      if (!cfg.playModes.onlinePrivateRoom) {
+        this.send(client.socket, { type: "ERROR", code: "MODE_DISABLED", message: "Private rooms are temporarily disabled." });
+        return;
+      }
+    }
     this.removeFromQueues(client.userId);
     const roomId = this.codeToRoomId.get(roomCode);
     if (!roomId) {
@@ -1289,7 +1516,18 @@ export class AuthoritativeCarromHub {
     };
   }
 
-  private startPrivateRoom(client: ConnectedClient, fillBots: boolean) {
+  private async startPrivateRoom(client: ConnectedClient, fillBots: boolean) {
+    if (this.adminStore) {
+      const cfg = await this.adminStore.getConfig();
+      if (cfg.appControl.maintenanceMode) {
+        this.send(client.socket, {
+          type: "ERROR",
+          code: "MAINTENANCE_MODE",
+          message: cfg.appControl.maintenanceMessage || "Servers are under maintenance.",
+        });
+        return;
+      }
+    }
     if (!client.roomId) return;
     const room = this.rooms.get(client.roomId);
     if (!room || room.status !== "WAITING") return;
@@ -1351,6 +1589,7 @@ export class AuthoritativeCarromHub {
     this.startTurnTimer(room, turnGraceMs);
     this.broadcastMatchStarted(room);
     this.scheduleBotTurnIfNeeded(room, 0, botIntroMs);
+    this.liveEventSink?.({ kind: "telemetry" });
   }
 
   private broadcastMatchStarted(room: CarromRoom) {
@@ -1735,6 +1974,7 @@ export class AuthoritativeCarromHub {
     );
 
     this.broadcastRoom(room, shotResultPayload);
+    this.liveEventSink?.({ kind: "telemetry" });
 
     if (outcome.matchFinished) {
       await this.finishRoom(room, outcome.winnerTeam, false);
@@ -1875,7 +2115,7 @@ export class AuthoritativeCarromHub {
     });
   }
 
-  private handleSocialChat(client: ConnectedClient, kind: "text" | "quick", rawBody: string) {
+  private async handleSocialChat(client: ConnectedClient, kind: "text" | "quick", rawBody: string) {
     if (!client.roomId) return;
     const room = this.rooms.get(client.roomId);
     if (!room) return;
@@ -1893,6 +2133,15 @@ export class AuthoritativeCarromHub {
     if (!mod.allowed) {
       this.send(client.socket, { type: "ERROR", code: mod.flaggedReasons[0] ?? "CHAT_BLOCKED", message: "Message blocked by safety filter." });
       return;
+    }
+
+    if (this.adminStore) {
+      const cfg = await this.adminStore.getConfig();
+      const lower = rawBody.toLowerCase();
+      if (cfg.moderation.blockedWords.some((w) => w && lower.includes(w.toLowerCase()))) {
+        this.send(client.socket, { type: "ERROR", code: "CHAT_BLOCKED_WORD", message: "Message blocked by club safety filter." });
+        return;
+      }
     }
 
     client.chatTimestamps.push(now);
@@ -1923,7 +2172,19 @@ export class AuthoritativeCarromHub {
       return;
     }
 
-    // Verify approved clip ID & respect Super Admin Global Audio Kill-Switch!
+    // Verify approved clip ID & respect Admin Global Audio Mute + clip status!
+    if (this.adminStore) {
+      const cfg = await this.adminStore.getConfig();
+      if (cfg.moderation.globalVoiceMute) {
+        this.send(client.socket, { type: "ERROR", code: "AUDIO_KILL_SWITCH_ACTIVE", message: "Club voice clips are temporarily muted." });
+        return;
+      }
+      const adminClip = cfg.moderation.voiceClips.find((c) => c.clipId === clipId);
+      if (adminClip && adminClip.status !== "APPROVED") {
+        this.send(client.socket, { type: "ERROR", code: "AUDIO_CLIP_NOT_APPROVED", message: "Voice clip is currently muted or pending approval." });
+        return;
+      }
+    }
     const audioCheck = this.env
       ? await isAudioClipAllowedWithCore(this.env, clipId)
       : { allowed: DEFAULT_APPROVED_AUDIO_CLIPS.has(clipId), killSwitched: false };
@@ -2104,6 +2365,15 @@ export class AuthoritativeCarromHub {
 
     const matchId = crypto.randomUUID();
     const isRanked = !room.roomCode;
+    let eventMult = 1;
+    if (this.adminStore) {
+      const adminCfg = await this.adminStore.getConfig().catch(() => null);
+      eventMult = Math.max(1, Math.min(5, Number(adminCfg?.appControl.eventCoinMultiplier ?? 1) || 1));
+    }
+    const basePrizeCoins =
+      room.prizeCoins > 0 ? room.prizeCoins : room.playerCount === 4 ? 220 : 180;
+    const effectivePrizeCoins =
+      room.prizeCoins > 0 || eventMult > 1 ? Math.round(basePrizeCoins * eventMult) : undefined;
     let settlement: { perUser: Record<string, { eloDelta: number; coinsAwarded: number; xpAwarded: number }> } = {
       perUser: {},
     };
@@ -2114,7 +2384,7 @@ export class AuthoritativeCarromHub {
         format: room.playerCount === 4 ? "2v2" : room.playerCount === 3 ? "3p" : "1v1",
         roomCode: room.roomCode ?? undefined,
         clubId: room.clubId ?? undefined,
-        prizeCoins: room.prizeCoins > 0 ? room.prizeCoins : undefined,
+        prizeCoins: effectivePrizeCoins,
         isRanked,
         matchSeed: room.matchSeed,
         winnerTeam,
@@ -2195,9 +2465,22 @@ export class AuthoritativeCarromHub {
         is2v2: room.playerCount === 4,
       });
     }
+    this.liveEventSink?.({ kind: "match", matchId });
+    this.liveEventSink?.({ kind: "telemetry" });
   }
 
   private async handleRematch(client: ConnectedClient) {
+    if (this.adminStore) {
+      const cfg = await this.adminStore.getConfig();
+      if (cfg.appControl.maintenanceMode) {
+        this.send(client.socket, {
+          type: "ERROR",
+          code: "MAINTENANCE_MODE",
+          message: cfg.appControl.maintenanceMessage || "Servers are under maintenance.",
+        });
+        return;
+      }
+    }
     if (!client.roomId) return;
     const room = this.rooms.get(client.roomId);
     if (!room || room.status !== "FINISHED" || room.rematchLock) return;
@@ -2470,6 +2753,7 @@ export class AuthoritativeCarromHub {
     if (this.clients.get(client.userId) === client) {
       this.clients.delete(client.userId);
     }
+    this.liveEventSink?.({ kind: "telemetry" });
     if (!client.roomId) return;
     const room = this.rooms.get(client.roomId);
     if (!room) return;
