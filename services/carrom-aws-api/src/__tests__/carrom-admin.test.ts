@@ -240,7 +240,9 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
       const ps = playersSummary.json();
       expect(ps.totalPlayers).toBe(2);
       expect(ps.activePlayers).toBe(2);
-      expect(ps.registeredPlayers).toBe(1);
+      expect(ps.registeredPlayers).toBe(2);
+      expect(ps.unregisteredPlayers).toBe(0);
+      expect(ps.socialLinkedPlayers).toBe(1);
       expect(ps.guestPlayers).toBe(1);
       expect(ps.newToday).toBe(2);
       expect(ps.activeLast24h).toBe(2);
@@ -253,7 +255,23 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
         headers: adminAuth,
       });
       expect(registeredOnly.statusCode).toBe(200);
-      expect(registeredOnly.json().total).toBe(1);
+      expect(registeredOnly.json().total).toBe(2);
+
+      const unregisteredOnly = await app.inject({
+        method: "GET",
+        url: "/v1/admin/players?provider=unregistered",
+        headers: adminAuth,
+      });
+      expect(unregisteredOnly.statusCode).toBe(200);
+      expect(unregisteredOnly.json().total).toBe(0);
+
+      const socialOnly = await app.inject({
+        method: "GET",
+        url: "/v1/admin/players?provider=social",
+        headers: adminAuth,
+      });
+      expect(socialOnly.statusCode).toBe(200);
+      expect(socialOnly.json().total).toBe(1);
 
       const guestOnly = await app.inject({
         method: "GET",

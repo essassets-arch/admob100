@@ -251,6 +251,10 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
                 tone={p.status === "ACTIVE" ? "success" : p.status === "SUSPENDED" ? "danger" : "neutral"}
                 label={p.status}
               />
+              <StatusBadge
+                tone={p.primaryProvider === "unregistered" ? "neutral" : "success"}
+                label={p.primaryProvider === "unregistered" ? "UNREGISTERED" : "REGISTERED"}
+              />
               <StatusBadge tone="info" label={p.primaryProvider.toUpperCase()} />
             </div>
             <p className="cc-page-sub mono" style={{ fontSize: 12 }}>
@@ -678,7 +682,8 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
       "Player ID",
       "Display Name",
       "Country",
-      "Sign-In",
+      "Registration",
+      "Sign-In Method",
       "Email",
       "Level",
       "ELO",
@@ -693,6 +698,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
       u.userId,
       u.displayName,
       u.countryCode,
+      u.primaryProvider === "unregistered" ? "Unregistered" : "Registered",
       u.primaryProvider,
       u.emailMasked ?? "",
       u.playerLevel,
@@ -719,10 +725,12 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
     summary && summary.totalPlayers > 0
       ? Math.round((summary.registeredPlayers / summary.totalPlayers) * 100)
       : 0;
-  const guestPct =
+  const unregisteredCount = summary?.unregisteredPlayers ?? 0;
+  const unregisteredPct =
     summary && summary.totalPlayers > 0
-      ? Math.round((summary.guestPlayers / summary.totalPlayers) * 100)
+      ? Math.round((unregisteredCount / summary.totalPlayers) * 100)
       : 0;
+  const socialCount = summary?.socialLinkedPlayers ?? (summary ? summary.providerSplit.google + summary.providerSplit.apple + summary.providerSplit.facebook + summary.providerSplit.snapchat : 0);
   const topRegionSummary = summary?.topCountries?.length
     ? summary.topCountries
         .slice(0, 3)
@@ -815,13 +823,12 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
             >
               <div className="cc-kpi-top">
                 <span>Registered Accounts</span>
-                <StatusBadge tone="info" label={`${registeredPct}% linked`} />
+                <StatusBadge tone="success" label={`${registeredPct}% registered`} />
               </div>
               <div className="cc-kpi-val">{formatNum(summary.registeredPlayers)}</div>
               <div className="cc-kpi-foot">
                 <span>
-                  {formatNum(summary.providerSplit.google)} Google · {formatNum(summary.providerSplit.apple)} Apple
-                  {summary.providerSplit.facebook > 0 ? ` · ${formatNum(summary.providerSplit.facebook)} FB` : ""}
+                  {formatNum(socialCount)} Google/Apple · {formatNum(summary.guestPlayers)} Guest
                 </span>
                 <span>Filter →</span>
               </div>
@@ -829,21 +836,21 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
 
             <button
               type="button"
-              className={`cc-kpi-card ${provider === "guest" ? "active" : ""}`}
+              className={`cc-kpi-card ${provider === "unregistered" ? "active" : ""}`}
               onClick={() => {
-                setProvider("guest");
+                setProvider("unregistered");
                 setStatus("ALL");
                 setActivity("ALL");
                 setPage(1);
               }}
             >
               <div className="cc-kpi-top">
-                <span>Guest Accounts</span>
-                <StatusBadge tone="neutral" label={`${guestPct}% guest`} />
+                <span>Unregistered Accounts</span>
+                <StatusBadge tone="neutral" label={`${unregisteredPct}% unregistered`} />
               </div>
-              <div className="cc-kpi-val">{formatNum(summary.guestPlayers)}</div>
+              <div className="cc-kpi-val">{formatNum(unregisteredCount)}</div>
               <div className="cc-kpi-foot">
-                <span>Unlinked device profiles</span>
+                <span>Accounts not yet registered</span>
                 <span>Filter →</span>
               </div>
             </button>
@@ -946,13 +953,23 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
             </button>
             <button
               type="button"
-              className={`cc-filter-chip ${provider === "guest" ? "active" : ""}`}
+              className={`cc-filter-chip ${provider === "unregistered" ? "active" : ""}`}
               onClick={() => {
-                setProvider(provider === "guest" ? "ALL" : "guest");
+                setProvider(provider === "unregistered" ? "ALL" : "unregistered");
                 setPage(1);
               }}
             >
-              Guests <span className="cc-filter-chip-count">{formatNum(summary.guestPlayers)}</span>
+              Unregistered <span className="cc-filter-chip-count">{formatNum(unregisteredCount)}</span>
+            </button>
+            <button
+              type="button"
+              className={`cc-filter-chip ${provider === "social" ? "active" : ""}`}
+              onClick={() => {
+                setProvider(provider === "social" ? "ALL" : "social");
+                setPage(1);
+              }}
+            >
+              Google/Apple <span className="cc-filter-chip-count">{formatNum(socialCount)}</span>
             </button>
           </div>
 
@@ -988,12 +1005,14 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className="cc-select" style={{ width: 150 }} value={provider} onChange={(e) => { setProvider(e.target.value); setPage(1); }}>
-            <option value="ALL">All Sign-Ins</option>
-            <option value="registered">All Registered</option>
-            <option value="google">Google</option>
-            <option value="apple">Apple</option>
-            <option value="guest">Guest</option>
+          <select className="cc-select" style={{ width: 155 }} value={provider} onChange={(e) => { setProvider(e.target.value); setPage(1); }}>
+            <option value="ALL">All Accounts</option>
+            <option value="registered">Registered</option>
+            <option value="unregistered">Unregistered</option>
+            <option value="social">Google / Apple</option>
+            <option value="google">Google Only</option>
+            <option value="apple">Apple Only</option>
+            <option value="guest">Guest Registered</option>
             <option value="facebook">Facebook</option>
           </select>
           <select className="cc-select" style={{ width: 140 }} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
@@ -1055,10 +1074,15 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({
                       </td>
                       <td>
                         <StatusBadge
-                          tone={u.primaryProvider === "guest" ? "neutral" : "info"}
-                          label={u.primaryProvider.toUpperCase()}
+                          tone={u.primaryProvider === "unregistered" ? "neutral" : "success"}
+                          label={u.primaryProvider === "unregistered" ? "UNREGISTERED" : "REGISTERED"}
                         />
-                        {u.emailMasked ? <div className="cc-cell-sub mono">{u.emailMasked}</div> : null}
+                        <div className="cc-cell-sub mono">
+                          {u.primaryProvider === "guest"
+                            ? "Guest"
+                            : u.primaryProvider.charAt(0).toUpperCase() + u.primaryProvider.slice(1)}
+                          {u.emailMasked ? ` · ${u.emailMasked}` : ""}
+                        </div>
                       </td>
                       <td className="right mono">Lv.{u.playerLevel} · {formatNum(u.eloRating)}</td>
                       <td className="right mono" style={{ fontWeight: 700 }}>{formatNum(u.coins)}</td>

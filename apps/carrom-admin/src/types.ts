@@ -182,6 +182,8 @@ export interface PlayersSummaryPayload {
   activeLast24h: number;
   activeLast7d: number;
   registeredPlayers: number;
+  unregisteredPlayers: number;
+  socialLinkedPlayers: number;
   guestPlayers: number;
   providerSplit: {
     google: number;
