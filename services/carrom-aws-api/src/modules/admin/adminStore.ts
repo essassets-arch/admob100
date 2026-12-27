@@ -715,9 +715,10 @@ export class CarromAdminStore {
       ]);
 
       const guestPlayers = Math.max(0, totalPlayers - socialLinkedPlayers);
-      // Guest accounts count as Registered alongside Google/Apple/Social accounts
-      const registeredPlayers = totalPlayers;
-      const unregisteredPlayers = 0;
+      // Registered = players with a linked account (Google / Apple / Facebook / Snapchat)
+      // Unregistered = guest / unlinked device profiles who have not registered yet
+      const registeredPlayers = socialLinkedPlayers;
+      const unregisteredPlayers = guestPlayers;
       const providerSplit = { google: 0, apple: 0, facebook: 0, snapchat: 0, guest: guestPlayers };
       for (const g of providerGroups) {
         if (g.provider === "google") providerSplit.google = g._count.userId;
@@ -819,8 +820,8 @@ export class CarromAdminStore {
       newLast7d,
       activeLast24h,
       activeLast7d,
-      registeredPlayers: totalPlayers,
-      unregisteredPlayers: 0,
+      registeredPlayers: socialLinkedPlayers,
+      unregisteredPlayers: Math.max(0, totalPlayers - socialLinkedPlayers),
       socialLinkedPlayers,
       guestPlayers: Math.max(0, totalPlayers - socialLinkedPlayers),
       providerSplit,
@@ -859,9 +860,6 @@ export class CarromAdminStore {
     if (activity === "online" && (!params.onlineUserIds || params.onlineUserIds.length === 0)) {
       return { items: [], total: 0, page, limit, totalPages: 1 };
     }
-    if (params.provider?.toLowerCase() === "unregistered") {
-      return { items: [], total: 0, page, limit, totalPages: 1 };
-    }
 
     if (this.prisma) {
       const where: Prisma.UserWhereInput = {};
@@ -870,17 +868,15 @@ export class CarromAdminStore {
       }
       if (
         params.provider &&
-        ["registered", "social", "google", "apple", "facebook", "snapchat", "guest"].includes(
+        ["registered", "unregistered", "social", "google", "apple", "facebook", "snapchat", "guest"].includes(
           params.provider.toLowerCase()
         )
       ) {
         const prov = params.provider.toLowerCase();
-        if (prov === "guest") {
+        if (prov === "guest" || prov === "unregistered") {
           where.identities = { none: { provider: { in: socialProviders } } };
-        } else if (prov === "social") {
+        } else if (prov === "registered" || prov === "social") {
           where.identities = { some: { provider: { in: socialProviders } } };
-        } else if (prov === "registered") {
-          // Guest + Social accounts are all Registered
         } else {
           where.identities = { some: { provider: prov } };
         }
@@ -1033,12 +1029,10 @@ export class CarromAdminStore {
     }
     if (params.provider && params.provider !== "ALL") {
       const prov = params.provider.toLowerCase();
-      if (prov === "guest") {
+      if (prov === "guest" || prov === "unregistered") {
         rows = rows.filter((r) => r.linkedProviders.length === 0);
-      } else if (prov === "social") {
+      } else if (prov === "registered" || prov === "social") {
         rows = rows.filter((r) => r.linkedProviders.some((p) => socialProviders.includes(p)));
-      } else if (prov === "registered") {
-        // Guest + Social accounts are all Registered
       } else {
         rows = rows.filter((r) => r.linkedProviders.includes(prov) || r.primaryProvider === prov);
       }
