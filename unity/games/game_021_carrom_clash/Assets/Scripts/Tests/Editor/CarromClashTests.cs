@@ -186,8 +186,8 @@ namespace Emperor.CarromClash.Tests
                 "Missing unityplayer.UnityActivity metadata!");
             Assert.IsTrue(xml.Contains("android:hardwareAccelerated=\"true\""),
                 "Missing android:hardwareAccelerated=true required for AdMob WebView rendering!");
-            Assert.IsTrue(xml.Contains("ca-app-pub-9661048212416719~5335114277"),
-                "Missing official Carrom Clash AdMob APPLICATION_ID!");
+            Assert.IsTrue(xml.Contains("ca-app-pub-9242941777849545~8872725952"),
+                "Missing official Carrom Clash Android AdMob APPLICATION_ID!");
         }
 
         [Test]
@@ -231,30 +231,52 @@ namespace Emperor.CarromClash.Tests
                 Assert.IsFalse(mgr.IsLobbyBannerVisible, "Offline gameplay MUST remain banner-free!");
                 mgr.SetGameplayActive(false);
 
-                // Play Online top banner contract: enabled on tour / vs / victory + ONLINE play ONLY; NEVER offline play, lobby, or open modals
-                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("tour", false));
-                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("vs", false));
-                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("victory", false));
-                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("play", false, isOnlineMatch: true), "Online matches MUST enable fixed top banner.");
-                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("play", false, isOnlineMatch: false), "Offline matches MUST NOT enable gameplay banners.");
+                // Dual banner contract (IVT-safe placement):
+                // 1) All 4 bottom-nav tabs ("lobby", "tricks", "kitbag", "ranks") -> BOTTOM banner (hidden whenever any modal opens)
+                // 2) ALL Gameplay Matches ("play" — Online & Offline vs Bot / Pass & Play / Trick Shots) -> TOP fixed banner dock (far from bottom Striker drag/aim zone!)
+                // 3) ZERO banner on World Club Tour ("tour" Mumbai/Dubai), VS, Victory, or open modals!
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("lobby", false), "Lobby MUST show bottom banner.");
+                Assert.IsFalse(CarromClashApp.ShouldBannerBeAtTopForScreen("lobby", false), "Lobby banner MUST be anchored at BOTTOM.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("lobby", true), "Modals on Lobby MUST suppress bottom banner.");
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("tricks", false), "Tricks tab MUST show bottom banner.");
+                Assert.IsFalse(CarromClashApp.ShouldBannerBeAtTopForScreen("tricks", false), "Tricks banner MUST be anchored at BOTTOM.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("tricks", true), "Modals on Tricks MUST suppress bottom banner.");
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("kitbag", false), "Armory (Kit Bag) tab MUST show bottom banner.");
+                Assert.IsFalse(CarromClashApp.ShouldBannerBeAtTopForScreen("kitbag", false), "Armory banner MUST be anchored at BOTTOM.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("kitbag", true), "Modals on Armory MUST suppress bottom banner.");
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("ranks", false), "Ranks tab MUST show bottom banner.");
+                Assert.IsFalse(CarromClashApp.ShouldBannerBeAtTopForScreen("ranks", false), "Ranks banner MUST be anchored at BOTTOM.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("ranks", true), "Modals on Ranks MUST suppress bottom banner.");
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("play", false, isOnlineMatch: true), "Online main Carrom board MUST enable fixed top banner.");
+                Assert.IsTrue(CarromClashApp.ShouldBannerBeAtTopForScreen("play", isOnlineMatch: true), "Online gameplay banner MUST be anchored at TOP.");
+                Assert.IsTrue(CarromClashApp.ShouldShowCarromBannerForScreen("play", false, isOnlineMatch: false), "Offline Carrom matches MUST enable fixed top banner (IVT-safe away from Striker).");
+                Assert.IsTrue(CarromClashApp.ShouldBannerBeAtTopForScreen("play", isOnlineMatch: false), "Offline gameplay banner MUST be anchored at TOP.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("tour", false), "World Club Tour (Mumbai/Dubai) MUST NOT show banner.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("vs", false), "Matchmaking VS MUST NOT show banner.");
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("victory", false), "Victory screen MUST NOT show banner.");
                 Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("play", true, isOnlineMatch: true), "Modals during online matches MUST suppress banner.");
-                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("lobby", false));
+                Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("play", true, isOnlineMatch: false), "Modals during offline matches MUST suppress banner.");
                 Assert.IsFalse(CarromClashApp.ShouldShowCarromBannerForScreen("tour", true), "Modals must suppress banner.");
 
-                // Reserved fixed top banner dock contract (Online play only -> zero layout jump on ad load/refresh)
-                Assert.IsTrue(CarromClashApp.ShouldReserveFixedTopBannerDock("play", isOnlineMatch: true));
+                // Collapsing banner dock contract: ZERO empty space when no banner is loaded (0px), compact 320x50 (+4dp hairline) when loaded!
+                Assert.IsFalse(CarromClashApp.ShouldReserveFixedTopBannerDock("play", isOnlineMatch: true));
                 Assert.IsFalse(CarromClashApp.ShouldReserveFixedTopBannerDock("play", isOnlineMatch: false));
-                Assert.IsFalse(CarromClashApp.ShouldReserveFixedTopBannerDock("lobby", isOnlineMatch: true));
-                Assert.AreEqual(168, CarromClashApp.ComputeReservedTopBannerPx(2400, 420f), "420dpi phone reserves 64dp (168px) fixed top banner dock.");
-                Assert.GreaterOrEqual(CarromClashApp.ComputeReservedTopBannerPx(960, 96f), 64);
+                Assert.IsFalse(CarromClashApp.ShouldReserveFixedTopBannerDock("lobby", isOnlineMatch: false));
+                Assert.AreEqual(0, CarromClashApp.ComputeReservedTopBannerPx(2400, 420f), "Unloaded banner must NEVER reserve empty space.");
+                Assert.AreEqual(0, CarromClashApp.ComputeEffectiveBannerInsetPx(0, 420f, 2400), "0px reported banner MUST collapse dock cleanly to 0px.");
+                Assert.AreEqual(141, CarromClashApp.ComputeEffectiveBannerInsetPx(131, 420f, 2400), "420dpi compact 50dp banner (131px) + 4dp hairline (10px) = 141px.");
+                Assert.AreEqual(157, CarromClashApp.ComputeEffectiveBannerInsetPx(420, 420f, 2400), "Oversized reported heights MUST clamp strictly to compact 56dp (147px) + 4dp (10px) = 157px, preventing giant ~110dp banners.");
 
-                // SafeArea top padding shrinks ComputedTopNorm cleanly below top banner
+                // SafeArea top & bottom padding shrink ComputedTopNorm / raise ComputedBottomNorm cleanly above/below banners
                 var fitterGo = new GameObject("TestSafeAreaTop", typeof(RectTransform), typeof(CarromSafeAreaFitter));
                 try
                 {
                     var fitter = fitterGo.GetComponent<CarromSafeAreaFitter>();
                     fitter.SetExtraTopPx(160);
                     Assert.Less(fitter.ComputedTopNorm, 0.99f);
+                    fitter.SetExtraTopPx(0);
+                    fitter.SetExtraBottomPx(160);
+                    Assert.Greater(fitter.ComputedBottomNorm, 0.05f, "Lobby bottom banner must raise safe-area bottom inset above the banner.");
                 }
                 finally
                 {
@@ -294,13 +316,73 @@ namespace Emperor.CarromClash.Tests
                 Assert.IsTrue(androidBridgeSrc.Contains("scheduleVisibleBannerRetryLocked"));
                 Assert.IsTrue(androidBridgeSrc.Contains("setElevation(64f)"));
                 Assert.IsTrue(androidBridgeSrc.Contains("gma_banner_load_fail:"));
+                Assert.IsTrue(androidBridgeSrc.Contains("AdSize.BANNER"), "Android banner must use compact 320x50dp AdSize.BANNER.");
+                Assert.IsTrue(androidBridgeSrc.Contains("NATIVE_MEDIA_ASPECT_RATIO_ANY"), "Android Native Advanced must allow Any media aspect ratio.");
+                Assert.IsTrue(iosBridgeSrc.Contains("GADAdSizeBanner"), "iOS banner must use compact 320x50pt GADAdSizeBanner.");
+                Assert.IsFalse(iosBridgeSrc.Contains("GADLargeAnchoredAdaptiveBannerAdSizeWithWidth"), "iOS banner must NOT use oversized GADLargeAnchoredAdaptiveBannerAdSizeWithWidth.");
+                Assert.IsTrue(iosBridgeSrc.Contains("GADMediaAspectRatioAny"), "iOS Native Advanced must allow Any media aspect ratio for higher fill.");
+                Assert.IsTrue(androidBridgeSrc.Contains("gma_interstitial_load_fail:"));
+                Assert.IsTrue(androidBridgeSrc.Contains("unity_interstitial_load_fail:"));
+                Assert.IsTrue(androidBridgeSrc.Contains("getDiagnosticSummaryJson"));
+                Assert.IsTrue(androidBridgeSrc.Contains("isAdMobInterstitialReady"));
+                Assert.IsTrue(androidBridgeSrc.Contains("showInterstitialWithFallbackOption"));
                 Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_SetBannerAtTop"));
+                Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_IsAdMobInterstitialReady"));
+                Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_ShowInterstitialWithFallbackOption"));
                 Assert.IsTrue(iosBridgeSrc.Contains("loadUnityBannerFallbackIfEligible"));
                 Assert.IsTrue(iosBridgeSrc.Contains("[self.bannerView layoutIfNeeded]"));
+                Assert.IsTrue(iosBridgeSrc.Contains("self.interstitialLoading = NO;"));
+                Assert.IsTrue(iosBridgeSrc.Contains("self.unityInterstitialLoading = NO;"));
+
+                // Google AdMob Native Advanced Full-Screen Overlay (3 -> 2 -> 1 countdown + instant X outside NativeAdView + AdChoices + Ad label + disposal)
+                Assert.IsTrue(androidBridgeSrc.Contains("showNativeAdOverlay"), "Android bridge must expose showNativeAdOverlay.");
+                Assert.IsTrue(androidBridgeSrc.Contains("NativeAdOptions.ADCHOICES_TOP_LEFT"), "Android Native Advanced must place AdChoices cleanly at top-left.");
+                Assert.IsTrue(androidBridgeSrc.Contains("adBadge.setText(\"Ad\")"), "Android Native Advanced must show visible Ad attribution label.");
+                Assert.IsTrue(androidBridgeSrc.Contains("new MediaView(activity)"), "Android Native Advanced must bind real SDK MediaView.");
+                Assert.IsTrue(androidBridgeSrc.Contains("destroyAllNativeAdsLocked()"), "Android Native Advanced must dispose native resources on lifecycle teardown.");
+                Assert.IsTrue(androidBridgeSrc.Contains("closeBtn.setContentDescription(\"Close ad\")"), "Android Native Advanced must provide accessible Close (X) button outside NativeAdView.");
+                Assert.IsTrue(androidBridgeSrc.Contains("sNativeCloseUnlocked = true;"), "Android Native Advanced must count 3 -> 2 -> 1 then unlock X Close button.");
+                Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_ShowNativeAdOverlay"), "iOS bridge must expose EssIosAdMob_ShowNativeAdOverlay.");
+                Assert.IsTrue(iosBridgeSrc.Contains("GADAdChoicesPositionTopLeftCorner"), "iOS Native Advanced must place AdChoices cleanly at top-left.");
+                Assert.IsTrue(iosBridgeSrc.Contains("adBadge.text = @\"  Ad  \""), "iOS Native Advanced must show visible Ad attribution label.");
+                Assert.IsTrue(iosBridgeSrc.Contains("GADMediaView"), "iOS Native Advanced must bind real SDK GADMediaView.");
+                Assert.IsTrue(iosBridgeSrc.Contains("ctaBtn.userInteractionEnabled = NO"), "iOS Native Advanced CTA button must disable direct touch so GADNativeAdView registers clicks.");
+                Assert.IsTrue(iosBridgeSrc.Contains("strongSelf.nativeCloseUnlocked = YES;"), "iOS Native Advanced must count 3 -> 2 -> 1 then unlock X Close button.");
+                Assert.IsTrue(iosBridgeSrc.Contains("dismissNativeAdOverlayWithReason"), "iOS Native Advanced must dispose overlay & native ad on dismiss/dealloc.");
+
+                // Native Advanced unit configuration + Editor/Debug Test-ID guard + graceful callback execution
+                mgr.ConfigureProductionNativeUnitId("ca-app-pub-9242941777849545/8401952667");
+                Assert.AreEqual("ca-app-pub-9242941777849545/8401952667", mgr.ConfiguredNativeUnitId);
+                Assert.AreEqual(Emperor.Core.AdMobManager.AndroidTestNativeId, mgr.ResolvePlacementUnitId("interstitial_lobby_play_online", "NATIVE", forceIosPlatform: false), "Editor/Debug must always use Google Test Native Android ID.");
+                Assert.AreEqual(Emperor.Core.AdMobManager.IosTestNativeId, mgr.ResolvePlacementUnitId("interstitial_lobby_play_online", "NATIVE", forceIosPlatform: true), "Editor/Debug must always use Google Test Native iOS ID.");
+                bool nativeOverlayProceeded = false;
+                Assert.IsTrue(mgr.ShowNativeAdOverlayThen("interstitial_lobby_play_online", () => nativeOverlayProceeded = true, countdownSec: 3));
+                Assert.IsTrue(nativeOverlayProceeded, "ShowNativeAdOverlayThen must always invoke onClosed callback cleanly.");
+                mgr.SetGameplayActive(true);
+                bool nativeGameplayBypass = false;
+                Assert.IsFalse(mgr.ShowNativeAdOverlayThen("interstitial_lobby_play_online", () => nativeGameplayBypass = true, countdownSec: 3), "Native overlay must NEVER fire while active gameplay is running.");
+                Assert.IsTrue(nativeGameplayBypass, "Gameplay guard must still invoke callback without stalling.");
+                mgr.SetGameplayActive(false);
+                mgr.DismissNativeAdOverlay();
+                Assert.IsFalse(mgr.IsNativeOverlayBusy);
 
                 // Match 1 NEVER shows an interstitial
                 Assert.IsFalse(mgr.RecordCompletedMatchAndTryShowInterstitial(), "Match 1 must NEVER fire an interstitial.");
                 Assert.AreEqual(1, mgr.CompletedMatchesThisSession);
+
+                bool goHomeCallbackRan = false;
+                Assert.IsFalse(mgr.RecordCompletedMatchAndShowInterstitialThen(() => goHomeCallbackRan = true), "Match 2 with no preloaded ad must still invoke onClosed callback cleanly.");
+                Assert.IsTrue(goHomeCallbackRan, "RecordCompletedMatchAndShowInterstitialThen must ALWAYS invoke its post-ad navigation callback.");
+
+                // Regression: tapping Go Home (CLUB LOUNGE) after winning MUST NEVER re-open Victory screen when late MATCH_FINISHED or finished ROOM_STATE_SYNC arrives during/after the ad!
+                Assert.IsFalse(CarromClashApp.ShouldAcceptOnlineMatchFinished("lobby", true, true, "match_99", ""), "Late MATCH_FINISHED while on Lobby must NEVER re-open Victory!");
+                Assert.IsFalse(CarromClashApp.ShouldAcceptOnlineMatchFinished("victory", true, true, "match_99", ""), "Duplicate MATCH_FINISHED while already on Victory must be ignored!");
+                Assert.IsFalse(CarromClashApp.ShouldAcceptOnlineMatchFinished("play", false, true, "match_99", ""), "MATCH_FINISHED after ClearExitedMatchState (isOnlineMatch=false) must be ignored!");
+                Assert.IsFalse(CarromClashApp.ShouldAcceptOnlineMatchFinished("play", true, false, "match_99", ""), "MATCH_FINISHED when _matchState is null must be ignored!");
+                Assert.IsFalse(CarromClashApp.ShouldAcceptOnlineMatchFinished("play", true, true, "match_99", "match_99"), "Already-dismissed matchId must NEVER re-open Victory!");
+                Assert.IsTrue(CarromClashApp.ShouldAcceptOnlineMatchFinished("play", true, true, "match_100", "match_99"), "Active online match on gameplay screen accepts new MATCH_FINISHED.");
+                Assert.IsFalse(CarromClashApp.ShouldAutoRejoinFromRoomStateSync("lobby", hasMatchState: false, stateIsFinished: true), "Finished ROOM_STATE_SYNC after returning from ad must NEVER re-open gameplay/Victory!");
+                Assert.IsTrue(CarromClashApp.ShouldAutoRejoinFromRoomStateSync("lobby", hasMatchState: false, stateIsFinished: false), "Unfinished active match still supports crash-recovery auto-rejoin.");
             }
             finally
             {
@@ -466,10 +548,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1028_Android30_Ios22_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1039_Android41_Ios29_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(30, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.28 Android release requires versionCode 30.");
-            Assert.AreEqual(22, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.23 iOS release requires build number 22.");
+            Assert.AreEqual(41, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.39 Android release requires versionCode 41.");
+            Assert.AreEqual(29, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.25 iOS release requires build number 29.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1075,13 +1157,20 @@ namespace Emperor.CarromClash.Tests
 
             var liveCfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
             Assert.IsNotNull(liveCfg, "Resources/CarromBuildConfig.asset must exist.");
-            Assert.AreEqual("ca-app-pub-9661048212416719~5335114277", liveCfg.androidAdMobAppId, "Serialized Android AdMob App ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/5918358191", liveCfg.androidAppOpenUnitId, "Serialized Android App Open Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719~8127289374", liveCfg.iosAdMobAppId, "Serialized iOS AdMob App ID must match verified Carrom Clash: Club Tour iOS app.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/8391334054", liveCfg.iosBannerUnitId, "Serialized iOS Banner Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/6459305283", liveCfg.iosInterstitialUnitId, "Serialized iOS Interstitial Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/8199762365", liveCfg.iosRewardedUnitId, "Serialized iOS Rewarded Unit ID mismatch.");
-            Assert.AreEqual("ca-app-pub-9661048212416719/2679842373", liveCfg.iosAppOpenUnitId, "Serialized iOS App Open Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545~8872725952", liveCfg.androidAdMobAppId, "Serialized Android AdMob App ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/5076262810", liveCfg.androidBannerUnitId, "Serialized Android Banner Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/3383907196", liveCfg.androidInterstitialUnitId, "Serialized Android Interstitial Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/4798070379", liveCfg.androidRewardedInterstitialUnitId, "Serialized Android Rewarded Interstitial Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/9994235932", liveCfg.androidRewardedUnitId, "Serialized Android Rewarded Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/8401952667", liveCfg.androidNativeUnitId, "Serialized Android Native Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/7731355475", liveCfg.androidAppOpenUnitId, "Serialized Android App Open Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545~2247928657", liveCfg.iosAdMobAppId, "Serialized iOS AdMob App ID must match verified Carrom Clash iOS app.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/3389299136", liveCfg.iosBannerUnitId, "Serialized iOS Banner Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/7834288091", liveCfg.iosInterstitialUnitId, "Serialized iOS Interstitial Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/1596182806", liveCfg.iosRewardedInterstitialUnitId, "Serialized iOS Rewarded Interstitial Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/3495587832", liveCfg.iosRewardedUnitId, "Serialized iOS Rewarded Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/1413359137", liveCfg.iosNativeUnitId, "Serialized iOS Native Unit ID mismatch.");
+            Assert.AreEqual("ca-app-pub-9242941777849545/1772965139", liveCfg.iosAppOpenUnitId, "Serialized iOS App Open Unit ID mismatch.");
             Assert.IsFalse(liveCfg.iosAdMobAppId.Contains("3940256099942544"), "Google Test AdMob ID forbidden in production iOS config.");
 
             string buildCfgSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromBuildConfig.cs")));
@@ -1105,11 +1194,14 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(File.Exists(manifestPath), $"Missing Carrom manifest at {manifestPath}");
             string manifestJson = File.ReadAllText(manifestPath);
             Assert.IsFalse(manifestJson.Contains("3940256099942544"), "Carrom manifest must contain ZERO Google test AdMob unit IDs.");
-            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/5918358191"), "Carrom manifest must include real Android App Open unit ID.");
-            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/8199762365"), "Carrom manifest must include verified iOS Rewarded unit ID.");
-            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/8391334054"), "Carrom manifest must include verified iOS Banner unit ID.");
-            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/6459305283"), "Carrom manifest must include verified iOS Interstitial unit ID.");
-            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9661048212416719/2679842373"), "Carrom manifest must include verified iOS App Open unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/5076262810"), "Carrom manifest must include Android Banner unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/3383907196"), "Carrom manifest must include Android Interstitial unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/9994235932"), "Carrom manifest must include Android Rewarded unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/7731355475"), "Carrom manifest must include Android App Open unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/3495587832"), "Carrom manifest must include verified iOS Rewarded unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/3389299136"), "Carrom manifest must include verified iOS Banner unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/7834288091"), "Carrom manifest must include verified iOS Interstitial unit ID.");
+            Assert.IsTrue(manifestJson.Contains("ca-app-pub-9242941777849545/1772965139"), "Carrom manifest must include verified iOS App Open unit ID.");
         }
 
         [Test]
@@ -1259,18 +1351,29 @@ namespace Emperor.CarromClash.Tests
                 string appSrc = File.ReadAllText(appPath);
                 Assert.IsFalse(appSrc.Contains("_adMob.ShowRewardedAd("), "All rewarded CTAs in CarromClashApp must route through placed methods.");
                 Assert.IsTrue(
-                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_spin\"") &&
-                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_bucket_2x\"") &&
-                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_chest_boost\"") &&
+                    appSrc.Contains("ShowRewardedPlacement(\"rewarded_daily_spin\"") &&
+                    appSrc.Contains("ShowRewardedPlacement(\"rewarded_bucket_2x\"") &&
+                    appSrc.Contains("ShowRewardedPlacement(\"rewarded_chest_boost\"") &&
                     appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_coin_rescue\"") &&
-                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_2x\"") &&
-                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_double_coins\"") &&
-                    appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_armory_trial\"") &&
-                    appSrc.Contains("LaunchLobbyPlayActionWithClosableInterstitial(\"interstitial_lobby_play_online\"") &&
+                    appSrc.Contains("ShowRewardedPlacement(\"rewarded_daily_2x\"") &&
+                    appSrc.Contains("ShowRewardedPlacement(\"rewarded_double_coins\"") &&
+                    appSrc.Contains("ShowRewardedPlacement(\"rewarded_armory_trial\"") &&
+                    !appSrc.Contains("\"interstitial_lobby_play_online\"") &&
                     appSrc.Contains("LaunchOfflineVsBotWithInterstitial") &&
-                    appSrc.Contains("LaunchLobbyPlayActionWithClosableInterstitial(\"interstitial_lobby_play_offline\"") &&
-                    appSrc.Contains("LaunchLobbyPlayActionWithClosableInterstitial(\"interstitial_lobby_private_table\""),
-                    "CarromClashApp must trigger Closable Interstitials (ShowInterstitialThen) on all 4 Lobby Play buttons & 7 bonus buttons.");
+                    appSrc.Contains("LaunchLobbyPlayActionWithStrictNativeAd(\"interstitial_lobby_play_offline\"") &&
+                    appSrc.Contains("LaunchLobbyPlayActionWithStrictNativeAd(\"interstitial_lobby_private_table\"") &&
+                    appSrc.Contains("ShowStrictNativeAdThen(placementId") &&
+                    appSrc.Contains("countdownSec: 3") &&
+                    appSrc.Contains("_adMob.RecordCompletedMatchAndShowInterstitialThen(playVictoryCelebration, \"post_match_interstitial\")"),
+                    "CarromClashApp must keep PLAY ONLINE ad-free, trigger strict Native Advanced ONLY (3-2-1 countdown -> X, zero Interstitial fallback) on PLAY VS COMPUTER / PASS & PLAY / PRIVATE TABLE & 4 free modal actions, 1 interstitial on match finish/close, and Rewarded Ads on all 2X boosts, Extra Spin, Bonus Kit Box, and Armory 24H Trial.");
+                int vicHomeIdx = appSrc.IndexOf("\"VicHomeBtn\"", System.StringComparison.Ordinal);
+                int vicHomeEnd = vicHomeIdx > 0 ? appSrc.IndexOf("\"RematchInviteModal\"", vicHomeIdx, System.StringComparison.Ordinal) : -1;
+                Assert.Greater(vicHomeIdx, 0, "VicHomeBtn must exist in CarromClashApp.cs.");
+                Assert.Greater(vicHomeEnd, vicHomeIdx, "RematchInviteModal marker after VicHomeBtn must exist in CarromClashApp.cs.");
+                string vicHomeSnippet = appSrc.Substring(vicHomeIdx, vicHomeEnd - vicHomeIdx);
+                Assert.IsTrue(vicHomeSnippet.Contains("ShowScreen(\"lobby\")"), "VicHomeBtn must redirect directly to Lobby.");
+                Assert.IsFalse(vicHomeSnippet.Contains("AcknowledgeMatchResultAndMaybeShowInterstitial"), "VicHomeBtn (Go Home) must NOT show an ad — redirect directly to Home.");
+                Assert.IsFalse(vicHomeSnippet.Contains("RecordCompletedMatch"), "VicHomeBtn (Go Home) must NOT trigger any post-match ad.");
                 Assert.IsFalse(appSrc.Contains("interstitial_city_club_play"),
                     "City Club play buttons (Mumbai, Jaipur, Kolkata, Dubai, Tokyo, Royal) must enter directly with no ad.");
                 Assert.IsFalse(appSrc.Contains("QUEEN COVERED · 8 COINS WIN"), "Stale 8-coin Queen label must not reappear.");
@@ -1380,7 +1483,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.23\""), "CarromIosBuilder must target marketing version 1.0.23.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.25\""), "CarromIosBuilder must target marketing version 1.0.25.");
             Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
                 "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
@@ -1424,8 +1527,8 @@ namespace Emperor.CarromClash.Tests
                 "iOS EssAdMobBridge.mm must export live diagnostic summary and log Unity Ads load/show errors.");
             Assert.IsTrue(iosBridge.Contains("presentingGmaAd") && iosBridge.Contains("presentingUnityInterstitialAd") && iosBridge.Contains("presentingUnityRewardedAd"),
                 "iOS EssAdMobBridge.mm must retain presenting AdMob and Unity Ads objects until dismissal/failure.");
-            Assert.IsTrue(iosBridge.Contains("UnityGetGLViewController") && iosBridge.Contains("UnityGetMainWindow") && iosBridge.Contains("TextEffects") && iosBridge.Contains("GADLargeAnchoredAdaptiveBannerAdSizeWithWidth"),
-                "iOS EssAdMobBridge.mm must prioritize Unity root VC, avoid utility windows, restore main window, and use non-deprecated adaptive banner sizing.");
+            Assert.IsTrue(iosBridge.Contains("UnityGetGLViewController") && iosBridge.Contains("UnityGetMainWindow") && iosBridge.Contains("TextEffects") && iosBridge.Contains("GADAdSizeBanner"),
+                "iOS EssAdMobBridge.mm must prioritize Unity root VC, avoid utility windows, restore main window, and use compact 320x50pt GADAdSizeBanner sizing.");
             Assert.IsTrue(iosBridge.Contains(">= 5.0"),
                 "iOS EssAdMobBridge.mm must fall back to Unity Banner within 5s when GMA banner stalls.");
 
@@ -1437,8 +1540,8 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(appSrc.Contains("SetVersionFooter") && appSrc.Contains("BuildAdSmokeDiagnosticsModal") && appSrc.Contains("SmokeAppOpenBtn"),
                 "CarromClashApp must wire clean Settings version footer and 5-tap Ad Smoke Diagnostics modal with App Open test.");
 
-            Assert.IsTrue(appSrc.Contains("awaySec >= 8f") && appSrc.Contains("TryShowColdStartAppOpenIfReady") && appSrc.Contains("playedEnoughForAd"),
-                "CarromClashApp must enable 8s App Open resume, 2nd+ cold launch App Open, and early-exit interstitial after >=15s.");
+            Assert.IsTrue(appSrc.Contains("awaySec >= 8f") && appSrc.Contains("TryShowColdStartAppOpenIfReady") && appSrc.Contains("matchWasStarted"),
+                "CarromClashApp must enable 8s App Open resume, 2nd+ cold launch App Open, and match-close interstitial on exit.");
         }
 
         [Test]
@@ -2019,6 +2122,441 @@ namespace Emperor.CarromClash.Tests
             string wsSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromDuelSocket.cs"));
             Assert.IsTrue(wsSrc.Contains("KeepaliveTimeoutSec = 11f"), "Dead-socket watchdog must tighten to 11s.");
             Assert.IsTrue(wsSrc.Contains("public bool SendJson("), "SendJson must return bool so callers never assume dropped frames succeeded.");
+        }
+
+        [Test]
+        public void AdStack_ZeroBugAudit_FixesAllLifecycleExpiryAndBonusGuards()
+        {
+            string pkgPlugins = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins"));
+            string androidSrc = File.ReadAllText(Path.Combine(pkgPlugins, "Android", "EssAdMobBridge.java"));
+            string iosSrc = File.ReadAllText(Path.Combine(pkgPlugins, "iOS", "EssAdMobBridge.mm"));
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+
+            // 1. iOS dealloc must clean views synchronously (NEVER dispatch_async retaining self during dealloc!)
+            int deallocStart = iosSrc.IndexOf("- (void)dealloc {", System.StringComparison.Ordinal);
+            Assert.Greater(deallocStart, 0);
+            int deallocEnd = iosSrc.IndexOf("}", deallocStart + 18, System.StringComparison.Ordinal);
+            string deallocBody = iosSrc.Substring(deallocStart, deallocEnd - deallocStart);
+            Assert.IsTrue(deallocBody.Contains("[self cleanupNativeOverlayViewsOnly]"), "iOS dealloc must call synchronous cleanupNativeOverlayViewsOnly.");
+            Assert.IsFalse(deallocBody.Contains("dismissNativeAdOverlayWithReason"), "iOS dealloc must NEVER call dispatch_async dismissNativeAdOverlayWithReason.");
+
+            // 2. iOS 3->2->1->X countdown must attach to NSRunLoopCommonModes so scrolling never stalls countdown
+            Assert.IsTrue(iosSrc.Contains("forMode:NSRunLoopCommonModes"), "iOS Native countdown timer must run in NSRunLoopCommonModes.");
+            Assert.IsTrue(iosSrc.Contains("videoOpts.startMuted = YES"), "iOS Native video ads must start muted.");
+            Assert.IsTrue(androidSrc.Contains("setStartMuted(true)"), "Android Native video ads must start muted.");
+
+            // 3. 55-minute Native Ad TTL expiry guard + overlay visibility watchdog parity on both platforms
+            Assert.IsTrue(androidSrc.Contains("NATIVE_AD_TTL_MS") && androidSrc.Contains("isNativeAdOverlayVisible"),
+                "Android bridge must enforce 55m Native Ad TTL and expose isNativeAdOverlayVisible.");
+            Assert.IsTrue(iosSrc.Contains("self.nativeAdLoadedAt") && iosSrc.Contains("EssIosAdMob_IsNativeAdOverlayVisible"),
+                "iOS bridge must enforce 55m Native Ad TTL and expose EssIosAdMob_IsNativeAdOverlayVisible.");
+
+            // 4. Android onActivityDestroyed must notify Unity if Native Overlay or Interstitial was active (zero lockout!)
+            Assert.IsTrue(androidSrc.Contains("emitNativeAdOverlayClosed(\"activity_destroyed\")"),
+                "Android onActivityDestroyed must notify Unity when Native Overlay is torn down.");
+            Assert.IsTrue(androidSrc.Contains("emitInterstitialClosed(false)"),
+                "Android bridge must distinguish failed/aborted interstitials (\"0\") from actually shown ones (\"1\").");
+            Assert.IsTrue(iosSrc.Contains("[strongSelf loadUnityInterstitial];") && iosSrc.Contains("[strongSelf loadUnityRewarded];"),
+                "iOS GMA load failures must kick Unity Ads fallback preloads.");
+
+            // 5. Atomic banner state sync + Lobby Native warmup + 5-format Smoke Diagnostics
+            Assert.IsTrue(appSrc.Contains("ApplyScreenBannerState("), "CarromClashApp must sync banner anchor + visibility atomically.");
+            Assert.IsTrue(appSrc.Contains("WarmUpNativeAdIfEligible()"), "Returning to Lobby must warm up Native Advanced ads.");
+            Assert.IsTrue(appSrc.Contains("\"SmokeNativeBtn\""), "Ad Smoke Diagnostics modal must include Native Ad test button.");
+
+            // 6. Runtime AdMobManager behavioral assertions:
+            //    - Failed bonus interstitial ("0") MUST NOT grant bonus OR burn daily cap!
+            //    - Successful bonus interstitial ("1") grants bonus AND records daily cap.
+            //    - ShowNativeAdOverlayThen while busy returns false (never deadlocks caller flag).
+            //    - SetMasterAdsEnabled(false) immediately suppresses banner visibility.
+            var go = new GameObject("TestAdAuditRuntime");
+            try
+            {
+                var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
+                mgr.InitializeConsentAndPreload();
+                mgr.ConfigureProductionUnitIds(
+                    "ca-app-pub-9242941777849545/5076262810",
+                    "ca-app-pub-9242941777849545/3383907196",
+                    "ca-app-pub-9242941777849545/9994235932",
+                    "ca-app-pub-9242941777849545/7731355475",
+                    "ca-app-pub-9242941777849545/8401952667");
+                // Cross-publisher remote bootstrap guard: old pub-9661048212416719 remote IDs must NEVER overwrite pub-9242941777849545!
+                mgr.ApplyRemotePolicy(new Emperor.Core.EssRemoteAdMobPolicyDto
+                {
+                    enabled = true,
+                    androidUnitIds = new Emperor.Core.EssRemoteAdUnitIdsDto
+                    {
+                        banner = "ca-app-pub-9661048212416719/3281338563",
+                        interstitial = "ca-app-pub-9661048212416719/1395869265",
+                        rewarded = "ca-app-pub-9661048212416719/9463603533",
+                        appOpen = "ca-app-pub-9661048212416719/5918358191"
+                    },
+                    placements = new[]
+                    {
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "interstitial_bonus_daily_2x", enabled = true, format = "interstitial", dailyCap = 1, cooldownSec = 0 }
+                    }
+                });
+                Assert.AreEqual("ca-app-pub-9242941777849545/5076262810", mgr.ResolveRawPlacementProdId("lobby_banner", "BANNER", useIos: false), "Remote policy from a different AdMob publisher must NOT overwrite Android Banner unit.");
+                Assert.AreEqual("ca-app-pub-9242941777849545/3383907196", mgr.ResolveRawPlacementProdId("post_match_interstitial", "INTERSTITIAL", useIos: false), "Remote policy from a different AdMob publisher must NOT overwrite Android Interstitial unit.");
+                Assert.AreEqual("ca-app-pub-9242941777849545/9994235932", mgr.ResolveRawPlacementProdId("rewarded_double_coins", "REWARDED", useIos: false), "Remote policy from a different AdMob publisher must NOT overwrite Android Rewarded unit.");
+                Assert.AreEqual("ca-app-pub-9242941777849545/7731355475", mgr.ResolveRawPlacementProdId("app_open_resume", "APP_OPEN", useIos: false), "Remote policy from a different AdMob publisher must NOT overwrite Android App Open unit.");
+                Assert.AreEqual("ca-app-pub-9242941777849545/8401952667", mgr.ResolveRawPlacementProdId("interstitial_lobby_play_online", "NATIVE", useIos: false), "Android Native unit must remain intact after ApplyRemotePolicy.");
+
+                var inflightField = typeof(Emperor.Core.AdMobManager).GetField("_isInterstitialInFlight", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var bonusCbField = typeof(Emperor.Core.AdMobManager).GetField("_pendingBonusInterstitialCallback", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var bonusPlField = typeof(Emperor.Core.AdMobManager).GetField("_pendingBonusInterstitialPlacementId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(inflightField);
+                Assert.IsNotNull(bonusCbField);
+                Assert.IsNotNull(bonusPlField);
+
+                // While interstitial is in flight, ShowNativeAdOverlayThen MUST return false cleanly (not true without callback!)
+                inflightField.SetValue(mgr, true);
+                bool nativeWhileBusy = mgr.ShowNativeAdOverlayThen("interstitial_lobby_play_online", () => { }, countdownSec: 3);
+                Assert.IsFalse(nativeWhileBusy, "ShowNativeAdOverlayThen must return false when another ad is busy so callers reset their tap lock.");
+                Assert.AreEqual("ALREADY_BUSY", mgr.LastNativeOverlaySkipReason);
+
+                // Failed bonus interstitial ("0") must return earned=false and preserve dailyCap=1
+                bool? bonusResult = null;
+                bonusPlField.SetValue(mgr, "interstitial_bonus_daily_2x");
+                bonusCbField.SetValue(mgr, (System.Action<bool>)(ok => bonusResult = ok));
+                mgr.OnNativeInterstitialClosed("0");
+                Assert.AreEqual(false, bonusResult, "Failed interstitial show (\"0\") must NOT award bonus.");
+                Assert.AreEqual("SHOW_FAILED", mgr.LastInterstitialSkipReason);
+                Assert.IsTrue(mgr.IsPlacementEnabled("interstitial_bonus_daily_2x"), "Failed bonus show must NOT burn dailyCap=1.");
+
+                // Successful bonus interstitial ("1") awards bonus and consumes dailyCap=1
+                inflightField.SetValue(mgr, true);
+                bonusResult = null;
+                bonusPlField.SetValue(mgr, "interstitial_bonus_daily_2x");
+                bonusCbField.SetValue(mgr, (System.Action<bool>)(ok => bonusResult = ok));
+                mgr.OnNativeInterstitialClosed("1");
+                Assert.AreEqual(true, bonusResult, "Dismissed shown interstitial (\"1\") must award bonus.");
+                Assert.IsFalse(mgr.IsPlacementEnabled("interstitial_bonus_daily_2x"), "Awarded bonus must consume dailyCap=1.");
+
+                // Atomic ApplyScreenBannerState toggles Lobby bottom <-> Play top cleanly
+                mgr.ApplyScreenBannerState(isGameplay: true, atTop: true, allowTopInGameplay: true, modalOpen: false);
+                Assert.IsTrue(mgr.IsGameplayActive && mgr.BannerAtTop && mgr.AllowTopBannerInGameplay && mgr.IsLobbyBannerVisible);
+                mgr.ApplyScreenBannerState(isGameplay: false, atTop: false, allowTopInGameplay: false, modalOpen: false);
+                Assert.IsTrue(!mgr.IsGameplayActive && !mgr.BannerAtTop && mgr.IsLobbyBannerVisible);
+
+                // Master kill switch disables banner immediately
+                mgr.SetMasterAdsEnabled(false);
+                Assert.IsFalse(mgr.IsLobbyBannerVisible);
+
+                // 7. Ad-Free PLAY ONLINE + Strict Native Advanced ONLY (ZERO Interstitial fallback) on PLAY VS COMPUTER / PASS & PLAY / PRIVATE TABLE!
+                Assert.IsFalse(appSrc.Contains("\"interstitial_lobby_play_online\""),
+                    "PLAY ONLINE hero button must be 100% ad-free and navigate directly to World Club Tour.");
+                Assert.IsTrue(appSrc.Contains("ShowStrictNativeAdThen("),
+                    "PLAY VS COMPUTER, PASS & PLAY, and PRIVATE TABLE must use ShowStrictNativeAdThen so iOS & Android NEVER substitute an Interstitial for a Native Ad.");
+                mgr.SetMasterAdsEnabled(true);
+                var impressions = new List<string>();
+                mgr.OnAdTelemetryEvent += (ev, fmt) => { if (ev == "AD_IMPRESSION") impressions.Add(fmt); };
+                var simNativeUnavailField = typeof(Emperor.Core.AdMobManager).GetField("_editorSimulateNativeUnavailable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var interPreloadField = typeof(Emperor.Core.AdMobManager).GetField("_isInterstitialPreloaded", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var lastInterField = typeof(Emperor.Core.AdMobManager).GetField("_lastInterstitialShownAt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(simNativeUnavailField);
+                Assert.IsNotNull(interPreloadField);
+                Assert.IsNotNull(lastInterField);
+                lastInterField.SetValue(mgr, -9999f);
+
+                // Path A: Native ready -> shows Native Advanced ONLY (3-2-1 -> X)
+                simNativeUnavailField.SetValue(mgr, false);
+                interPreloadField.SetValue(mgr, true);
+                int proceeded = 0;
+                mgr.ShowStrictNativeAdThen("interstitial_lobby_play_computer", () => proceeded++, countdownSec: 3);
+                Assert.AreEqual(1, proceeded);
+                Assert.AreEqual(1, impressions.Count);
+                Assert.AreEqual("native_advanced:interstitial_lobby_play_computer", impressions[0]);
+
+                // Path B: Native No Fill EVEN WITH Interstitial preloaded -> proceeds cleanly with ZERO Interstitial fallback!
+                simNativeUnavailField.SetValue(mgr, true);
+                interPreloadField.SetValue(mgr, true);
+                mgr.ShowStrictNativeAdThen("interstitial_lobby_play_offline", () => proceeded++, countdownSec: 3);
+                Assert.AreEqual(2, proceeded);
+                Assert.AreEqual("NATIVE_NO_FILL_NO_INTERSTITIAL_FALLBACK", mgr.LastNativeOverlaySkipReason);
+                Assert.AreEqual(1, impressions.Count, "Strict Native mode must NEVER fall back to an Interstitial when Native has No Fill.");
+
+                // Path C: Both Native and Interstitial unavailable -> never stalls navigation
+                simNativeUnavailField.SetValue(mgr, true);
+                interPreloadField.SetValue(mgr, false);
+                mgr.ShowStrictNativeAdThen("interstitial_lobby_private_table", () => proceeded++, countdownSec: 3);
+                Assert.AreEqual(3, proceeded);
+                Assert.AreEqual(1, impressions.Count);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void AuthDeadlock_UnauthenticatedOAuthRecovery_PersistsRefreshTokenAndReconnectsWs()
+        {
+            // 1. Pure behavioral routing helpers: unauthenticated state (e.g. after 403 ACCOUNT_REQUIRES_OAUTH)
+            //    MUST route to unauthenticated /v1/auth/oauth/signin instead of deadlocking!
+            Assert.IsTrue(CarromClashApp.ShouldUseUnauthenticatedOAuthSignIn(isOnlineAuthenticated: false),
+                "Unauthenticated clients must use /v1/auth/oauth/signin rather than looping on guest auth.");
+            Assert.IsFalse(CarromClashApp.ShouldUseUnauthenticatedOAuthSignIn(isOnlineAuthenticated: true),
+                "Authenticated guest sessions must continue using /v1/auth/oauth/link.");
+
+            // 2. WebSocket reconnect decision after OAuth sign-in / account merge
+            Assert.IsTrue(CarromClashApp.ShouldReconnectWebSocketAfterSocialAuth("", "user-gmail-1", wsConnected: false, wsConnecting: false),
+                "Signing in from an unauthenticated state must immediately connect WebSocket.");
+            Assert.IsTrue(CarromClashApp.ShouldReconnectWebSocketAfterSocialAuth("guest-a", "user-gmail-1", wsConnected: true, wsConnecting: false),
+                "Merging into a different cloud userId must force-reconnect WebSocket with the new JWT.");
+            Assert.IsFalse(CarromClashApp.ShouldReconnectWebSocketAfterSocialAuth("user-gmail-1", "user-gmail-1", wsConnected: true, wsConnecting: false),
+                "Linking onto the same already-connected userId does not need a redundant disconnect.");
+
+            // 3. Source-level invariants preventing recurrence of the Catch-22 deadlock & refreshToken drop
+            string appPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            string awsPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromAwsClient.cs"));
+            string appSrc = File.ReadAllText(appPath);
+            string awsSrc = File.ReadAllText(awsPath);
+
+            Assert.IsTrue(awsSrc.Contains("/v1/auth/oauth/signin"),
+                "CarromAwsClient must expose SignInWithSocialProvider -> POST /v1/auth/oauth/signin.");
+            Assert.IsTrue(awsSrc.Contains("public string pollSecret;"),
+                "CarromOAuthTicketDto must capture PoP pollSecret for unauthenticated browser OAuth completion.");
+            Assert.IsTrue(awsSrc.Contains("OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);"),
+                "LinkSocialProvider and SignInWithSocialProvider must notify token listeners so refreshToken is persisted.");
+            Assert.IsTrue(appSrc.Contains("_aws.SignInWithSocialProvider(\"google\", idToken"),
+                "OnNativeGoogleIdToken must support unauthenticated OAuth recovery sign-in.");
+            Assert.IsTrue(appSrc.Contains("_aws.SignInWithSocialProvider(\"apple\", idToken"),
+                "OnNativeAppleSignInToken must support unauthenticated OAuth recovery sign-in.");
+            Assert.IsTrue(appSrc.Contains("FinalizeVerifiedSocialLink(\"google\", res?.player, res?.accessToken, res?.refreshToken)"),
+                "Native Google sign-in must pass BOTH accessToken and refreshToken into FinalizeVerifiedSocialLink.");
+            Assert.IsTrue(appSrc.Contains("FinalizeVerifiedSocialLink(\"apple\", res?.player, res?.accessToken, res?.refreshToken)"),
+                "Native Apple sign-in must pass BOTH accessToken and refreshToken into FinalizeVerifiedSocialLink.");
+            Assert.IsFalse(appSrc.Contains("if (string.IsNullOrWhiteSpace(idToken) || _aws == null || !_aws.IsOnlineAuthenticated) return;"),
+                "OnNativeGoogleIdToken must NEVER drop valid Google ID tokens just because guest auth returned 403.");
+            Assert.IsTrue(appSrc.Contains("_isAuthenticatingSilently"),
+                "AuthenticateSilently must enforce single-flight guarding to prevent parallel /guest and /refresh races.");
+        }
+
+        [Test]
+        public void Startup_NeverAutoOpensDailyStreakRewardPopup_ManualPillPreserved()
+        {
+            string appPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            string appSrc = File.ReadAllText(appPath);
+
+            Assert.IsFalse(appSrc.Contains("MaybeAutoOpenDailyStreakCalendar();"),
+                "Startup authentication must NOT auto-pop the 7-Day Club Streak reward modal on launch.");
+            Assert.IsTrue(appSrc.Contains("streakBtn.onClick.AddListener(OpenDailyStreakModal);"),
+                "Players must still be able to open the 7-Day Club Streak modal manually via the Lobby Streak pill.");
+
+            int methodIdx = appSrc.IndexOf("private void MaybeAutoOpenDailyStreakCalendar()", System.StringComparison.Ordinal);
+            Assert.GreaterOrEqual(methodIdx, 0);
+            int nextMethodIdx = appSrc.IndexOf("private void BuildDailyStreakModal()", methodIdx, System.StringComparison.Ordinal);
+            Assert.Greater(nextMethodIdx, methodIdx);
+            string methodBody = appSrc.Substring(methodIdx, nextMethodIdx - methodIdx);
+            Assert.IsFalse(methodBody.Contains("OpenDailyStreakModal("),
+                "MaybeAutoOpenDailyStreakCalendar must never invoke OpenDailyStreakModal automatically.");
+        }
+
+        [Test]
+        public void ModalButtons_UseStrictNativeAds321_AndMatchCompleteOrClose_UsesInterstitial()
+        {
+            string appPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            string appSrc = File.ReadAllText(appPath);
+
+            // 1. All 4 free-action modal buttons strictly route to 3-2-1 Native Advanced Ads (ZERO Interstitial fallback)
+            Assert.IsTrue(appSrc.Contains("TryShowActionNativeAd(\"interstitial_lucky_wheel_free\")"),
+                "Lucky Wheel Free SPIN must use Strict Native Advanced Ad (3-2-1 -> X).");
+            Assert.IsTrue(appSrc.Contains("TryShowActionNativeAd(\"interstitial_coin_bucket_collect\")"),
+                "Coin Bucket COLLECT must use Strict Native Advanced Ad (3-2-1 -> X).");
+            Assert.IsTrue(appSrc.Contains("TryShowActionNativeAd(\"interstitial_daily_streak_claim\")"),
+                "Daily Streak CLAIM must use Strict Native Advanced Ad (3-2-1 -> X).");
+            Assert.IsTrue(appSrc.Contains("TryShowActionNativeAd(\"interstitial_golden_key_vault\")"),
+                "Golden Key Vault OPEN VAULT must use Strict Native Advanced Ad (3-2-1 -> X).");
+            Assert.IsFalse(appSrc.Contains("TryShowActionInterstitial("),
+                "Action buttons must no longer invoke TryShowActionInterstitial.");
+
+            // 2. Match complete & Match close/exit trigger Interstitial ads
+            Assert.IsTrue(appSrc.Contains("RecordCompletedMatchAndShowInterstitialThen(playVictoryCelebration, \"post_match_interstitial\")"),
+                "Match complete must trigger post_match_interstitial Interstitial.");
+            Assert.IsTrue(appSrc.Contains("_adMob?.ShowInterstitialThen(\"post_match_interstitial\""),
+                "Match close/exit must trigger post_match_interstitial Interstitial.");
+
+            // 3. Runtime AdMobManager verification for ShowBonusStrictNativeAdPlacement:
+            //    - Native available -> earned=true, Native impression fired, zero Interstitial
+            //    - Native unavailable EVEN WITH Interstitial preloaded -> earned=false, ZERO Interstitial fallback, dailyCap preserved
+            var go = new GameObject("TestBonusStrictNative");
+            try
+            {
+                var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
+                mgr.InitializeConsentAndPreload();
+                mgr.ConfigureProductionUnitIds(
+                    "ca-app-pub-9242941777849545/5076262810",
+                    "ca-app-pub-9242941777849545/3383907196",
+                    "ca-app-pub-9242941777849545/9994235932",
+                    "ca-app-pub-9242941777849545/7731355475",
+                    "ca-app-pub-9242941777849545/8401952667");
+                mgr.ApplyRemotePolicy(new Emperor.Core.EssRemoteAdMobPolicyDto
+                {
+                    enabled = true,
+                    placements = new[]
+                    {
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "interstitial_bonus_chest_boost", enabled = true, format = "interstitial", dailyCap = 1, cooldownSec = 0 }
+                    }
+                });
+                var impressions = new List<string>();
+                mgr.OnAdTelemetryEvent += (ev, fmt) => { if (ev == "AD_IMPRESSION") impressions.Add(fmt); };
+                var simNativeUnavailField = typeof(Emperor.Core.AdMobManager).GetField("_editorSimulateNativeUnavailable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var interPreloadField = typeof(Emperor.Core.AdMobManager).GetField("_isInterstitialPreloaded", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.IsNotNull(simNativeUnavailField);
+                Assert.IsNotNull(interPreloadField);
+
+                // Path A: Native unavailable even with Interstitial preloaded -> earned=false, ZERO interstitial, dailyCap=1 preserved
+                simNativeUnavailField.SetValue(mgr, true);
+                interPreloadField.SetValue(mgr, true);
+                bool? resA = null;
+                mgr.ShowBonusStrictNativeAdPlacement("interstitial_bonus_chest_boost", ok => resA = ok, countdownSec: 3);
+                Assert.AreEqual(false, resA, "No-Fill Strict Native bonus must return earned=false.");
+                Assert.AreEqual(0, impressions.Count, "Strict Native bonus must NEVER fall back to Interstitial.");
+                Assert.IsTrue(mgr.IsPlacementEnabled("interstitial_bonus_chest_boost"), "Failed Native bonus must preserve dailyCap=1.");
+
+                // Path B: Native ready -> earned=true, Native impression recorded, dailyCap=1 consumed
+                simNativeUnavailField.SetValue(mgr, false);
+                bool? resB = null;
+                mgr.ShowBonusStrictNativeAdPlacement("interstitial_bonus_chest_boost", ok => resB = ok, countdownSec: 3);
+                Assert.AreEqual(true, resB, "Completed Strict Native bonus must return earned=true.");
+                Assert.AreEqual(1, impressions.Count);
+                Assert.AreEqual("native_advanced:interstitial_bonus_chest_boost", impressions[0]);
+                Assert.IsFalse(mgr.IsPlacementEnabled("interstitial_bonus_chest_boost"), "Awarded Native bonus must consume dailyCap=1.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void BonusButtons_UseRewardedAds_WithExactBackendSsvCustomData()
+        {
+            string appPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            string appSrc = File.ReadAllText(appPath);
+
+            // 1. All 6 bonus buttons (all 2X boosts, Extra Spin, Bonus Kit Box, Armory Trial) strictly route through ShowRewardedPlacement with _save?.userId + backend-matching SSV customData
+            Assert.IsTrue(appSrc.Contains("ShowRewardedPlacement(\"rewarded_daily_spin\", _save?.userId, earned =>") && appSrc.Contains("}, \"lucky_spin\");"),
+                "Lucky Wheel EXTRA SPIN (AD) must use Rewarded Ad placement rewarded_daily_spin with SSV customData 'lucky_spin'.");
+            Assert.IsTrue(appSrc.Contains("ShowRewardedPlacement(\"rewarded_bucket_2x\", _save?.userId, earned =>") && appSrc.Contains("}, \"coin_bucket_2x\");"),
+                "Coin Bucket 2X COLLECT must use Rewarded Ad placement rewarded_bucket_2x with SSV customData 'coin_bucket_2x'.");
+            Assert.IsTrue(appSrc.Contains("ShowRewardedPlacement(\"rewarded_daily_2x\", _save?.userId, earned =>") && appSrc.Contains("}, \"daily_2x\");"),
+                "Daily Streak 2X CLAIM must use Rewarded Ad placement rewarded_daily_2x with SSV customData 'daily_2x'.");
+            Assert.IsTrue(appSrc.Contains("ShowRewardedPlacement(\"rewarded_armory_trial\", _save?.userId, earned =>") && appSrc.Contains("}, \"armory_trial\");"),
+                "Armory 24H FREE TRIAL must use Rewarded Ad placement rewarded_armory_trial with SSV customData 'armory_trial'.");
+            Assert.IsTrue(appSrc.Contains("ShowRewardedPlacement(\"rewarded_chest_boost\", _save?.userId, earned =>") && appSrc.Contains("}, \"chest_boost\");"),
+                "Bonus Kit Box WATCH AD must use Rewarded Ad placement rewarded_chest_boost with SSV customData 'chest_boost'.");
+            Assert.IsTrue(appSrc.Contains("ShowRewardedPlacement(\"rewarded_double_coins\", _save?.userId, earned =>") && appSrc.Contains("isWinDouble ? \"match_2x\" : \"match_consolation\");"),
+                "Victory 2X Coins / Loss Rebate must use Rewarded Ad placement rewarded_double_coins with SSV customData 'match_2x' / 'match_consolation'.");
+
+            Assert.IsFalse(appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_spin\""),
+                "Lucky Wheel EXTRA SPIN must no longer use Short Interstitial.");
+            Assert.IsFalse(appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_bucket_2x\""),
+                "Coin Bucket 2X COLLECT must no longer use Short Interstitial.");
+            Assert.IsFalse(appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_daily_2x\""),
+                "Daily Streak 2X CLAIM must no longer use Short Interstitial.");
+            Assert.IsFalse(appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_armory_trial\""),
+                "Armory 24H FREE TRIAL must no longer use Short Interstitial.");
+            Assert.IsFalse(appSrc.Contains("ShowBonusStrictNativeAdPlacement(\"interstitial_bonus_chest_boost\""),
+                "Bonus Kit Box must use Rewarded Ad, not Native Ad.");
+            Assert.IsFalse(appSrc.Contains("ShowBonusInterstitialPlacement(\"interstitial_bonus_double_coins\""),
+                "Victory 2X Coins must use Rewarded Ad, not Short Interstitial.");
+
+            // 2. Runtime AdMobManager verification across all 6 rewarded placements & daily caps
+            var go = new GameObject("TestSixRewardedButtons");
+            try
+            {
+                var mgr = go.AddComponent<Emperor.Core.AdMobManager>();
+                mgr.InitializeConsentAndPreload();
+                mgr.ApplyRemotePolicy(new Emperor.Core.EssRemoteAdMobPolicyDto
+                {
+                    enabled = true,
+                    placements = new[]
+                    {
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_daily_spin", enabled = true, format = "rewarded", dailyCap = 2, cooldownSec = 0 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_bucket_2x", enabled = true, format = "rewarded", dailyCap = 1, cooldownSec = 0 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_daily_2x", enabled = true, format = "rewarded", dailyCap = 1, cooldownSec = 0 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_armory_trial", enabled = true, format = "rewarded", dailyCap = 1, cooldownSec = 0 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_chest_boost", enabled = true, format = "rewarded", dailyCap = 1, cooldownSec = 0 },
+                        new Emperor.Core.EssRemoteAdPlacementDto { id = "rewarded_double_coins", enabled = true, format = "rewarded", dailyCap = 2, cooldownSec = 0 }
+                    }
+                });
+
+                var completed = new List<string>();
+                mgr.OnAdTelemetryEvent += (ev, detail) => { if (ev == "AD_REWARDED_COMPLETE") completed.Add(detail); };
+
+                bool spin1 = false, spin2 = false, spin3 = true;
+                mgr.ShowRewardedPlacement("rewarded_daily_spin", "usr_1", ok => spin1 = ok, "lucky_spin");
+                mgr.ShowRewardedPlacement("rewarded_daily_spin", "usr_1", ok => spin2 = ok, "lucky_spin");
+                mgr.ShowRewardedPlacement("rewarded_daily_spin", "usr_1", ok => spin3 = ok, "lucky_spin");
+                Assert.IsTrue(spin1 && spin2, "First 2 rewarded_daily_spin watches must succeed.");
+                Assert.IsFalse(spin3, "3rd rewarded_daily_spin must be blocked by dailyCap=2.");
+
+                bool bucket = false, daily = false, trial = false, chest = false, chest2 = true, win2x = false, rebate = false;
+                mgr.ShowRewardedPlacement("rewarded_bucket_2x", "usr_1", ok => bucket = ok, "coin_bucket_2x");
+                mgr.ShowRewardedPlacement("rewarded_daily_2x", "usr_1", ok => daily = ok, "daily_2x");
+                mgr.ShowRewardedPlacement("rewarded_armory_trial", "usr_1", ok => trial = ok, "armory_trial");
+                mgr.ShowRewardedPlacement("rewarded_chest_boost", "usr_1", ok => chest = ok, "chest_boost");
+                mgr.ShowRewardedPlacement("rewarded_chest_boost", "usr_1", ok => chest2 = ok, "chest_boost");
+                mgr.ShowRewardedPlacement("rewarded_double_coins", "usr_1", ok => win2x = ok, "match_2x");
+                mgr.ShowRewardedPlacement("rewarded_double_coins", "usr_1", ok => rebate = ok, "match_consolation");
+                Assert.IsTrue(bucket && daily && trial && chest && win2x && rebate, "All 6 Rewarded placements must complete cleanly.");
+                Assert.IsFalse(chest2, "2nd rewarded_chest_boost must be blocked by dailyCap=1.");
+                Assert.AreEqual(8, completed.Count, "Expected 8 AD_REWARDED_COMPLETE telemetry events.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void FirstLaunchRegisterPrompt_ShowsAgainAfterX_NeverAfterRegisterOrContinueAsGuest()
+        {
+            var fresh = CarromSaveStore.CreateFresh();
+            Assert.IsTrue(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(fresh, prefAlreadySeen: false, isQaRun: false, forceUpdateActive: false),
+                "Brand-new first install must show the Club Register prompt.");
+
+            // If user tapped X on launch #1 (even if they played a match), it must still show again on next app open until they register or tap Continue as Guest
+            var dismissedViaXAndPlayed = CarromSaveStore.CreateFresh();
+            dismissedViaXAndPlayed.totalMatches = 2;
+            Assert.IsTrue(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(dismissedViaXAndPlayed, prefAlreadySeen: false, isQaRun: false, forceUpdateActive: false),
+                "Unregistered user who only tapped X must see the register prompt again on next app launch.");
+
+            // Never show a 2nd time once Continue as Guest / Registered marks it seen (via either PlayerPrefs or save flag)
+            Assert.IsFalse(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(fresh, prefAlreadySeen: true, isQaRun: false, forceUpdateActive: false),
+                "Must NEVER show again once PlayerPrefs seen/guest-accepted flag is set.");
+            var guestAcceptedSave = CarromSaveStore.CreateFresh();
+            guestAcceptedSave.hasSeenFirstLaunchRegisterPrompt = true;
+            Assert.IsFalse(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(guestAcceptedSave, prefAlreadySeen: false, isQaRun: false, forceUpdateActive: false),
+                "Must NEVER show again once save.hasSeenFirstLaunchRegisterPrompt is true.");
+
+            // Never show if user already registered (linkedProviders / non-guest provider / bonus claimed)
+            var linkedGoogle = CarromSaveStore.CreateFresh();
+            linkedGoogle.linkedProviders.Add("google");
+            Assert.IsFalse(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(linkedGoogle, prefAlreadySeen: false, isQaRun: false, forceUpdateActive: false),
+                "Already-registered Google user must NEVER see register prompt again.");
+
+            var linkedApple = CarromSaveStore.CreateFresh();
+            linkedApple.provider = "apple";
+            Assert.IsFalse(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(linkedApple, prefAlreadySeen: false, isQaRun: false, forceUpdateActive: false),
+                "Already-registered Apple user must NEVER see register prompt again.");
+
+            Assert.IsFalse(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(fresh, prefAlreadySeen: false, isQaRun: true, forceUpdateActive: false),
+                "QA capture mode must suppress register modal.");
+            Assert.IsFalse(CarromClashApp.ShouldShowFirstLaunchRegisterPrompt(fresh, prefAlreadySeen: false, isQaRun: false, forceUpdateActive: true),
+                "Force Update blocking modal must suppress register modal.");
+
+            // Verify X closes WITHOUT marking seen, while CloseSocialBtn (CONTINUE AS GUEST) marks seen!
+            string appPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            string appSrc = File.ReadAllText(appPath);
+            Assert.IsTrue(appSrc.Contains("CONTINUE AS GUEST"), "Register prompt must provide a clear CONTINUE AS GUEST option.");
+            Assert.IsTrue(appSrc.Contains("CreateModalCloseButton(\"CloseSocialXBtn\", card.transform, () => SetModalVisible(_socialConnectModal, false));"),
+                "Tapping X must close the modal without permanently suppressing next-launch prompt.");
+            Assert.IsTrue(appSrc.Contains("CreateTactileButton(\"CloseSocialBtn\"") && appSrc.Contains("MarkFirstLaunchRegisterPromptSeen(); SetModalVisible(_socialConnectModal, false);"),
+                "Tapping CONTINUE AS GUEST must mark prompt done so it does not show on future launches.");
+            Assert.IsTrue(appSrc.Contains("StartCoroutine(FirstLaunchRegisterPromptRoutine())"), "Start() must schedule first-launch register prompt outside QA mode.");
         }
     }
 }

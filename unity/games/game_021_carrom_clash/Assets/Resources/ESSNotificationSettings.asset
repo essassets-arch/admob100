@@ -16,6 +16,11 @@ MonoBehaviour:
   ExpectedPackageName: com.emperorsmartsolutions.carromclash
   ExpectedFirebaseProjectId: ess-multigame-notifications
   ExpectedFirebaseAppId: 1:403886749307:android:ee1e52da3229272296d4de
+  ExpectedIosBundleId: com.emperorsmartsolutions.carromclash
+  ExpectedIosFirebaseAppId: 1:403886749307:ios:cbd7e265a15a3f1196d4de
+  AppleTeamId: TK76923XQR
+  EnableAppleAppCheck: 1
+  AutoGenerateIosPodfile: 1
   BackendBaseUrl: https://push-api.emperorsmartsolutions.com
   RegistrationEndpointPath: /api/v1/installations/register
   RevocationEndpointPath: /api/v1/installations/revoke
@@ -26,7 +31,7 @@ MonoBehaviour:
   EnableBackendRegistration: 1
   EnableTelemetryReporting: 1
   EnableDebugLogging: 0
-  ProviderPreference: 1
+  ProviderPreference: 0
   EnablePlayIntegrityAppCheck: 1
   AllowDebugAppCheckInDevBuilds: 0
   PermissionPromptMode: 1
@@ -38,6 +43,7 @@ MonoBehaviour:
   - essgame
   - carromclash
   - https
+  AutoOpenHttpsClickUrls: 1
   ReservedNonPushDeepLinkPrefixes:
   - carromclash://oauth
   MaxRetryAttempts: 5

@@ -34,6 +34,29 @@ const LinkOAuthSchema = z
   })
   .strict();
 
+const SignInOAuthSchema = z
+  .object({
+    provider: z.enum(["google", "apple", "facebook", "snapchat"]),
+    idToken: z.string().trim().min(6).max(4096),
+    countryCode: z.string().trim().length(2).optional(),
+    deviceInfo: z.string().trim().max(120).optional(),
+  })
+  .strict();
+
+export async function tryResolveActivePlayer(
+  req: FastifyRequest,
+  store: ICarromStore,
+  tokens: TokenService
+): Promise<PlayerSnapshot | null> {
+  const auth = req.headers.authorization;
+  if (!auth || !auth.startsWith("Bearer ")) return null;
+  const claims = await tokens.verifyAccessToken(auth.slice(7).trim());
+  if (!claims) return null;
+  const player = await store.getPlayer(claims.sub);
+  if (!player || player.status !== "ACTIVE") return null;
+  return player;
+}
+
 export async function requireActivePlayer(
   req: FastifyRequest,
   store: ICarromStore,
@@ -245,6 +268,78 @@ export function registerAuthRoutes(
       refreshToken: refresh.raw,
       expiresInSec: 900,
       player: merged,
+    });
+  });
+
+  // Unauthenticated OAuth sign-in / recovery endpoint: allows OAuth-linked devices whose refresh
+  // token expired/revoked (403 ACCOUNT_REQUIRES_OAUTH on /v1/auth/guest) to sign back in directly
+  // using a cryptographically verified Google/Apple/Facebook/Snapchat token without needing a guest JWT first.
+  app.post("/v1/auth/oauth/signin", async (req, reply) => {
+    const parsed = SignInOAuthSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        statusCode: 400,
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid OAuth sign-in payload.",
+        requestId: req.id,
+      });
+    }
+
+    const verified = await tokens.verifyOAuthToken(parsed.data.provider, parsed.data.idToken, false);
+    const player = await store.signInWithOAuthIdentity(
+      verified.provider,
+      verified.subject,
+      verified.emailMasked,
+      verified.displayName,
+      verified.avatarUrl,
+      verified.avatarProvider,
+      parsed.data.countryCode
+    );
+    if (env) {
+      const banCheck = await checkGlobalBanWithCore(env, player.userId);
+      if (banCheck.banned) {
+        await store.revokeAllRefreshTokens(player.userId);
+        return reply.code(403).send({
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+          message: banCheck.reason || "This account is suspended.",
+          requestId: req.id,
+        });
+      }
+    }
+
+    const accessToken = await tokens.signAccessToken({
+      sub: player.userId,
+      role: player.role,
+      provider: player.provider,
+    });
+    const refresh = tokens.generateRefreshToken();
+    await store.saveRefreshToken({
+      userId: player.userId,
+      familyId: crypto.randomUUID(),
+      tokenHash: refresh.hash,
+      deviceInfo: parsed.data.deviceInfo ?? `oauth_signin_${verified.provider}`,
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+
+    if (env) {
+      void syncPlayerToCore(env, {
+        gameId: "carrom_clash_021",
+        userId: player.userId,
+        provider: player.provider,
+        displayName: player.displayName,
+        countryCode: player.countryCode,
+        eloRating: player.eloRating,
+        coins: player.coins,
+      });
+    }
+
+    reply.header("Cache-Control", "private, no-store");
+    return reply.send({
+      accessToken,
+      refreshToken: refresh.raw,
+      expiresInSec: 900,
+      player,
     });
   });
 

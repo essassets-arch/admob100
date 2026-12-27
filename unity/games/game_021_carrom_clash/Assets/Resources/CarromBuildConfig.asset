@@ -19,18 +19,20 @@ MonoBehaviour:
   prodCoreApiUrl: https://api.emperorsmartsolutions.com
   deepLinkBaseUrl: https://carrom.emperorsmartsolutions.com
   allowSameOriginPort4176InWebGl: 1
-  androidAdMobAppId: ca-app-pub-9661048212416719~5335114277
-  androidBannerUnitId: ca-app-pub-9661048212416719/3281338563
-  androidInterstitialUnitId: ca-app-pub-9661048212416719/1395869265
-  androidRewardedUnitId: ca-app-pub-9661048212416719/9463603533
-  androidAppOpenUnitId: ca-app-pub-9661048212416719/5918358191
-  androidNativeUnitId: ca-app-pub-9661048212416719/4499206992
-  iosAdMobAppId: ca-app-pub-9661048212416719~8127289374
-  iosBannerUnitId: ca-app-pub-9661048212416719/8391334054
-  iosInterstitialUnitId: ca-app-pub-9661048212416719/6459305283
-  iosRewardedUnitId: ca-app-pub-9661048212416719/8199762365
-  iosAppOpenUnitId: ca-app-pub-9661048212416719/2679842373
-  iosNativeUnitId: ca-app-pub-9661048212416719/1383098224
+  androidAdMobAppId: ca-app-pub-9242941777849545~8872725952
+  androidBannerUnitId: ca-app-pub-9242941777849545/5076262810
+  androidInterstitialUnitId: ca-app-pub-9242941777849545/3383907196
+  androidRewardedInterstitialUnitId: ca-app-pub-9242941777849545/4798070379
+  androidRewardedUnitId: ca-app-pub-9242941777849545/9994235932
+  androidAppOpenUnitId: ca-app-pub-9242941777849545/7731355475
+  androidNativeUnitId: ca-app-pub-9242941777849545/8401952667
+  iosAdMobAppId: ca-app-pub-9242941777849545~2247928657
+  iosBannerUnitId: ca-app-pub-9242941777849545/3389299136
+  iosInterstitialUnitId: ca-app-pub-9242941777849545/7834288091
+  iosRewardedInterstitialUnitId: ca-app-pub-9242941777849545/1596182806
+  iosRewardedUnitId: ca-app-pub-9242941777849545/3495587832
+  iosAppOpenUnitId: ca-app-pub-9242941777849545/1772965139
+  iosNativeUnitId: ca-app-pub-9242941777849545/1413359137
   androidUnityAdsGameId: 800536583
   androidUnityAdsBannerPlacement: Banner_Android
   androidUnityAdsInterstitialPlacement: Interstitial_Android

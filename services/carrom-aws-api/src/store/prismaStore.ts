@@ -310,17 +310,18 @@ export class PrismaCarromStore implements ICarromStore {
     displayName?: string,
     countryCode?: string
   ): Promise<PlayerSnapshot> {
-    const existing = await this.prisma.oAuthIdentity.findUnique({
-      where: { provider_providerSubject: { provider: "guest", providerSubject: deviceKey } },
-      include: {
-        user: {
-          include: {
-            identities: { select: { provider: true } },
+    const loadExistingGuest = async (): Promise<PlayerSnapshot | null> => {
+      const existing = await this.prisma.oAuthIdentity.findUnique({
+        where: { provider_providerSubject: { provider: "guest", providerSubject: deviceKey } },
+        include: {
+          user: {
+            include: {
+              identities: { select: { provider: true } },
+            },
           },
         },
-      },
-    });
-    if (existing?.user) {
+      });
+      if (!existing?.user) return null;
       if (existing.user.status === "SUSPENDED") {
         throw Object.assign(new Error("Account is suspended."), {
           statusCode: 403,
@@ -338,7 +339,11 @@ export class PrismaCarromStore implements ICarromStore {
         const snap = await this.getPlayer(existing.userId);
         if (snap) return snap;
       }
-    }
+      return null;
+    };
+
+    const existingSnap = await loadExistingGuest();
+    if (existingSnap) return existingSnap;
 
     const userId = crypto.randomUUID();
     const safeName = (displayName || `Striker_${userId.slice(0, 4).toUpperCase()}`)
@@ -348,57 +353,71 @@ export class PrismaCarromStore implements ICarromStore {
     const now = new Date();
     const today = formatUtcDate(now);
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.user.create({
-        data: {
-          id: userId,
-          status: "ACTIVE",
-          role: "PLAYER",
-          identities: {
-            create: { provider: "guest", providerSubject: deviceKey },
-          },
-          profile: {
-            create: { displayName: safeName, countryCode: safeCountry },
-          },
-          retentionState: {
-            create: {
-              coinBucketStartedAt: now,
-              goldenKeys: 0,
-              socialLinkBonusClaimed: false,
-              dailyMissionsUtcDate: today,
-              missionsJson: createDefaultDailyMissions() as unknown as Prisma.InputJsonValue,
-              rewardedCapsUtcDate: today,
-              rewardedCapsJson: {} as Prisma.InputJsonValue,
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.create({
+          data: {
+            id: userId,
+            status: "ACTIVE",
+            role: "PLAYER",
+            identities: {
+              create: { provider: "guest", providerSubject: deviceKey },
+            },
+            profile: {
+              create: { displayName: safeName, countryCode: safeCountry },
+            },
+            retentionState: {
+              create: {
+                coinBucketStartedAt: now,
+                goldenKeys: 0,
+                socialLinkBonusClaimed: false,
+                dailyMissionsUtcDate: today,
+                missionsJson: createDefaultDailyMissions() as unknown as Prisma.InputJsonValue,
+                rewardedCapsUtcDate: today,
+                rewardedCapsJson: {} as Prisma.InputJsonValue,
+              },
+            },
+            walletEntries: {
+              createMany: {
+                data: [
+                  {
+                    currency: "coins",
+                    deltaAmount: 500,
+                    reason: "starter_grant",
+                    idempotencyKey: `starter_coins_${userId}`,
+                  },
+                  {
+                    currency: "freezes",
+                    deltaAmount: 1,
+                    reason: "starter_freeze",
+                    idempotencyKey: `starter_freezes_${userId}`,
+                  },
+                ],
+              },
+            },
+            winChests: {
+              create: {
+                slotIndex: 0,
+                rarity: "bronze",
+                unlocksAt: new Date(now.getTime() - 1000),
+              },
             },
           },
-          walletEntries: {
-            createMany: {
-              data: [
-                {
-                  currency: "coins",
-                  deltaAmount: 500,
-                  reason: "starter_grant",
-                  idempotencyKey: `starter_coins_${userId}`,
-                },
-                {
-                  currency: "freezes",
-                  deltaAmount: 1,
-                  reason: "starter_freeze",
-                  idempotencyKey: `starter_freezes_${userId}`,
-                },
-              ],
-            },
-          },
-          winChests: {
-            create: {
-              slotIndex: 0,
-              rarity: "bronze",
-              unlocksAt: new Date(now.getTime() - 1000),
-            },
-          },
-        },
+        });
       });
-    });
+    } catch (err) {
+      // Idempotent concurrency recovery when two startup requests race to create the same guest deviceKey.
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code?: unknown }).code === "P2002"
+      ) {
+        const raced = await loadExistingGuest();
+        if (raced) return raced;
+      }
+      throw err;
+    }
 
     await this.syncLeaderboardCache(userId, safeCountry, 1200);
     return (await this.getPlayer(userId))!;
@@ -549,6 +568,150 @@ export class PrismaCarromStore implements ICarromStore {
       });
     });
 
+    return (await this.getPlayer(userId))!;
+  }
+
+  async signInWithOAuthIdentity(
+    provider: "google" | "apple" | "facebook" | "snapchat",
+    providerSubject: string,
+    emailMasked?: string,
+    displayName?: string,
+    avatarUrl?: string,
+    avatarProvider?: string,
+    countryCode?: string
+  ): Promise<PlayerSnapshot> {
+    const loadExistingOAuth = async (): Promise<PlayerSnapshot | null> => {
+      const existing = await this.prisma.oAuthIdentity.findUnique({
+        where: { provider_providerSubject: { provider, providerSubject } },
+        include: { user: { select: { status: true } } },
+      });
+      if (!existing?.user) return null;
+      if (existing.user.status === "SUSPENDED") {
+        throw Object.assign(new Error("Account is suspended."), {
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+        });
+      }
+      if (existing.user.status !== "ACTIVE") return null;
+
+      if (emailMasked) {
+        await this.prisma.oAuthIdentity
+          .update({
+            where: { provider_providerSubject: { provider, providerSubject } },
+            data: { emailMasked },
+          })
+          .catch(() => undefined);
+      }
+      if (avatarUrl || avatarProvider) {
+        await this.prisma.carromProfile
+          .update({
+            where: { userId: existing.userId },
+            data: {
+              ...(avatarUrl ? { avatarUrl } : {}),
+              ...(avatarProvider ? { avatarProvider } : {}),
+            },
+          })
+          .catch(() => undefined);
+      }
+      return this.getPlayer(existing.userId);
+    };
+
+    const existingSnap = await loadExistingOAuth();
+    if (existingSnap) return existingSnap;
+
+    const userId = crypto.randomUUID();
+    const safeName = (displayName || `Striker_${userId.slice(0, 4).toUpperCase()}`)
+      .trim()
+      .slice(0, 32);
+    const safeCountry = (countryCode || "US").toUpperCase().slice(0, 2);
+    const now = new Date();
+    const today = formatUtcDate(now);
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.create({
+          data: {
+            id: userId,
+            status: "ACTIVE",
+            role: "PLAYER",
+            identities: {
+              create: { provider, providerSubject, emailMasked },
+            },
+            profile: {
+              create: {
+                displayName: safeName,
+                countryCode: safeCountry,
+                avatarUrl: avatarUrl ?? null,
+                avatarProvider: avatarProvider ?? provider,
+              },
+            },
+            retentionState: {
+              create: {
+                coinBucketStartedAt: now,
+                goldenKeys: 0,
+                socialLinkBonusClaimed: true,
+                dailyMissionsUtcDate: today,
+                missionsJson: createDefaultDailyMissions() as unknown as Prisma.InputJsonValue,
+                rewardedCapsUtcDate: today,
+                rewardedCapsJson: {} as Prisma.InputJsonValue,
+              },
+            },
+            walletEntries: {
+              createMany: {
+                data: [
+                  {
+                    currency: "coins",
+                    deltaAmount: 500,
+                    reason: "starter_grant",
+                    idempotencyKey: `starter_coins_${userId}`,
+                  },
+                  {
+                    currency: "coins",
+                    deltaAmount: SOCIAL_LINK_BONUS_COINS,
+                    reason: "social_link_bonus",
+                    idempotencyKey: "social_link_bonus",
+                  },
+                  {
+                    currency: "freezes",
+                    deltaAmount: 1,
+                    reason: "starter_freeze",
+                    idempotencyKey: `starter_freezes_${userId}`,
+                  },
+                ],
+              },
+            },
+            winChests: {
+              create: {
+                slotIndex: 0,
+                rarity: "bronze",
+                unlocksAt: new Date(now.getTime() - 1000),
+              },
+            },
+            auditLogs: {
+              create: {
+                action: "OAUTH_SIGNIN_CREATED",
+                entityType: "user",
+                entityId: userId,
+                metaJson: { provider, hasAvatar: Boolean(avatarUrl) },
+              },
+            },
+          },
+        });
+      });
+    } catch (err) {
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code?: unknown }).code === "P2002"
+      ) {
+        const raced = await loadExistingOAuth();
+        if (raced) return raced;
+      }
+      throw err;
+    }
+
+    await this.syncLeaderboardCache(userId, safeCountry, 1200);
     return (await this.getPlayer(userId))!;
   }
 

@@ -103,16 +103,16 @@
       "appOpenCooldownHours": 1,
       "skipAppOpenOnFirstLaunch": true,
       "androidUnitIds": {
-        "rewarded": "ca-app-pub-9661048212416719/9463603533",
-        "interstitial": "ca-app-pub-9661048212416719/1395869265",
-        "banner": "ca-app-pub-9661048212416719/3281338563",
-        "appOpen": "ca-app-pub-9661048212416719/5918358191"
+        "rewarded": "ca-app-pub-9242941777849545/9994235932",
+        "interstitial": "ca-app-pub-9242941777849545/3383907196",
+        "banner": "ca-app-pub-9242941777849545/5076262810",
+        "appOpen": "ca-app-pub-9242941777849545/7731355475"
       },
       "iosUnitIds": {
-        "rewarded": "ca-app-pub-9661048212416719/8199762365",
-        "interstitial": "ca-app-pub-9661048212416719/6459305283",
-        "banner": "ca-app-pub-9661048212416719/8391334054",
-        "appOpen": "ca-app-pub-9661048212416719/2679842373"
+        "rewarded": "ca-app-pub-9242941777849545/3495587832",
+        "interstitial": "ca-app-pub-9242941777849545/7834288091",
+        "banner": "ca-app-pub-9242941777849545/3389299136",
+        "appOpen": "ca-app-pub-9242941777849545/1772965139"
       },
       "placements": [
         {
@@ -217,8 +217,8 @@
         },
         {
           "id": "interstitial_lobby_play_online",
-          "label": "Lobby Play Online Closable Interstitial",
-          "enabled": true,
+          "label": "Lobby Play Online (Disabled — Ad-Free Direct Entry)",
+          "enabled": false,
           "format": "interstitial",
           "dailyCap": 0,
           "cooldownSec": 30,
@@ -267,7 +267,7 @@
         },
         {
           "id": "interstitial_lucky_wheel_free",
-          "label": "Free Lucky Spin Claim Interstitial",
+          "label": "Free Lucky Spin Claim Strict Native Ad (3-2-1 -> X)",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
@@ -277,7 +277,7 @@
         },
         {
           "id": "interstitial_coin_bucket_collect",
-          "label": "Coin Bucket Collect Interstitial",
+          "label": "Coin Bucket Collect Strict Native Ad (3-2-1 -> X)",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
@@ -287,7 +287,7 @@
         },
         {
           "id": "interstitial_daily_streak_claim",
-          "label": "Daily Streak Free Claim Interstitial",
+          "label": "Daily Streak Free Claim Strict Native Ad (3-2-1 -> X)",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
@@ -297,7 +297,7 @@
         },
         {
           "id": "interstitial_golden_key_vault",
-          "label": "Golden Key Vault Open Interstitial",
+          "label": "Golden Key Vault Open Strict Native Ad (3-2-1 -> X)",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 0,
@@ -347,7 +347,7 @@
         },
         {
           "id": "interstitial_bonus_chest_boost",
-          "label": "Short Interstitial Bonus Kit Box",
+          "label": "Legacy Bonus Kit Box Short Interstitial",
           "enabled": true,
           "format": "interstitial",
           "dailyCap": 3,

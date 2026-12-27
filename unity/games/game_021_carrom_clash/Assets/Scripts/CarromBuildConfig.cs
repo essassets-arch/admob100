@@ -17,8 +17,8 @@ namespace Emperor.CarromClash
     [CreateAssetMenu(fileName = "CarromBuildConfig", menuName = "Emperor/Carrom Clash Build Config")]
     public class CarromBuildConfig : ScriptableObject
     {
-        public const int CurrentAndroidVersionCode = 30;
-        public const int CurrentIosBuildNumber = 22;
+        public const int CurrentAndroidVersionCode = 41;
+        public const int CurrentIosBuildNumber = 29;
 
         public CarromEnvironment activeEnvironment = CarromEnvironment.Dev;
         public string devApiUrl = "http://127.0.0.1:4201";
@@ -28,21 +28,23 @@ namespace Emperor.CarromClash
         public string deepLinkBaseUrl = "https://carrom.emperorsmartsolutions.com";
         public bool allowSameOriginPort4176InWebGl = true;
 
-        // Verified Google AdMob Android Production IDs (Test-ID guard active in Editor & Debug builds!)
-        public string androidAdMobAppId = "ca-app-pub-9661048212416719~5335114277";
-        public string androidBannerUnitId = "ca-app-pub-9661048212416719/3281338563";
-        public string androidInterstitialUnitId = "ca-app-pub-9661048212416719/1395869265";
-        public string androidRewardedUnitId = "ca-app-pub-9661048212416719/9463603533";
-        public string androidAppOpenUnitId = "ca-app-pub-9661048212416719/5918358191";
-        public string androidNativeUnitId = "ca-app-pub-9661048212416719/4499206992";
+        // Verified Google AdMob Android Production IDs (pub-9242941777849545 ~8872725952; Test-ID guard active in Editor & Debug builds!)
+        public string androidAdMobAppId = "ca-app-pub-9242941777849545~8872725952";
+        public string androidBannerUnitId = "ca-app-pub-9242941777849545/5076262810";
+        public string androidInterstitialUnitId = "ca-app-pub-9242941777849545/3383907196";
+        public string androidRewardedInterstitialUnitId = "ca-app-pub-9242941777849545/4798070379";
+        public string androidRewardedUnitId = "ca-app-pub-9242941777849545/9994235932";
+        public string androidAppOpenUnitId = "ca-app-pub-9242941777849545/7731355475";
+        public string androidNativeUnitId = "ca-app-pub-9242941777849545/8401952667";
 
-        // Verified Google AdMob iOS Production IDs (Carrom Clash: Club Tour ~8127289374, Store ID 6843290784)
-        public string iosAdMobAppId = "ca-app-pub-9661048212416719~8127289374";
-        public string iosBannerUnitId = "ca-app-pub-9661048212416719/8391334054";
-        public string iosInterstitialUnitId = "ca-app-pub-9661048212416719/6459305283";
-        public string iosRewardedUnitId = "ca-app-pub-9661048212416719/8199762365";
-        public string iosAppOpenUnitId = "ca-app-pub-9661048212416719/2679842373";
-        public string iosNativeUnitId = "ca-app-pub-9661048212416719/1383098224";
+        // Verified Google AdMob iOS Production IDs (pub-9242941777849545 ~2247928657, Store ID 6843290784)
+        public string iosAdMobAppId = "ca-app-pub-9242941777849545~2247928657";
+        public string iosBannerUnitId = "ca-app-pub-9242941777849545/3389299136";
+        public string iosInterstitialUnitId = "ca-app-pub-9242941777849545/7834288091";
+        public string iosRewardedInterstitialUnitId = "ca-app-pub-9242941777849545/1596182806";
+        public string iosRewardedUnitId = "ca-app-pub-9242941777849545/3495587832";
+        public string iosAppOpenUnitId = "ca-app-pub-9242941777849545/1772965139";
+        public string iosNativeUnitId = "ca-app-pub-9242941777849545/1413359137";
 
         // Verified Unity Ads Fallback IDs (Direct SDK Waterfall when AdMob fails / no-fill + Mediation Bidding IDs)
         public string androidUnityAdsGameId = "800536583";

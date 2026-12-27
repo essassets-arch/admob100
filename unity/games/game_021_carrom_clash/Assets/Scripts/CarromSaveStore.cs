@@ -68,6 +68,7 @@ namespace Emperor.CarromClash
         public bool isUnder13QuickChatOnly = false;
         public bool passPlayRotateBoard = false;
         public bool socialLinkBonusClaimed = false;
+        public bool hasSeenFirstLaunchRegisterPrompt = false;
         public bool completedFirstBreak = false;
         public List<string> linkedProviders = new List<string>();
         public EssDailyHooksSaveData dailyHooks = new EssDailyHooksSaveData();

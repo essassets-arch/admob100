@@ -15,12 +15,14 @@ namespace Emperor.CarromClash.Push
     /// </summary>
     public static class ESSGamePushBootstrap
     {
-        private const string GameDisplayName       = "Carrom Clash";
-        private const string ExpectedPackageName   = "com.emperorsmartsolutions.carromclash";
-        private const string ExpectedFirebaseAppId = "1:403886749307:android:ee1e52da3229272296d4de";
-        private const string DefaultChannelId      = "ess_carrom_alerts";
-        private const string DefaultChannelName    = "Carrom Clash Alerts";
-        private const string GameDeepLinkScheme    = "carromclash";
+        private const string GameDisplayName          = "Carrom Clash";
+        private const string ExpectedPackageName      = "com.emperorsmartsolutions.carromclash";
+        private const string ExpectedFirebaseAppId    = "1:403886749307:android:ee1e52da3229272296d4de";
+        private const string ExpectedIosFirebaseAppId = "1:403886749307:ios:cbd7e265a15a3f1196d4de";
+        private const string AppleTeamId              = "TK76923XQR";
+        private const string DefaultChannelId         = "ess_carrom_alerts";
+        private const string DefaultChannelName       = "Carrom Clash Alerts";
+        private const string GameDeepLinkScheme       = "carromclash";
 
         // Shared central ESS infrastructure
         private const string CentralFirebaseProjectId = "ess-multigame-notifications";
@@ -29,8 +31,8 @@ namespace Emperor.CarromClash.Push
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void InitializePushNotifications()
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (Application.platform != RuntimePlatform.Android || Application.isEditor)
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if ((Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer) || Application.isEditor)
             {
                 return;
             }
@@ -40,6 +42,11 @@ namespace Emperor.CarromClash.Push
             settings.ExpectedPackageName       = ExpectedPackageName;
             settings.ExpectedFirebaseProjectId = CentralFirebaseProjectId;
             settings.ExpectedFirebaseAppId     = ExpectedFirebaseAppId;
+            settings.ExpectedIosBundleId       = ExpectedPackageName;
+            settings.ExpectedIosFirebaseAppId  = ExpectedIosFirebaseAppId;
+            settings.AppleTeamId               = AppleTeamId;
+            settings.EnableAppleAppCheck       = true;
+            settings.AutoGenerateIosPodfile    = true;
 
             settings.BackendBaseUrl            = CentralBackendBaseUrl;
             settings.RegistrationEndpointPath  = "/api/v1/installations/register";
@@ -55,18 +62,19 @@ namespace Emperor.CarromClash.Push
 #else
             settings.EnableDebugLogging        = false;
 #endif
-            settings.ProviderPreference        = ESSPushProviderPreference.NativeAndroidFidBridge;
+            settings.ProviderPreference        = ESSPushProviderPreference.AutoDetect;
 
-            // Production Play Integrity App Check (zero static secrets inside APK/AAB)
+            // Production Play Integrity (Android) + App Attest (iOS) App Check (zero static secrets)
             settings.EnablePlayIntegrityAppCheck  = true;
             settings.AllowDebugAppCheckInDevBuilds = false;
 
-            // Prompt Android 13-17 POST_NOTIFICATIONS cleanly ONCE on first launch (never nags if denied)
+            // Prompt notification permission cleanly ONCE on first launch (never nags if denied)
             settings.PermissionPromptMode      = ESSPermissionPromptMode.PromptOnceOnFirstInit;
             settings.DefaultChannelId          = DefaultChannelId;
             settings.DefaultChannelName        = DefaultChannelName;
             settings.DefaultChannelDescription = $"Match alerts, daily rewards, and club updates for {GameDisplayName}.";
             settings.AllowedDeepLinkSchemes    = new[] { "essgame", GameDeepLinkScheme, "https" };
+            settings.AutoOpenHttpsClickUrls    = true;
             settings.ReservedNonPushDeepLinkPrefixes = new[] { "carromclash://oauth" };
 
             IESSAttestationProvider attestationProvider = null;

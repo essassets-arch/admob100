@@ -13,13 +13,15 @@ namespace Emperor.CarromClash.Push.Editor
 {
     public static class ESSGamePushEditorHelper
     {
-        private const string AssetPath             = "Assets/Resources/ESSNotificationSettings.asset";
-        private const string GameDisplayName       = "Carrom Clash";
-        private const string ExpectedPackageName   = "com.emperorsmartsolutions.carromclash";
-        private const string ExpectedFirebaseAppId = "1:403886749307:android:ee1e52da3229272296d4de";
-        private const string DefaultChannelId      = "ess_carrom_alerts";
-        private const string DefaultChannelName    = "Carrom Clash Alerts";
-        private const string GameDeepLinkScheme    = "carromclash";
+        private const string AssetPath                = "Assets/Resources/ESSNotificationSettings.asset";
+        private const string GameDisplayName          = "Carrom Clash";
+        private const string ExpectedPackageName      = "com.emperorsmartsolutions.carromclash";
+        private const string ExpectedFirebaseAppId    = "1:403886749307:android:ee1e52da3229272296d4de";
+        private const string ExpectedIosFirebaseAppId = "1:403886749307:ios:cbd7e265a15a3f1196d4de";
+        private const string AppleTeamId              = "TK76923XQR";
+        private const string DefaultChannelId         = "ess_carrom_alerts";
+        private const string DefaultChannelName       = "Carrom Clash Alerts";
+        private const string GameDeepLinkScheme       = "carromclash";
 
         [MenuItem("Emperor/Push Notifications/1. Generate or Sync ESSNotificationSettings.asset")]
         public static ESSNotificationSettings EnsureSettingsAsset()
@@ -36,6 +38,11 @@ namespace Emperor.CarromClash.Push.Editor
             asset.ExpectedPackageName             = ExpectedPackageName;
             asset.ExpectedFirebaseProjectId       = "ess-multigame-notifications";
             asset.ExpectedFirebaseAppId           = ExpectedFirebaseAppId;
+            asset.ExpectedIosBundleId             = ExpectedPackageName;
+            asset.ExpectedIosFirebaseAppId        = ExpectedIosFirebaseAppId;
+            asset.AppleTeamId                     = AppleTeamId;
+            asset.EnableAppleAppCheck             = true;
+            asset.AutoGenerateIosPodfile          = true;
             asset.BackendBaseUrl                  = "https://push-api.emperorsmartsolutions.com";
             asset.RegistrationEndpointPath        = "/api/v1/installations/register";
             asset.RevocationEndpointPath          = "/api/v1/installations/revoke";
@@ -45,7 +52,7 @@ namespace Emperor.CarromClash.Push.Editor
             asset.EnableBackendRegistration       = true;
             asset.EnableTelemetryReporting        = true;
             asset.EnableDebugLogging              = false;
-            asset.ProviderPreference              = ESSPushProviderPreference.NativeAndroidFidBridge;
+            asset.ProviderPreference              = ESSPushProviderPreference.AutoDetect;
             asset.EnablePlayIntegrityAppCheck     = true;
             asset.AllowDebugAppCheckInDevBuilds   = false;
             asset.PermissionPromptMode            = ESSPermissionPromptMode.PromptOnceOnFirstInit;
@@ -53,6 +60,7 @@ namespace Emperor.CarromClash.Push.Editor
             asset.DefaultChannelName              = DefaultChannelName;
             asset.DefaultChannelDescription       = $"Match alerts, daily rewards, and club updates for {GameDisplayName}.";
             asset.AllowedDeepLinkSchemes          = new[] { "essgame", GameDeepLinkScheme, "https" };
+            asset.AutoOpenHttpsClickUrls          = true;
             asset.ReservedNonPushDeepLinkPrefixes = new[] { "carromclash://oauth" };
 
             EditorUtility.SetDirty(asset);

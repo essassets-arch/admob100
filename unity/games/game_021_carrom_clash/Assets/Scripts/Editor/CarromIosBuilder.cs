@@ -104,7 +104,8 @@ namespace Emperor.CarromClash.Editor
             if (cfg.iosBannerUnitId.Contains("3940256099942544", StringComparison.Ordinal) ||
                 cfg.iosInterstitialUnitId.Contains("3940256099942544", StringComparison.Ordinal) ||
                 cfg.iosRewardedUnitId.Contains("3940256099942544", StringComparison.Ordinal) ||
-                cfg.iosAppOpenUnitId.Contains("3940256099942544", StringComparison.Ordinal))
+                cfg.iosAppOpenUnitId.Contains("3940256099942544", StringComparison.Ordinal) ||
+                (!string.IsNullOrEmpty(cfg.iosNativeUnitId) && cfg.iosNativeUnitId.Contains("3940256099942544", StringComparison.Ordinal)))
             {
                 throw new Exception("iOS compliance guard failed — Google TEST AdMob Unit ID cannot ship to App Store!");
             }
@@ -138,7 +139,7 @@ namespace Emperor.CarromClash.Editor
             string envBundleVer = Environment.GetEnvironmentVariable("IOS_BUNDLE_VERSION");
             PlayerSettings.bundleVersion = !string.IsNullOrWhiteSpace(envBundleVer)
                 ? envBundleVer.Trim()
-                : "1.0.23";
+                : "1.0.25";
 
             string envBuildNum = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
             PlayerSettings.iOS.buildNumber = !string.IsNullOrWhiteSpace(envBuildNum)

@@ -2,17 +2,19 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppEnv } from "../../config/env.js";
-import { syncPlayerToCore } from "../../lib/platformCoreSync.js";
+import { checkGlobalBanWithCore, syncPlayerToCore } from "../../lib/platformCoreSync.js";
 import type { ICarromStore, PlayerSnapshot } from "../../store/dataStore.js";
-import { requireActivePlayer } from "./authRoutes.js";
-import type { SocialOAuthProvider, TokenService } from "./tokenService.js";
+import { tryResolveActivePlayer } from "./authRoutes.js";
+import { sha256Hex, type SocialOAuthProvider, type TokenService } from "./tokenService.js";
 
 interface PendingOAuthSession {
   sessionId: string;
-  state: string;
-  userId: string;
+  state?: string;
+  mode: "link" | "signin";
+  userId: string | null;
+  pollSecretHash?: string;
   provider: "google" | "snapchat" | "facebook";
-  codeVerifier: string;
+  codeVerifier?: string;
   createdAtMs: number;
   expiresAtMs: number;
   status: "PENDING" | "COMPLETED" | "FAILED";
@@ -26,7 +28,8 @@ interface PendingOAuthSession {
 }
 
 interface OAuthLaunchTicket {
-  userId: string;
+  mode: "link" | "signin";
+  userId: string | null;
   sessionId: string;
   provider: "google" | "snapchat" | "facebook";
   expiresAtMs: number;
@@ -43,7 +46,7 @@ function pruneExpiredSessions(now = Date.now()): void {
   for (const [id, sess] of sessionsById) {
     if (sess.expiresAtMs <= now) {
       sessionsById.delete(id);
-      sessionsByState.delete(sess.state);
+      if (sess.state) sessionsByState.delete(sess.state);
     }
   }
   for (const [tk, rec] of ticketsFallback) {
@@ -54,7 +57,16 @@ function pruneExpiredSessions(now = Date.now()): void {
     if (!oldestKey) break;
     const old = sessionsById.get(oldestKey);
     sessionsById.delete(oldestKey);
-    if (old) sessionsByState.delete(old.state);
+    if (old?.state) sessionsByState.delete(old.state);
+  }
+}
+
+function timingSafeHexEqual(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
   }
 }
 
@@ -137,6 +149,7 @@ const StartQuerySchema = z.union([
 const CompleteSessionSchema = z
   .object({
     sessionId: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    pollSecret: z.string().regex(/^[A-Za-z0-9_-]{24,128}$/).optional(),
   })
   .strict();
 
@@ -207,9 +220,10 @@ export function registerOAuthBrokerRoutes(
     });
   });
 
-  // Issue a 60-second single-use opaque OAuth launch ticket + server-generated sessionId (never put JWT in browser URL!)
+  // Issue a 60-second single-use opaque OAuth launch ticket + server-generated sessionId + PoP pollSecret
+  // Supports BOTH authenticated linking (Bearer present) and unauthenticated OAuth sign-in/recovery (no Bearer needed!).
   app.post("/v1/auth/oauth/ticket", async (req, reply) => {
-    const current = await requireActivePlayer(req, store, tokens);
+    const current = await tryResolveActivePlayer(req, store, tokens);
     const parsed = TicketBodySchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({
@@ -221,19 +235,39 @@ export function registerOAuthBrokerRoutes(
     }
 
     pruneExpiredSessions();
+    const now = Date.now();
+    const mode: "link" | "signin" = current ? "link" : "signin";
     const ticket = crypto.randomBytes(24).toString("base64url");
     const sessionId = crypto.randomBytes(18).toString("base64url");
+    const pollSecret = crypto.randomBytes(32).toString("base64url");
+    const pollSecretHash = sha256Hex(pollSecret);
+
+    // Pre-register the PENDING session immediately so early app-focus polls return PENDING (never 404!).
+    sessionsById.set(sessionId, {
+      sessionId,
+      mode,
+      userId: current?.userId ?? null,
+      pollSecretHash,
+      provider: parsed.data.provider,
+      createdAtMs: now,
+      expiresAtMs: now + SESSION_TTL_MS,
+      status: "PENDING",
+    });
+
     await saveLaunchTicket(ticket, {
-      userId: current.userId,
+      mode,
+      userId: current?.userId ?? null,
       sessionId,
       provider: parsed.data.provider,
-      expiresAtMs: Date.now() + TICKET_TTL_SEC * 1000,
+      expiresAtMs: now + TICKET_TTL_SEC * 1000,
     });
 
     reply.header("Cache-Control", "private, no-store");
     return reply.send({
       ticket,
       sessionId,
+      pollSecret,
+      mode,
       provider: parsed.data.provider,
       startUrl: `${publicBase}/v1/auth/oauth/start/${parsed.data.provider}?ticket=${encodeURIComponent(ticket)}`,
       expiresInSec: TICKET_TTL_SEC,
@@ -257,7 +291,8 @@ export function registerOAuthBrokerRoutes(
     }
 
     const { provider } = pParsed.data;
-    let userId = "";
+    let mode: "link" | "signin" = "link";
+    let userId: string | null = null;
     let sessionId = "";
 
     if ("ticket" in qParsed.data) {
@@ -273,7 +308,8 @@ export function registerOAuthBrokerRoutes(
           })
         );
       }
-      userId = consumed.userId;
+      mode = consumed.mode ?? (consumed.userId ? "link" : "signin");
+      userId = consumed.userId ?? null;
       sessionId = consumed.sessionId;
     } else {
       // Legacy fallback for pre-v1.0.5 clients; prevent cross-user sessionId hijacking
@@ -302,6 +338,7 @@ export function registerOAuthBrokerRoutes(
           })
         );
       }
+      mode = "link";
       userId = claims.sub;
       sessionId = qParsed.data.sessionId;
     }
@@ -389,13 +426,16 @@ export function registerOAuthBrokerRoutes(
     }
 
     const now = Date.now();
+    const preRegistered = sessionsById.get(sessionId);
     const record: PendingOAuthSession = {
       sessionId,
       state,
-      userId,
+      mode: preRegistered?.mode ?? mode,
+      userId: preRegistered?.userId ?? userId,
+      pollSecretHash: preRegistered?.pollSecretHash,
       provider,
       codeVerifier,
-      createdAtMs: now,
+      createdAtMs: preRegistered?.createdAtMs ?? now,
       expiresAtMs: now + SESSION_TTL_MS,
       status: "PENDING",
     };
@@ -448,6 +488,10 @@ export function registerOAuthBrokerRoutes(
     const redirectUri = `${publicBase}/v1/auth/oauth/callback/${provider}`;
     try {
       let tokenForVerify = "";
+
+      if (!sess.codeVerifier) {
+        throw new Error("Missing PKCE verifier for OAuth session.");
+      }
 
       if (provider === "snapchat") {
         const body = new URLSearchParams({
@@ -517,15 +561,35 @@ export function registerOAuthBrokerRoutes(
       }
 
       const verified = await tokens.verifyOAuthToken(provider as SocialOAuthProvider, tokenForVerify, true);
-      const merged = await store.linkOAuthIdentity(
-        sess.userId,
-        verified.provider,
-        verified.subject,
-        verified.emailMasked,
-        verified.displayName,
-        verified.avatarUrl,
-        verified.avatarProvider
-      );
+      const merged =
+        sess.mode === "link" && sess.userId
+          ? await store.linkOAuthIdentity(
+              sess.userId,
+              verified.provider,
+              verified.subject,
+              verified.emailMasked,
+              verified.displayName,
+              verified.avatarUrl,
+              verified.avatarProvider
+            )
+          : await store.signInWithOAuthIdentity(
+              verified.provider,
+              verified.subject,
+              verified.emailMasked,
+              verified.displayName,
+              verified.avatarUrl,
+              verified.avatarProvider
+            );
+
+      const banCheck = await checkGlobalBanWithCore(env, merged.userId);
+      if (banCheck.banned) {
+        await store.revokeAllRefreshTokens(merged.userId);
+        throw Object.assign(new Error(banCheck.reason || "This account is suspended."), {
+          statusCode: 403,
+          code: "ACCOUNT_SUSPENDED",
+        });
+      }
+
       const accessToken = await tokens.signAccessToken({
         sub: merged.userId,
         role: merged.role,
@@ -587,9 +651,10 @@ export function registerOAuthBrokerRoutes(
     }
   });
 
-  // One-time authenticated poll/complete endpoint invoked when Unity resumes or receives carromclash://oauth
+  // One-time poll/complete endpoint invoked when Unity resumes or receives carromclash://oauth.
+  // Authorized via EITHER valid Bearer JWT matching sess.userId (link mode / legacy clients)
+  // OR constant-time PoP pollSecret returned exclusively to the app instance that requested the ticket.
   app.post("/v1/auth/oauth/complete-session", async (req, reply) => {
-    const current = await requireActivePlayer(req, store, tokens);
     const parsed = CompleteSessionSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({
@@ -600,9 +665,42 @@ export function registerOAuthBrokerRoutes(
       });
     }
 
+    const current = await tryResolveActivePlayer(req, store, tokens);
+    if (!current && !parsed.data.pollSecret) {
+      return reply.code(401).send({
+        statusCode: 401,
+        code: "UNAUTHORIZED",
+        message: "Missing Bearer token or OAuth poll secret.",
+        requestId: req.id,
+      });
+    }
+
     pruneExpiredSessions();
     const sess = sessionsById.get(parsed.data.sessionId);
-    if (!sess || sess.userId !== current.userId) {
+    if (!sess) {
+      return reply.code(404).send({
+        statusCode: 404,
+        code: "OAUTH_SESSION_NOT_FOUND",
+        message: "OAuth session not found or expired.",
+        requestId: req.id,
+      });
+    }
+
+    const bearerMatches = Boolean(current && sess.userId && sess.userId === current.userId);
+    const secretMatches = Boolean(
+      parsed.data.pollSecret &&
+        sess.pollSecretHash &&
+        timingSafeHexEqual(sha256Hex(parsed.data.pollSecret), sess.pollSecretHash)
+    );
+    if (!bearerMatches && !secretMatches) {
+      if (!current) {
+        return reply.code(401).send({
+          statusCode: 401,
+          code: "INVALID_POLL_SECRET",
+          message: "Invalid OAuth session secret.",
+          requestId: req.id,
+        });
+      }
       return reply.code(404).send({
         statusCode: 404,
         code: "OAUTH_SESSION_NOT_FOUND",

@@ -33,7 +33,7 @@ namespace Emperor.CarromClash.Editor
                 "android:name=\"unityplayer.UnityActivity\"",
                 "android:hardwareAccelerated=\"true\"",
                 "com.google.android.gms.ads.APPLICATION_ID",
-                "ca-app-pub-9661048212416719~5335114277",
+                "ca-app-pub-9242941777849545~8872725952",
                 "android.permission.POST_NOTIFICATIONS",
                 "firebase_messaging_installation_id_enabled",
                 "ess_carrom_alerts",
@@ -172,8 +172,8 @@ namespace Emperor.CarromClash.Editor
 
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = "Carrom Clash";
-            PlayerSettings.bundleVersion = "1.0.28";
-            PlayerSettings.Android.bundleVersionCode = 30;
+            PlayerSettings.bundleVersion = "1.0.39";
+            PlayerSettings.Android.bundleVersionCode = 41;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.emperorsmartsolutions.carromclash");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;

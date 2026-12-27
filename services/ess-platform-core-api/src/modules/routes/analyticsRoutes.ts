@@ -129,7 +129,7 @@ export function registerAnalyticsRoutes(
     reply
       .header("Content-Type", "text/plain; charset=utf-8")
       .header("Cache-Control", "public, max-age=3600")
-      .send("google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0\n");
+      .send("google.com, pub-9242941777849545, DIRECT, f08c47fec0942fa0\ngoogle.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0\n");
   });
 
   // Batched telemetry ingestion (rate-limited, bounded payload, device-hashed for privacy)

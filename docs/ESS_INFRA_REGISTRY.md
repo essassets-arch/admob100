@@ -2,7 +2,7 @@
 
 > **SECURITY LAW:** NEVER commit passwords, API tokens, SSH keys, `.env` secrets, or credentialed `DATABASE_URL` strings here. Record ONLY host aliases, secret vault paths, env var names, and port allocations.
 
-- **Last Updated:** `2026-12-19`
+- **Last Updated:** `2026-12-25` (Live `carrom_api` rolled out on `i-0e26ecd0613bc6f67` via SSM `0686f262-f5cb-41d2-bff1-95c0cd8e80c1` with `carrom-aws-api:oauth-fix-20261225` `sha256:fd5bd92979748db10806972eaf3f2e7e15c79721e7bf9c9ef7cda5867dcc86da` [adds unauthenticated `POST /v1/auth/oauth/signin`, unauthenticated PoP `pollSecret` PKCE ticket/complete-session, pre-registered `PENDING` OAuth session, and `P2002` idempotent guest recovery while preserving strict `403 ACCOUNT_REQUIRES_OAUTH` & `app-ads.txt` `pub-9242941777849545`], pre-deploy S3 DB backup `ess_pg_20261225_163855.sql.gz`; rollback image `carrom-aws-api:appads-20261225` `sha256:dc5fbc1359e00242ec5e4572656d4e48b5054a0ccb1ffb4f813c63732c964fce` / ECR base `sha256:67794116dccadd363c8a7f2b6ffd83052efc34e7932a0195ed74f1094070a9ca` — note EC2 role is pull-only so ECR `:latest` syncs on next local Docker push)
 - **Apple App Store iOS Release Vault (Outside Git — Zero Plaintext Secrets!):** `C:\Users\SYSTEM3\.ess-vault\ios\` (Apple Team `TK76923XQR`, `iOS Distribution` cert `8ZQF686T82`, ASC API Key `Q4727J2WQH`, GitHub Actions `macos-26` secrets encrypted on `essassets-arch/admob100`):
   - **Carrom Clash: Club Tour** — App Apple ID `6843290784`, Profile `548K7ZQRXR`, live AWS Sydney `carrom_api` running `APPLE_CLIENT_IDS=com.emperorsmartsolutions.carromclash`
   - **InkClash: Nonogram Duel** — App Apple ID `6849505401`, Bundle ID `com.emperorsmartsolutions.nonogramduelstudio`, Profile `696N5Y457F` (`APPLE_PROVISION_PROFILE_INKCLASH_BASE64`), AdMob iOS `ca-app-pub-9661048212416719~3290244711`, Unity Ads iOS Game ID `800543768`, live AWS Sydney `nonogram_api` running `APPLE_CLIENT_IDS=com.emperorsmartsolutions.nonogramduelstudio` & `MIN_BINARY_VERSION=1.0.0`
@@ -43,7 +43,7 @@ All local backend/admin ports bind strictly to `127.0.0.1` except mobile LAN QA 
 ---
 
 ## 3. Production Domains, Secrets Manager Keys & Local Keystore Vault (NEVER Store Values in Git!)
-- **Root Domain (Hostinger DNS — Verified LIVE `2026-11-29`):** `emperorsmartsolutions.com` → `https://emperorsmartsolutions.com/app-ads.txt` (`200 OK`: `google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0`)
+- **Root Domain (Hostinger DNS — Verified LIVE `2026-12-25`):** `emperorsmartsolutions.com` → `https://emperorsmartsolutions.com/app-ads.txt` (`200 OK`, `166` lines: `pub-9242941777849545` + `pub-9661048212416719` + `unity.com, 165507400` + resellers; pre-change Hostinger snapshot `/home/u362391755/_fleet_vault/backups/emperorsmartsolutions.com_app_ads_20261225_055902/app-ads.txt`)
 - **AWS `ap-southeast-2` Live Production Subdomains (`13.54.107.62`, TTL `300`, Let's Encrypt HTTPS Verified `2026-11-29`):**
   - `https://admin.emperorsmartsolutions.com` → `ess-super-admin:3300` (`200 OK`, CORS + `SUPER_ADMIN` login verified)
   - `https://api.emperorsmartsolutions.com` → `ess-platform-core-api:4250` (`200 OK`, `storageMode: "prisma"`, `103` games, analytics timeseries verified)

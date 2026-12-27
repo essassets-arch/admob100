@@ -349,6 +349,7 @@ namespace Emperor.CarromClash
         private RectTransform _safeAreaRoot;
         private CarromSafeAreaFitter _safeAreaFitter;
         private GameObject _bannerGuardStrip;
+        private RectTransform _bannerGuardDividerRt;
         private int _lastReportedNativeBannerPx = 0;
         private int _lastBannerLayoutScreenH = -1;
 
@@ -441,9 +442,13 @@ namespace Emperor.CarromClash
         private TMP_Text _lobbyAvatarInit;
         private CarromOAuthConfigDto _oauthConfig;
         private string _pendingOAuthSessionId = "";
+        private string _pendingOAuthPollSecret = "";
         private string _pendingOAuthProvider = "";
         private bool _lastGoogleRequestWasExplicit = false;
         private bool _isPollingOAuth = false;
+        private bool _isAuthenticatingSilently = false;
+        private bool _resumeClubMatchAfterSignIn = false;
+        private bool _resumePrivateModalAfterSignIn = false;
         private CarromLuckyWheelView _luckyWheelView;
         private CarromCoinFlyVfx _coinFlyVfx;
         private TMP_Text _spinnerStatusText;
@@ -764,6 +769,7 @@ namespace Emperor.CarromClash
         private int _lastMatchEloDelta = 0;
         private bool _lastMatchQueenCovered = false;
         private string _lastOnlineMatchId = "";
+        private string _lastDismissedOnlineMatchId = "";
         private float _backgroundedAtRealtime = -1f;
         private float _matchStartedAtRealtime = -1f;
         private bool _isQaCaptureActive = false;
@@ -842,24 +848,30 @@ namespace Emperor.CarromClash
             }
             CarromBuildConfig buildCfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
 #if UNITY_IOS && !UNITY_EDITOR
-            string bannerId = buildCfg != null ? buildCfg.iosBannerUnitId : "";
-            string interId = buildCfg != null ? buildCfg.iosInterstitialUnitId : "";
-            string rewardId = buildCfg != null ? buildCfg.iosRewardedUnitId : "";
-            string appOpenId = buildCfg != null ? buildCfg.iosAppOpenUnitId : "";
-            _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId);
+            string bannerId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosBannerUnitId) ? buildCfg.iosBannerUnitId : "ca-app-pub-9242941777849545/3389299136";
+            string interId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosInterstitialUnitId) ? buildCfg.iosInterstitialUnitId : "ca-app-pub-9242941777849545/7834288091";
+            string rewardId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosRewardedUnitId) ? buildCfg.iosRewardedUnitId : "ca-app-pub-9242941777849545/3495587832";
+            string appOpenId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosAppOpenUnitId) ? buildCfg.iosAppOpenUnitId : "ca-app-pub-9242941777849545/1772965139";
+            string nativeId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosNativeUnitId)
+                ? buildCfg.iosNativeUnitId
+                : "ca-app-pub-9242941777849545/1413359137";
+            _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId, nativeId);
             _adMob.ConfigureUnityAdsFallback(
                 buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsGameId) ? buildCfg.iosUnityAdsGameId : "800536591",
                 buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsBannerPlacement) ? buildCfg.iosUnityAdsBannerPlacement : "Banner_iOS",
                 buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsInterstitialPlacement) ? buildCfg.iosUnityAdsInterstitialPlacement : "Interstitial_iOS",
                 buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsRewardedPlacement) ? buildCfg.iosUnityAdsRewardedPlacement : "Rewarded_iOS");
 #else
-            string bannerId = buildCfg != null ? buildCfg.androidBannerUnitId : "ca-app-pub-9661048212416719/3281338563";
-            string interId = buildCfg != null ? buildCfg.androidInterstitialUnitId : "ca-app-pub-9661048212416719/1395869265";
-            string rewardId = buildCfg != null ? buildCfg.androidRewardedUnitId : "ca-app-pub-9661048212416719/9463603533";
+            string bannerId = buildCfg != null ? buildCfg.androidBannerUnitId : "ca-app-pub-9242941777849545/5076262810";
+            string interId = buildCfg != null ? buildCfg.androidInterstitialUnitId : "ca-app-pub-9242941777849545/3383907196";
+            string rewardId = buildCfg != null ? buildCfg.androidRewardedUnitId : "ca-app-pub-9242941777849545/9994235932";
             string appOpenId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidAppOpenUnitId)
                 ? buildCfg.androidAppOpenUnitId
-                : "ca-app-pub-9661048212416719/5918358191";
-            _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId);
+                : "ca-app-pub-9242941777849545/7731355475";
+            string nativeId = buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidNativeUnitId)
+                ? buildCfg.androidNativeUnitId
+                : "ca-app-pub-9242941777849545/8401952667";
+            _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId, nativeId);
             _adMob.ConfigureUnityAdsFallback(
                 buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidUnityAdsGameId) ? buildCfg.androidUnityAdsGameId : "800536583",
                 buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidUnityAdsBannerPlacement) ? buildCfg.androidUnityAdsBannerPlacement : "Banner_Android",
@@ -868,7 +880,7 @@ namespace Emperor.CarromClash
 #endif
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.SetAllowTopBannerInGameplay(false);
-            _adMob.SetBannerAtTop(true);
+            _adMob.SetBannerAtTop(false);
             _adMob.OnBannerHeightPxChanged += HandleBannerHeightPxChanged;
             _adMob.OnAdTelemetryEvent += (evType, fmt) =>
             {
@@ -976,6 +988,7 @@ namespace Emperor.CarromClash
             {
                 AuthenticateSilently();
                 TriggerMandatoryUpdateCheck(includePlayStoreNative: true);
+                StartCoroutine(FirstLaunchRegisterPromptRoutine());
             }
             if (!string.IsNullOrEmpty(Application.absoluteURL) && Application.absoluteURL.StartsWith("carromclash://oauth", StringComparison.OrdinalIgnoreCase))
             {
@@ -991,9 +1004,9 @@ namespace Emperor.CarromClash
             yield return new WaitForSecondsRealtime(0.45f);
 
             // 1. Club Lobby (Clean without banner — banner lives strictly on top of Play Online non-gameplay screens)
-            HandleBannerHeightPxChanged(0);
             ApplyLanguageToEntireUi("en");
             ShowScreen("lobby");
+            HandleBannerHeightPxChanged(88);
             yield return CaptureFrame(outDir, "01_lobby.png");
 
             // 1b. Lucky Spin Modal (Fixed Circular Close X + Luxury Wheel + Banner Hidden!)
@@ -1128,6 +1141,11 @@ namespace Emperor.CarromClash
             yield return new WaitForSecondsRealtime(0.25f);
             yield return CaptureFrame(outDir, "06_gameplay_3d_hud.png");
 
+            // 6a-unloaded. Verify ZERO empty top bar when no banner is loaded (0px collapse!)
+            HandleBannerHeightPxChanged(0);
+            yield return new WaitForSecondsRealtime(0.15f);
+            yield return CaptureFrame(outDir, "35_gameplay_no_banner_collapsed.png");
+
             // 6b. 4-Player (2v2) Online Gameplay HUD showing Fixed Top Banner Dock + ALL 4 Player Names below it!
             _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 4);
             _localSeat = 0;
@@ -1146,15 +1164,15 @@ namespace Emperor.CarromClash
             yield return new WaitForSecondsRealtime(0.25f);
             yield return CaptureFrame(outDir, "33_gameplay_4p_all_names.png");
 
-            // 6c. Offline vs Bot Gameplay HUD (verifies ZERO top banner dock offline!)
+            // 6c. Offline vs Bot Gameplay HUD (verifies fixed Top Banner dock on Offline matches too!)
             _isOnlineMatch = false;
             _matchState = CarromEngine.CreateStandardMatch(CarromMode.ClassicQueen, 2);
             _localSeat = 0;
             StartGameplayView(_save.displayName, "Neha_Delhi", CityClubs[0].BoardId);
-            HandleBannerHeightPxChanged(0);
+            HandleBannerHeightPxChanged(88);
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
             yield return new WaitForSecondsRealtime(0.20f);
-            yield return CaptureFrame(outDir, "34_gameplay_offline_no_banner.png");
+            yield return CaptureFrame(outDir, "34_gameplay_offline_top_banner.png");
 
             // Restore Online 1v1 for Aiming / Coach / Chat / Foul QA frames
             _isOnlineMatch = true;
@@ -1349,7 +1367,7 @@ namespace Emperor.CarromClash
             {
                 _adMob?.TryShowAppOpen("app_open_resume");
             }
-            if (_isOnlineMatch && _matchState != null && !_matchState.IsFinished)
+            if (_activeScreenId == "play" && _isOnlineMatch && _matchState != null && !_matchState.IsFinished)
             {
                 if (_localShotInFlight || (_tabletop3D != null && _tabletop3D.IsAnimating))
                 {
@@ -1394,17 +1412,11 @@ namespace Emperor.CarromClash
 
         private void RefreshBannerDockLayout()
         {
-            bool atTop = _adMob == null || _adMob.BannerAtTop;
-            bool reserveFixedTopDock = atTop && ShouldReserveFixedTopBannerDock(_activeScreenId, _isOnlineMatch);
+            bool atTop = ShouldBannerBeAtTopForScreen(_activeScreenId, _isOnlineMatch);
             bool allowBannerHere = ShouldShowCarromBannerForScreen(_activeScreenId, IsAnyModalOpen(), _isOnlineMatch);
             int reportedPx = allowBannerHere ? _lastReportedNativeBannerPx : 0;
-            int reservedPx = reserveFixedTopDock ? ComputeReservedTopBannerPx(Screen.height, Screen.dpi) : 0;
-            int effectiveBannerPx = Mathf.Max(reportedPx, reservedPx);
-
-            float density = Screen.dpi >= 160f ? (Screen.dpi / 160f) : (Application.isMobilePlatform ? 2.5f : 1.0f);
-            int minSafeBannerPx = effectiveBannerPx > 0 ? Mathf.Max(effectiveBannerPx, Mathf.RoundToInt(62f * density)) : 0;
-            int safetyGuardPx = minSafeBannerPx > 0 ? Mathf.RoundToInt(12f * density) : 0;
-            int totalInsetPx = minSafeBannerPx + safetyGuardPx;
+            int totalInsetPx = ComputeEffectiveBannerInsetPx(reportedPx, Screen.dpi, Screen.height);
+            bool hasLoadedBanner = totalInsetPx > 0;
             _lastBannerLayoutScreenH = Screen.height;
 
             if (_safeAreaFitter != null)
@@ -1414,28 +1426,47 @@ namespace Emperor.CarromClash
             }
             if (_bannerGuardStrip != null)
             {
-                _bannerGuardStrip.SetActive(minSafeBannerPx > 0);
-                var grt = _bannerGuardStrip.GetComponent<RectTransform>();
-                float normH = totalInsetPx / (float)Mathf.Max(1, Screen.height);
-                if (atTop)
+                _bannerGuardStrip.SetActive(hasLoadedBanner);
+                if (hasLoadedBanner)
                 {
-                    float minY = _safeAreaFitter != null ? _safeAreaFitter.ComputedTopNorm : Mathf.Clamp01(1f - normH);
-                    grt.anchorMin = new Vector2(0f, minY);
-                    grt.anchorMax = Vector2.one;
-                }
-                else
-                {
-                    float maxY = _safeAreaFitter != null ? _safeAreaFitter.ComputedBottomNorm : Mathf.Clamp(normH, 0f, 0.24f);
-                    grt.anchorMin = Vector2.zero;
-                    grt.anchorMax = new Vector2(1f, maxY);
+                    var grt = _bannerGuardStrip.GetComponent<RectTransform>();
+                    float normH = totalInsetPx / (float)Mathf.Max(1, Screen.height);
+                    if (atTop)
+                    {
+                        float minY = _safeAreaFitter != null ? _safeAreaFitter.ComputedTopNorm : Mathf.Clamp01(1f - normH);
+                        grt.anchorMin = new Vector2(0f, minY);
+                        grt.anchorMax = Vector2.one;
+                        if (_bannerGuardDividerRt != null)
+                        {
+                            _bannerGuardDividerRt.anchorMin = new Vector2(0f, 0f);
+                            _bannerGuardDividerRt.anchorMax = new Vector2(1f, 0f);
+                            _bannerGuardDividerRt.pivot = new Vector2(0.5f, 0f);
+                            _bannerGuardDividerRt.offsetMin = Vector2.zero;
+                            _bannerGuardDividerRt.offsetMax = new Vector2(0f, 2f);
+                        }
+                    }
+                    else
+                    {
+                        float maxY = _safeAreaFitter != null ? _safeAreaFitter.ComputedBottomNorm : Mathf.Clamp(normH, 0f, 0.24f);
+                        grt.anchorMin = Vector2.zero;
+                        grt.anchorMax = new Vector2(1f, maxY);
+                        if (_bannerGuardDividerRt != null)
+                        {
+                            _bannerGuardDividerRt.anchorMin = new Vector2(0f, 1f);
+                            _bannerGuardDividerRt.anchorMax = new Vector2(1f, 1f);
+                            _bannerGuardDividerRt.pivot = new Vector2(0.5f, 1f);
+                            _bannerGuardDividerRt.offsetMin = new Vector2(0f, -2f);
+                            _bannerGuardDividerRt.offsetMax = Vector2.zero;
+                        }
+                    }
                 }
             }
             if (_tabletop3D != null)
             {
-                float topDockNorm = (atTop && minSafeBannerPx > 0)
+                float topDockNorm = (atTop && hasLoadedBanner)
                     ? (_safeAreaFitter != null ? (1f - _safeAreaFitter.ComputedTopNorm) : (totalInsetPx / (float)Mathf.Max(1, Screen.height)))
                     : 0f;
-                float botDockNorm = (!atTop && minSafeBannerPx > 0)
+                float botDockNorm = (!atTop && hasLoadedBanner)
                     ? (totalInsetPx / (float)Mathf.Max(1, Screen.height))
                     : 0f;
                 _tabletop3D.SetTopBannerNormInset(topDockNorm);
@@ -1537,7 +1568,7 @@ namespace Emperor.CarromClash
 #endif
                 return;
             }
-            if (_activeScreenId == "play" && _isOnlineMatch && Screen.height > 0 && Screen.height != _lastBannerLayoutScreenH)
+            if (_activeScreenId == "play" && Screen.height > 0 && Screen.height != _lastBannerLayoutScreenH)
             {
                 RefreshBannerDockLayout();
             }
@@ -1902,22 +1933,29 @@ namespace Emperor.CarromClash
 
         private void AuthenticateSilently()
         {
-            if (_aws == null) return;
+            if (_aws == null || _isAuthenticatingSilently) return;
+            _isAuthenticatingSilently = true;
             _aws.SetStoredSessionTokens(_save.accessToken, _save.refreshToken);
+
+            // Always fetch public OAuth config early so even unauthenticated/OAuth-locked devices have live client IDs.
+            if (_oauthConfig == null)
+            {
+                _aws.FetchOAuthConfig(cfg => { if (cfg != null) _oauthConfig = cfg; });
+            }
 
             Action<CarromAuthResponseDto> onAuthenticated = auth =>
             {
+                _isAuthenticatingSilently = false;
                 _save.accessToken = auth.accessToken;
                 if (!string.IsNullOrEmpty(auth.refreshToken)) _save.refreshToken = auth.refreshToken;
                 ApplyServerPlayerDto(auth.player);
                 if (_ws != null && !_ws.IsConnected) _ws.Connect(_aws.GetWebSocketUrl());
                 ShowLobbyToast(CarromLocalization.T("vs_fair_rules"));
                 RefreshClubLiveCountsFromServer();
-                MaybeAutoOpenDailyStreakCalendar();
 
-                // Fetch live server OAuth config quietly in background — NEVER auto-open any Google/Account popup!
+                // Fetch live server OAuth config quietly in background — NEVER auto-open any Google/Account or Daily Streak popup!
                 _cloudAccountRequiresSignIn = false;
-                _aws.FetchOAuthConfig(cfg => { _oauthConfig = cfg; });
+                _aws.FetchOAuthConfig(cfg => { if (cfg != null) _oauthConfig = cfg; });
             };
 
             Action runGuestAuth = () =>
@@ -1929,6 +1967,7 @@ namespace Emperor.CarromClash
                     onAuthenticated,
                     err =>
                     {
+                        _isAuthenticatingSilently = false;
                         if (!string.IsNullOrEmpty(err) && err.IndexOf("ACCOUNT_REQUIRES_OAUTH", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             _cloudAccountRequiresSignIn = true;
@@ -2059,7 +2098,14 @@ namespace Emperor.CarromClash
             _save.dailyStreakDay = dto.dailyStreakDay;
             if (!string.IsNullOrEmpty(dto.lastDailyClaimUtc)) _save.lastDailyClaimUtc = dto.lastDailyClaimUtc;
             _save.socialLinkBonusClaimed = dto.socialLinkBonusClaimed;
-            if (dto.linkedProviders != null) _save.linkedProviders = new List<string>(dto.linkedProviders);
+            if (dto.linkedProviders != null)
+            {
+                _save.linkedProviders = new List<string>(dto.linkedProviders);
+                if (_save.linkedProviders.Count > 0)
+                {
+                    MarkFirstLaunchRegisterPromptSeen();
+                }
+            }
             if (_dailyHooks != null) _dailyHooks.State.goldenKeys = Mathf.Max(0, dto.goldenKeys);
             if (dto.dailyMissions != null && dto.dailyMissions.Length > 0) _serverMissions = dto.dailyMissions;
             if (dto.coinBucket != null && dto.coinBucket.maxCapacityCoins > 0) _serverBucket = dto.coinBucket;
@@ -2114,7 +2160,7 @@ namespace Emperor.CarromClash
                     _tourStatusBanner.SetActive(false);
                     _tourStatusHideAtUnscaledTime = -1f;
                 }
-                if (_isOnlineMatch && _matchState != null && !_matchState.IsFinished)
+                if (_activeScreenId == "play" && _isOnlineMatch && _matchState != null && !_matchState.IsFinished)
                 {
                     _ws.SendRejoinRoom();
                 }
@@ -2430,7 +2476,7 @@ namespace Emperor.CarromClash
                 if (dto != null && HasValidPieces(dto.state))
                 {
                     _localShotInFlight = false;
-                    if (_matchState == null && !string.IsNullOrEmpty(dto.mode))
+                    if (ShouldAutoRejoinFromRoomStateSync(_activeScreenId, _matchState != null, dto.state.isFinished) && !string.IsNullOrEmpty(dto.mode))
                     {
                         ClearPrivateWaitingRoomState();
                         if (_privateRoomModal != null) _privateRoomModal.SetActive(false);
@@ -2483,7 +2529,7 @@ namespace Emperor.CarromClash
                         _pendingTurnTimingReceivedAt = Time.unscaledTime;
                         return;
                     }
-                    if (_matchState != null)
+                    if (_matchState != null && (_activeScreenId == "play" || _activeScreenId == "vs"))
                     {
                         bool serverAdvancedShot = dto.state.shotCount > _lastServerShotCount || dto.state.turnNumber > _lastServerTurnNumber;
                         if (serverAdvancedShot)
@@ -2729,8 +2775,13 @@ namespace Emperor.CarromClash
             else if (type == "MATCH_FINISHED")
             {
                 var dto = JsonUtility.FromJson<WsMatchFinishedDto>(rawJson);
-                if (_matchState != null && dto != null)
+                if (dto != null)
                 {
+                    if (!ShouldAcceptOnlineMatchFinished(_activeScreenId, _isOnlineMatch, _matchState != null, dto.matchId, _lastDismissedOnlineMatchId))
+                    {
+                        if (dto.player != null) ApplyServerPlayerDto(dto.player);
+                        return;
+                    }
                     _lastOnlineMatchId = dto.matchId ?? "";
                     if (_matchState.PlayerCount == 3)
                     {
@@ -3014,6 +3065,8 @@ namespace Emperor.CarromClash
 
             if (_cloudAccountRequiresSignIn && (_aws == null || !_aws.IsOnlineAuthenticated))
             {
+                _resumeClubMatchAfterSignIn = true;
+                _resumePrivateModalAfterSignIn = false;
                 ShowTourStatus(CarromLocalization.T("toast_cloud_requires_signin"), isError: true);
                 OpenSocialConnectModal();
                 return;
@@ -3169,9 +3222,10 @@ namespace Emperor.CarromClash
             // Coin-toss result is announced inside the 3-2-1 countdown; a bot breaking first only moves AFTER "BREAK!".
         }
 
-        private void LaunchLobbyPlayActionWithClosableInterstitial(string placementId, Action onProceed, bool playTap = true)
+        private void LaunchLobbyPlayActionWithStrictNativeAd(string placementId, Action onProceed, bool playTap = true)
         {
             if (_isStartingVsBotAfterAd) return;
+            if (_adMob != null && (_adMob.IsNativeOverlayBusy || _adMob.IsBonusInterstitialBusy || _adMob.IsRewardedBusy)) return;
             if (playTap) _sound?.PlayTap();
             if (_adMob == null)
             {
@@ -3179,18 +3233,23 @@ namespace Emperor.CarromClash
                 return;
             }
             _isStartingVsBotAfterAd = true;
-            _adMob.ShowInterstitialThen(placementId, () =>
+            // Strict Native Advanced ONLY (3 -> 2 -> 1 -> X outside NativeAdView; ZERO Interstitial fallback on iOS & Android).
+            bool launched = _adMob.ShowStrictNativeAdThen(placementId, () =>
             {
                 _isStartingVsBotAfterAd = false;
                 onProceed?.Invoke();
-            });
+            }, countdownSec: 3);
+            if (!launched)
+            {
+                _isStartingVsBotAfterAd = false;
+            }
         }
 
         private void LaunchOfflineVsBotWithInterstitial()
         {
             if (_isStartingVsBotAfterAd) return;
             SetModalVisible(_offlinePickerModal, false);
-            LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_play_computer", () =>
+            LaunchLobbyPlayActionWithStrictNativeAd("interstitial_lobby_play_computer", () =>
             {
                 StartOfflineVsBotInternal(playTap: false);
             });
@@ -4254,6 +4313,14 @@ namespace Emperor.CarromClash
         private void CreatePrivateRoomAction()
         {
             _sound?.PlayTap();
+            if (_cloudAccountRequiresSignIn && (_aws == null || !_aws.IsOnlineAuthenticated))
+            {
+                _resumePrivateModalAfterSignIn = true;
+                _resumeClubMatchAfterSignIn = false;
+                SetPrivateModalStatus(CarromLocalization.T("toast_cloud_requires_signin"), isError: true);
+                OpenSocialConnectModal();
+                return;
+            }
             if (_ws == null || !_ws.IsConnected)
             {
                 _pendingPrivateAction = 1;
@@ -4278,6 +4345,14 @@ namespace Emperor.CarromClash
             {
                 SetPrivateModalStatus("ENTER 4 CHARACTERS AFTER CAR- (E.G. 7K9P)", isError: true);
                 _sound?.PlayFoul();
+                return;
+            }
+            if (_cloudAccountRequiresSignIn && (_aws == null || !_aws.IsOnlineAuthenticated))
+            {
+                _resumePrivateModalAfterSignIn = true;
+                _resumeClubMatchAfterSignIn = false;
+                SetPrivateModalStatus(CarromLocalization.T("toast_cloud_requires_signin"), isError: true);
+                OpenSocialConnectModal();
                 return;
             }
             if (_ws == null || !_ws.IsConnected)
@@ -4597,6 +4672,7 @@ namespace Emperor.CarromClash
 
         private void BeginOnlineFinishTransition(WsMatchFinishedDto dto, bool won, int serverCoins, int serverElo)
         {
+            if (!_isQaCaptureActive && _activeScreenId != "play" && _activeScreenId != "vs") return;
             bool boardCleared = _matchState != null && _matchState.IsFinished;
             string title = boardCleared ? CarromLocalization.T("hud_board_cleared") : (won ? CarromLocalization.T("hud_rival_left") : CarromLocalization.T("hud_match_over"));
             string sub = won ? CarromLocalization.T("vic_victory") : CarromLocalization.T("vic_match_complete");
@@ -4605,6 +4681,7 @@ namespace Emperor.CarromClash
 
         private void BeginBoardClearedTransition(bool won, string title, string sub, Action showPodium)
         {
+            if (!_isQaCaptureActive && _activeScreenId != "play" && _activeScreenId != "vs") return;
             StopMatchIntroCountdown();
             CancelOfflineBotTurn();
             _tabletop3D?.SetCanShoot(false);
@@ -4621,6 +4698,7 @@ namespace Emperor.CarromClash
             yield return new WaitForSecondsRealtime(BoardClearedHoldSec);
             _matchFinishTransitionCo = null;
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
+            if (_activeScreenId != "play") yield break;
             showPodium?.Invoke();
         }
 
@@ -5049,7 +5127,7 @@ namespace Emperor.CarromClash
 
         private void HandleShotAnimationCompleted(ShotOutcome outcome)
         {
-            if (_matchState == null) return;
+            if (_matchState == null || _activeScreenId != "play") return;
             CancelOfflineBotTurn();
             if (_isOnlineMatch && _pendingAuthoritativeState != null)
             {
@@ -5914,6 +5992,7 @@ namespace Emperor.CarromClash
 
         private void ShowVictoryPodium(bool won, int score0, int score1, int eloDelta, int coinsWon)
         {
+            if (!_isQaCaptureActive && _activeScreenId != "play" && _activeScreenId != "vs") return;
             StopMatchIntroCountdown();
             _doubleCoinsClaimed = false;
             _lastMatchWon = won;
@@ -5923,8 +6002,6 @@ namespace Emperor.CarromClash
                 (_matchState.QueenState == QueenState.CoveredTeam0
                  || _matchState.QueenState == QueenState.CoveredTeam1
                  || _matchState.QueenState == QueenState.CoveredTeam2);
-
-            if (won) _sound?.PlayVictory(); else _sound?.PlayFoul();
 
             CityClubDef club = CityClubs[Math.Max(0, Math.Min(CityClubs.Length - 1, _activeMatchClubIndex))];
             string locClubName = CarromLocalization.GetClubName(club.Id, club.Name);
@@ -5985,13 +6062,26 @@ namespace Emperor.CarromClash
                 StopCoroutine(_vicCoinsRollCo);
                 _vicCoinsRollCo = null;
             }
-            if (!_isQaCaptureActive && coinsWon > 0 && isActiveAndEnabled)
+            // Show 1 post-match ad when the match finishes; Go Home (CLUB LOUNGE) then redirects directly to Lobby with zero ad.
+            _pendingPostMatchInterstitial = false;
+            Action playVictoryCelebration = () =>
             {
-                _vicCoinsRollCo = StartCoroutine(AnimateVictoryPotRollUpRoutine(coinsWon));
+                if (_activeScreenId != "victory") return;
+                if (won) _sound?.PlayVictory(); else _sound?.PlayFoul();
+                if (!_isQaCaptureActive && coinsWon > 0 && isActiveAndEnabled)
+                {
+                    if (_vicCoinsRollCo != null) StopCoroutine(_vicCoinsRollCo);
+                    _vicCoinsRollCo = StartCoroutine(AnimateVictoryPotRollUpRoutine(coinsWon));
+                }
+            };
+            if (!_isQaCaptureActive && _adMob != null)
+            {
+                _adMob.RecordCompletedMatchAndShowInterstitialThen(playVictoryCelebration, "post_match_interstitial");
             }
-            // NEVER fire an interstitial before the player sees & acknowledges their match result!
-            // Deferred strictly until the player taps CLUB LOUNGE or REMATCH / FIND NEW MATCH.
-            _pendingPostMatchInterstitial = true;
+            else
+            {
+                playVictoryCelebration();
+            }
         }
 
         private IEnumerator AnimateVictoryPotRollUpRoutine(int targetCoins)
@@ -6033,20 +6123,97 @@ namespace Emperor.CarromClash
             return _isPassAndPlay ? "pass_and_play" : "vs_bot";
         }
 
-        private void AcknowledgeMatchResultAndMaybeShowInterstitial()
+        public static bool ShouldAcceptOnlineMatchFinished(
+            string activeScreenId,
+            bool isOnlineMatch,
+            bool hasMatchState,
+            string incomingMatchId,
+            string lastDismissedMatchId)
         {
-            if (!_pendingPostMatchInterstitial) return;
-            _pendingPostMatchInterstitial = false;
-            _adMob?.RecordCompletedMatchAndTryShowInterstitial();
+            if (!isOnlineMatch || !hasMatchState) return false;
+            if (activeScreenId != "play" && activeScreenId != "vs") return false;
+            if (!string.IsNullOrEmpty(incomingMatchId) &&
+                !string.IsNullOrEmpty(lastDismissedMatchId) &&
+                string.Equals(incomingMatchId, lastDismissedMatchId, StringComparison.Ordinal))
+            {
+                return false;
+            }
+            return true;
         }
 
-        private void TryShowActionInterstitial(string placementId)
+        public static bool ShouldAutoRejoinFromRoomStateSync(
+            string activeScreenId,
+            bool hasMatchState,
+            bool stateIsFinished)
+        {
+            if (hasMatchState || stateIsFinished) return false;
+            return true;
+        }
+
+        private void ClearExitedMatchState(bool sendLeaveRoomIfOnline)
+        {
+            if (sendLeaveRoomIfOnline && _isOnlineMatch && _ws != null && _ws.IsConnected)
+            {
+                _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
+            }
+            if (!string.IsNullOrEmpty(_lastOnlineMatchId))
+            {
+                _lastDismissedOnlineMatchId = _lastOnlineMatchId;
+            }
+            if (_matchFinishTransitionCo != null)
+            {
+                StopCoroutine(_matchFinishTransitionCo);
+                _matchFinishTransitionCo = null;
+            }
+            if (_vicCoinsRollCo != null)
+            {
+                StopCoroutine(_vicCoinsRollCo);
+                _vicCoinsRollCo = null;
+            }
+            CancelOfflineBotTurn();
+            StopMatchIntroCountdown();
+            _tabletop3D?.CancelLiveAnimationForSync();
+            _isOnlineMatch = false;
+            _isPassAndPlay = false;
+            _isVsBotOffline = false;
+            _matchState = null;
+            _pendingMatchFinishedDto = null;
+            _pendingAuthoritativeState = null;
+            _pendingRemoteShots.Clear();
+            _localShotInFlight = false;
+            _localShotAnimDoneAt = -1f;
+            _pendingFocusResync = false;
+            _activeRoomCode = "";
+            _opponentLeftVictory = false;
+        }
+
+        private void AcknowledgeMatchResultAndMaybeShowInterstitial(Action onAfterAd = null)
+        {
+            if (!_pendingPostMatchInterstitial)
+            {
+                onAfterAd?.Invoke();
+                return;
+            }
+            _pendingPostMatchInterstitial = false;
+            if (_adMob == null)
+            {
+                onAfterAd?.Invoke();
+                return;
+            }
+            if (onAfterAd != null)
+            {
+                _adMob.RecordCompletedMatchAndShowInterstitialThen(onAfterAd);
+            }
+            else
+            {
+                _adMob.RecordCompletedMatchAndTryShowInterstitial();
+            }
+        }
+
+        private void TryShowActionNativeAd(string placementId)
         {
             if (_adMob == null) return;
-            if (!_adMob.TryShowPreloadedInterstitial(placementId))
-            {
-                _adMob.WarmUpInterstitialIfEligible();
-            }
+            _adMob.ShowStrictNativeAdThen(placementId, null, countdownSec: 3);
         }
 
         // ==================== SCREEN NAVIGATION & MODAL BANNER GUARD ====================
@@ -6128,37 +6295,47 @@ namespace Emperor.CarromClash
             if (modal != null) _modalAnimCoroutines.Remove(modal);
         }
 
-        public static bool ShouldReserveFixedTopBannerDock(string screenId, bool isOnlineMatch)
+        public static bool ShouldReserveFixedTopBannerDock(string screenId, bool isOnlineMatch = false)
         {
-            return screenId == "play" && isOnlineMatch;
+            // Never reserve empty banner space when no banner is loaded (collapses cleanly to 0px).
+            return false;
         }
 
         public static int ComputeReservedTopBannerPx(int screenHeightPx, float screenDpi)
         {
-            if (screenHeightPx <= 0) return 0;
-            if (screenDpi >= 160f)
-            {
-                float density = screenDpi / 160f;
-                return Mathf.RoundToInt(64f * density);
-            }
-            return Mathf.Max(64, Mathf.RoundToInt(screenHeightPx * 0.075f));
+            return 0;
+        }
+
+        public static int ComputeEffectiveBannerInsetPx(int reportedBannerPx, float screenDpi, int screenHeightPx)
+        {
+            if (reportedBannerPx <= 0 || screenHeightPx <= 0) return 0;
+            float density = screenDpi >= 160f ? (screenDpi / 160f) : (Application.isMobilePlatform ? 2.5f : 1.0f);
+            int minCompactPx = Mathf.RoundToInt(50f * density);
+            int maxCompactPx = Mathf.RoundToInt(56f * density);
+            int clampedBannerPx = Mathf.Clamp(reportedBannerPx, minCompactPx, maxCompactPx);
+            int hairlineGuardPx = Mathf.RoundToInt(4f * density);
+            return clampedBannerPx + hairlineGuardPx;
+        }
+
+        public static bool ShouldBannerBeAtTopForScreen(string screenId, bool isOnlineMatch = false)
+        {
+            return screenId == "play";
         }
 
         public static bool ShouldShowCarromBannerForScreen(string screenId, bool anyModalOpen, bool isOnlineMatch = false)
         {
             if (anyModalOpen || string.IsNullOrEmpty(screenId)) return false;
-            if (screenId == "play") return isOnlineMatch;
-            return screenId == "tour" || screenId == "vs" || screenId == "victory";
+            return screenId == "lobby" || screenId == "tricks" || screenId == "kitbag" || screenId == "ranks" || screenId == "play";
         }
 
         private void SyncBannerVisibilityForCurrentView()
         {
             if (_adMob != null)
             {
-                bool allowOnlineGameplayTop = _activeScreenId == "play" && _isOnlineMatch;
-                _adMob.SetAllowTopBannerInGameplay(allowOnlineGameplayTop);
+                bool isPlay = _activeScreenId == "play";
+                bool atTop = ShouldBannerBeAtTopForScreen(_activeScreenId, _isOnlineMatch);
                 bool isBannerAllowedScreen = ShouldShowCarromBannerForScreen(_activeScreenId, IsAnyModalOpen(), _isOnlineMatch);
-                _adMob.SetModalOverlayOpen(!isBannerAllowedScreen);
+                _adMob.ApplyScreenBannerState(isPlay, atTop, allowTopInGameplay: isPlay, modalOpen: !isBannerAllowedScreen);
             }
             RefreshBannerDockLayout();
         }
@@ -6249,19 +6426,12 @@ namespace Emperor.CarromClash
             if (_coinRescueModal != null) _coinRescueModal.SetActive(false);
             if (_queenCelebrationBanner != null) _queenCelebrationBanner.SetActive(false);
 
-            if (isPlay)
-            {
-                _adMob?.SetAllowTopBannerInGameplay(_isOnlineMatch);
-                _adMob?.SetModalOverlayOpen(!ShouldShowCarromBannerForScreen(id, IsAnyModalOpen(), _isOnlineMatch));
-                _adMob?.SetGameplayActive(true);
-            }
-            else
-            {
-                _adMob?.SetAllowTopBannerInGameplay(false);
-                _adMob?.SetModalOverlayOpen(!ShouldShowCarromBannerForScreen(id, IsAnyModalOpen(), _isOnlineMatch));
-                _adMob?.SetGameplayActive(false);
-            }
             SyncBannerVisibilityForCurrentView();
+            if (id == "lobby")
+            {
+                _adMob?.WarmUpNativeAdIfEligible();
+                _adMob?.WarmUpInterstitialIfEligible();
+            }
             UpdateScreenWakeLock();
 
             bool showTabBar = id == "lobby" || id == "tricks" || id == "kitbag" || id == "ranks";
@@ -6510,6 +6680,7 @@ namespace Emperor.CarromClash
             var guardDivider = new GameObject("TopAdSafetyDivider", typeof(RectTransform), typeof(Image));
             guardDivider.transform.SetParent(_bannerGuardStrip.transform, false);
             var divRt = guardDivider.GetComponent<RectTransform>();
+            _bannerGuardDividerRt = divRt;
             divRt.anchorMin = new Vector2(0f, 0f);
             divRt.anchorMax = new Vector2(1f, 0f);
             divRt.pivot = new Vector2(0.5f, 0f);
@@ -6699,11 +6870,13 @@ namespace Emperor.CarromClash
             heroImg.raycastTarget = false;
 
             // 4. JUICY 3D ROYAL ARCADE ACTION DECK (3D Sculpted Badges — ZERO flat wireframe icons!)
+            // PLAY ONLINE is 100% ad-free -> direct entry to World Club Tour.
             var onlineBtn = CreateIconTactileButton("PlayOnlineHeroBtn", root, CarromLocalization.T("lobby_play_online"), CarromLocalization.T("lobby_play_online_sub"),
                 new Vector2(0.045f, 0.310f), new Vector2(0.955f, 0.410f), ColEmeraldTop, ColEmeraldBot, ColEmeraldLip, Color.white, 38, 0.12f, 0.75f,
                 "Icons3D/icon_play_online_3d", () =>
                 {
-                    LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_play_online", () => ShowScreen("tour"));
+                    _sound?.PlayTap();
+                    ShowScreen("tour");
                 });
             BindBtnLoc(onlineBtn, "lobby_play_online", "lobby_play_online_sub");
 
@@ -6725,7 +6898,7 @@ namespace Emperor.CarromClash
                 new Vector2(0.045f, 0.130f), new Vector2(0.488f, 0.208f), ColCardWarmTop, ColCardWarmBot, ColBorderBrass, ColInk, 24, 0.10f, 0f,
                 "Icons3D/icon_offline_passplay", () =>
                 {
-                    LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_play_offline", OpenOfflinePickerModal);
+                    LaunchLobbyPlayActionWithStrictNativeAd("interstitial_lobby_play_offline", OpenOfflinePickerModal);
                 });
             BindBtnLoc(offBtn, "lobby_pass_play", "lobby_pass_play_sub");
 
@@ -6733,7 +6906,7 @@ namespace Emperor.CarromClash
                 new Vector2(0.512f, 0.130f), new Vector2(0.955f, 0.208f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 24, 0.10f, 0f,
                 "Icons3D/icon_friends_club_3d", () =>
                 {
-                    LaunchLobbyPlayActionWithClosableInterstitial("interstitial_lobby_private_table", OpenPrivateRoomModal);
+                    LaunchLobbyPlayActionWithStrictNativeAd("interstitial_lobby_private_table", OpenPrivateRoomModal);
                 });
             BindBtnLoc(privBtn, "lobby_private_table", "lobby_private_table_sub");
 
@@ -6911,7 +7084,85 @@ namespace Emperor.CarromClash
         private void OpenSocialConnectModal()
         {
             _sound?.PlayTap();
+            if (_socialModalTitleText != null) _socialModalTitleText.text = CarromLocalization.T("social_title");
+            if (_socialModalCloseBtnText != null) _socialModalCloseBtnText.text = CarromLocalization.T("social_close");
             RefreshSocialConnectUi();
+            SetModalVisible(_socialConnectModal, true);
+        }
+
+        private const string PrefFirstLaunchRegisterSeen = "ESS_Carrom_FirstLaunchRegisterSeen_V1";
+        private bool _firstLaunchRegisterEvaluated = false;
+
+        public static bool ShouldShowFirstLaunchRegisterPrompt(
+            CarromSaveData save,
+            bool prefAlreadySeen,
+            bool isQaRun,
+            bool forceUpdateActive)
+        {
+            if (isQaRun || forceUpdateActive || save == null) return false;
+            if (prefAlreadySeen || save.hasSeenFirstLaunchRegisterPrompt) return false;
+            bool alreadyRegistered =
+                (save.linkedProviders != null && save.linkedProviders.Count > 0) ||
+                (!string.IsNullOrEmpty(save.provider) && !string.Equals(save.provider, "guest", StringComparison.OrdinalIgnoreCase)) ||
+                save.socialLinkBonusClaimed;
+            if (alreadyRegistered) return false;
+            return true;
+        }
+
+        private void MarkFirstLaunchRegisterPromptSeen()
+        {
+            if (_save != null && !_save.hasSeenFirstLaunchRegisterPrompt)
+            {
+                _save.hasSeenFirstLaunchRegisterPrompt = true;
+                CarromSaveStore.Save(_save);
+            }
+            if (PlayerPrefs.GetInt(PrefFirstLaunchRegisterSeen, 0) == 0)
+            {
+                PlayerPrefs.SetInt(PrefFirstLaunchRegisterSeen, 1);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private System.Collections.IEnumerator FirstLaunchRegisterPromptRoutine()
+        {
+            // Brief grace period so silent auth can restore any already-registered cloud profile before showing once.
+            float elapsed = 0f;
+            while (elapsed < 0.6f)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            while (_isAuthenticatingSilently && elapsed < 1.5f)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            MaybeOpenFirstLaunchRegisterPrompt();
+        }
+
+        private void MaybeOpenFirstLaunchRegisterPrompt()
+        {
+            if (_firstLaunchRegisterEvaluated) return;
+            _firstLaunchRegisterEvaluated = true;
+
+            bool prefSeen = PlayerPrefs.GetInt(PrefFirstLaunchRegisterSeen, 0) != 0;
+            bool forceUpdateActive = _forceUpdateModal != null && _forceUpdateModal.activeSelf;
+            if (!ShouldShowFirstLaunchRegisterPrompt(_save, prefSeen, _isQaCaptureActive, forceUpdateActive))
+            {
+                MarkFirstLaunchRegisterPromptSeen();
+                return;
+            }
+
+            if (_activeScreenId != "lobby" || IsAnyModalOpen() || _socialConnectModal == null)
+            {
+                return;
+            }
+
+            // Do NOT mark seen on open: tapping X dismisses for this session and allows showing again on next app launch;
+            // registering (Google/Apple/Social) or tapping CONTINUE AS GUEST permanently marks it done!
+            RefreshSocialConnectUi();
+            if (_socialModalTitleText != null) _socialModalTitleText.text = "WELCOME · REGISTER";
+            if (_socialModalCloseBtnText != null) _socialModalCloseBtnText.text = "CONTINUE AS GUEST";
             SetModalVisible(_socialConnectModal, true);
         }
 
@@ -6933,7 +7184,7 @@ namespace Emperor.CarromClash
                     if (res?.player != null) ApplyServerPlayerDto(res.player);
                     _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoinsOnline, _save.coins, 18);
                     ShowLobbyToast($"GOLDEN KEY VAULT OPENED: +{res.coinsAwarded} COINS, +{res.xpAwarded} XP!");
-                    TryShowActionInterstitial("interstitial_golden_key_vault");
+                    TryShowActionNativeAd("interstitial_golden_key_vault");
                 }, err =>
                 {
                     _sound?.PlayTap();
@@ -6955,7 +7206,7 @@ namespace Emperor.CarromClash
             RefreshAllHudLabels();
             _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prev, _save.coins, 18);
             ShowLobbyToast($"GOLDEN KEY VAULT OPENED: +{coinsAwarded} COINS, +{xpAwarded} XP!");
-            TryShowActionInterstitial("interstitial_golden_key_vault");
+            TryShowActionNativeAd("interstitial_golden_key_vault");
         }
 
         private void BuildOfflinePickerModal()
@@ -7057,7 +7308,7 @@ namespace Emperor.CarromClash
                 if (_adMob != null)
                 {
                     if (_spinnerStatusText != null) _spinnerStatusText.text = CarromLocalization.T("spin_loading_ad");
-                    _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_daily_spin", earned =>
+                    _adMob.ShowRewardedPlacement("rewarded_daily_spin", _save?.userId, earned =>
                     {
                         if (!earned)
                         {
@@ -7065,7 +7316,7 @@ namespace Emperor.CarromClash
                             return;
                         }
                         ExecuteLuckySpinCore(viaRewardedAd: true);
-                    });
+                    }, "lucky_spin");
                     return;
                 }
             }
@@ -7112,7 +7363,7 @@ namespace Emperor.CarromClash
                         {
                             _coinFlyVfx.PlayCoinBurst(wheelCenterPos, _lobbyCoinPillRect, _lobbyCoinsText, prevCoinsOnline, _save.coins, won.CoinsAwarded >= 500 ? 18 : 12);
                         }
-                        if (!viaRewardedAd) TryShowActionInterstitial("interstitial_lucky_wheel_free");
+                        if (!viaRewardedAd) TryShowActionNativeAd("interstitial_lucky_wheel_free");
                     });
                 }, err =>
                 {
@@ -7162,7 +7413,7 @@ namespace Emperor.CarromClash
                 {
                     RefreshAllHudLabels();
                 }
-                if (!viaRewardedAd) TryShowActionInterstitial("interstitial_lucky_wheel_free");
+                if (!viaRewardedAd) TryShowActionNativeAd("interstitial_lucky_wheel_free");
             });
         }
 
@@ -7200,7 +7451,7 @@ namespace Emperor.CarromClash
             if (doubled && _adMob != null)
             {
                 if (_bucketStatusText != null) _bucketStatusText.text = CarromLocalization.T("bucket_loading");
-                _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_bucket_2x", earned =>
+                _adMob.ShowRewardedPlacement("rewarded_bucket_2x", _save?.userId, earned =>
                 {
                     if (!earned)
                     {
@@ -7208,7 +7459,7 @@ namespace Emperor.CarromClash
                         return;
                     }
                     ExecuteCoinBucketClaim(doubled: true);
-                });
+                }, "coin_bucket_2x");
                 return;
             }
             ExecuteCoinBucketClaim(doubled);
@@ -7229,7 +7480,7 @@ namespace Emperor.CarromClash
                         : CarromLocalization.Tf("bucket_collected_fmt", res.coinsAwarded);
                     ShowLobbyToast(CarromLocalization.Tf("bucket_collected_fmt", res.coinsAwarded));
                     _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.55f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevOnline, _save.coins, 14);
-                    if (!doubled) TryShowActionInterstitial("interstitial_coin_bucket_collect");
+                    if (!doubled) TryShowActionNativeAd("interstitial_coin_bucket_collect");
                 }, err =>
                 {
                     _sound?.PlayTap();
@@ -7255,7 +7506,7 @@ namespace Emperor.CarromClash
                 : CarromLocalization.Tf("bucket_collected_fmt", localRes.CoinsAwarded);
             ShowLobbyToast(CarromLocalization.Tf("bucket_collected_fmt", localRes.CoinsAwarded));
             _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.55f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 14);
-            if (!doubled) TryShowActionInterstitial("interstitial_coin_bucket_collect");
+            if (!doubled) TryShowActionNativeAd("interstitial_coin_bucket_collect");
         }
 
         private void BuildChestsVaultModal()
@@ -7310,7 +7561,7 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             const int dailyCap = 3;
             int used = GetDailyRewardedUsage("chest_boost");
-            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("interstitial_bonus_chest_boost")))
+            if (used >= dailyCap || (_adMob != null && !_adMob.IsPlacementEnabled("rewarded_chest_boost")))
             {
                 if (_chestsStatusText != null) _chestsStatusText.text = CarromLocalization.T("chests_daily_limit");
                 return;
@@ -7339,11 +7590,11 @@ namespace Emperor.CarromClash
             if (_adMob != null)
             {
                 if (_chestsStatusText != null) _chestsStatusText.text = CarromLocalization.T("chests_loading_ad");
-                _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_chest_boost", earned =>
+                _adMob.ShowRewardedPlacement("rewarded_chest_boost", _save?.userId, earned =>
                 {
                     if (earned) grantBonus();
                     else if (_chestsStatusText != null) _chestsStatusText.text = CarromLocalization.T("chests_ad_retry");
-                });
+                }, "chest_boost");
             }
             else grantBonus();
         }
@@ -7428,6 +7679,8 @@ namespace Emperor.CarromClash
         // ==================== OPTION 7A: GOOGLE · APPLE · FACEBOOK · SNAPCHAT SOCIAL CONNECT ====================
 
         private TMP_Text _profileStatsSummaryText;
+        private TMP_Text _socialModalTitleText;
+        private TMP_Text _socialModalCloseBtnText;
 
         private void BuildSocialConnectModal()
         {
@@ -7438,6 +7691,7 @@ namespace Emperor.CarromClash
             CreateArtImage("SocTrophy", card.transform, "Icons3D/icon_club_crest", new Vector2(0.06f, 0.83f), new Vector2(0.21f, 0.96f));
             var socTitle = CreateText("SocTitle", card.transform, CarromLocalization.T("social_title"), _fontDisplay, 30, ColGold, TextAlignmentOptions.Left, new Vector2(0.23f, 0.88f), new Vector2(0.82f, 0.96f));
             socTitle.enableAutoSizing = true; socTitle.fontSizeMin = 18f; socTitle.fontSizeMax = 30f;
+            _socialModalTitleText = socTitle;
             BindLoc(socTitle, "social_title");
             CreateModalCloseButton("CloseSocialXBtn", card.transform, () => SetModalVisible(_socialConnectModal, false));
             _profileStatsSummaryText = CreateText("ProfStats", card.transform, "ELO 1,200 · WINS 0 · COINS 1,000", _fontDisplay, 20, ColInk, TextAlignmentOptions.Left, new Vector2(0.23f, 0.82f), new Vector2(0.94f, 0.88f));
@@ -7467,7 +7721,10 @@ namespace Emperor.CarromClash
             BindBtnLoc(CreateTactileButton("LinkAppleBtn", card.transform, CarromLocalization.T("social_apple"), CarromLocalization.T("social_apple_sub"), new Vector2(0.07f, 0.190f), new Vector2(0.93f, 0.290f), new Color(0.18f, 0.18f, 0.20f), new Color(0.08f, 0.08f, 0.10f), ColBorderBrass, Color.white, 25, 0.09f, 0f, () => LinkSocialProviderAction("apple")), "social_apple", "social_apple_sub");
 #endif
 
-            BindBtnLoc(CreateTactileButton("CloseSocialBtn", card.transform, CarromLocalization.T("social_close"), "", new Vector2(0.18f, 0.065f), new Vector2(0.82f, 0.155f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 24, 0.06f, 0f, () => SetModalVisible(_socialConnectModal, false)), "social_close");
+            var closeSocialBtn = CreateTactileButton("CloseSocialBtn", card.transform, CarromLocalization.T("social_close"), "", new Vector2(0.18f, 0.065f), new Vector2(0.82f, 0.155f), ColCardWarmTop, ColCardBot, ColBorderWarm, ColInk, 24, 0.06f, 0f, () => { MarkFirstLaunchRegisterPromptSeen(); SetModalVisible(_socialConnectModal, false); });
+            _socialModalCloseBtnText = closeSocialBtn.transform.Find("Label")?.GetComponent<TMP_Text>();
+            if (_socialModalCloseBtnText != null) { _socialModalCloseBtnText.enableAutoSizing = true; _socialModalCloseBtnText.fontSizeMin = 14f; _socialModalCloseBtnText.fontSizeMax = 24f; }
+            BindBtnLoc(closeSocialBtn, "social_close");
             _socialConnectModal.SetActive(false);
         }
 
@@ -7785,15 +8042,43 @@ namespace Emperor.CarromClash
             }
         }
 
-        private void FinalizeVerifiedSocialLink(string cleanProv, CarromPlayerDto serverPlayer = null)
+        public static bool ShouldUseUnauthenticatedOAuthSignIn(bool isOnlineAuthenticated)
+        {
+            return !isOnlineAuthenticated;
+        }
+
+        public static bool ShouldReconnectWebSocketAfterSocialAuth(
+            string previousUserId,
+            string newUserId,
+            bool wsConnected,
+            bool wsConnecting)
+        {
+            bool userChanged = !string.IsNullOrEmpty(newUserId) &&
+                               !string.Equals(previousUserId, newUserId, StringComparison.Ordinal);
+            return userChanged || (!wsConnected && !wsConnecting);
+        }
+
+        private void FinalizeVerifiedSocialLink(
+            string cleanProv,
+            CarromPlayerDto serverPlayer = null,
+            string newAccessToken = null,
+            string newRefreshToken = null)
         {
             if (_save.linkedProviders == null) _save.linkedProviders = new List<string>();
+            string prevUserId = _save.userId;
             bool wasBonusAlreadyClaimed = _save.socialLinkBonusClaimed;
             int prevCoins = _save.coins;
+            if (!string.IsNullOrEmpty(newAccessToken)) _save.accessToken = newAccessToken;
+            if (!string.IsNullOrEmpty(newRefreshToken)) _save.refreshToken = newRefreshToken;
+            if (_aws != null && (!string.IsNullOrEmpty(_save.accessToken) || !string.IsNullOrEmpty(_save.refreshToken)))
+            {
+                _aws.SetStoredSessionTokens(_save.accessToken, _save.refreshToken);
+            }
             if (serverPlayer != null) ApplyServerPlayerDto(serverPlayer);
             if (!_save.linkedProviders.Contains(cleanProv)) _save.linkedProviders.Add(cleanProv);
             _save.provider = cleanProv;
             _cloudAccountRequiresSignIn = false;
+            MarkFirstLaunchRegisterPromptSeen();
 
             int bonus = 0;
             if (!wasBonusAlreadyClaimed)
@@ -7812,9 +8097,31 @@ namespace Emperor.CarromClash
             CarromSaveStore.Save(_save);
             RefreshAllHudLabels();
             RefreshSocialConnectUi();
+            RefreshSettingsModalUi();
             SetModalVisible(_socialConnectModal, false);
             if (_vicSocialCtaGo != null) _vicSocialCtaGo.SetActive(false);
             _sound?.PlayChestSparkle();
+
+            // Reconnect WebSocket immediately when signing in from an unauthenticated / ACCOUNT_REQUIRES_OAUTH state
+            // or when switching from a local guest identity into an existing cloud OAuth userId!
+            if (_aws != null && _aws.IsOnlineAuthenticated)
+            {
+                bool userChanged = !string.IsNullOrEmpty(_save.userId) &&
+                                   !string.Equals(prevUserId, _save.userId, StringComparison.Ordinal);
+                if (_ws != null && ShouldReconnectWebSocketAfterSocialAuth(prevUserId, _save.userId, _ws.IsConnected, _ws.IsConnecting))
+                {
+                    if (userChanged && (_ws.IsConnected || _ws.IsConnecting))
+                    {
+                        _ws.Disconnect();
+                    }
+                    _ws.Connect(_aws.GetWebSocketUrl());
+                }
+                RefreshClubLiveCountsFromServer();
+                if (_oauthConfig == null)
+                {
+                    _aws.FetchOAuthConfig(cfg => { if (cfg != null) _oauthConfig = cfg; });
+                }
+            }
 
             _coreClient?.TrackTelemetryEvent("carrom_clash_021", "SOCIAL_LOGIN", _save.deviceKey, _save.countryCode, $"{{\"provider\":\"{cleanProv}\"}}");
             CarromAnalytics.LogSocialLogin(cleanProv);
@@ -7828,6 +8135,23 @@ namespace Emperor.CarromClash
             else
             {
                 ShowLobbyToast(CarromLocalization.Tf("toast_welcome_fmt", $"{_save.displayName.ToUpperInvariant()}{bitmojiNote}"));
+            }
+
+            if (_resumeClubMatchAfterSignIn)
+            {
+                _resumeClubMatchAfterSignIn = false;
+                if (_tourScreen != null && _tourScreen.activeSelf && _aws != null && _aws.IsOnlineAuthenticated)
+                {
+                    StartSelectedCityClubMatch();
+                }
+            }
+            else if (_resumePrivateModalAfterSignIn)
+            {
+                _resumePrivateModalAfterSignIn = false;
+                if (_privateRoomModal != null && _privateRoomModal.activeSelf)
+                {
+                    SetPrivateModalStatus(CarromLocalization.T("priv_status_hint"), isError: false);
+                }
             }
         }
 
@@ -7865,18 +8189,27 @@ namespace Emperor.CarromClash
         // Invoked from CarromGoogleAuthBridge.java via UnitySendMessage
         public void OnNativeGoogleIdToken(string idToken)
         {
-            if (string.IsNullOrWhiteSpace(idToken) || _aws == null || !_aws.IsOnlineAuthenticated) return;
-            _aws.LinkSocialProvider("google", idToken, res =>
+            if (string.IsNullOrWhiteSpace(idToken) || _aws == null) return;
+            Action<CarromAuthResponseDto> onSuccess = res =>
             {
-                if (res != null && !string.IsNullOrEmpty(res.accessToken)) _save.accessToken = res.accessToken;
-                FinalizeVerifiedSocialLink("google", res?.player);
-            }, err =>
+                FinalizeVerifiedSocialLink("google", res?.player, res?.accessToken, res?.refreshToken);
+            };
+            Action<string> onError = err =>
             {
+                RefreshSocialConnectUi();
                 if (_lastGoogleRequestWasExplicit)
                 {
                     ShowLobbyToast("GOOGLE VERIFICATION FAILED · TRY AGAIN");
                 }
-            });
+            };
+            if (ShouldUseUnauthenticatedOAuthSignIn(_aws.IsOnlineAuthenticated))
+            {
+                _aws.SignInWithSocialProvider("google", idToken, _save?.countryCode, onSuccess, onError);
+            }
+            else
+            {
+                _aws.LinkSocialProvider("google", idToken, onSuccess, onError);
+            }
         }
 
         // Invoked from CarromGoogleAuthBridge.java via UnitySendMessage
@@ -7896,21 +8229,29 @@ namespace Emperor.CarromClash
         // Invoked from CarromIosAuthBridge.mm via UnitySendMessage (Sign in with Apple)
         public void OnNativeAppleSignInToken(string idToken)
         {
-            if (string.IsNullOrWhiteSpace(idToken) || _aws == null || !_aws.IsOnlineAuthenticated)
+            if (string.IsNullOrWhiteSpace(idToken) || _aws == null)
             {
                 RefreshSocialConnectUi();
                 ShowLobbyToast("CONNECTION LOST · PLEASE TRY APPLE SIGN-IN AGAIN");
                 return;
             }
-            _aws.LinkSocialProvider("apple", idToken, res =>
+            Action<CarromAuthResponseDto> onSuccess = res =>
             {
-                if (res != null && !string.IsNullOrEmpty(res.accessToken)) _save.accessToken = res.accessToken;
-                FinalizeVerifiedSocialLink("apple", res?.player);
-            }, err =>
+                FinalizeVerifiedSocialLink("apple", res?.player, res?.accessToken, res?.refreshToken);
+            };
+            Action<string> onError = err =>
             {
                 RefreshSocialConnectUi();
                 ShowLobbyToast("APPLE VERIFICATION FAILED · TRY AGAIN");
-            });
+            };
+            if (ShouldUseUnauthenticatedOAuthSignIn(_aws.IsOnlineAuthenticated))
+            {
+                _aws.SignInWithSocialProvider("apple", idToken, _save?.countryCode, onSuccess, onError);
+            }
+            else
+            {
+                _aws.LinkSocialProvider("apple", idToken, onSuccess, onError);
+            }
         }
 
         // Invoked from CarromIosAuthBridge.mm via UnitySendMessage
@@ -7934,10 +8275,9 @@ namespace Emperor.CarromClash
 
         private void StartBrowserOAuthFlow(string cleanProv)
         {
-            if (_aws == null || !_aws.IsOnlineAuthenticated)
+            if (_aws == null)
             {
                 ShowLobbyToast("CONNECTING TO SERVER · TAP AGAIN IN A MOMENT");
-                AuthenticateSilently();
                 return;
             }
 
@@ -7949,12 +8289,13 @@ namespace Emperor.CarromClash
             }
             ShowLobbyToast($"OPENING {cleanProv.ToUpperInvariant()} LOGIN...");
 
-            // Request single-use 60s opaque OAuth launch ticket (ZERO raw JWT in browser URLs!)
+            // Request single-use 60s opaque OAuth launch ticket + PoP pollSecret (works BOTH authenticated & unauthenticated!)
             _aws.RequestOAuthTicket(cleanProv, tk =>
             {
                 if (tk != null && !string.IsNullOrEmpty(tk.startUrl) && !string.IsNullOrEmpty(tk.sessionId))
                 {
                     _pendingOAuthSessionId = tk.sessionId;
+                    _pendingOAuthPollSecret = tk.pollSecret ?? "";
                     if (_socialConnectStatusText != null)
                     {
                         _socialConnectStatusText.text = $"COMPLETING {cleanProv.ToUpperInvariant()} SIGN-IN...";
@@ -8013,9 +8354,10 @@ namespace Emperor.CarromClash
             if (_isPollingOAuth || string.IsNullOrEmpty(_pendingOAuthSessionId) || _aws == null) yield break;
             _isPollingOAuth = true;
             string sid = _pendingOAuthSessionId;
+            string pollSecret = _pendingOAuthPollSecret;
             try
             {
-                for (int attempt = 0; attempt < 4; attempt++)
+                for (int attempt = 0; attempt < 6; attempt++)
                 {
                     bool finished = false;
                     bool keepTrying = false;
@@ -8029,21 +8371,36 @@ namespace Emperor.CarromClash
                         else if (res.status == "COMPLETED")
                         {
                             _pendingOAuthSessionId = "";
-                            if (!string.IsNullOrEmpty(res.accessToken)) _save.accessToken = res.accessToken;
-                            FinalizeVerifiedSocialLink(string.IsNullOrEmpty(res.provider) ? _pendingOAuthProvider : res.provider.ToLowerInvariant(), res.player);
+                            _pendingOAuthPollSecret = "";
+                            FinalizeVerifiedSocialLink(
+                                string.IsNullOrEmpty(res.provider) ? _pendingOAuthProvider : res.provider.ToLowerInvariant(),
+                                res.player,
+                                res.accessToken,
+                                res.refreshToken);
                         }
                         else
                         {
                             _pendingOAuthSessionId = "";
+                            _pendingOAuthPollSecret = "";
                             RefreshSocialConnectUi();
                             ShowLobbyToast(string.IsNullOrEmpty(res.message) ? "SIGN-IN NOT COMPLETED" : res.message.ToUpperInvariant());
                         }
                         finished = true;
-                    }, _ =>
+                    }, err =>
                     {
-                        _pendingOAuthSessionId = "";
+                        // Only abort immediately on explicit 401 unauthorized; allow brief retries on transient network blips.
+                        bool hardUnauthorized = !string.IsNullOrEmpty(err) && err.StartsWith("HTTP 401:", StringComparison.Ordinal);
+                        if (hardUnauthorized)
+                        {
+                            _pendingOAuthSessionId = "";
+                            _pendingOAuthPollSecret = "";
+                        }
+                        else
+                        {
+                            keepTrying = true;
+                        }
                         finished = true;
-                    });
+                    }, pollSecret: pollSecret);
 
                     while (!finished) yield return null;
                     if (string.IsNullOrEmpty(_pendingOAuthSessionId) || !keepTrying) break;
@@ -8052,7 +8409,7 @@ namespace Emperor.CarromClash
 
                 if (_pendingOAuthSessionId == sid)
                 {
-                    _pendingOAuthSessionId = "";
+                    // Keep sessionId/pollSecret intact if browser deep link arrives slightly later, just reset modal text cleanly.
                     RefreshSocialConnectUi();
                 }
             }
@@ -8068,49 +8425,54 @@ namespace Emperor.CarromClash
             string cleanProv = provider.ToLowerInvariant();
             if (_save.linkedProviders == null) _save.linkedProviders = new List<string>();
 
-            if (_aws != null && _aws.IsOnlineAuthenticated)
+            if (_aws == null)
             {
+                ShowLobbyToast("CONNECTING TO SERVER · PLEASE TRY AGAIN");
+                return;
+            }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                bool realConfigured = _oauthConfig != null && (
-                    (cleanProv == "google" && _oauthConfig.googleConfigured) ||
-                    (cleanProv == "snapchat" && _oauthConfig.snapchatConfigured) ||
-                    (cleanProv == "facebook" && _oauthConfig.facebookConfigured));
-                if (!realConfigured)
+            bool realConfigured = _oauthConfig != null && (
+                (cleanProv == "google" && _oauthConfig.googleConfigured) ||
+                (cleanProv == "snapchat" && _oauthConfig.snapchatConfigured) ||
+                (cleanProv == "facebook" && _oauthConfig.facebookConfigured));
+            if (!realConfigured)
+            {
+                string devToken = $"dev:{_save.deviceKey}:{cleanProv}@club.local:{_save.displayName}";
+                Action<CarromAuthResponseDto> onDevOk = res => FinalizeVerifiedSocialLink(cleanProv, res?.player, res?.accessToken, res?.refreshToken);
+                Action<string> onDevFallback = _ => FinalizeVerifiedSocialLink(cleanProv);
+                if (ShouldUseUnauthenticatedOAuthSignIn(_aws.IsOnlineAuthenticated))
                 {
-                    string devToken = $"dev:{_save.deviceKey}:{cleanProv}@club.local:{_save.displayName}";
-                    _aws.LinkSocialProvider(cleanProv, devToken, res =>
-                    {
-                        FinalizeVerifiedSocialLink(cleanProv, res?.player);
-                    }, _ => FinalizeVerifiedSocialLink(cleanProv));
-                    return;
-                }
-#endif
-                if (cleanProv == "apple")
-                {
-#if UNITY_IOS && !UNITY_EDITOR
-                    if (_socialConnectStatusText != null)
-                    {
-                        _socialConnectStatusText.text = "SIGNING IN WITH APPLE...";
-                        _socialConnectStatusText.color = ColGold;
-                    }
-                    CarromIos_StartSignInWithApple(gameObject.name);
-#else
-                    StartBrowserOAuthFlow(cleanProv);
-#endif
-                }
-                else if (cleanProv == "google")
-                {
-                    TryStartNativeAndroidGoogleSignIn();
+                    _aws.SignInWithSocialProvider(cleanProv, devToken, _save?.countryCode, onDevOk, onDevFallback);
                 }
                 else
                 {
-                    StartBrowserOAuthFlow(cleanProv);
+                    _aws.LinkSocialProvider(cleanProv, devToken, onDevOk, onDevFallback);
                 }
+                return;
+            }
+#endif
+            // Allow direct OAuth sign-in EVEN WHEN unauthenticated (e.g. device hit 403 ACCOUNT_REQUIRES_OAUTH on guest auth!).
+            if (cleanProv == "apple")
+            {
+#if UNITY_IOS && !UNITY_EDITOR
+                if (_socialConnectStatusText != null)
+                {
+                    _socialConnectStatusText.text = "SIGNING IN WITH APPLE...";
+                    _socialConnectStatusText.color = ColGold;
+                }
+                CarromIos_StartSignInWithApple(gameObject.name);
+#else
+                StartBrowserOAuthFlow(cleanProv);
+#endif
+            }
+            else if (cleanProv == "google")
+            {
+                TryStartNativeAndroidGoogleSignIn();
             }
             else
             {
-                ShowLobbyToast("CONNECTING TO SERVER · PLEASE TRY AGAIN");
-                AuthenticateSilently();
+                StartBrowserOAuthFlow(cleanProv);
             }
         }
 
@@ -8967,7 +9329,7 @@ namespace Emperor.CarromClash
             {
                 _sound?.PlayTap();
                 _adMob?.WarmUpAllEligibleAds();
-                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Warmup triggered for all 4 formats...";
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Warmup triggered for all 5 formats...";
                 StartCoroutine(RefreshAdSmokeAfterDelayRoutine(0.9f));
             });
 
@@ -9004,7 +9366,27 @@ namespace Emperor.CarromClash
                 });
             });
 
-            CreateTactileButton("SmokeAppOpenBtn", card.transform, "TEST APP OPEN", "", new Vector2(0.05f, 0.03f), new Vector2(0.485f, 0.115f), ColCardWarmTop, ColCardWarmBot, ColCobaltLip, ColInk, 15, 0.06f, 0f, () =>
+            CreateTactileButton("SmokeNativeBtn", card.transform, "NATIVE AD", "", new Vector2(0.05f, 0.03f), new Vector2(0.34f, 0.115f), ColSaffronTop, ColSaffronBot, ColSaffronLip, ColDarkText, 14, 0.06f, 0f, () =>
+            {
+                _sound?.PlayTap();
+                if (_adMob == null) return;
+                if (!_adMob.IsNativeAdReady())
+                {
+                    _adMob.WarmUpNativeAdIfEligible();
+                    if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Native Ad not ready yet (warming up)...";
+                    StartCoroutine(RefreshAdSmokeAfterDelayRoutine(0.9f));
+                    return;
+                }
+                if (_adSmokeActionStatusText != null) _adSmokeActionStatusText.text = "Launching Native Advanced (3-2-1 -> X)...";
+                _adMob.ShowNativeAdOverlayThen("native_smoke_test", () =>
+                {
+                    if (_adSmokeActionStatusText != null)
+                        _adSmokeActionStatusText.text = $"Native Ad closed ({_adMob.LastNativeOverlayCloseReason}).";
+                    RefreshAdSmokeDiagnosticsUi();
+                }, countdownSec: 3);
+            });
+
+            CreateTactileButton("SmokeAppOpenBtn", card.transform, "APP OPEN", "", new Vector2(0.355f, 0.03f), new Vector2(0.645f, 0.115f), ColCardWarmTop, ColCardWarmBot, ColCobaltLip, ColInk, 14, 0.06f, 0f, () =>
             {
                 _sound?.PlayTap();
                 if (_adMob == null) return;
@@ -9014,7 +9396,7 @@ namespace Emperor.CarromClash
                 StartCoroutine(RefreshAdSmokeAfterDelayRoutine(0.9f));
             });
 
-            CreateTactileButton("SmokeCopyBtn", card.transform, "COPY REPORT", "", new Vector2(0.515f, 0.03f), new Vector2(0.95f, 0.115f), ColCardBot, ColBgDeep, ColBorderWarm, ColInk, 15, 0.06f, 0f, () =>
+            CreateTactileButton("SmokeCopyBtn", card.transform, "COPY REPORT", "", new Vector2(0.66f, 0.03f), new Vector2(0.95f, 0.115f), ColCardBot, ColBgDeep, ColBorderWarm, ColInk, 13, 0.06f, 0f, () =>
             {
                 _sound?.PlayTap();
                 RefreshAdSmokeDiagnosticsUi();
@@ -9404,13 +9786,9 @@ namespace Emperor.CarromClash
 
         private void MaybeAutoOpenDailyStreakCalendar()
         {
-            if (_autoPoppedStreakThisSession || _isQaCaptureActive || _dailyStreakModal == null) return;
-            if (_activeScreenId != "lobby" || IsAnyModalOpen()) return;
-            if (CanClaimDailyStreakToday())
-            {
-                _autoPoppedStreakThisSession = true;
-                OpenDailyStreakModal();
-            }
+            // Disabled by product requirement: never auto-pop the 7-Day Club Streak reward modal on game launch.
+            // Players can open it manually anytime via the top Lobby Streak pill (which still displays the ready dot).
+            _autoPoppedStreakThisSession = true;
         }
 
         private void BuildDailyStreakModal()
@@ -9545,7 +9923,7 @@ namespace Emperor.CarromClash
             if (doubled && _adMob != null)
             {
                 if (_streakHeaderSubText != null) _streakHeaderSubText.text = CarromLocalization.T("spin_loading_ad");
-                _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_daily_2x", earned =>
+                _adMob.ShowRewardedPlacement("rewarded_daily_2x", _save?.userId, earned =>
                 {
                     if (!earned)
                     {
@@ -9553,7 +9931,7 @@ namespace Emperor.CarromClash
                         return;
                     }
                     ExecuteDailyStreakClaim(doubled: true);
-                });
+                }, "daily_2x");
                 return;
             }
             ExecuteDailyStreakClaim(doubled);
@@ -9572,7 +9950,7 @@ namespace Emperor.CarromClash
                     string shieldNote = res.freezeShieldUsed ? " (SHIELD SAVED STREAK!)" : res.freezesAwarded > 0 ? " + 1 SHIELD!" : "";
                     ShowLobbyToast($"DAY {res.streakDay} STREAK: +{res.coinsAwarded} COINS{shieldNote}");
                     _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 16);
-                    if (!doubled) TryShowActionInterstitial("interstitial_daily_streak_claim");
+                    if (!doubled) TryShowActionNativeAd("interstitial_daily_streak_claim");
                 }, err =>
                 {
                     _sound?.PlayFoul();
@@ -9595,7 +9973,7 @@ namespace Emperor.CarromClash
             RefreshDailyStreakUi();
             ShowLobbyToast($"DAY {nextDay} STREAK: +{coins} COINS!");
             _coinFlyVfx?.PlayCoinBurst(new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f), _lobbyCoinPillRect, _lobbyCoinsText, prevCoins, _save.coins, 16);
-            if (!doubled) TryShowActionInterstitial("interstitial_daily_streak_claim");
+            if (!doubled) TryShowActionNativeAd("interstitial_daily_streak_claim");
         }
 
         private CarromDailyMissionDto[] GetActiveDailyMissions()
@@ -9845,13 +10223,18 @@ namespace Emperor.CarromClash
             BindBtnLoc(CreateTactileButton("ConfirmLeaveBtn", card.transform, CarromLocalization.T("leave_forfeit"), "", new Vector2(0.52f, 0.09f), new Vector2(0.94f, 0.28f), ColCrimson, new Color(0.45f, 0.06f, 0.14f, 1f), new Color(0.30f, 0.03f, 0.09f, 1f), Color.white, 24, 0.09f, 0f, () =>
             {
                 _sound?.PlayTap();
-                bool playedEnoughForAd = _matchStartedAtRealtime > 0f && (Time.realtimeSinceStartup - _matchStartedAtRealtime) >= 15f;
+                bool matchWasStarted = _matchStartedAtRealtime > 0f;
                 SetModalVisible(_leaveConfirmModal, false);
                 if (_isOnlineMatch && _ws != null && _ws.IsConnected) _ws.SendJson("{\"type\":\"FORFEIT\"}");
-                _pendingRemoteShots.Clear();
-                _localShotInFlight = false;
+                ClearExitedMatchState(sendLeaveRoomIfOnline: false);
                 ShowScreen("lobby");
-                if (playedEnoughForAd) _adMob?.RecordCompletedMatchAndTryShowInterstitial("post_match_interstitial");
+                if (matchWasStarted && !_isQaCaptureActive)
+                {
+                    _adMob?.ShowInterstitialThen("post_match_interstitial", () =>
+                    {
+                        if (_activeScreenId != "lobby") ShowScreen("lobby");
+                    });
+                }
             }), "leave_forfeit");
             _leaveConfirmModal.SetActive(false);
         }
@@ -9861,10 +10244,17 @@ namespace Emperor.CarromClash
             _sound?.PlayTap();
             if (!_isOnlineMatch)
             {
-                bool playedEnoughForAd = _matchStartedAtRealtime > 0f && (Time.realtimeSinceStartup - _matchStartedAtRealtime) >= 15f;
+                bool matchWasStarted = _matchStartedAtRealtime > 0f;
                 // Offline practice / Trick shots exit cleanly without penalty
+                ClearExitedMatchState(sendLeaveRoomIfOnline: false);
                 ShowScreen("lobby");
-                if (playedEnoughForAd) _adMob?.RecordCompletedMatchAndTryShowInterstitial("post_match_interstitial");
+                if (matchWasStarted && !_isQaCaptureActive)
+                {
+                    _adMob?.ShowInterstitialThen("post_match_interstitial", () =>
+                    {
+                        if (_activeScreenId != "lobby") ShowScreen("lobby");
+                    });
+                }
                 return;
             }
             if (_leaveConfirmBodyText != null)
@@ -10111,19 +10501,19 @@ namespace Emperor.CarromClash
 
             // CENTER 0.140 .. 0.896 IS 100% OPEN TRANSPARENT WINDOW EXPOSING 95%-WIDTH 3D PROCEDURAL CARROM BOARD!
 
-            // Brushed-Steel Metallic Bottom (South) Carrom Pool Slider Rail (Zero dev text, zero neon halo!)
+            // Brushed-Steel Metallic Bottom (South) Carrom Pool Slider Rail flush at very bottom of safe area (Zero dev text, zero neon halo!)
             _bottomBaselineRailCard = new GameObject("BaselineRailCard", typeof(RectTransform));
             _bottomBaselineRailCard.transform.SetParent(root, false);
             var botRt = _bottomBaselineRailCard.GetComponent<RectTransform>();
-            botRt.anchorMin = new Vector2(0.055f, 0.036f);
-            botRt.anchorMax = new Vector2(0.945f, 0.118f);
+            botRt.anchorMin = new Vector2(0.055f, 0.000f);
+            botRt.anchorMax = new Vector2(0.945f, 0.082f);
             botRt.offsetMin = Vector2.zero; botRt.offsetMax = Vector2.zero;
             _hudRailClearanceText = null;
             _baselineSlider = CreateBaselineSlider(_bottomBaselineRailCard.transform, out _hudRailGlowImg, out _sliderStrikerKnob);
             _baselineSlider.onValueChanged.AddListener(v => _tabletop3D.SetStrikerSlideNormalized(v));
 
             // Live CANCEL SHOT Button (replaces idle striker slider during aim: tap with 2nd thumb OR drag finger onto button!)
-            var cancelCard = CreateStudioCard("CancelShotBtn", root, new Vector2(0.24f, 0.038f), new Vector2(0.76f, 0.116f), ColCrimson, new Color(0.50f, 0.06f, 0.14f, 1f), ColCrimsonSoftText, 0.36f, 0.08f);
+            var cancelCard = CreateStudioCard("CancelShotBtn", root, new Vector2(0.24f, 0.002f), new Vector2(0.76f, 0.080f), ColCrimson, new Color(0.50f, 0.06f, 0.14f, 1f), ColCrimsonSoftText, 0.36f, 0.08f);
             _cancelShotButtonGo = cancelCard;
             _cancelShotButtonRect = cancelCard.GetComponent<RectTransform>();
             _cancelShotButtonSurface = cancelCard.GetComponent<StudioCardSurface>();
@@ -10152,7 +10542,7 @@ namespace Emperor.CarromClash
             _tacPowerShotLabel = null;
             _tacProSightLabel = null;
 
-            _hudToastText = CreateText("HudToast", root, "", _fontDisplay, 22, ColGold, TextAlignmentOptions.Left, new Vector2(0.055f, 0.130f), new Vector2(0.730f, 0.184f));
+            _hudToastText = CreateText("HudToast", root, "", _fontDisplay, 22, ColGold, TextAlignmentOptions.Left, new Vector2(0.055f, 0.092f), new Vector2(0.730f, 0.146f));
 
             // Unified Luxury Tabletop Event Callout Pill (Foul · Queen Cover · Queen Returned · Coin Toss)
             _queenCelebrationBanner = CreateStudioCard("MatchCalloutBanner", root, new Vector2(0.08f, 0.822f), new Vector2(0.92f, 0.900f), ColCardWarmTop, ColCardBot, ColBorderBrass, 0.44f);
@@ -10190,8 +10580,8 @@ namespace Emperor.CarromClash
                 _fontDisplay,
                 _fontBody,
                 _fontMono,
-                new Vector2(0.775f, 0.130f),
-                new Vector2(0.955f, 0.184f));
+                new Vector2(0.775f, 0.092f),
+                new Vector2(0.955f, 0.146f));
             _socialHud.ApplyLocalization(CarromLocalization.BuildSocialHudLocalization(), CarromScriptShaper.Shared);
             _socialHud.OnSendChatRequested += (txt, isQuick) =>
             {
@@ -10360,9 +10750,8 @@ namespace Emperor.CarromClash
                 _sound?.PlayTap();
                 if (_opponentLeftVictory)
                 {
-                    if (_isOnlineMatch && _ws != null && _ws.IsConnected) _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
-                    AcknowledgeMatchResultAndMaybeShowInterstitial();
-                    StartSelectedCityClubMatch();
+                    ClearExitedMatchState(sendLeaveRoomIfOnline: true);
+                    AcknowledgeMatchResultAndMaybeShowInterstitial(() => StartSelectedCityClubMatch());
                     return;
                 }
                 if (_isOnlineMatch && _ws != null && _ws.IsConnected)
@@ -10392,11 +10781,19 @@ namespace Emperor.CarromClash
                 }
                 else
                 {
-                    AcknowledgeMatchResultAndMaybeShowInterstitial();
-                    if (_matchState != null && _matchState.Mode == CarromMode.TrickShot) StartTrickShotLevel(_matchState.TrickShotId);
-                    else if (_isPassAndPlay) StartOfflinePassAndPlay(_selectedPlayerCount);
-                    else if (_isVsBotOffline) StartOfflineVsBot();
-                    else StartSelectedCityClubMatch();
+                    bool wasTrick = _matchState != null && _matchState.Mode == CarromMode.TrickShot;
+                    int trickId = wasTrick ? _matchState.TrickShotId : 0;
+                    bool wasPass = _isPassAndPlay;
+                    bool wasBot = _isVsBotOffline;
+                    int passPlayers = _selectedPlayerCount;
+                    ClearExitedMatchState(sendLeaveRoomIfOnline: false);
+                    AcknowledgeMatchResultAndMaybeShowInterstitial(() =>
+                    {
+                        if (wasTrick) StartTrickShotLevel(trickId);
+                        else if (wasPass) StartOfflinePassAndPlay(passPlayers);
+                        else if (wasBot) StartOfflineVsBot();
+                        else StartSelectedCityClubMatch();
+                    });
                 }
             });
             BindBtnLoc(rematchBtn, "vic_rematch", "vic_rematch_sub");
@@ -10447,12 +10844,12 @@ namespace Emperor.CarromClash
                     };
                     if (_adMob != null)
                     {
-                        if (_vicSubtitleText != null) _vicSubtitleText.text = isWinDouble ? "LOADING SHORT 2X AD..." : "LOADING SHORT REBATE AD...";
-                        _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_double_coins", earned =>
+                        if (_vicSubtitleText != null) _vicSubtitleText.text = isWinDouble ? "LOADING 2X REWARDED AD..." : "LOADING REBATE REWARDED AD...";
+                        _adMob.ShowRewardedPlacement("rewarded_double_coins", _save?.userId, earned =>
                         {
                             if (earned) grantMatchReward();
                             else if (_vicSubtitleText != null) _vicSubtitleText.text = "AD PREPARING · TAP AGAIN IN A MOMENT";
-                        });
+                        }, isWinDouble ? "match_2x" : "match_consolation");
                     }
                     else grantMatchReward();
                 });
@@ -10475,12 +10872,9 @@ namespace Emperor.CarromClash
                 CarromUtilityIconKind.ClubHome, ColGold, () =>
                 {
                     _sound?.PlayTap();
-                    if (_isOnlineMatch && _ws != null && _ws.IsConnected)
-                    {
-                        _ws.SendJson("{\"type\":\"LEAVE_ROOM\"}");
-                    }
+                    _pendingPostMatchInterstitial = false;
+                    ClearExitedMatchState(sendLeaveRoomIfOnline: true);
                     ShowScreen("lobby");
-                    AcknowledgeMatchResultAndMaybeShowInterstitial();
                 }), "vic_club_lounge");
 
             // 15-Second Rematch Invitation Popup Modal (Shown to Player 2 when Player 1 requests Rematch!)
@@ -10591,7 +10985,7 @@ namespace Emperor.CarromClash
             }
         }
 
-        // ==================== SCREEN 06: SHOWCASE ARMORY (HERO STAGE + 2-COLUMN RARITY GRID, ZERO BANNER ADS!) ====================
+        // ==================== SCREEN 06: SHOWCASE ARMORY (HERO STAGE + 2-COLUMN RARITY GRID + SHARED BOTTOM BANNER) ====================
 
         private void BuildKitBagScreen()
         {
@@ -10804,11 +11198,11 @@ namespace Emperor.CarromClash
                         _sound?.PlayTap();
                         if (_adMob != null)
                         {
-                            _adMob.ShowBonusInterstitialPlacement("interstitial_bonus_armory_trial", earned =>
+                            _adMob.ShowRewardedPlacement("rewarded_armory_trial", _save?.userId, earned =>
                             {
                                 if (earned) activateTrial();
                                 else ShowLobbyToast("AD PREPARING · PLEASE TRY AGAIN");
-                            });
+                            }, "armory_trial");
                         }
                         else activateTrial();
                     });

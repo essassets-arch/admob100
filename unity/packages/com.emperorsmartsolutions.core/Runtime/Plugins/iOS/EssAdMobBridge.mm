@@ -176,17 +176,34 @@ static NSString *EssSafeString(const char *cstr) {
 #endif
 
 #if ESS_HAS_GMA_SDK
-@interface EssIosAdMobController : NSObject <GADBannerViewDelegate, GADFullScreenContentDelegate>
+@interface EssIosAdMobController : NSObject <GADBannerViewDelegate, GADFullScreenContentDelegate, GADNativeAdLoaderDelegate, GADNativeAdDelegate>
 @property (nonatomic, copy) NSString *unityObjectName;
 @property (nonatomic, copy) NSString *bannerUnitId;
 @property (nonatomic, copy) NSString *interstitialUnitId;
 @property (nonatomic, copy) NSString *rewardedUnitId;
 @property (nonatomic, copy) NSString *appOpenUnitId;
+@property (nonatomic, copy) NSString *nativeUnitId;
 
 @property (nonatomic, strong) GADBannerView *bannerView;
 @property (nonatomic, strong) GADInterstitialAd *interstitialAd;
 @property (nonatomic, strong) GADRewardedAd *rewardedAd;
 @property (nonatomic, strong) GADAppOpenAd *appOpenAd;
+@property (nonatomic, strong) GADAdLoader *nativeAdLoader;
+@property (nonatomic, strong) GADNativeAd *preloadedNativeAd;
+@property (nonatomic, strong) GADNativeAd *displayedNativeAd;
+@property (nonatomic, assign) BOOL nativeAdLoading;
+@property (nonatomic, assign) NSTimeInterval lastNativeAdLoadAt;
+@property (nonatomic, assign) NSTimeInterval nativeAdLoadedAt;
+@property (nonatomic, assign) NSInteger nativeAdRetryAttempt;
+@property (nonatomic, assign) BOOL nativeOverlayVisible;
+@property (nonatomic, assign) BOOL nativeCloseUnlocked;
+@property (nonatomic, assign) NSInteger nativeOverlaySeq;
+@property (nonatomic, assign) NSInteger nativeCountdownRemaining;
+@property (nonatomic, strong) NSTimer *nativeCountdownTimer;
+@property (nonatomic, strong) UIView *nativeOverlayView;
+@property (nonatomic, strong) UIButton *nativeCloseButton;
+@property (nonatomic, strong) UIScrollView *nativeAdScrollContainer;
+@property (nonatomic, strong) GADNativeAdView *nativeAdView;
 
 @property (nonatomic, assign) BOOL initialized;
 @property (nonatomic, assign) BOOL adsStarted;
@@ -203,6 +220,7 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) BOOL rewardedCallbackSent;
 @property (nonatomic, assign) BOOL rewardedInFlight;
 @property (nonatomic, assign) BOOL showingRewarded;
+@property (nonatomic, assign) BOOL interstitialAllowUnityFallback;
 @property (nonatomic, copy) NSString *pendingRewardedUserId;
 @property (nonatomic, copy) NSString *pendingRewardedCustomData;
 @property (nonatomic, copy) NSString *activeFullScreenFormat;
@@ -298,12 +316,24 @@ static NSString *EssSafeString(const char *cstr) {
             if (strongSelf.deferResumeUnityUntilActive) {
                 [strongSelf resumeUnityAfterFullScreenAd];
             }
+            if (strongSelf.adsStarted && strongSelf.bannerShouldShow && !strongSelf.bannerLoaded) {
+                [strongSelf requestBannerLoadIfEligible];
+            }
+            if (strongSelf.adsStarted && strongSelf.nativeUnitId.length > 0 && strongSelf.preloadedNativeAd == nil && !strongSelf.nativeOverlayVisible) {
+                [strongSelf loadNativeAd];
+            }
+            if (strongSelf.adsStarted) {
+                [strongSelf updateBannerVisibility];
+            }
         }];
     }
     return self;
 }
 
 - (void)dealloc {
+    [self cleanupNativeOverlayViewsOnly];
+    self.preloadedNativeAd = nil;
+    self.nativeAdLoader = nil;
     if (self.appWillResignActiveObserver) {
         [[NSNotificationCenter defaultCenter] removeObserver:self.appWillResignActiveObserver];
         self.appWillResignActiveObserver = nil;
@@ -386,6 +416,8 @@ static NSString *EssSafeString(const char *cstr) {
         @"idfa": idfaStr,
         @"unityInit": @(self.unityInitialized),
         @"presenting": @(self.activeFullScreenFormat.length > 0),
+        @"bannerAtTop": @(self.bannerAtTop),
+        @"bannerShouldShow": @(self.bannerShouldShow),
         @"gmaBanner": @(self.bannerLoaded),
         @"unityBanner": @(unityBannerReady),
         @"gmaInter": @(self.interstitialAd != nil),
@@ -393,6 +425,9 @@ static NSString *EssSafeString(const char *cstr) {
         @"gmaRew": @(self.rewardedAd != nil),
         @"unityRew": @(unityRewReady),
         @"gmaAppOpen": @([self isAppOpenReady]),
+        @"gmaNative": @(self.preloadedNativeAd != nil),
+        @"nativeLoading": @(self.nativeAdLoading),
+        @"nativeOverlay": @(self.nativeOverlayVisible),
         @"recent": recentCopy
     };
     NSError *jsonErr = nil;
@@ -720,6 +755,7 @@ static NSString *EssSafeString(const char *cstr) {
                 [strongSelf loadInterstitial];
                 [strongSelf loadRewarded];
                 [strongSelf loadAppOpen];
+                [strongSelf loadNativeAd];
                 [strongSelf updateBannerVisibility];
                 [strongSelf sendUnityMethod:@"OnNativeAdsReady" message:@"1"];
             });
@@ -743,7 +779,9 @@ static NSString *EssSafeString(const char *cstr) {
             : [banner.bottomAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.bottomAnchor];
         constraints = @[
             edge,
-            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor]
+            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor],
+            [banner.widthAnchor constraintEqualToConstant:320.0],
+            [banner.heightAnchor constraintEqualToConstant:50.0]
         ];
     } else {
         NSLayoutConstraint *edge = self.bannerAtTop
@@ -751,7 +789,9 @@ static NSString *EssSafeString(const char *cstr) {
             : [banner.bottomAnchor constraintEqualToAnchor:vc.view.bottomAnchor];
         constraints = @[
             edge,
-            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor]
+            [banner.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor],
+            [banner.widthAnchor constraintEqualToConstant:320.0],
+            [banner.heightAnchor constraintEqualToConstant:50.0]
         ];
     }
     self.adMobBannerConstraints = constraints;
@@ -810,6 +850,7 @@ static NSString *EssSafeString(const char *cstr) {
             }
 #endif
             [vc.view setNeedsLayout];
+            [vc.view layoutIfNeeded];
         }
         [self updateBannerVisibility];
     });
@@ -829,18 +870,8 @@ static NSString *EssSafeString(const char *cstr) {
         return;
     }
 
-    CGFloat width = 0.0;
-    if (@available(iOS 11.0, *)) {
-        width = vc.view.safeAreaLayoutGuide.layoutFrame.size.width;
-    }
-    if (width < 320.0) {
-        width = vc.view.bounds.size.width;
-    }
-    if (width < 320.0) {
-        width = UIScreen.mainScreen.bounds.size.width;
-    }
-    CGFloat viewWidth = MAX(320.0, width);
-    GADAdSize adSize = GADLargeAnchoredAdaptiveBannerAdSizeWithWidth(viewWidth);
+    // Strictly compact 320x50pt standard banner (prevents oversized ~110pt Large Anchored Adaptive banners)
+    GADAdSize adSize = GADAdSizeBanner;
 
     GADBannerView *banner = [[GADBannerView alloc] initWithAdSize:adSize];
     banner.adUnitID = self.bannerUnitId;
@@ -913,7 +944,7 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)updateBannerVisibility {
-    BOOL fullScreenOpen = self.showingRewarded || (self.activeFullScreenFormat.length > 0);
+    BOOL fullScreenOpen = self.showingRewarded || self.nativeOverlayVisible || (self.activeFullScreenFormat.length > 0);
     BOOL showAdMob = !fullScreenOpen && self.bannerShouldShow && self.bannerLoaded && (self.bannerView != nil);
     BOOL showUnity = NO;
 #if ESS_HAS_UNITY_ADS_SDK
@@ -936,12 +967,14 @@ static NSString *EssSafeString(const char *cstr) {
     CGFloat scale = UIScreen.mainScreen.scale;
     int heightPx = 0;
     if (showAdMob && self.bannerView != nil) {
-        CGFloat ptHeight = MAX(self.bannerView.bounds.size.height, self.bannerView.adSize.size.height);
-        heightPx = (int)llround(ptHeight * scale);
+        CGFloat rawPt = MAX(self.bannerView.bounds.size.height, self.bannerView.adSize.size.height);
+        CGFloat clampedPt = MIN(MAX(rawPt, 50.0), 54.0);
+        heightPx = (int)llround(clampedPt * scale);
     } else if (showUnity) {
 #if ESS_HAS_UNITY_ADS_SDK
-        CGFloat ptHeight = MAX(self.unityBannerAd.view.bounds.size.height, 50.0);
-        heightPx = (int)llround(ptHeight * scale);
+        CGFloat rawPt = MAX(self.unityBannerAd.view.bounds.size.height, 50.0);
+        CGFloat clampedPt = MIN(rawPt, 54.0);
+        heightPx = (int)llround(clampedPt * scale);
 #endif
     }
     [self sendUnityMethod:@"OnNativeBannerHeightPx" message:[NSString stringWithFormat:@"%d", MAX(0, heightPx)]];
@@ -953,8 +986,12 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)loadInterstitial {
-    if (!self.adsStarted || self.interstitialUnitId.length == 0 || self.interstitialAd != nil || self.interstitialLoading) return;
+    if (!self.adsStarted || self.interstitialUnitId.length == 0 || self.interstitialAd != nil) return;
     NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (self.interstitialLoading && (now - self.lastInterstitialLoadAt) >= 20.0) {
+        self.interstitialLoading = NO;
+    }
+    if (self.interstitialLoading) return;
     if (self.lastInterstitialLoadAt > 0 && (now - self.lastInterstitialLoadAt) < 8.0) return;
     self.interstitialLoading = YES;
     self.lastInterstitialLoadAt = now;
@@ -967,6 +1004,7 @@ static NSString *EssSafeString(const char *cstr) {
         strongSelf.interstitialLoading = NO;
         if (error || !ad) {
             [strongSelf emitDiagnostic:[NSString stringWithFormat:@"gma_interstitial_load_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
+            [strongSelf loadUnityInterstitial];
             if (strongSelf.interstitialRetryAttempt < 2) {
                 NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.interstitialRetryAttempt++];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1004,8 +1042,12 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)loadRewarded {
-    if (!self.adsStarted || self.rewardedUnitId.length == 0 || self.rewardedAd != nil || self.rewardedLoading) return;
+    if (!self.adsStarted || self.rewardedUnitId.length == 0 || self.rewardedAd != nil) return;
     NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (self.rewardedLoading && (now - self.lastRewardedLoadAt) >= 20.0) {
+        self.rewardedLoading = NO;
+    }
+    if (self.rewardedLoading) return;
     if (self.lastRewardedLoadAt > 0 && (now - self.lastRewardedLoadAt) < 8.0) return;
     self.rewardedLoading = YES;
     self.lastRewardedLoadAt = now;
@@ -1018,6 +1060,7 @@ static NSString *EssSafeString(const char *cstr) {
         strongSelf.rewardedLoading = NO;
         if (error || !ad) {
             [strongSelf emitDiagnostic:[NSString stringWithFormat:@"gma_rewarded_load_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
+            [strongSelf loadUnityRewarded];
             if (strongSelf.rewardedRetryAttempt < 2) {
                 NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.rewardedRetryAttempt++];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1055,8 +1098,12 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)loadAppOpen {
-    if (!self.adsStarted || self.appOpenUnitId.length == 0 || self.appOpenAd != nil || self.appOpenLoading) return;
+    if (!self.adsStarted || self.appOpenUnitId.length == 0 || self.appOpenAd != nil) return;
     NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (self.appOpenLoading && (now - self.lastAppOpenLoadAt) >= 20.0) {
+        self.appOpenLoading = NO;
+    }
+    if (self.appOpenLoading) return;
     if (self.lastAppOpenLoadAt > 0 && (now - self.lastAppOpenLoadAt) < 12.0) return;
     self.appOpenLoading = YES;
     self.lastAppOpenLoadAt = now;
@@ -1106,6 +1153,10 @@ static NSString *EssSafeString(const char *cstr) {
     return NO;
 }
 
+- (BOOL)isAdMobInterstitialReady {
+    return self.interstitialAd != nil;
+}
+
 - (BOOL)isRewardedReady {
     if (self.rewardedInFlight) return NO;
     if (self.rewardedAd != nil) return YES;
@@ -1122,8 +1173,17 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)showInterstitial {
+    [self showInterstitialAllowUnityFallback:YES];
+}
+
+- (void)showInterstitialAllowUnityFallback:(BOOL)allowUnityFallback {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.rewardedInFlight || self.activeFullScreenFormat.length > 0 ||
+        if ([self.activeFullScreenFormat isEqualToString:@"interstitial"] ||
+            [self.activeFullScreenFormat isEqualToString:@"unity_interstitial"]) {
+            return;
+        }
+        self.interstitialAllowUnityFallback = allowUnityFallback;
+        if (self.rewardedInFlight || self.nativeOverlayVisible || self.activeFullScreenFormat.length > 0 ||
             UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
             [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
             return;
@@ -1134,8 +1194,8 @@ static NSString *EssSafeString(const char *cstr) {
             return;
         }
         if (!self.interstitialAd) {
-            [self maybeRetryUnityAdsInit];
-            BOOL fbShown = [self tryShowUnityInterstitialFallbackFromViewController:vc];
+            if (allowUnityFallback) [self maybeRetryUnityAdsInit];
+            BOOL fbShown = allowUnityFallback ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
             [self loadInterstitial];
             if (!fbShown) {
                 [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
@@ -1148,7 +1208,7 @@ static NSString *EssSafeString(const char *cstr) {
             self.interstitialAd = nil;
             [self emitDiagnostic:[NSString stringWithFormat:@"gma_interstitial_cant_present:%ld:%@", (long)presentError.code, presentError.localizedDescription ?: @""]];
             [self loadInterstitial];
-            BOOL fbShown = [self tryShowUnityInterstitialFallbackFromViewController:vc];
+            BOOL fbShown = allowUnityFallback ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
             if (!fbShown) {
                 [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
             }
@@ -1166,7 +1226,7 @@ static NSString *EssSafeString(const char *cstr) {
 
 - (void)showAppOpen {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.rewardedInFlight || self.activeFullScreenFormat.length > 0 ||
+        if (self.rewardedInFlight || self.nativeOverlayVisible || self.activeFullScreenFormat.length > 0 ||
             UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
         UIViewController *root = EssRootUnityViewController();
         UIViewController *vc = EssTopViewController();
@@ -1217,7 +1277,11 @@ static NSString *EssSafeString(const char *cstr) {
 
 - (void)showRewardedWithUserId:(NSString *)userId customData:(NSString *)customData {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.rewardedInFlight || self.activeFullScreenFormat.length > 0) {
+        if (self.rewardedInFlight) {
+            return;
+        }
+        if (self.activeFullScreenFormat.length > 0 || self.nativeOverlayVisible) {
+            [self sendUnityMethod:@"OnNativeRewardedResult" message:@"0"];
             return;
         }
         self.rewardedInFlight = YES;
@@ -1410,7 +1474,7 @@ static NSString *EssSafeString(const char *cstr) {
         [self loadAppOpen];
     } else {
         [self loadInterstitial];
-        BOOL fbShown = vc ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
+        BOOL fbShown = (self.interstitialAllowUnityFallback && vc) ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
         if (!fbShown) {
             [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
         }
@@ -1503,9 +1567,13 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)loadUnityInterstitial {
 #if ESS_HAS_UNITY_ADS_SDK
     if (!self.unityInitialized || self.unityInterstitialPlacement.length == 0) return;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (self.unityInterstitialLoading && (now - self.lastUnityInterstitialLoadAt) >= 20.0) {
+        self.unityInterstitialLoading = NO;
+    }
     if (self.unityInterstitialAd != nil || self.unityInterstitialLoading) return;
     self.unityInterstitialLoading = YES;
-    self.lastUnityInterstitialLoadAt = [[NSDate date] timeIntervalSince1970];
+    self.lastUnityInterstitialLoadAt = now;
     UADSLoadConfiguration *loadCfg = [[[UADSLoadConfigurationBuilder alloc] initWithPlacementId:self.unityInterstitialPlacement] build];
     __weak typeof(self) weakSelf = self;
     [UADSInterstitialAd load:loadCfg completion:^(UADSInterstitialAd * _Nullable ad, id<UnityAdsError> _Nullable error) {
@@ -1544,9 +1612,13 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)loadUnityRewarded {
 #if ESS_HAS_UNITY_ADS_SDK
     if (!self.unityInitialized || self.unityRewardedPlacement.length == 0) return;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (self.unityRewardedLoading && (now - self.lastUnityRewardedLoadAt) >= 20.0) {
+        self.unityRewardedLoading = NO;
+    }
     if (self.unityRewardedAd != nil || self.unityRewardedLoading) return;
     self.unityRewardedLoading = YES;
-    self.lastUnityRewardedLoadAt = [[NSDate date] timeIntervalSince1970];
+    self.lastUnityRewardedLoadAt = now;
     UADSLoadConfiguration *loadCfg = [[[UADSLoadConfigurationBuilder alloc] initWithPlacementId:self.unityRewardedPlacement] build];
     __weak typeof(self) weakSelf = self;
     [UADSRewardedAd load:loadCfg completion:^(UADSRewardedAd * _Nullable ad, id<UnityAdsError> _Nullable error) {
@@ -1806,6 +1878,474 @@ static NSString *EssSafeString(const char *cstr) {
 #endif
 }
 
+// ==================== GOOGLE ADMOB NATIVE ADVANCED FULL-SCREEN OVERLAY ====================
+
+- (void)configureNativeAdUnitId:(NSString *)unitId {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *nextUnit = [unitId stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
+        BOOL changed = ![nextUnit isEqualToString:(self.nativeUnitId ?: @"")];
+        self.nativeUnitId = nextUnit;
+        if (!self.adsStarted) return;
+        if (changed) {
+            self.preloadedNativeAd = nil;
+            self.nativeAdLoader = nil;
+            self.nativeAdLoading = NO;
+            self.nativeAdRetryAttempt = 0;
+            self.lastNativeAdLoadAt = 0;
+        }
+        if (self.nativeUnitId.length > 0 && self.preloadedNativeAd == nil) {
+            [self loadNativeAd];
+        }
+    });
+}
+
+- (BOOL)isNativeAdReady {
+    if (self.preloadedNativeAd == nil) return NO;
+    if (self.nativeAdLoadedAt > 0 && ([[NSDate date] timeIntervalSince1970] - self.nativeAdLoadedAt) >= (55.0 * 60.0)) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.preloadedNativeAd != nil && self.nativeAdLoadedAt > 0 &&
+                ([[NSDate date] timeIntervalSince1970] - self.nativeAdLoadedAt) >= (55.0 * 60.0)) {
+                self.preloadedNativeAd = nil;
+                self.nativeAdLoadedAt = 0;
+                [self loadNativeAd];
+            }
+        });
+        return NO;
+    }
+    return YES;
+}
+
+- (BOOL)isNativeAdOverlayVisible {
+    return self.nativeOverlayVisible;
+}
+
+- (void)warmUpNativeAd {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!self.adsStarted || self.nativeUnitId.length == 0) return;
+        if (self.preloadedNativeAd != nil) {
+            if (self.nativeAdLoadedAt > 0 && ([[NSDate date] timeIntervalSince1970] - self.nativeAdLoadedAt) >= (55.0 * 60.0)) {
+                self.preloadedNativeAd = nil;
+                self.nativeAdLoadedAt = 0;
+            } else {
+                return;
+            }
+        }
+        NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+        if ((now - self.lastNativeAdLoadAt) >= 15.0) {
+            self.nativeAdRetryAttempt = 0;
+        }
+        [self loadNativeAd];
+    });
+}
+
+- (void)loadNativeAd {
+    if (!self.adsStarted || self.nativeUnitId.length == 0 || self.preloadedNativeAd != nil) return;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (self.nativeAdLoading && (now - self.lastNativeAdLoadAt) >= 20.0) {
+        self.nativeAdLoading = NO;
+    }
+    if (self.nativeAdLoading) return;
+    UIViewController *vc = EssRootUnityViewController();
+    if (!vc) return;
+
+    self.nativeAdLoading = YES;
+    self.lastNativeAdLoadAt = now;
+
+    GADNativeAdViewAdOptions *viewOpts = [[GADNativeAdViewAdOptions alloc] init];
+    viewOpts.preferredAdChoicesPosition = GADAdChoicesPositionTopLeftCorner;
+    GADNativeAdMediaAdLoaderOptions *mediaOpts = [[GADNativeAdMediaAdLoaderOptions alloc] init];
+    mediaOpts.mediaAspectRatio = GADMediaAspectRatioAny;
+    GADVideoOptions *videoOpts = [[GADVideoOptions alloc] init];
+    videoOpts.startMuted = YES;
+
+    self.nativeAdLoader = [[GADAdLoader alloc] initWithAdUnitID:self.nativeUnitId
+                                             rootViewController:vc
+                                                        adTypes:@[GADAdLoaderAdTypeNative]
+                                                        options:@[viewOpts, mediaOpts, videoOpts]];
+    self.nativeAdLoader.delegate = self;
+    [self.nativeAdLoader loadRequest:[GADRequest request]];
+}
+
+- (void)adLoader:(GADAdLoader *)adLoader didReceiveNativeAd:(GADNativeAd *)nativeAd {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (adLoader != self.nativeAdLoader) return;
+        self.nativeAdLoading = NO;
+        self.nativeAdRetryAttempt = 0;
+        nativeAd.delegate = self;
+        self.preloadedNativeAd = nativeAd;
+        self.nativeAdLoadedAt = [[NSDate date] timeIntervalSince1970];
+    });
+}
+
+- (void)adLoader:(GADAdLoader *)adLoader didFailToReceiveAdWithError:(NSError *)error {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (adLoader != self.nativeAdLoader) return;
+        self.nativeAdLoading = NO;
+        [self emitDiagnostic:[NSString stringWithFormat:@"gma_native_load_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
+        if (self.nativeAdRetryAttempt < 2) {
+            NSTimeInterval delay = [self retryDelayForAttempt:self.nativeAdRetryAttempt++];
+            __weak typeof(self) weakSelf = self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                __strong typeof(weakSelf) retrySelf = weakSelf;
+                if (retrySelf && retrySelf.preloadedNativeAd == nil) {
+                    [retrySelf loadNativeAd];
+                }
+            });
+        }
+    });
+}
+
+- (void)nativeAdDidRecordImpression:(GADNativeAd *)nativeAd {
+    [self sendUnityMethod:@"OnNativeAdImpression" message:@"native_advanced"];
+}
+
+- (BOOL)showNativeAdOverlayWithCountdownSec:(NSInteger)countdownSec {
+    if (!self.adsStarted || self.nativeUnitId.length == 0) {
+        return NO;
+    }
+    if (self.rewardedInFlight || self.activeFullScreenFormat.length > 0) {
+        return NO;
+    }
+    if (self.nativeOverlayVisible) {
+        return YES;
+    }
+    // Only open the full-screen Native Ad overlay when a fresh, non-expired GADNativeAd is ready (never show an empty or expired ad screen).
+    if (![self isNativeAdReady]) {
+        [self warmUpNativeAd];
+        return NO;
+    }
+    NSInteger safeCountdown = MAX(1, MIN(5, countdownSec));
+    self.nativeOverlayVisible = YES;
+    self.nativeCloseUnlocked = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self presentNativeOverlayOnMainThread:safeCountdown];
+    });
+    return YES;
+}
+
+- (void)presentNativeOverlayOnMainThread:(NSInteger)countdownSec {
+    UIViewController *vc = EssRootUnityViewController();
+    GADNativeAd *ad = self.preloadedNativeAd;
+    if (!vc || !vc.view || !ad) {
+        self.nativeOverlayVisible = NO;
+        self.nativeCloseUnlocked = NO;
+        [self updateBannerVisibility];
+        [self sendUnityMethod:@"OnNativeAdOverlayClosed" message:@"no_fill"];
+        return;
+    }
+
+    [self cleanupNativeOverlayViewsOnly];
+    self.preloadedNativeAd = nil;
+    self.nativeAdLoadedAt = 0;
+    self.displayedNativeAd = ad;
+    self.nativeCloseUnlocked = NO;
+    ad.rootViewController = vc;
+    ad.delegate = self;
+
+    NSInteger seq = ++self.nativeOverlaySeq;
+    [self updateBannerVisibility];
+
+    UIView *overlay = [[UIView alloc] initWithFrame:vc.view.bounds];
+    overlay.translatesAutoresizingMaskIntoConstraints = NO;
+    overlay.backgroundColor = [UIColor colorWithRed:0.027 green:0.071 blue:0.169 alpha:0.96];
+    overlay.userInteractionEnabled = YES;
+    [vc.view addSubview:overlay];
+    [NSLayoutConstraint activateConstraints:@[
+        [overlay.topAnchor constraintEqualToAnchor:vc.view.topAnchor],
+        [overlay.bottomAnchor constraintEqualToAnchor:vc.view.bottomAnchor],
+        [overlay.leadingAnchor constraintEqualToAnchor:vc.view.leadingAnchor],
+        [overlay.trailingAnchor constraintEqualToAnchor:vc.view.trailingAnchor]
+    ]];
+
+    UILayoutGuide *safe = overlay.safeAreaLayoutGuide;
+
+    // 1. TOP HEADER BAR — STRICTLY OUTSIDE GADNativeAdView's clickable hierarchy!
+    // Counts 3 -> 2 -> 1 (disabled) then unlocks into clickable Close (X) button.
+    UIView *headerBar = [[UIView alloc] init];
+    headerBar.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:headerBar];
+
+    UILabel *statusLbl = [[UILabel alloc] init];
+    statusLbl.translatesAutoresizingMaskIntoConstraints = NO;
+    statusLbl.text = @"SPONSORED";
+    statusLbl.textColor = [UIColor colorWithRed:0.72 green:0.79 blue:0.93 alpha:1.0];
+    statusLbl.font = [UIFont boldSystemFontOfSize:13.0];
+    [headerBar addSubview:statusLbl];
+
+    UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    closeBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    [closeBtn setTitle:[NSString stringWithFormat:@"%ld", (long)countdownSec] forState:UIControlStateNormal];
+    [closeBtn setTitleColor:[UIColor colorWithRed:0.961 green:0.773 blue:0.259 alpha:1.0] forState:UIControlStateNormal];
+    closeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:18.0];
+    closeBtn.accessibilityLabel = @"Close ad";
+    closeBtn.backgroundColor = [UIColor colorWithRed:0.063 green:0.125 blue:0.290 alpha:1.0];
+    closeBtn.layer.cornerRadius = 22.0;
+    closeBtn.layer.borderWidth = 2.0;
+    closeBtn.layer.borderColor = [UIColor colorWithRed:0.431 green:0.510 blue:0.690 alpha:1.0].CGColor;
+    closeBtn.enabled = NO;
+    [closeBtn addTarget:self action:@selector(handleNativeOverlayCloseTap) forControlEvents:UIControlEventTouchUpInside];
+    [headerBar addSubview:closeBtn];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [headerBar.topAnchor constraintEqualToAnchor:safe.topAnchor constant:12.0],
+        [headerBar.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18.0],
+        [headerBar.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18.0],
+        [headerBar.heightAnchor constraintEqualToConstant:44.0],
+        [statusLbl.leadingAnchor constraintEqualToAnchor:headerBar.leadingAnchor],
+        [statusLbl.centerYAnchor constraintEqualToAnchor:headerBar.centerYAnchor],
+        [statusLbl.trailingAnchor constraintLessThanOrEqualToAnchor:closeBtn.leadingAnchor constant:-12.0],
+        [closeBtn.trailingAnchor constraintEqualToAnchor:headerBar.trailingAnchor],
+        [closeBtn.centerYAnchor constraintEqualToAnchor:headerBar.centerYAnchor],
+        [closeBtn.widthAnchor constraintEqualToConstant:44.0],
+        [closeBtn.heightAnchor constraintEqualToConstant:44.0]
+    ]];
+
+    // 2. CENTER STAGE — displays the real GADNativeAdView IMMEDIATELY below the separate header bar!
+    UIView *centerStage = [[UIView alloc] init];
+    centerStage.translatesAutoresizingMaskIntoConstraints = NO;
+    [overlay addSubview:centerStage];
+    [NSLayoutConstraint activateConstraints:@[
+        [centerStage.topAnchor constraintEqualToAnchor:headerBar.bottomAnchor constant:18.0],
+        [centerStage.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16.0],
+        [centerStage.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18.0],
+        [centerStage.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-18.0]
+    ]];
+
+    UIScrollView *scroll = [[UIScrollView alloc] init];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    [centerStage addSubview:scroll];
+    [NSLayoutConstraint activateConstraints:@[
+        [scroll.topAnchor constraintEqualToAnchor:centerStage.topAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:centerStage.bottomAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:centerStage.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:centerStage.trailingAnchor]
+    ]];
+
+    GADNativeAdView *adView = [self buildAndBindNativeAdView:ad];
+    self.nativeAdView = adView;
+    [scroll addSubview:adView];
+    [NSLayoutConstraint activateConstraints:@[
+        [adView.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor],
+        [adView.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor],
+        [adView.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor],
+        [adView.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor],
+        [adView.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor]
+    ]];
+
+    self.nativeOverlayView = overlay;
+    self.nativeCloseButton = closeBtn;
+    self.nativeAdScrollContainer = scroll;
+    self.nativeCountdownRemaining = countdownSec;
+
+    [vc.view bringSubviewToFront:overlay];
+
+    __weak typeof(self) weakSelf = self;
+    NSTimer *countdownTimer = [NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer * _Nonnull timer) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf || seq != strongSelf.nativeOverlaySeq || !strongSelf.nativeOverlayVisible) {
+            [timer invalidate];
+            return;
+        }
+        strongSelf.nativeCountdownRemaining -= 1;
+        if (strongSelf.nativeCountdownRemaining > 0) {
+            [strongSelf.nativeCloseButton setTitle:[NSString stringWithFormat:@"%ld", (long)strongSelf.nativeCountdownRemaining]
+                                          forState:UIControlStateNormal];
+        } else {
+            [timer invalidate];
+            strongSelf.nativeCountdownTimer = nil;
+            strongSelf.nativeCloseUnlocked = YES;
+            [strongSelf.nativeCloseButton setTitle:@"X" forState:UIControlStateNormal];
+            [strongSelf.nativeCloseButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+            strongSelf.nativeCloseButton.backgroundColor = [UIColor colorWithRed:0.114 green:0.196 blue:0.388 alpha:1.0];
+            strongSelf.nativeCloseButton.layer.borderColor = [UIColor colorWithRed:0.910 green:0.757 blue:0.353 alpha:1.0].CGColor;
+            strongSelf.nativeCloseButton.enabled = YES;
+        }
+    }];
+    [[NSRunLoop mainRunLoop] addTimer:countdownTimer forMode:NSRunLoopCommonModes];
+    self.nativeCountdownTimer = countdownTimer;
+}
+
+- (void)handleNativeOverlayCloseTap {
+    if (!self.nativeCloseUnlocked) return;
+    [self dismissNativeAdOverlayWithReason:@"user_closed" notifyUnity:YES];
+}
+
+- (GADNativeAdView *)buildAndBindNativeAdView:(GADNativeAd *)nativeAd {
+    GADNativeAdView *adView = [[GADNativeAdView alloc] init];
+    adView.translatesAutoresizingMaskIntoConstraints = NO;
+    adView.backgroundColor = [UIColor colorWithRed:0.063 green:0.125 blue:0.290 alpha:1.0];
+    adView.layer.cornerRadius = 18.0;
+    adView.layer.borderWidth = 2.0;
+    adView.layer.borderColor = [UIColor colorWithRed:0.788 green:0.643 blue:0.298 alpha:1.0].CGColor;
+    adView.clipsToBounds = YES;
+
+    UIStackView *stack = [[UIStackView alloc] init];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 12.0;
+    [adView addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:adView.topAnchor constant:16.0],
+        [stack.bottomAnchor constraintEqualToAnchor:adView.bottomAnchor constant:-16.0],
+        [stack.leadingAnchor constraintEqualToAnchor:adView.leadingAnchor constant:16.0],
+        [stack.trailingAnchor constraintEqualToAnchor:adView.trailingAnchor constant:-16.0]
+    ]];
+
+    // Attribution row: keep left space clear for SDK GADAdChoicesPositionTopLeftCorner + visible "Ad" pill badge
+    UIView *attrRow = [[UIView alloc] init];
+    attrRow.translatesAutoresizingMaskIntoConstraints = NO;
+    UILabel *adBadge = [[UILabel alloc] init];
+    adBadge.translatesAutoresizingMaskIntoConstraints = NO;
+    adBadge.text = @"  Ad  ";
+    adBadge.textColor = [UIColor colorWithRed:0.035 green:0.075 blue:0.169 alpha:1.0];
+    adBadge.font = [UIFont boldSystemFontOfSize:11.0];
+    adBadge.backgroundColor = [UIColor colorWithRed:0.961 green:0.773 blue:0.259 alpha:1.0];
+    adBadge.layer.cornerRadius = 6.0;
+    adBadge.clipsToBounds = YES;
+    [attrRow addSubview:adBadge];
+    [NSLayoutConstraint activateConstraints:@[
+        [adBadge.topAnchor constraintEqualToAnchor:attrRow.topAnchor],
+        [adBadge.bottomAnchor constraintEqualToAnchor:attrRow.bottomAnchor],
+        [adBadge.leadingAnchor constraintEqualToAnchor:attrRow.leadingAnchor constant:26.0],
+        [adBadge.heightAnchor constraintEqualToConstant:20.0]
+    ]];
+    [stack addArrangedSubview:attrRow];
+
+    // Icon + Headline + Advertiser row
+    UIStackView *topRow = [[UIStackView alloc] init];
+    topRow.axis = UILayoutConstraintAxisHorizontal;
+    topRow.alignment = UIStackViewAlignmentCenter;
+    topRow.spacing = 12.0;
+
+    UIImageView *iconImg = [[UIImageView alloc] init];
+    iconImg.translatesAutoresizingMaskIntoConstraints = NO;
+    iconImg.contentMode = UIViewContentModeScaleAspectFill;
+    iconImg.layer.cornerRadius = 10.0;
+    iconImg.clipsToBounds = YES;
+    [NSLayoutConstraint activateConstraints:@[
+        [iconImg.widthAnchor constraintEqualToConstant:48.0],
+        [iconImg.heightAnchor constraintEqualToConstant:48.0]
+    ]];
+    if (nativeAd.icon.image) {
+        iconImg.image = nativeAd.icon.image;
+        iconImg.hidden = NO;
+    } else {
+        iconImg.hidden = YES;
+    }
+    adView.iconView = iconImg;
+    [topRow addArrangedSubview:iconImg];
+
+    UIStackView *titleCol = [[UIStackView alloc] init];
+    titleCol.axis = UILayoutConstraintAxisVertical;
+    titleCol.spacing = 3.0;
+
+    UILabel *headlineLbl = [[UILabel alloc] init];
+    headlineLbl.text = nativeAd.headline ?: @"";
+    headlineLbl.textColor = [UIColor whiteColor];
+    headlineLbl.font = [UIFont boldSystemFontOfSize:17.0];
+    headlineLbl.numberOfLines = 2;
+    adView.headlineView = headlineLbl;
+    [titleCol addArrangedSubview:headlineLbl];
+
+    UILabel *advLbl = [[UILabel alloc] init];
+    if (nativeAd.advertiser.length > 0) {
+        advLbl.text = nativeAd.advertiser;
+        advLbl.hidden = NO;
+    } else {
+        advLbl.hidden = YES;
+    }
+    advLbl.textColor = [UIColor colorWithRed:0.62 green:0.72 blue:0.91 alpha:1.0];
+    advLbl.font = [UIFont systemFontOfSize:12.0];
+    advLbl.numberOfLines = 1;
+    adView.advertiserView = advLbl;
+    [titleCol addArrangedSubview:advLbl];
+
+    [topRow addArrangedSubview:titleCol];
+    [stack addArrangedSubview:topRow];
+
+    // Mandatory GADMediaView
+    GADMediaView *mediaView = [[GADMediaView alloc] init];
+    mediaView.translatesAutoresizingMaskIntoConstraints = NO;
+    mediaView.backgroundColor = [UIColor colorWithRed:0.031 green:0.078 blue:0.196 alpha:1.0];
+    mediaView.layer.cornerRadius = 12.0;
+    mediaView.clipsToBounds = YES;
+    [mediaView.heightAnchor constraintEqualToConstant:210.0].active = YES;
+    mediaView.mediaContent = nativeAd.mediaContent;
+    adView.mediaView = mediaView;
+    [stack addArrangedSubview:mediaView];
+
+    // Body text
+    UILabel *bodyLbl = [[UILabel alloc] init];
+    if (nativeAd.body.length > 0) {
+        bodyLbl.text = nativeAd.body;
+        bodyLbl.hidden = NO;
+    } else {
+        bodyLbl.hidden = YES;
+    }
+    bodyLbl.textColor = [UIColor colorWithRed:0.863 green:0.902 blue:1.0 alpha:1.0];
+    bodyLbl.font = [UIFont systemFontOfSize:14.0];
+    bodyLbl.numberOfLines = 3;
+    adView.bodyView = bodyLbl;
+    [stack addArrangedSubview:bodyLbl];
+
+    // CTA button (bottom of card, userInteractionEnabled=NO per GMA iOS SDK requirement so GADNativeAdView handles clicks)
+    UIButton *ctaBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    ctaBtn.translatesAutoresizingMaskIntoConstraints = NO;
+    if (nativeAd.callToAction.length > 0) {
+        [ctaBtn setTitle:[nativeAd.callToAction uppercaseString] forState:UIControlStateNormal];
+        ctaBtn.hidden = NO;
+    } else {
+        ctaBtn.hidden = YES;
+    }
+    [ctaBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    ctaBtn.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
+    ctaBtn.backgroundColor = [UIColor colorWithRed:0.094 green:0.722 blue:0.416 alpha:1.0];
+    ctaBtn.layer.cornerRadius = 12.0;
+    ctaBtn.userInteractionEnabled = NO;
+    [ctaBtn.heightAnchor constraintEqualToConstant:48.0].active = YES;
+    adView.callToActionView = ctaBtn;
+    [stack addArrangedSubview:ctaBtn];
+
+    adView.nativeAd = nativeAd;
+    return adView;
+}
+
+- (void)cleanupNativeOverlayViewsOnly {
+    if (self.nativeCountdownTimer) {
+        [self.nativeCountdownTimer invalidate];
+        self.nativeCountdownTimer = nil;
+    }
+    if (self.nativeAdView) {
+        self.nativeAdView.nativeAd = nil;
+        [self.nativeAdView removeFromSuperview];
+        self.nativeAdView = nil;
+    }
+    self.displayedNativeAd = nil;
+    if (self.nativeOverlayView) {
+        [self.nativeOverlayView removeFromSuperview];
+        self.nativeOverlayView = nil;
+    }
+    self.nativeCloseButton = nil;
+    self.nativeAdScrollContainer = nil;
+}
+
+- (void)dismissNativeAdOverlayWithReason:(NSString *)reason notifyUnity:(BOOL)notifyUnity {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.nativeOverlaySeq += 1;
+        BOOL wasVisible = self.nativeOverlayVisible;
+        self.nativeOverlayVisible = NO;
+        self.nativeCloseUnlocked = NO;
+        [self cleanupNativeOverlayViewsOnly];
+        [self updateBannerVisibility];
+        if (self.adsStarted && self.nativeUnitId.length > 0 && self.preloadedNativeAd == nil) {
+            [self loadNativeAd];
+        }
+        if (notifyUnity && wasVisible) {
+            [self sendUnityMethod:@"OnNativeAdOverlayClosed" message:(reason ?: @"closed")];
+        }
+    });
+}
+
 @end
 #endif
 
@@ -1865,9 +2405,23 @@ bool EssIosAdMob_IsInterstitialReady(void) {
 #endif
 }
 
+bool EssIosAdMob_IsAdMobInterstitialReady(void) {
+#if ESS_HAS_GMA_SDK
+    return [[EssIosAdMobController shared] isAdMobInterstitialReady] ? true : false;
+#else
+    return false;
+#endif
+}
+
 void EssIosAdMob_ShowInterstitial(void) {
 #if ESS_HAS_GMA_SDK
     [[EssIosAdMobController shared] showInterstitial];
+#endif
+}
+
+void EssIosAdMob_ShowInterstitialWithFallbackOption(bool allowUnityFallback) {
+#if ESS_HAS_GMA_SDK
+    [[EssIosAdMobController shared] showInterstitialAllowUnityFallback:allowUnityFallback ? YES : NO];
 #endif
 }
 
@@ -1945,6 +2499,48 @@ void EssIosAdMob_FreeString(const char *ptr) {
     if (ptr) {
         free((void *)ptr);
     }
+}
+
+void EssIosAdMob_ConfigureNativeAdUnitId(const char *nativeUnitId) {
+#if ESS_HAS_GMA_SDK
+    [[EssIosAdMobController shared] configureNativeAdUnitId:EssSafeString(nativeUnitId)];
+#endif
+}
+
+bool EssIosAdMob_IsNativeAdReady(void) {
+#if ESS_HAS_GMA_SDK
+    return [[EssIosAdMobController shared] isNativeAdReady] ? true : false;
+#else
+    return false;
+#endif
+}
+
+bool EssIosAdMob_IsNativeAdOverlayVisible(void) {
+#if ESS_HAS_GMA_SDK
+    return [[EssIosAdMobController shared] isNativeAdOverlayVisible] ? true : false;
+#else
+    return false;
+#endif
+}
+
+void EssIosAdMob_WarmUpNativeAd(void) {
+#if ESS_HAS_GMA_SDK
+    [[EssIosAdMobController shared] warmUpNativeAd];
+#endif
+}
+
+bool EssIosAdMob_ShowNativeAdOverlay(int countdownSec) {
+#if ESS_HAS_GMA_SDK
+    return [[EssIosAdMobController shared] showNativeAdOverlayWithCountdownSec:(NSInteger)countdownSec] ? true : false;
+#else
+    return false;
+#endif
+}
+
+void EssIosAdMob_DismissNativeAdOverlay(void) {
+#if ESS_HAS_GMA_SDK
+    [[EssIosAdMobController shared] dismissNativeAdOverlayWithReason:@"api_dismissed" notifyUnity:NO];
+#endif
 }
 
 }

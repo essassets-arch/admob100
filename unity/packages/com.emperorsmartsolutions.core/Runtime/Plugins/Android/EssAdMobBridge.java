@@ -5,31 +5,46 @@ import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
 import com.google.android.gms.ads.FullScreenContentCallback;
 import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.VideoOptions;
 import com.google.android.gms.ads.appopen.AppOpenAd;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.nativead.MediaView;
+import com.google.android.gms.ads.nativead.NativeAd;
+import com.google.android.gms.ads.nativead.NativeAdOptions;
+import com.google.android.gms.ads.nativead.NativeAdView;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions;
@@ -56,6 +71,7 @@ public final class EssAdMobBridge {
     private static final long[] RETRY_BACKOFF_MS = new long[] { 15000L, 45000L };
     private static final long RETRY_COOLDOWN_RESET_MS = 45000L;
     private static final long UNITY_INIT_RETRY_COOLDOWN_MS = 15000L;
+    private static final long NATIVE_AD_TTL_MS = 55L * 60L * 1000L;
 
     private static Activity sActivity;
     private static String sTrackedActivityClassName = "";
@@ -65,6 +81,7 @@ public final class EssAdMobBridge {
     private static String sInterstitialUnitId = "";
     private static String sRewardedUnitId = "";
     private static String sAppOpenUnitId = "";
+    private static String sNativeUnitId = "";
     private static String sCallbackTarget = "EssAdMobManager";
 
     private static FrameLayout sBannerContainer;
@@ -83,15 +100,33 @@ public final class EssAdMobBridge {
     private static volatile InterstitialAd sInterstitial;
     private static volatile RewardedAd sRewarded;
     private static volatile AppOpenAd sAppOpen;
+    private static volatile NativeAd sPreloadedNativeAd;
+    private static volatile NativeAd sDisplayedNativeAd;
+    private static volatile boolean sInterstitialLoading = false;
+    private static volatile boolean sInterstitialInFlight = false;
+    private static volatile boolean sRewardedLoading = false;
+    private static volatile boolean sAppOpenLoading = false;
+    private static volatile boolean sNativeAdLoading = false;
+    private static volatile boolean sNativeAdOverlayVisible = false;
+    private static volatile boolean sNativeCloseUnlocked = false;
+    private static FrameLayout sNativeOverlayRoot;
+    private static TextView sNativeCloseBtn;
+    private static ScrollView sNativeAdScrollContainer;
+    private static NativeAdView sNativeAdView;
+    private static Runnable sNativeCountdownRunnable;
+    private static int sNativeOverlaySessionSeq = 0;
     private static long sAppOpenLoadedAtMs = 0L;
+    private static long sNativeAdLoadedAtMs = 0L;
     private static int sInterstitialRetryAttempt = 0;
     private static int sRewardedRetryAttempt = 0;
     private static int sBannerRetryAttempt = 0;
     private static int sAppOpenRetryAttempt = 0;
+    private static int sNativeAdRetryAttempt = 0;
     private static long sLastBannerAttemptMs = 0L;
     private static long sLastInterstitialAttemptMs = 0L;
     private static long sLastRewardedAttemptMs = 0L;
     private static long sLastAppOpenAttemptMs = 0L;
+    private static long sLastNativeAdAttemptMs = 0L;
     private static ConsentInformation sConsentInfo;
 
     // Direct Unity Ads SDK Fallback Waterfall State (Reflection-isolated for sibling games without unity-ads AAR)
@@ -281,8 +316,18 @@ public final class EssAdMobBridge {
                         if (!isActivityAlive(sActivity)) return;
                         syncBannerContainersOnUiThread();
                         notifyBannerHeightToUnity();
-                        if (sBannerShouldBeVisible && !sBannerLoaded && !sUnityBannerLoaded) {
-                            setBannerVisible(true);
+                        if (sNativeAdOverlayVisible && sNativeOverlayRoot != null) {
+                            try {
+                                sNativeOverlayRoot.bringToFront();
+                                sNativeOverlayRoot.requestFocus();
+                            } catch (Throwable ignored) {}
+                        } else {
+                            if (sBannerShouldBeVisible && !sBannerLoaded && !sUnityBannerLoaded) {
+                                setBannerVisible(true);
+                            }
+                            if (INITIALIZED.get() && sPreloadedNativeAd == null && !sNativeUnitId.isEmpty()) {
+                                preloadNativeAd(sActivity);
+                            }
                         }
                     });
                 }
@@ -309,10 +354,20 @@ public final class EssAdMobBridge {
                     if (sActivity == a) {
                         sActivityEpoch++;
                         MAIN_HANDLER.removeCallbacksAndMessages(null);
+                        boolean hadNativeOverlay = sNativeAdOverlayVisible;
+                        boolean hadInterstitial = sInterstitialInFlight;
+                        sInterstitialInFlight = false;
+                        destroyAllNativeAdsLocked();
                         destroyAdMobBannerLocked();
                         destroyUnityBannerContainerLocked();
                         sLastReportedBannerPx = -1;
                         sActivity = null;
+                        if (hadNativeOverlay) {
+                            emitNativeAdOverlayClosed("activity_destroyed");
+                        }
+                        if (hadInterstitial) {
+                            emitInterstitialClosed(false);
+                        }
                         if (sRewardedInFlight && REWARDED_CALLBACK_SENT.compareAndSet(false, true)) {
                             sRewardedInFlight = false;
                             try {
@@ -352,9 +407,10 @@ public final class EssAdMobBridge {
         } catch (Throwable ignored) {}
     }
 
-    private static void emitInterstitialClosed() {
+    private static void emitInterstitialClosed(final boolean shown) {
+        sInterstitialInFlight = false;
         try {
-            UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativeInterstitialClosed", "1");
+            UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativeInterstitialClosed", shown ? "1" : "0");
         } catch (Throwable t) {
             Log.w(TAG, "emitInterstitialClosed failed: " + t.getMessage());
         }
@@ -385,6 +441,7 @@ public final class EssAdMobBridge {
         sBannerLoading = false;
         sBannerRetryScheduled = false;
         sBannerHeightPx = 0;
+        sBannerTopInsetPx = 0;
         sBannerBottomInsetPx = 0;
     }
 
@@ -399,6 +456,7 @@ public final class EssAdMobBridge {
             sUnityBannerContainer = null;
         }
         sUnityBannerHeightPx = 0;
+        sUnityTopInsetPx = 0;
         sUnityBottomInsetPx = 0;
     }
 
@@ -415,6 +473,7 @@ public final class EssAdMobBridge {
                         preloadInterstitial(activity);
                         preloadRewarded(activity);
                         preloadAppOpen(activity);
+                        preloadNativeAd(activity);
                         emitOnNativeAdsReady();
                     });
                 });
@@ -436,6 +495,7 @@ public final class EssAdMobBridge {
                 preloadInterstitial(activity);
                 preloadRewarded(activity);
                 preloadAppOpen(activity);
+                preloadNativeAd(activity);
                 emitOnNativeAdsReady();
             });
         }
@@ -444,19 +504,24 @@ public final class EssAdMobBridge {
     private static void notifyBannerHeightToUnity() {
         try {
             int reported = 0;
-            if (sBannerShouldBeVisible) {
+            if (sBannerShouldBeVisible && !sNativeAdOverlayVisible) {
+                int maxCompactPx = Integer.MAX_VALUE;
+                if (isActivityAlive(sActivity)) {
+                    DisplayMetrics dm = sActivity.getResources().getDisplayMetrics();
+                    maxCompactPx = Math.max(50, (int) Math.ceil(54f * dm.density));
+                }
                 if (sBannerLoaded) {
                     int contentPx = sBannerHeightPx;
                     if (sBannerView != null && sBannerView.getHeight() > 0) {
                         contentPx = Math.max(contentPx, sBannerView.getHeight());
                     }
-                    reported = sBannerAtTop ? contentPx : (contentPx + Math.max(0, sBannerBottomInsetPx));
+                    reported = Math.min(contentPx, maxCompactPx);
                 } else if (sUnityBannerLoaded) {
                     int contentPx = sUnityBannerHeightPx;
                     if (sUnityBannerView != null && sUnityBannerView.getHeight() > 0) {
                         contentPx = Math.max(contentPx, sUnityBannerView.getHeight());
                     }
-                    reported = sBannerAtTop ? contentPx : (contentPx + Math.max(0, sUnityBottomInsetPx));
+                    reported = Math.min(contentPx, maxCompactPx);
                 }
             }
             int clamped = Math.max(0, reported);
@@ -470,6 +535,7 @@ public final class EssAdMobBridge {
 
     private static void applyBannerContainerPosition(FrameLayout container, int topInsetPx, int bottomInsetPx) {
         if (container == null) return;
+        boolean layoutChanged = false;
         ViewGroup.LayoutParams rawLp = container.getLayoutParams();
         if (rawLp instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) rawLp;
@@ -477,12 +543,19 @@ public final class EssAdMobBridge {
             if (flp.gravity != desiredGravity) {
                 flp.gravity = desiredGravity;
                 container.setLayoutParams(flp);
+                layoutChanged = true;
             }
         }
         int pt = sBannerAtTop ? Math.max(0, topInsetPx) : 0;
         int pb = sBannerAtTop ? 0 : Math.max(0, bottomInsetPx);
         if (container.getPaddingTop() != pt || container.getPaddingBottom() != pb) {
             container.setPadding(0, pt, 0, pb);
+            layoutChanged = true;
+        }
+        if (layoutChanged) {
+            container.requestApplyInsets();
+            container.requestLayout();
+            container.invalidate();
         }
     }
 
@@ -493,6 +566,7 @@ public final class EssAdMobBridge {
             if (!isActivityAlive(sActivity)) return;
             applyBannerContainerPosition(sBannerContainer, sBannerTopInsetPx, sBannerBottomInsetPx);
             applyBannerContainerPosition(sUnityBannerContainer, sUnityTopInsetPx, sUnityBottomInsetPx);
+            syncBannerContainersOnUiThread();
             sLastReportedBannerPx = -1;
             notifyBannerHeightToUnity();
         });
@@ -527,8 +601,8 @@ public final class EssAdMobBridge {
     }
 
     private static void syncBannerContainersOnUiThread() {
-        boolean showAdMob = sBannerShouldBeVisible && sBannerLoaded && sBannerContainer != null;
-        boolean showUnity = sBannerShouldBeVisible && !sBannerLoaded && sUnityBannerLoaded && sUnityBannerContainer != null;
+        boolean showAdMob = !sNativeAdOverlayVisible && sBannerShouldBeVisible && sBannerLoaded && sBannerContainer != null;
+        boolean showUnity = !sNativeAdOverlayVisible && sBannerShouldBeVisible && !sBannerLoaded && sUnityBannerLoaded && sUnityBannerContainer != null;
         if (sBannerContainer != null) {
             int targetVis = showAdMob ? View.VISIBLE : View.GONE;
             boolean becameVisible = showAdMob && sBannerContainer.getVisibility() != View.VISIBLE;
@@ -580,15 +654,18 @@ public final class EssAdMobBridge {
         try {
             final int epoch = sActivityEpoch;
             DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-            int adWidthDp = Math.max(320, (int) (dm.widthPixels / dm.density));
-            AdSize adaptiveSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, adWidthDp);
-            sBannerHeightPx = Math.max(adaptiveSize.getHeightInPixels(activity), (int) Math.ceil(54f * dm.density));
+            // Strictly compact 320x50dp standard banner (matches iOS GADAdSizeBanner & Unity 320x50 fallback)
+            AdSize bannerSize = AdSize.BANNER;
+            final int bannerWidthPx = Math.max(bannerSize.getWidthInPixels(activity), (int) Math.ceil(320f * dm.density));
+            final int fixedHeightPx = Math.max(bannerSize.getHeightInPixels(activity), (int) Math.ceil(50f * dm.density));
+            final int maxCompactHeightPx = (int) Math.ceil(54f * dm.density);
+            sBannerHeightPx = fixedHeightPx;
             sBannerLoading = true;
             sLastBannerAttemptMs = System.currentTimeMillis();
 
             sBannerView = new AdView(activity);
             sBannerView.setAdUnitId(sBannerUnitId);
-            sBannerView.setAdSize(adaptiveSize);
+            sBannerView.setAdSize(bannerSize);
             sBannerView.setAdListener(new AdListener() {
                 @Override
                 public void onAdLoaded() {
@@ -603,7 +680,7 @@ public final class EssAdMobBridge {
                         sBannerContainer.post(() -> {
                             if (epoch != sActivityEpoch) return;
                             if (sBannerView != null && sBannerView.getHeight() > 0) {
-                                sBannerHeightPx = Math.max(sBannerHeightPx, sBannerView.getHeight());
+                                sBannerHeightPx = Math.min(Math.max(fixedHeightPx, sBannerView.getHeight()), maxCompactHeightPx);
                             }
                             notifyBannerHeightToUnity();
                         });
@@ -664,7 +741,7 @@ public final class EssAdMobBridge {
                 int oldH = ob - ot;
                 if (newH == oldH) return;
                 if (sBannerView != null && sBannerView.getHeight() > 0) {
-                    sBannerHeightPx = Math.max(sBannerHeightPx, sBannerView.getHeight());
+                    sBannerHeightPx = Math.min(Math.max(fixedHeightPx, sBannerView.getHeight()), maxCompactHeightPx);
                 }
                 if (sBannerShouldBeVisible && sBannerLoaded) {
                     notifyBannerHeightToUnity();
@@ -678,8 +755,8 @@ public final class EssAdMobBridge {
             // Always start GONE until onAdLoaded completes so an empty #081432 dock never shows prematurely
             sBannerContainer.setVisibility(View.GONE);
             sBannerContainer.addView(sBannerView, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    bannerWidthPx,
+                    fixedHeightPx,
                     Gravity.CENTER
             ));
             activity.addContentView(sBannerContainer, lp);
@@ -754,11 +831,33 @@ public final class EssAdMobBridge {
         });
     }
 
+    public static String getDiagnosticSummaryJson() {
+        return "{\"adsStarted\":" + INITIALIZED.get()
+                + ",\"hasUnitySdk\":" + isUnityAdsSdkPresent()
+                + ",\"unityInit\":" + sUnityInitialized
+                + ",\"bannerAtTop\":" + sBannerAtTop
+                + ",\"bannerShouldShow\":" + sBannerShouldBeVisible
+                + ",\"gmaBanner\":" + sBannerLoaded
+                + ",\"unityBanner\":" + sUnityBannerLoaded
+                + ",\"gmaInter\":" + (sInterstitial != null)
+                + ",\"unityInter\":" + sUnityInterstitialReady
+                + ",\"gmaRew\":" + (sRewarded != null)
+                + ",\"unityRew\":" + sUnityRewardedReady
+                + ",\"gmaAppOpen\":" + isAppOpenReady()
+                + ",\"gmaNative\":" + (sPreloadedNativeAd != null)
+                + ",\"nativeLoading\":" + sNativeAdLoading
+                + ",\"nativeOverlay\":" + sNativeAdOverlayVisible
+                + "}";
+    }
+
     private static void preloadInterstitial(final Activity activity) {
         if (!isActivityAlive(activity) || sInterstitialUnitId.isEmpty() || sInterstitial != null) return;
+        long now = System.currentTimeMillis();
+        if (sInterstitialLoading && (now - sLastInterstitialAttemptMs) < 20000L) return;
         try {
             final int epoch = sActivityEpoch;
-            sLastInterstitialAttemptMs = System.currentTimeMillis();
+            sInterstitialLoading = true;
+            sLastInterstitialAttemptMs = now;
             InterstitialAd.load(
                     activity,
                     sInterstitialUnitId,
@@ -766,14 +865,20 @@ public final class EssAdMobBridge {
                     new InterstitialAdLoadCallback() {
                         @Override
                         public void onAdLoaded(@NonNull InterstitialAd ad) {
+                            sInterstitialLoading = false;
                             sInterstitial = ad;
                             sInterstitialRetryAttempt = 0;
                         }
 
                         @Override
                         public void onAdFailedToLoad(@NonNull LoadAdError err) {
+                            sInterstitialLoading = false;
                             sInterstitial = null;
                             Log.w(TAG, "Interstitial load failed: " + err.getMessage());
+                            emitDiagnosticToUnity("gma_interstitial_load_fail:" + err.getCode() + ":" + err.getMessage());
+                            if (isActivityAlive(sActivity)) {
+                                preloadUnityInterstitial(sActivity);
+                            }
                             if (epoch == sActivityEpoch && sInterstitialRetryAttempt < RETRY_BACKOFF_MS.length && isActivityAlive(sActivity)) {
                                 long delay = RETRY_BACKOFF_MS[sInterstitialRetryAttempt++];
                                 MAIN_HANDLER.postDelayed(() -> {
@@ -786,12 +891,17 @@ public final class EssAdMobBridge {
                     }
             );
         } catch (Throwable t) {
+            sInterstitialLoading = false;
             Log.w(TAG, "Interstitial preload warning: " + t.getMessage());
         }
     }
 
     public static boolean isInterstitialReady() {
         return sInterstitial != null || sUnityInterstitialReady;
+    }
+
+    public static boolean isAdMobInterstitialReady() {
+        return sInterstitial != null;
     }
 
     public static void warmUpInterstitial() {
@@ -816,17 +926,26 @@ public final class EssAdMobBridge {
     }
 
     public static void showInterstitial() {
-        if (!isActivityAlive(sActivity)) {
-            emitInterstitialClosed();
+        showInterstitialWithFallbackOption(true);
+    }
+
+    public static void showInterstitialWithFallbackOption(final boolean allowUnityFallback) {
+        if (sInterstitialInFlight) {
+            Log.w(TAG, "Ignoring duplicate showInterstitialWithFallbackOption while interstitial is already active.");
             return;
         }
+        if (!isActivityAlive(sActivity) || sNativeAdOverlayVisible || sRewardedInFlight) {
+            emitInterstitialClosed(false);
+            return;
+        }
+        sInterstitialInFlight = true;
         if (sInterstitial == null) {
-            if (!showUnityInterstitialFallback()) {
-                emitInterstitialClosed();
+            if (!allowUnityFallback || !showUnityInterstitialFallback()) {
+                emitInterstitialClosed(false);
             }
             sActivity.runOnUiThread(() -> {
                 if (!isActivityAlive(sActivity)) return;
-                maybeRetryUnityAdsInit(sActivity);
+                if (allowUnityFallback) maybeRetryUnityAdsInit(sActivity);
                 sInterstitialRetryAttempt = 0;
                 preloadInterstitial(sActivity);
             });
@@ -837,7 +956,7 @@ public final class EssAdMobBridge {
         sActivity.runOnUiThread(() -> {
             try {
                 if (!isActivityAlive(sActivity)) {
-                    emitInterstitialClosed();
+                    emitInterstitialClosed(false);
                     return;
                 }
                 ad.setFullScreenContentCallback(new FullScreenContentCallback() {
@@ -849,16 +968,16 @@ public final class EssAdMobBridge {
                     @Override
                     public void onAdDismissedFullScreenContent() {
                         sInterstitialRetryAttempt = 0;
-                        emitInterstitialClosed();
+                        emitInterstitialClosed(true);
                         preloadInterstitial(sActivity);
                     }
 
                     @Override
                     public void onAdFailedToShowFullScreenContent(@NonNull AdError adError) {
-                        Log.w(TAG, "AdMob interstitial show failed (" + adError.getMessage() + ") — trying Unity Ads fallback");
+                        Log.w(TAG, "AdMob interstitial show failed (" + adError.getMessage() + ")");
                         preloadInterstitial(sActivity);
-                        if (!showUnityInterstitialFallback()) {
-                            emitInterstitialClosed();
+                        if (!allowUnityFallback || !showUnityInterstitialFallback()) {
+                            emitInterstitialClosed(false);
                         }
                     }
                 });
@@ -866,8 +985,8 @@ public final class EssAdMobBridge {
             } catch (Throwable t) {
                 Log.w(TAG, "showInterstitial warning: " + t.getMessage());
                 preloadInterstitial(sActivity);
-                if (!showUnityInterstitialFallback()) {
-                    emitInterstitialClosed();
+                if (!allowUnityFallback || !showUnityInterstitialFallback()) {
+                    emitInterstitialClosed(false);
                 }
             }
         });
@@ -875,9 +994,12 @@ public final class EssAdMobBridge {
 
     private static void preloadRewarded(final Activity activity) {
         if (!isActivityAlive(activity) || sRewardedUnitId.isEmpty() || sRewarded != null) return;
+        long now = System.currentTimeMillis();
+        if (sRewardedLoading && (now - sLastRewardedAttemptMs) < 20000L) return;
         try {
             final int epoch = sActivityEpoch;
-            sLastRewardedAttemptMs = System.currentTimeMillis();
+            sRewardedLoading = true;
+            sLastRewardedAttemptMs = now;
             RewardedAd.load(
                     activity,
                     sRewardedUnitId,
@@ -885,14 +1007,20 @@ public final class EssAdMobBridge {
                     new RewardedAdLoadCallback() {
                         @Override
                         public void onAdLoaded(@NonNull RewardedAd ad) {
+                            sRewardedLoading = false;
                             sRewarded = ad;
                             sRewardedRetryAttempt = 0;
                         }
 
                         @Override
                         public void onAdFailedToLoad(@NonNull LoadAdError err) {
+                            sRewardedLoading = false;
                             sRewarded = null;
                             Log.w(TAG, "Rewarded load failed: " + err.getMessage());
+                            emitDiagnosticToUnity("gma_rewarded_load_fail:" + err.getCode() + ":" + err.getMessage());
+                            if (isActivityAlive(sActivity)) {
+                                preloadUnityRewarded(sActivity);
+                            }
                             if (epoch == sActivityEpoch && sRewardedRetryAttempt < RETRY_BACKOFF_MS.length && isActivityAlive(sActivity)) {
                                 long delay = RETRY_BACKOFF_MS[sRewardedRetryAttempt++];
                                 MAIN_HANDLER.postDelayed(() -> {
@@ -905,6 +1033,7 @@ public final class EssAdMobBridge {
                     }
             );
         } catch (Throwable t) {
+            sRewardedLoading = false;
             Log.w(TAG, "Rewarded preload warning: " + t.getMessage());
         }
     }
@@ -955,7 +1084,7 @@ public final class EssAdMobBridge {
         }
         sRewardedInFlight = true;
         REWARDED_CALLBACK_SENT.set(false);
-        if (!isActivityAlive(sActivity)) {
+        if (!isActivityAlive(sActivity) || sNativeAdOverlayVisible || sInterstitialInFlight) {
             emitRewardedResultOnce(false);
             return;
         }
@@ -1021,9 +1150,12 @@ public final class EssAdMobBridge {
 
     private static void preloadAppOpen(final Activity activity) {
         if (!isActivityAlive(activity) || sAppOpenUnitId.isEmpty() || sAppOpen != null) return;
+        long now = System.currentTimeMillis();
+        if (sAppOpenLoading && (now - sLastAppOpenAttemptMs) < 20000L) return;
         try {
             final int epoch = sActivityEpoch;
-            sLastAppOpenAttemptMs = System.currentTimeMillis();
+            sAppOpenLoading = true;
+            sLastAppOpenAttemptMs = now;
             AppOpenAd.load(
                     activity,
                     sAppOpenUnitId,
@@ -1031,6 +1163,7 @@ public final class EssAdMobBridge {
                     new AppOpenAd.AppOpenAdLoadCallback() {
                         @Override
                         public void onAdLoaded(@NonNull AppOpenAd ad) {
+                            sAppOpenLoading = false;
                             sAppOpen = ad;
                             sAppOpenLoadedAtMs = System.currentTimeMillis();
                             sAppOpenRetryAttempt = 0;
@@ -1038,8 +1171,10 @@ public final class EssAdMobBridge {
 
                         @Override
                         public void onAdFailedToLoad(@NonNull LoadAdError err) {
+                            sAppOpenLoading = false;
                             sAppOpen = null;
                             Log.w(TAG, "AppOpen load failed: " + err.getMessage());
+                            emitDiagnosticToUnity("gma_app_open_load_fail:" + err.getCode() + ":" + err.getMessage());
                             if (epoch == sActivityEpoch && sAppOpenRetryAttempt < RETRY_BACKOFF_MS.length && isActivityAlive(sActivity)) {
                                 long delay = RETRY_BACKOFF_MS[sAppOpenRetryAttempt++];
                                 MAIN_HANDLER.postDelayed(() -> {
@@ -1052,6 +1187,7 @@ public final class EssAdMobBridge {
                     }
             );
         } catch (Throwable t) {
+            sAppOpenLoading = false;
             Log.w(TAG, "AppOpen preload warning: " + t.getMessage());
         }
     }
@@ -1081,7 +1217,7 @@ public final class EssAdMobBridge {
     }
 
     public static void showAppOpen() {
-        if (sRewardedInFlight) return;
+        if (sRewardedInFlight || sInterstitialInFlight || sNativeAdOverlayVisible) return;
         if (!isActivityAlive(sActivity) || !isAppOpenReady()) {
             warmUpAppOpen();
             return;
@@ -1155,6 +1291,626 @@ public final class EssAdMobBridge {
         try {
             UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativePrivacyOptionsClosed", "1");
         } catch (Throwable ignored) {}
+    }
+
+    // ==================== GOOGLE ADMOB NATIVE ADVANCED FULL-SCREEN OVERLAY ====================
+
+    public static void configureNativeAdUnitId(final String nativeUnitId) {
+        final String nextNative = nativeUnitId != null ? nativeUnitId.trim() : "";
+        if (!isActivityAlive(sActivity)) {
+            sNativeUnitId = nextNative;
+            return;
+        }
+        sActivity.runOnUiThread(() -> {
+            if (!isActivityAlive(sActivity)) return;
+            boolean changed = !nextNative.equals(sNativeUnitId);
+            sNativeUnitId = nextNative;
+            if (!INITIALIZED.get()) return;
+            if (changed) {
+                destroyPreloadedNativeAdLocked();
+                sNativeAdLoading = false;
+                sNativeAdRetryAttempt = 0;
+                sLastNativeAdAttemptMs = 0L;
+            }
+            if (!sNativeUnitId.isEmpty() && sPreloadedNativeAd == null) {
+                preloadNativeAd(sActivity);
+            }
+        });
+    }
+
+    public static boolean isNativeAdReady() {
+        if (sPreloadedNativeAd == null) return false;
+        if (sNativeAdLoadedAtMs > 0L && (System.currentTimeMillis() - sNativeAdLoadedAtMs) >= NATIVE_AD_TTL_MS) {
+            if (isActivityAlive(sActivity)) {
+                sActivity.runOnUiThread(() -> {
+                    if (sPreloadedNativeAd != null && sNativeAdLoadedAtMs > 0L
+                            && (System.currentTimeMillis() - sNativeAdLoadedAtMs) >= NATIVE_AD_TTL_MS) {
+                        destroyPreloadedNativeAdLocked();
+                        if (isActivityAlive(sActivity)) preloadNativeAd(sActivity);
+                    }
+                });
+            }
+            return false;
+        }
+        return true;
+    }
+
+    public static boolean isNativeAdOverlayVisible() {
+        return sNativeAdOverlayVisible;
+    }
+
+    public static boolean isNativeAdLoading() {
+        long now = System.currentTimeMillis();
+        return sNativeAdLoading && (now - sLastNativeAdAttemptMs) < 20000L;
+    }
+
+    public static void warmUpNativeAd() {
+        if (!isActivityAlive(sActivity) || !INITIALIZED.get() || sNativeUnitId.isEmpty()) return;
+        sActivity.runOnUiThread(() -> {
+            if (!isActivityAlive(sActivity)) return;
+            if (sPreloadedNativeAd != null) {
+                if (sNativeAdLoadedAtMs > 0L && (System.currentTimeMillis() - sNativeAdLoadedAtMs) >= NATIVE_AD_TTL_MS) {
+                    destroyPreloadedNativeAdLocked();
+                } else {
+                    return;
+                }
+            }
+            long now = System.currentTimeMillis();
+            if ((now - sLastNativeAdAttemptMs) >= 15000L) {
+                sNativeAdRetryAttempt = 0;
+            }
+            if (sNativeAdLoading && (now - sLastNativeAdAttemptMs) < 20000L) return;
+            preloadNativeAd(sActivity);
+        });
+    }
+
+    public static boolean showNativeAdOverlay(final int countdownSec) {
+        if (!isActivityAlive(sActivity) || !INITIALIZED.get() || sNativeUnitId.isEmpty()) {
+            return false;
+        }
+        if (sRewardedInFlight || sInterstitialInFlight) {
+            return false;
+        }
+        if (sNativeAdOverlayVisible) {
+            return true;
+        }
+        // Only open the full-screen Native Ad overlay when a fresh, non-expired NativeAd is ready (never show an empty or expired ad screen).
+        if (!isNativeAdReady()) {
+            warmUpNativeAd();
+            return false;
+        }
+        final int safeCountdown = Math.max(1, Math.min(5, countdownSec));
+        sNativeAdOverlayVisible = true;
+        sNativeCloseUnlocked = false;
+        sActivity.runOnUiThread(() -> {
+            if (!isActivityAlive(sActivity) || sPreloadedNativeAd == null) {
+                sNativeAdOverlayVisible = false;
+                sNativeCloseUnlocked = false;
+                emitNativeAdOverlayClosed("no_fill");
+                return;
+            }
+            presentNativeAdOverlayOnUiThread(sActivity, safeCountdown);
+        });
+        return true;
+    }
+
+    public static void dismissNativeAdOverlay() {
+        if (!isActivityAlive(sActivity)) {
+            sNativeAdOverlayVisible = false;
+            return;
+        }
+        sActivity.runOnUiThread(() -> dismissNativeAdOverlayInternal("api_dismissed", false));
+    }
+
+    private static void emitNativeAdOverlayClosed(final String reason) {
+        try {
+            UnityPlayer.UnitySendMessage(sCallbackTarget, "OnNativeAdOverlayClosed", reason != null ? reason : "closed");
+        } catch (Throwable t) {
+            Log.w(TAG, "emitNativeAdOverlayClosed failed: " + t.getMessage());
+        }
+    }
+
+    private static void destroyPreloadedNativeAdLocked() {
+        if (sPreloadedNativeAd != null) {
+            try { sPreloadedNativeAd.destroy(); } catch (Throwable ignored) {}
+            sPreloadedNativeAd = null;
+        }
+        sNativeAdLoadedAtMs = 0L;
+    }
+
+    private static void destroyDisplayedNativeAdLocked() {
+        if (sNativeAdView != null) {
+            try { sNativeAdView.destroy(); } catch (Throwable ignored) {}
+            sNativeAdView = null;
+        }
+        if (sDisplayedNativeAd != null) {
+            try { sDisplayedNativeAd.destroy(); } catch (Throwable ignored) {}
+            sDisplayedNativeAd = null;
+        }
+    }
+
+    private static void destroyAllNativeAdsLocked() {
+        if (sNativeCountdownRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(sNativeCountdownRunnable);
+            sNativeCountdownRunnable = null;
+        }
+        sNativeOverlaySessionSeq++;
+        destroyDisplayedNativeAdLocked();
+        destroyPreloadedNativeAdLocked();
+        if (sNativeOverlayRoot != null) {
+            try {
+                ViewGroup parent = (ViewGroup) sNativeOverlayRoot.getParent();
+                if (parent != null) parent.removeView(sNativeOverlayRoot);
+                sNativeOverlayRoot.removeAllViews();
+            } catch (Throwable ignored) {}
+            sNativeOverlayRoot = null;
+        }
+        sNativeCloseBtn = null;
+        sNativeAdScrollContainer = null;
+        sNativeAdOverlayVisible = false;
+        sNativeCloseUnlocked = false;
+        sNativeAdLoading = false;
+    }
+
+    private static void preloadNativeAd(final Activity activity) {
+        if (!isActivityAlive(activity) || sNativeUnitId.isEmpty() || sPreloadedNativeAd != null) return;
+        long now = System.currentTimeMillis();
+        if (sNativeAdLoading && (now - sLastNativeAdAttemptMs) < 20000L) return;
+        try {
+            final int epoch = sActivityEpoch;
+            final String requestedUnitId = sNativeUnitId;
+            sNativeAdLoading = true;
+            sLastNativeAdAttemptMs = now;
+
+            NativeAdOptions adOptions = new NativeAdOptions.Builder()
+                    .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_LEFT)
+                    .setMediaAspectRatio(NativeAdOptions.NATIVE_MEDIA_ASPECT_RATIO_ANY)
+                    .setVideoOptions(new VideoOptions.Builder().setStartMuted(true).build())
+                    .build();
+
+            AdLoader loader = new AdLoader.Builder(activity, requestedUnitId)
+                    .forNativeAd(nativeAd -> MAIN_HANDLER.post(() -> {
+                        if (epoch != sActivityEpoch || !isActivityAlive(sActivity) || !requestedUnitId.equals(sNativeUnitId)) {
+                            try { nativeAd.destroy(); } catch (Throwable ignored) {}
+                            return;
+                        }
+                        sNativeAdLoading = false;
+                        sNativeAdRetryAttempt = 0;
+                        destroyPreloadedNativeAdLocked();
+                        sPreloadedNativeAd = nativeAd;
+                        sNativeAdLoadedAtMs = System.currentTimeMillis();
+                    }))
+                    .withAdListener(new AdListener() {
+                        @Override
+                        public void onAdFailedToLoad(@NonNull LoadAdError loadAdError) {
+                            MAIN_HANDLER.post(() -> {
+                                sNativeAdLoading = false;
+                                Log.w(TAG, "Native Advanced load failed: " + loadAdError.getMessage());
+                                emitDiagnosticToUnity("gma_native_load_fail:" + loadAdError.getCode() + ":" + loadAdError.getMessage());
+                                if (epoch == sActivityEpoch && sNativeAdRetryAttempt < RETRY_BACKOFF_MS.length && isActivityAlive(sActivity)) {
+                                    long delay = RETRY_BACKOFF_MS[sNativeAdRetryAttempt++];
+                                    MAIN_HANDLER.postDelayed(() -> {
+                                        if (epoch == sActivityEpoch && isActivityAlive(sActivity) && sPreloadedNativeAd == null) {
+                                            preloadNativeAd(sActivity);
+                                        }
+                                    }, delay);
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onAdImpression() {
+                            emitImpressionToUnity("native_advanced");
+                        }
+                    })
+                    .withNativeAdOptions(adOptions)
+                    .build();
+
+            loader.loadAd(new AdRequest.Builder().build());
+        } catch (Throwable t) {
+            sNativeAdLoading = false;
+            Log.w(TAG, "Native Advanced preload warning: " + t.getMessage());
+            emitDiagnosticToUnity("gma_native_preload_err:" + t.getMessage());
+        }
+    }
+
+    private static int dp(final Activity activity, final int dpVal) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        return Math.round(dpVal * density);
+    }
+
+    private static GradientDrawable makeRoundedBg(int fillColor, int strokeColor, int strokePx, float radiusPx) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(fillColor);
+        d.setCornerRadius(radiusPx);
+        if (strokePx > 0) {
+            d.setStroke(strokePx, strokeColor);
+        }
+        return d;
+    }
+
+    private static void presentNativeAdOverlayOnUiThread(final Activity activity, final int countdownSec) {
+        if (sNativeCountdownRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(sNativeCountdownRunnable);
+            sNativeCountdownRunnable = null;
+        }
+        destroyDisplayedNativeAdLocked();
+        if (sNativeOverlayRoot != null) {
+            try {
+                ViewGroup p = (ViewGroup) sNativeOverlayRoot.getParent();
+                if (p != null) p.removeView(sNativeOverlayRoot);
+                sNativeOverlayRoot.removeAllViews();
+            } catch (Throwable ignored) {}
+            sNativeOverlayRoot = null;
+        }
+
+        final NativeAd ad = sPreloadedNativeAd;
+        if (ad == null) {
+            sNativeAdOverlayVisible = false;
+            sNativeCloseUnlocked = false;
+            emitNativeAdOverlayClosed("no_fill");
+            return;
+        }
+        sPreloadedNativeAd = null;
+        sNativeAdLoadedAtMs = 0L;
+        sDisplayedNativeAd = ad;
+        sNativeCloseUnlocked = false;
+
+        final int sessionSeq = ++sNativeOverlaySessionSeq;
+
+        // Hide banners underneath while full-screen native overlay is active (AdMob anti-overlap hygiene)
+        if (sBannerContainer != null) sBannerContainer.setVisibility(View.GONE);
+        if (sUnityBannerContainer != null) sUnityBannerContainer.setVisibility(View.GONE);
+
+        FrameLayout overlay = new FrameLayout(activity);
+        overlay.setBackgroundColor(Color.parseColor("#F507122B"));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setFocusableInTouchMode(true);
+        if (Build.VERSION.SDK_INT >= 21) overlay.setElevation(96f);
+        overlay.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK
+                    && event != null
+                    && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                if (sNativeCloseUnlocked) {
+                    dismissNativeAdOverlayInternal("user_closed", true);
+                }
+                return true;
+            }
+            return false;
+        });
+        overlay.setOnApplyWindowInsetsListener((v, insets) -> {
+            int topInset;
+            int bottomInset;
+            int leftInset;
+            int rightInset;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets sys = insets.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout());
+                topInset = sys.top;
+                bottomInset = sys.bottom;
+                leftInset = sys.left;
+                rightInset = sys.right;
+            } else {
+                topInset = insets.getSystemWindowInsetTop();
+                bottomInset = insets.getSystemWindowInsetBottom();
+                leftInset = insets.getSystemWindowInsetLeft();
+                rightInset = insets.getSystemWindowInsetRight();
+            }
+            int padH = dp(activity, 18);
+            int padV = dp(activity, 14);
+            v.setPadding(leftInset + padH, topInset + padV, rightInset + padH, bottomInset + padV);
+            return insets;
+        });
+
+        LinearLayout contentCol = new LinearLayout(activity);
+        contentCol.setOrientation(LinearLayout.VERTICAL);
+        contentCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        overlay.addView(contentCol, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        // 1. TOP HEADER BAR — STRICTLY OUTSIDE NativeAdView's clickable hierarchy!
+        // Shows 3 -> 2 -> 1 countdown (disabled) then unlocks into clickable Close (X) button.
+        LinearLayout headerBar = new LinearLayout(activity);
+        headerBar.setOrientation(LinearLayout.HORIZONTAL);
+        headerBar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        headerLp.bottomMargin = dp(activity, 18);
+        contentCol.addView(headerBar, headerLp);
+
+        TextView statusTxt = new TextView(activity);
+        statusTxt.setText("SPONSORED");
+        statusTxt.setTextColor(Color.parseColor("#B8C9EC"));
+        statusTxt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        statusTxt.setTypeface(Typeface.DEFAULT_BOLD);
+        headerBar.addView(statusTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final int closeSize = dp(activity, 44);
+        TextView closeBtn = new TextView(activity);
+        closeBtn.setText(String.valueOf(countdownSec));
+        closeBtn.setContentDescription("Close ad");
+        closeBtn.setTextColor(Color.parseColor("#F5C542"));
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setBackground(makeRoundedBg(Color.parseColor("#10204A"), Color.parseColor("#6E82B0"), dp(activity, 2), closeSize / 2f));
+        closeBtn.setEnabled(false);
+        closeBtn.setClickable(false);
+        closeBtn.setFocusable(false);
+        closeBtn.setOnClickListener(v -> {
+            if (sNativeCloseUnlocked) {
+                dismissNativeAdOverlayInternal("user_closed", true);
+            }
+        });
+        headerBar.addView(closeBtn, new LinearLayout.LayoutParams(closeSize, closeSize));
+
+        // 2. CENTER STAGE — displays the real Native Advanced Ad IMMEDIATELY below the separate header bar!
+        FrameLayout centerStage = new FrameLayout(activity);
+        contentCol.addView(centerStage, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+        ));
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(false);
+        centerStage.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+        ));
+
+        try {
+            NativeAdView adView = buildAndBindNativeAdView(activity, ad);
+            sNativeAdView = adView;
+            scroll.addView(adView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+        } catch (Throwable t) {
+            Log.w(TAG, "NativeAdView bind failed: " + t.getMessage());
+            emitDiagnosticToUnity("gma_native_bind_err:" + t.getMessage());
+            destroyDisplayedNativeAdLocked();
+            sNativeAdOverlayVisible = false;
+            sNativeCloseUnlocked = false;
+            syncBannerContainersOnUiThread();
+            emitNativeAdOverlayClosed("bind_error");
+            return;
+        }
+
+        sNativeOverlayRoot = overlay;
+        sNativeCloseBtn = closeBtn;
+        sNativeAdScrollContainer = scroll;
+
+        activity.addContentView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        overlay.requestApplyInsets();
+        overlay.requestFocus();
+
+        final int[] remaining = new int[] { countdownSec };
+        sNativeCountdownRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (sessionSeq != sNativeOverlaySessionSeq || !sNativeAdOverlayVisible || !isActivityAlive(sActivity)) {
+                    return;
+                }
+                remaining[0]--;
+                if (remaining[0] > 0) {
+                    if (sNativeCloseBtn != null) {
+                        sNativeCloseBtn.setText(String.valueOf(remaining[0]));
+                    }
+                    MAIN_HANDLER.postDelayed(this, 1000L);
+                } else {
+                    sNativeCountdownRunnable = null;
+                    sNativeCloseUnlocked = true;
+                    if (sNativeCloseBtn != null) {
+                        sNativeCloseBtn.setText("X");
+                        sNativeCloseBtn.setTextColor(Color.WHITE);
+                        sNativeCloseBtn.setBackground(makeRoundedBg(Color.parseColor("#1D3263"), Color.parseColor("#E8C15A"), dp(sActivity, 2), closeSize / 2f));
+                        sNativeCloseBtn.setEnabled(true);
+                        sNativeCloseBtn.setClickable(true);
+                        sNativeCloseBtn.setFocusable(true);
+                    }
+                }
+            }
+        };
+        MAIN_HANDLER.postDelayed(sNativeCountdownRunnable, 1000L);
+    }
+
+    private static NativeAdView buildAndBindNativeAdView(final Activity activity, final NativeAd nativeAd) {
+        NativeAdView adView = new NativeAdView(activity);
+        adView.setBackground(makeRoundedBg(Color.parseColor("#10204A"), Color.parseColor("#C9A44C"), dp(activity, 2), dp(activity, 18)));
+        int pad = dp(activity, 16);
+        adView.setPadding(pad, pad, pad, pad);
+
+        LinearLayout cardCol = new LinearLayout(activity);
+        cardCol.setOrientation(LinearLayout.VERTICAL);
+        adView.addView(cardCol, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        // Top attribution row: leave top-left corner clear for SDK ADCHOICES_TOP_LEFT + visible "Ad" badge
+        LinearLayout attrRow = new LinearLayout(activity);
+        attrRow.setOrientation(LinearLayout.HORIZONTAL);
+        attrRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams attrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        attrLp.bottomMargin = dp(activity, 12);
+        cardCol.addView(attrRow, attrLp);
+
+        TextView adBadge = new TextView(activity);
+        adBadge.setText("Ad");
+        adBadge.setTextColor(Color.parseColor("#09132B"));
+        adBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        adBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        adBadge.setPadding(dp(activity, 8), dp(activity, 2), dp(activity, 8), dp(activity, 2));
+        adBadge.setBackground(makeRoundedBg(Color.parseColor("#F5C542"), 0, 0, dp(activity, 6)));
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        badgeLp.leftMargin = dp(activity, 26); // Clear space for Google SDK AdChoices top-left icon
+        attrRow.addView(adBadge, badgeLp);
+
+        // Icon + Headline + Advertiser row
+        LinearLayout topRow = new LinearLayout(activity);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams topRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        topRowLp.bottomMargin = dp(activity, 12);
+        cardCol.addView(topRow, topRowLp);
+
+        ImageView iconView = new ImageView(activity);
+        iconView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        int iconSize = dp(activity, 48);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(iconSize, iconSize);
+        iconLp.rightMargin = dp(activity, 12);
+        if (nativeAd.getIcon() != null && nativeAd.getIcon().getDrawable() != null) {
+            iconView.setImageDrawable(nativeAd.getIcon().getDrawable());
+            iconView.setVisibility(View.VISIBLE);
+        } else {
+            iconView.setVisibility(View.GONE);
+        }
+        topRow.addView(iconView, iconLp);
+        adView.setIconView(iconView);
+
+        LinearLayout titleCol = new LinearLayout(activity);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        topRow.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView headlineView = new TextView(activity);
+        headlineView.setText(nativeAd.getHeadline() != null ? nativeAd.getHeadline() : "");
+        headlineView.setTextColor(Color.WHITE);
+        headlineView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        headlineView.setTypeface(Typeface.DEFAULT_BOLD);
+        headlineView.setMaxLines(2);
+        headlineView.setEllipsize(TextUtils.TruncateAt.END);
+        titleCol.addView(headlineView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        adView.setHeadlineView(headlineView);
+
+        TextView advertiserView = new TextView(activity);
+        String advText = nativeAd.getAdvertiser();
+        if (advText != null && !advText.trim().isEmpty()) {
+            advertiserView.setText(advText);
+            advertiserView.setVisibility(View.VISIBLE);
+        } else {
+            advertiserView.setVisibility(View.GONE);
+        }
+        advertiserView.setTextColor(Color.parseColor("#9EB8E8"));
+        advertiserView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        advertiserView.setMaxLines(1);
+        advertiserView.setEllipsize(TextUtils.TruncateAt.END);
+        titleCol.addView(advertiserView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        adView.setAdvertiserView(advertiserView);
+
+        // Mandatory MediaView for main image/video creative
+        MediaView mediaView = new MediaView(activity);
+        mediaView.setBackgroundColor(Color.parseColor("#081432"));
+        LinearLayout.LayoutParams mediaLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(activity, 210)
+        );
+        mediaLp.bottomMargin = dp(activity, 12);
+        cardCol.addView(mediaView, mediaLp);
+        adView.setMediaView(mediaView);
+        if (nativeAd.getMediaContent() != null) {
+            mediaView.setMediaContent(nativeAd.getMediaContent());
+        }
+
+        // Body copy
+        TextView bodyView = new TextView(activity);
+        String bodyText = nativeAd.getBody();
+        if (bodyText != null && !bodyText.trim().isEmpty()) {
+            bodyView.setText(bodyText);
+            bodyView.setVisibility(View.VISIBLE);
+        } else {
+            bodyView.setVisibility(View.GONE);
+        }
+        bodyView.setTextColor(Color.parseColor("#DCE6FF"));
+        bodyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        bodyView.setMaxLines(3);
+        bodyView.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bodyLp.bottomMargin = dp(activity, 14);
+        cardCol.addView(bodyView, bodyLp);
+        adView.setBodyView(bodyView);
+
+        // Call-To-Action button (bottom of card, far from top-right external Close X button)
+        Button ctaBtn = new Button(activity);
+        String ctaText = nativeAd.getCallToAction();
+        if (ctaText != null && !ctaText.trim().isEmpty()) {
+            ctaBtn.setText(ctaText);
+            ctaBtn.setVisibility(View.VISIBLE);
+        } else {
+            ctaBtn.setVisibility(View.GONE);
+        }
+        ctaBtn.setTextColor(Color.WHITE);
+        ctaBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        ctaBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        ctaBtn.setAllCaps(true);
+        ctaBtn.setBackground(makeRoundedBg(Color.parseColor("#18B86A"), Color.parseColor("#0E7A45"), dp(activity, 2), dp(activity, 12)));
+        cardCol.addView(ctaBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(activity, 48)
+        ));
+        adView.setCallToActionView(ctaBtn);
+
+        adView.setNativeAd(nativeAd);
+        return adView;
+    }
+
+    private static void dismissNativeAdOverlayInternal(final String reason, final boolean notifyUnity) {
+        if (sNativeCountdownRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(sNativeCountdownRunnable);
+            sNativeCountdownRunnable = null;
+        }
+        sNativeOverlaySessionSeq++;
+        boolean wasVisible = sNativeAdOverlayVisible;
+        sNativeAdOverlayVisible = false;
+        sNativeCloseUnlocked = false;
+
+        destroyDisplayedNativeAdLocked();
+
+        if (sNativeOverlayRoot != null) {
+            try {
+                ViewGroup p = (ViewGroup) sNativeOverlayRoot.getParent();
+                if (p != null) p.removeView(sNativeOverlayRoot);
+                sNativeOverlayRoot.removeAllViews();
+            } catch (Throwable ignored) {}
+            sNativeOverlayRoot = null;
+        }
+        sNativeCloseBtn = null;
+        sNativeAdScrollContainer = null;
+
+        syncBannerContainersOnUiThread();
+        if (isActivityAlive(sActivity) && sPreloadedNativeAd == null && !sNativeUnitId.isEmpty()) {
+            preloadNativeAd(sActivity);
+        }
+        if (notifyUnity && wasVisible) {
+            emitNativeAdOverlayClosed(reason);
+        }
     }
 
     // ==================== DIRECT UNITY ADS SDK FALLBACK WATERFALL ====================
@@ -1280,6 +2036,7 @@ public final class EssAdMobBridge {
                     MAIN_HANDLER.post(() -> {
                         UNITY_INIT_STARTED.set(false);
                         Log.w(TAG, "Unity Ads init failed: " + msg);
+                        emitDiagnosticToUnity("unity_init_fail:" + msg);
                     });
                 }
             });
@@ -1294,11 +2051,15 @@ public final class EssAdMobBridge {
 
     private static void preloadUnityInterstitial(final Activity activity) {
         if (!isActivityAlive(activity) || !sUnityInitialized || sUnityInterstitialPlacement.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (sUnityInterstitialLoading && (now - sLastUnityInterstitialAttemptMs) >= 20000L) {
+            sUnityInterstitialLoading = false;
+        }
         if (sUnityInterstitialReady || sUnityInterstitialLoading) return;
         try {
             final int epoch = sActivityEpoch;
             sUnityInterstitialLoading = true;
-            sLastUnityInterstitialAttemptMs = System.currentTimeMillis();
+            sLastUnityInterstitialAttemptMs = now;
             Class<?> unityAdsCls = Class.forName("com.unity3d.ads.UnityAds");
             Class<?> loadListenerCls = Class.forName("com.unity3d.ads.IUnityAdsLoadListener");
             Object listener = createCallbackProxy(loadListenerCls, (name, args) -> MAIN_HANDLER.post(() -> {
@@ -1310,6 +2071,7 @@ public final class EssAdMobBridge {
                     sUnityInterstitialReady = false;
                     String msg = (args != null && args.length >= 3) ? String.valueOf(args[2]) : "load_failed";
                     Log.w(TAG, "Unity Interstitial load failed: " + msg);
+                    emitDiagnosticToUnity("unity_interstitial_load_fail:" + msg);
                     if (epoch == sActivityEpoch && sUnityInterstitialRetryAttempt < RETRY_BACKOFF_MS.length && isActivityAlive(sActivity)) {
                         long delay = RETRY_BACKOFF_MS[sUnityInterstitialRetryAttempt++];
                         MAIN_HANDLER.postDelayed(() -> {
@@ -1329,11 +2091,15 @@ public final class EssAdMobBridge {
 
     private static void preloadUnityRewarded(final Activity activity) {
         if (!isActivityAlive(activity) || !sUnityInitialized || sUnityRewardedPlacement.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (sUnityRewardedLoading && (now - sLastUnityRewardedAttemptMs) >= 20000L) {
+            sUnityRewardedLoading = false;
+        }
         if (sUnityRewardedReady || sUnityRewardedLoading) return;
         try {
             final int epoch = sActivityEpoch;
             sUnityRewardedLoading = true;
-            sLastUnityRewardedAttemptMs = System.currentTimeMillis();
+            sLastUnityRewardedAttemptMs = now;
             Class<?> unityAdsCls = Class.forName("com.unity3d.ads.UnityAds");
             Class<?> loadListenerCls = Class.forName("com.unity3d.ads.IUnityAdsLoadListener");
             Object listener = createCallbackProxy(loadListenerCls, (name, args) -> MAIN_HANDLER.post(() -> {
@@ -1345,6 +2111,7 @@ public final class EssAdMobBridge {
                     sUnityRewardedReady = false;
                     String msg = (args != null && args.length >= 3) ? String.valueOf(args[2]) : "load_failed";
                     Log.w(TAG, "Unity Rewarded load failed: " + msg);
+                    emitDiagnosticToUnity("unity_rewarded_load_fail:" + msg);
                     if (epoch == sActivityEpoch && sUnityRewardedRetryAttempt < RETRY_BACKOFF_MS.length && isActivityAlive(sActivity)) {
                         long delay = RETRY_BACKOFF_MS[sUnityRewardedRetryAttempt++];
                         MAIN_HANDLER.postDelayed(() -> {
@@ -1377,7 +2144,7 @@ public final class EssAdMobBridge {
         sActivity.runOnUiThread(() -> {
             try {
                 if (!isActivityAlive(sActivity)) {
-                    emitInterstitialClosed();
+                    emitInterstitialClosed(false);
                     return;
                 }
                 Class<?> unityAdsCls = Class.forName("com.unity3d.ads.UnityAds");
@@ -1385,10 +2152,16 @@ public final class EssAdMobBridge {
                 Object showListener = createCallbackProxy(showListenerCls, (name, args) -> {
                     if ("onUnityAdsShowStart".equals(name)) {
                         MAIN_HANDLER.post(() -> emitImpressionToUnity("unity_ads:interstitial"));
-                    } else if ("onUnityAdsShowComplete".equals(name) || "onUnityAdsShowFailure".equals(name)) {
+                    } else if ("onUnityAdsShowComplete".equals(name)) {
                         MAIN_HANDLER.post(() -> {
                             sUnityInterstitialRetryAttempt = 0;
-                            emitInterstitialClosed();
+                            emitInterstitialClosed(true);
+                            preloadUnityInterstitial(sActivity);
+                        });
+                    } else if ("onUnityAdsShowFailure".equals(name)) {
+                        MAIN_HANDLER.post(() -> {
+                            sUnityInterstitialRetryAttempt = 0;
+                            emitInterstitialClosed(false);
                             preloadUnityInterstitial(sActivity);
                         });
                     }
@@ -1397,7 +2170,7 @@ public final class EssAdMobBridge {
                         .invoke(null, sActivity, sUnityInterstitialPlacement, showListener);
             } catch (Throwable t) {
                 Log.w(TAG, "Unity Interstitial fallback show warning: " + t.getMessage());
-                emitInterstitialClosed();
+                emitInterstitialClosed(false);
                 preloadUnityInterstitial(sActivity);
             }
         });
@@ -1478,11 +2251,15 @@ public final class EssAdMobBridge {
 
     private static void preloadUnityBannerIfEligible(final Activity activity) {
         if (!isActivityAlive(activity) || !sUnityInitialized || sUnityBannerPlacement.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (sUnityBannerLoading && !sUnityBannerLoaded && (now - sLastUnityBannerAttemptMs) >= 15000L) {
+            destroyUnityBannerViewOnly();
+        }
         if (sBannerLoaded || sUnityBannerLoaded || sUnityBannerLoading || sUnityBannerView != null) return;
         try {
             final int epoch = sActivityEpoch;
             sUnityBannerLoading = true;
-            sLastUnityBannerAttemptMs = System.currentTimeMillis();
+            sLastUnityBannerAttemptMs = now;
             Class<?> bannerCls = Class.forName("com.unity3d.services.banners.BannerView");
             Class<?> sizeCls = Class.forName("com.unity3d.services.banners.UnityBannerSize");
             Class<?> listenerCls = Class.forName("com.unity3d.services.banners.BannerView$IListener");

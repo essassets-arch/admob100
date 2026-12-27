@@ -96,6 +96,8 @@ namespace Emperor.CarromClash
     {
         public string ticket;
         public string sessionId;
+        public string pollSecret;
+        public string mode;
         public string provider;
         public string startUrl;
         public int expiresInSec;
@@ -398,6 +400,7 @@ namespace Emperor.CarromClash
                 {
                     AccessToken = dto.accessToken;
                     if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
+                    OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
                     onSuccess?.Invoke(dto);
                 }
                 else
@@ -405,6 +408,33 @@ namespace Emperor.CarromClash
                     onError?.Invoke("Malformed OAuth link response");
                 }
             }, onError));
+        }
+
+        public void SignInWithSocialProvider(
+            string provider,
+            string idToken,
+            string countryCode,
+            Action<CarromAuthResponseDto> onSuccess,
+            Action<string> onError)
+        {
+            string cleanCountry = string.IsNullOrWhiteSpace(countryCode) ? "IN" : countryCode.Trim().ToUpperInvariant();
+            if (cleanCountry.Length > 2) cleanCountry = cleanCountry.Substring(0, 2);
+            string body = $"{{\"provider\":\"{Escape(provider)}\",\"idToken\":\"{Escape(idToken)}\",\"countryCode\":\"{Escape(cleanCountry)}\"}}";
+            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/signin", body, false, raw =>
+            {
+                var dto = JsonUtility.FromJson<CarromAuthResponseDto>(raw);
+                if (dto != null && !string.IsNullOrEmpty(dto.accessToken))
+                {
+                    AccessToken = dto.accessToken;
+                    if (!string.IsNullOrEmpty(dto.refreshToken)) RefreshToken = dto.refreshToken;
+                    OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
+                    onSuccess?.Invoke(dto);
+                }
+                else
+                {
+                    onError?.Invoke("Malformed OAuth sign-in response");
+                }
+            }, onError, allowRefreshRetry: false));
         }
 
         public void FetchOAuthConfig(
@@ -425,11 +455,12 @@ namespace Emperor.CarromClash
         {
             string cleanProv = string.IsNullOrEmpty(provider) ? "google" : provider.Trim().ToLowerInvariant();
             string body = $"{{\"provider\":\"{Escape(cleanProv)}\"}}";
-            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/ticket", body, true, raw =>
+            bool hasAuth = IsOnlineAuthenticated;
+            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/ticket", body, hasAuth, raw =>
             {
                 var dto = JsonUtility.FromJson<CarromOAuthTicketDto>(raw);
                 onSuccess?.Invoke(dto);
-            }, onError));
+            }, onError, allowRefreshRetry: hasAuth));
         }
 
         public string BuildOAuthStartUrl(string provider, string sessionId)
@@ -441,10 +472,14 @@ namespace Emperor.CarromClash
         public void CompleteOAuthSession(
             string sessionId,
             Action<CarromCompleteOAuthDto> onSuccess,
-            Action<string> onError = null)
+            Action<string> onError = null,
+            string pollSecret = null)
         {
-            string body = $"{{\"sessionId\":\"{Escape(sessionId)}\"}}";
-            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/complete-session", body, true, raw =>
+            string body = !string.IsNullOrEmpty(pollSecret)
+                ? $"{{\"sessionId\":\"{Escape(sessionId)}\",\"pollSecret\":\"{Escape(pollSecret)}\"}}"
+                : $"{{\"sessionId\":\"{Escape(sessionId)}\"}}";
+            bool hasAuth = IsOnlineAuthenticated;
+            StartCoroutine(SendJsonRequest("POST", "/v1/auth/oauth/complete-session", body, hasAuth, raw =>
             {
                 var dto = JsonUtility.FromJson<CarromCompleteOAuthDto>(raw);
                 if (dto != null && dto.status == "COMPLETED" && !string.IsNullOrEmpty(dto.accessToken))
@@ -454,7 +489,7 @@ namespace Emperor.CarromClash
                     OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, dto.player);
                 }
                 onSuccess?.Invoke(dto);
-            }, onError));
+            }, onError, allowRefreshRetry: hasAuth));
         }
 
         public void FetchCurrentPlayer(Action<CarromPlayerDto> onSuccess, Action<string> onError = null)

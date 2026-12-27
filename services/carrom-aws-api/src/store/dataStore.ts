@@ -369,6 +369,16 @@ export interface ICarromStore {
     avatarProvider?: string
   ): Promise<PlayerSnapshot>;
 
+  signInWithOAuthIdentity(
+    provider: "google" | "apple" | "facebook" | "snapchat",
+    providerSubject: string,
+    emailMasked?: string,
+    displayName?: string,
+    avatarUrl?: string,
+    avatarProvider?: string,
+    countryCode?: string
+  ): Promise<PlayerSnapshot>;
+
   unlockCosmetic(userId: string, cosmeticId: string): Promise<PlayerSnapshot>;
   equipCosmetic(userId: string, cosmeticId: string): Promise<PlayerSnapshot>;
   activateCosmeticTrial(userId: string, cosmeticId: string): Promise<PlayerSnapshot>;
@@ -852,6 +862,122 @@ export class InMemoryCarromStore implements ICarromStore {
     }
 
     return this.clone(current);
+  }
+
+  async signInWithOAuthIdentity(
+    provider: "google" | "apple" | "facebook" | "snapchat",
+    providerSubject: string,
+    emailMasked?: string,
+    displayName?: string,
+    avatarUrl?: string,
+    avatarProvider?: string,
+    countryCode?: string
+  ): Promise<PlayerSnapshot> {
+    const oauthKey = `${provider}:${providerSubject}`;
+    const existingOwner = this.identityToUser.get(oauthKey);
+    if (existingOwner) {
+      const target = this.users.get(existingOwner);
+      if (target) {
+        if (target.status === "SUSPENDED") {
+          throw Object.assign(new Error("Account is suspended."), {
+            statusCode: 403,
+            code: "ACCOUNT_SUSPENDED",
+          });
+        }
+        if (target.status === "ACTIVE") {
+          if (emailMasked) target.emailMasked = emailMasked;
+          if (avatarUrl) target.avatarUrl = avatarUrl;
+          if (avatarProvider) target.avatarProvider = avatarProvider;
+          const providers = this.linkedProvidersByUser.get(target.userId) ?? new Set<string>();
+          providers.add(provider);
+          this.linkedProvidersByUser.set(target.userId, providers);
+          return this.clone(target);
+        }
+      }
+    }
+
+    const userId = crypto.randomUUID();
+    const safeName = (displayName || `Striker_${userId.slice(0, 4).toUpperCase()}`)
+      .trim()
+      .slice(0, 32);
+    const safeCountry = (countryCode || "US").toUpperCase().slice(0, 2);
+    const now = new Date();
+
+    const welcomeChest: WinChestRecord = {
+      id: `welcome_${userId.slice(0, 8)}`,
+      slotIndex: 0,
+      rarity: "bronze",
+      unlocksAt: new Date(now.getTime() - 1000).toISOString(),
+      openedAt: null,
+    };
+
+    this.bucketStartedAtByUser.set(userId, now);
+    this.linkedProvidersByUser.set(userId, new Set([provider]));
+    const initialMissions = createDefaultDailyMissions();
+    this.missionsByUser.set(userId, { utcDate: formatUtcDate(now), missions: initialMissions });
+
+    const profile: PlayerSnapshot = {
+      userId,
+      role: "PLAYER",
+      status: "ACTIVE",
+      provider,
+      emailMasked,
+      displayName: safeName,
+      countryCode: safeCountry,
+      avatarUrl,
+      avatarProvider: avatarProvider ?? provider,
+      playerLevel: 1,
+      playerXp: 0,
+      eloRating: 1200,
+      winStreak: 0,
+      bestWinStreak: 0,
+      totalMatches: 0,
+      totalWins: 0,
+      queensCovered: 0,
+      coins: 500 + SOCIAL_LINK_BONUS_COINS,
+      freezes: 1,
+      equippedStrikerId: DEFAULT_EQUIPPED_COSMETICS.striker,
+      equippedBoardId: DEFAULT_EQUIPPED_COSMETICS.board,
+      equippedPuckId: DEFAULT_EQUIPPED_COSMETICS.puck,
+      equippedTrailId: DEFAULT_EQUIPPED_COSMETICS.trail,
+      ownedCosmetics: [...DEFAULT_OWNED_COSMETICS],
+      activeTrials: {},
+      winChests: [welcomeChest],
+      trickShotProgress: [],
+      dailyStreakDay: 0,
+      lastDailyClaimUtc: null,
+      goldenKeys: 0,
+      socialLinkBonusClaimed: true,
+      linkedProviders: [provider],
+      dailyMissions: initialMissions,
+      freeSpinsRemainingToday: 1,
+      rewardedSpinsRemainingToday: MAX_REWARDED_SPINS_PER_DAY,
+      coinBucket: computeCoinBucketSnapshot(now, now),
+    };
+
+    this.users.set(userId, profile);
+    this.identityToUser.set(oauthKey, userId);
+    this.ledgerKeys.add(`${userId}:starter_coins_${userId}`);
+    this.ledgerKeys.add(`${userId}:social_link_bonus`);
+    this.ledgerLog.push(
+      {
+        userId,
+        currency: "coins",
+        deltaAmount: 500,
+        reason: "starter_grant",
+        idempotencyKey: `starter_coins_${userId}`,
+        createdAt: now.toISOString(),
+      },
+      {
+        userId,
+        currency: "coins",
+        deltaAmount: SOCIAL_LINK_BONUS_COINS,
+        reason: "social_link_bonus",
+        idempotencyKey: "social_link_bonus",
+        createdAt: now.toISOString(),
+      }
+    );
+    return this.clone(profile, now);
   }
 
   async unlockCosmetic(userId: string, cosmeticId: string): Promise<PlayerSnapshot> {

@@ -71,7 +71,7 @@ Record-Gate 5 "Custom Launcher Icon Assets" ($missingIcons.Count -eq 0) $(if ($m
 
 # Gate 06: Bonus / Rewarded Ad Wiring Guard
 $appCs = Get-Content (Join-Path $FullGameDir "Assets\Scripts\CarromClashApp.cs") -Raw
-$placementCalls = ([regex]::Matches($appCs, "(?:ShowBonusInterstitialPlacement|ShowRewardedPlacement)\(")).Count
+$placementCalls = ([regex]::Matches($appCs, "(?:ShowBonusInterstitialPlacement|ShowBonusStrictNativeAdPlacement|ShowRewardedPlacement)\(")).Count
 $rawRewardCalls = ([regex]::Matches($appCs, "ShowRewardedAd\(")).Count
 Record-Gate 6 "Bonus Ad Placement Wiring Guard" ($placementCalls -ge 7 -and $rawRewardCalls -eq 0) "Found $placementCalls placed ad CTA call sites and $rawRewardCalls unplaced ShowRewardedAd(...) calls"
 

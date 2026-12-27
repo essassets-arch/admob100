@@ -1032,4 +1032,151 @@ describe("Carrom Clash v1.0.5 Fortress — Security, AdMob ECDSA SSV, Escrow, Ti
       await debitFailServer.app.close();
     }
   });
+
+  it("recovers OAuth-linked account after refresh-token loss via unauthenticated POST /v1/auth/oauth/signin without relaxing ACCOUNT_REQUIRES_OAUTH", async () => {
+    const g1 = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-deadlock-repro-01", displayName: "DeadlockUser", countryCode: "IN" },
+      })
+    ).json();
+
+    // Link Gmail -> coins jump from 500 to 1000
+    const linked = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/oauth/link",
+        headers: { authorization: `Bearer ${g1.accessToken}` },
+        payload: { provider: "google", idToken: "dev:gmail_recovery_99:player@gmail.com:RahulClub" },
+      })
+    ).json();
+    expect(linked.player.userId).toBe(g1.player.userId);
+    expect(linked.player.coins).toBe(1000);
+
+    // Simulate expired/revoked refresh token + app relaunch hitting /v1/auth/guest
+    await server.store.revokeAllRefreshTokens(linked.player.userId);
+    const failedRefresh = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: linked.refreshToken },
+    });
+    expect(failedRefresh.statusCode).toBe(401);
+
+    // Security invariant: /v1/auth/guest MUST stay 403 ACCOUNT_REQUIRES_OAUTH!
+    const blockedGuest = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/guest",
+      payload: { deviceKey: "device-deadlock-repro-01" },
+    });
+    expect(blockedGuest.statusCode).toBe(403);
+    expect(blockedGuest.json().code).toBe("ACCOUNT_REQUIRES_OAUTH");
+
+    // Unauthenticated OAuth sign-in recovers the exact cloud account without needing a guest JWT!
+    const recoveredRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/signin",
+      payload: {
+        provider: "google",
+        idToken: "dev:gmail_recovery_99:player@gmail.com:RahulClub",
+        countryCode: "IN",
+      },
+    });
+    expect(recoveredRes.statusCode).toBe(200);
+    const recovered = recoveredRes.json();
+    expect(recovered.player.userId).toBe(linked.player.userId);
+    expect(recovered.player.coins).toBe(1000);
+    expect(recovered.accessToken).toBeTruthy();
+    expect(recovered.refreshToken).toBeTruthy();
+
+    // New refresh token rotates cleanly & new access token connects to WebSocket!
+    const rotatedRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: recovered.refreshToken },
+    });
+    expect(rotatedRes.statusCode).toBe(200);
+    expect(rotatedRes.json().player.userId).toBe(linked.player.userId);
+
+    const wsClient = await openWs(baseWs, recovered.accessToken);
+    try {
+      const welcome = await wsClient.nextOfType("WELCOME");
+      expect(welcome.userId).toBe(linked.player.userId);
+    } finally {
+      wsClient.close();
+    }
+
+    // Brand-new OAuth user signing in directly without a prior guest account gets starter + social bonus cleanly
+    const freshOAuthRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/signin",
+      payload: {
+        provider: "apple",
+        idToken: "dev:fresh_apple_user_77:fresh@icloud.com:AnyaApple",
+        countryCode: "US",
+      },
+    });
+    expect(freshOAuthRes.statusCode).toBe(200);
+    const freshOAuth = freshOAuthRes.json();
+    expect(freshOAuth.player.coins).toBe(1000);
+    expect(freshOAuth.player.socialLinkBonusClaimed).toBe(true);
+    expect(freshOAuth.player.linkedProviders).toContain("apple");
+  });
+
+  it("supports unauthenticated browser OAuth PKCE tickets with PoP pollSecret and pre-registered PENDING state (zero early 404)", async () => {
+    // Request launch ticket WITHOUT Bearer JWT (e.g. device blocked by ACCOUNT_REQUIRES_OAUTH)
+    const ticketRes = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/ticket",
+      payload: { provider: "google" },
+    });
+    expect(ticketRes.statusCode).toBe(200);
+    const tk = ticketRes.json();
+    expect(tk.mode).toBe("signin");
+    expect(tk.ticket).toBeTruthy();
+    expect(tk.sessionId).toBeTruthy();
+    expect(tk.pollSecret).toBeTruthy();
+    expect(tk.startUrl).not.toContain(tk.pollSecret);
+
+    // Early focus poll BEFORE /start/:provider MUST return 200 PENDING (never 404!) when valid pollSecret is provided
+    const earlyPoll = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/complete-session",
+      payload: { sessionId: tk.sessionId, pollSecret: tk.pollSecret },
+    });
+    expect(earlyPoll.statusCode).toBe(200);
+    expect(earlyPoll.json().status).toBe("PENDING");
+
+    // Missing pollSecret & missing Bearer MUST be rejected 401
+    const noAuthPoll = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/complete-session",
+      payload: { sessionId: tk.sessionId },
+    });
+    expect(noAuthPoll.statusCode).toBe(401);
+
+    // Wrong pollSecret MUST be rejected 401
+    const badSecretPoll = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/complete-session",
+      payload: { sessionId: tk.sessionId, pollSecret: "wrong_secret_value_0123456789abcdef" },
+    });
+    expect(badSecretPoll.statusCode).toBe(401);
+
+    // Authenticated stranger without matching pollSecret MUST be rejected 404 (no cross-user leak!)
+    const stranger = (
+      await server.app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "device-stranger-poll-01", displayName: "Stranger" },
+      })
+    ).json();
+    const strangerPoll = await server.app.inject({
+      method: "POST",
+      url: "/v1/auth/oauth/complete-session",
+      headers: { authorization: `Bearer ${stranger.accessToken}` },
+      payload: { sessionId: tk.sessionId },
+    });
+    expect(strangerPoll.statusCode).toBe(404);
+  });
 });

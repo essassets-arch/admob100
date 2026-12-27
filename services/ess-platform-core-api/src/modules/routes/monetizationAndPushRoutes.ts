@@ -254,8 +254,8 @@ export function registerMonetizationAndPushRoutes(
       totalSubscriptions: list.length,
       churnPct,
       admobObserved: {
-        publisherId: "pub-9661048212416719",
-        carromAppId: "ca-app-pub-9661048212416719~5335114277",
+        publisherId: "pub-9242941777849545",
+        carromAppId: "ca-app-pub-9242941777849545~8872725952",
         appStatus: "VERIFIED_GETTING_READY",
         rewardedPlacementsWired: 4,
         bannerZeroClipDock: true,
