@@ -4376,6 +4376,7 @@ namespace Emperor.CarromClash
             TrickShotDefinition def = CarromTrickShotCatalog.GetById(levelId);
             if (def == null) return;
             _isOnlineMatch = false;
+            _isPassAndPlay = false;
             _localSeat = 0;
             _matchState = CarromEngine.CreateTrickShotMatch(def);
             string trickBoard = def.Chapter >= 3 ? "board_delhi_durbar" : def.Chapter == 2 ? "board_kolkata_parlour" : "board_kyoto_bamboo";
@@ -4670,12 +4671,16 @@ namespace Emperor.CarromClash
             onComplete?.Invoke();
         }
 
-        private void BeginOnlineFinishTransition(WsMatchFinishedDto dto, bool won, int serverCoins, int serverElo)
+        private void BeginOnlineFinishTransition(WsMatchFinishedDto dto, bool won, int serverCoins, int serverElo, bool strikerFouledFinish = false)
         {
             if (!_isQaCaptureActive && _activeScreenId != "play" && _activeScreenId != "vs") return;
             bool boardCleared = _matchState != null && _matchState.IsFinished;
-            string title = boardCleared ? CarromLocalization.T("hud_board_cleared") : (won ? CarromLocalization.T("hud_rival_left") : CarromLocalization.T("hud_match_over"));
-            string sub = won ? CarromLocalization.T("vic_victory") : CarromLocalization.T("vic_match_complete");
+            string title = strikerFouledFinish
+                ? CarromLocalization.T("hud_foul_striker")
+                : (boardCleared ? CarromLocalization.T("hud_board_cleared") : (won ? CarromLocalization.T("hud_rival_left") : CarromLocalization.T("hud_match_over")));
+            string sub = strikerFouledFinish
+                ? (won ? CarromLocalization.T("vic_victory") : "STRIKER FOUL · OPPONENT WINS THE BOARD")
+                : (won ? CarromLocalization.T("vic_victory") : CarromLocalization.T("vic_match_complete"));
             BeginBoardClearedTransition(won, title, sub, () => ShowVictoryPodium(won, dto.team0Score, dto.team1Score, serverElo, serverCoins));
         }
 
@@ -5147,7 +5152,9 @@ namespace Emperor.CarromClash
                 _pendingMatchFinishedDto = null;
                 _localShotInFlight = false;
                 _localShotAnimDoneAt = -1f;
-                BeginOnlineFinishTransition(fin, _pendingFinishWon, _pendingFinishCoins, _pendingFinishElo);
+                bool foulEnd = outcome != null && outcome.StrikerFouled;
+                if (foulEnd) _sound?.PlayFoul();
+                BeginOnlineFinishTransition(fin, _pendingFinishWon, _pendingFinishCoins, _pendingFinishElo, strikerFouledFinish: foulEnd);
                 return;
             }
 
@@ -5191,20 +5198,39 @@ namespace Emperor.CarromClash
                 if (_matchState.Mode == CarromMode.TrickShot)
                 {
                     bool won = _matchState.WinnerTeam == 0;
+                    bool fouledOnLastShot = !won && outcome != null && outcome.StrikerFouled;
                     TrickShotDefinition def = CarromTrickShotCatalog.GetById(_matchState.TrickShotId);
                     int reward = won && def != null ? def.CoinReward : 0;
+                    int finalScore = _matchState.Team0Score;
+                    int parShots = _matchState.TrickParShots;
+                    int starsEarned = _matchState.TrickStarsEarned;
                     if (won)
                     {
-                        CarromSaveStore.UpsertSagaProgress(_save, _matchState.TrickShotId, _matchState.TrickStarsEarned, _matchState.ShotCount);
+                        CarromSaveStore.UpsertSagaProgress(_save, _matchState.TrickShotId, starsEarned, _matchState.ShotCount);
                         _save.coins += reward;
                         CarromSaveStore.Save(_save);
-                        _aws?.SyncTrickShotCompletion(_matchState.TrickShotId, _matchState.TrickStarsEarned, _matchState.ShotCount, ApplyServerPlayerDto, _ => { });
+                        _aws?.SyncTrickShotCompletion(_matchState.TrickShotId, starsEarned, _matchState.ShotCount, ApplyServerPlayerDto, _ => { });
                     }
-                    ShowVictoryPodium(won, _matchState.Team0Score, _matchState.TrickParShots, 0, reward);
+                    else if (fouledOnLastShot)
+                    {
+                        _sound?.PlayFoul();
+                    }
+                    string trickTitle = won
+                        ? "TRICK SHOT CLEARED!"
+                        : (fouledOnLastShot ? CarromLocalization.T("hud_foul_striker") : "OUT OF SHOTS!");
+                    string trickSub = won
+                        ? $"PAR {parShots} · {starsEarned} STAR{(starsEarned == 1 ? "" : "S")} EARNED"
+                        : (fouledOnLastShot ? "LAST COIN RETURNED TO CENTER · OUT OF SHOTS" : "TRY AGAIN TO CLEAR THE BOARD");
+                    BeginBoardClearedTransition(won, trickTitle, trickSub, () =>
+                    {
+                        ShowVictoryPodium(won, finalScore, parShots, 0, reward);
+                    });
                 }
                 else if (!_isOnlineMatch)
                 {
                     bool won = _matchState.WinnerTeam == 0;
+                    bool foulEnd = outcome != null && outcome.StrikerFouled;
+                    if (foulEnd) _sound?.PlayFoul();
                     // Offline vs. Online Anti-Cheat Economy Split: Pass & Play & vs Bot grant Practice XP ONLY (0 coins, 0 ELO, 0 Keys)
                     EssOfflinePracticeResult practice = _dailyHooks != null
                         ? _dailyHooks.RecordOfflinePracticeMatch(DateTime.UtcNow, won ? 45 : 25)
@@ -5222,8 +5248,11 @@ namespace Emperor.CarromClash
                     string winnerLabel = _matchState.PlayerCount == 4
                         ? (_matchState.WinnerTeam == 0 ? "TEAM A" : "TEAM B")
                         : (_matchState.WinnerTeam == 0 ? "PLAYER 1" : "PLAYER 2");
-                    string finishSub = _isPassAndPlay ? $"{winnerLabel} WINS THE BOARD" : (won ? "VICTORY!" : "BETTER LUCK NEXT RACK");
-                    BeginBoardClearedTransition(won || _isPassAndPlay, "BOARD CLEARED!", finishSub, () =>
+                    string finishTitle = foulEnd ? CarromLocalization.T("hud_foul_striker") : "BOARD CLEARED!";
+                    string finishSub = _isPassAndPlay
+                        ? $"{winnerLabel} WINS THE BOARD"
+                        : (foulEnd ? "STRIKER FOUL · OPPONENT WINS THE BOARD" : (won ? "VICTORY!" : "BETTER LUCK NEXT RACK"));
+                    BeginBoardClearedTransition(won || _isPassAndPlay, finishTitle, finishSub, () =>
                     {
                         ShowVictoryPodium(won, finalScore0, finalScore1, 0, 0);
                         if (_vicQueenBadgeText != null) _vicQueenBadgeText.text = offlineBadge;
@@ -5237,7 +5266,11 @@ namespace Emperor.CarromClash
                 if (outcome.StrikerFouled)
                 {
                     _sound?.PlayFoul();
-                    string penaltySub = CarromLocalization.T("hud_foul_striker_sub");
+                    string penaltySub = outcome.PenaltyPiecesReturned > 0
+                        ? (_matchState.Mode == CarromMode.TrickShot
+                            ? "COIN RETURNED TO CENTER · RE-STRIKE"
+                            : "COIN RETURNED TO CENTER · TURN PASSED")
+                        : CarromLocalization.T("hud_foul_striker_sub");
                     ShowMatchCalloutBanner(CarromLocalization.T("hud_foul_striker"), penaltySub, CalloutStyle.CrimsonFoul, 2.4f);
                 }
                 else if (outcome.QueenReturnedToCenter)

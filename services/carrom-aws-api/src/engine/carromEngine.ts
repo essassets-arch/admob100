@@ -1339,6 +1339,16 @@ export function executeShot(
       }
     }
 
+    // Guard Queen Trick Shots against unwinnable 0-puck state before Queen is covered (mirrors ClassicQueen)
+    const pucksLeftTrick =
+      countRemaining(state, PieceKind.White) + countRemaining(state, PieceKind.Black);
+    if (state.queenState === QueenState.OnBoard && pucksLeftTrick === 0) {
+      if (returnOneFirstAvailable(state)) penaltyPiecesReturned++;
+    } else if (state.queenState === QueenState.PendingCoverTeam0 && pucksLeftTrick === 0) {
+      if (returnQueenToBoard(state)) queenReturnedToCenter = true;
+      if (returnOneFirstAvailable(state)) penaltyPiecesReturned++;
+    }
+
     const remainingTargets =
       countRemaining(state, PieceKind.White) +
       countRemaining(state, PieceKind.Black) +

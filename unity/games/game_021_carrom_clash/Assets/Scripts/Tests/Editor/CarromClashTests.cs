@@ -548,10 +548,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1039_Android41_Ios29_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1040_Android42_Ios31_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(41, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.39 Android release requires versionCode 41.");
-            Assert.AreEqual(29, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.25 iOS release requires build number 29.");
+            Assert.AreEqual(42, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.40 Android release requires versionCode 42.");
+            Assert.AreEqual(31, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.27 iOS release requires build number 31.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1483,7 +1483,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.25\""), "CarromIosBuilder must target marketing version 1.0.25.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.27\""), "CarromIosBuilder must target marketing version 1.0.27.");
             Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
                 "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
@@ -2557,6 +2557,105 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(appSrc.Contains("CreateTactileButton(\"CloseSocialBtn\"") && appSrc.Contains("MarkFirstLaunchRegisterPromptSeen(); SetModalVisible(_socialConnectModal, false);"),
                 "Tapping CONTINUE AS GUEST must mark prompt done so it does not show on future launches.");
             Assert.IsTrue(appSrc.Contains("StartCoroutine(FirstLaunchRegisterPromptRoutine())"), "Start() must schedule first-launch register prompt outside QA mode.");
+        }
+
+        [Test]
+        public void LastCoinPlusStrikerFoul_WaitsForPocketDrop_ReturnsCoinAndPassesTurn_AcrossAllModesAndTrickShots()
+        {
+            // Helper: striker at South right corner (285k, -345k) fires straight through a single White coin
+            // placed right in front of Top-Right pocket (456k, 456k) -> coin drops FIRST, heavier striker follows in (FOUL!).
+            ShotCommand followInShot = new ShotCommand
+            {
+                Seat = 0,
+                StrikerSlideMicro = 1_000_000L,
+                AimDirXMicro = 171_000L,
+                AimDirYMicro = 801_000L,
+                PowerMicro = 780_000L
+            };
+
+            // 1. TRICK SHOTS (Level 1: 1 White coin, MaxShots=2)
+            //    Shot 1: Last coin + striker foul -> NO WIN, 1 coin returned to center (0,0), shots=1 < 2 -> stays alive!
+            var ts = CarromEngine.CreateTrickShotMatch(CarromTrickShotCatalog.GetById(1));
+            ts.Pieces[0].X = 410_000L;
+            ts.Pieces[0].Y = 240_000L;
+            ShotOutcome tsOut1 = CarromEngine.ExecuteShot(ts, followInShot);
+            Assert.IsTrue(tsOut1.Accepted);
+            Assert.IsTrue(tsOut1.PocketEvents.Exists(e => e.Kind == PieceKind.White), "Last coin must pocket during Trick Shot.");
+            Assert.IsTrue(tsOut1.StrikerFouled, "Striker must follow into pocket and foul.");
+            Assert.AreEqual(1, tsOut1.PenaltyPiecesReturned, "Foul must return 1 coin back to board center.");
+            Assert.IsFalse(ts.IsFinished, "Trick Shot Shot 1 foul must NEVER falsely mark the puzzle won.");
+            Assert.IsFalse(ts.Pieces[0].Pocketed, "Returned last coin must be unpocketed on the board.");
+            Assert.AreEqual(0L, ts.Pieces[0].X, "Returned last coin must be placed at board center X.");
+            Assert.AreEqual(0L, ts.Pieces[0].Y, "Returned last coin must be placed at board center Y.");
+
+            //    Shot 2 (last allowed shot): Last coin + striker foul -> coin returned, out of shots -> LOSS (WinnerTeam=2), NEVER win!
+            ts.Pieces[0].X = 410_000L;
+            ts.Pieces[0].Y = 240_000L;
+            ShotOutcome tsOut2 = CarromEngine.ExecuteShot(ts, followInShot);
+            Assert.IsTrue(tsOut2.StrikerFouled);
+            Assert.AreEqual(1, tsOut2.PenaltyPiecesReturned);
+            Assert.IsTrue(ts.IsFinished);
+            Assert.AreEqual(2, ts.WinnerTeam, "Final Trick Shot with last-coin + striker foul must fail (WinnerTeam=2), NEVER win!");
+
+            //    Queen Trick Shot (Level 9: Queen + 1 White): pocketing last White BEFORE Queen returns 1 cover coin so puzzle stays winnable!
+            var tsQ = CarromEngine.CreateTrickShotMatch(CarromTrickShotCatalog.GetById(9));
+            var tsQWhite = tsQ.Pieces.Find(p => p.Kind == PieceKind.White);
+            var tsQRed = tsQ.Pieces.Find(p => p.Kind == PieceKind.Queen);
+            tsQRed.X = -350_000L; tsQRed.Y = 250_000L;
+            tsQWhite.X = 410_000L; tsQWhite.Y = 240_000L;
+            ShotOutcome tsQOut = CarromEngine.ExecuteShot(tsQ, new ShotCommand
+            {
+                Seat = 0, StrikerSlideMicro = 1_000_000L, AimDirXMicro = 171_000L, AimDirYMicro = 801_000L, PowerMicro = 360_000L
+            });
+            Assert.IsFalse(tsQOut.StrikerFouled);
+            Assert.IsFalse(tsQ.IsFinished);
+            Assert.IsFalse(tsQWhite.Pocketed, "Queen Trick Shot must return last White coin when Queen is still OnBoard.");
+
+            // 2. CLASSIC QUEEN 1v1, DISC POOL 1v1, FREESTYLE 1v1:
+            //    Last coin + striker foul -> NO win, 1 coin returned to center, ExtraTurnAwarded=false, turn passes to opponent (Seat 1)!
+            CarromMode[] pvpModes = { CarromMode.ClassicQueen, CarromMode.DiscPool, CarromMode.Freestyle };
+            for (int m = 0; m < pvpModes.Length; m++)
+            {
+                var st = CarromEngine.CreateStandardMatch(pvpModes[m], 2);
+                for (int i = 0; i < st.Pieces.Count; i++)
+                {
+                    PieceState p = st.Pieces[i];
+                    if (p.Kind == PieceKind.Striker) continue;
+                    if (p.Id == 1) { p.Pocketed = false; p.X = 410_000L; p.Y = 240_000L; } // Seat 0's final White coin
+                    else if (p.Id == 2) { p.Pocketed = false; p.X = -320_000L; p.Y = -200_000L; } // Opponent Black still on board
+                    else { p.Pocketed = true; p.X = 456_000L; p.Y = 456_000L; }
+                }
+                if (pvpModes[m] == CarromMode.ClassicQueen) st.QueenState = QueenState.CoveredTeam0;
+                st.ActiveSeat = 0;
+                if (pvpModes[m] == CarromMode.Freestyle) st.Team0Score = 100;
+
+                ShotOutcome pvpOut = CarromEngine.ExecuteShot(st, followInShot);
+                Assert.IsTrue(pvpOut.Accepted, $"{pvpModes[m]}: shot must be accepted.");
+                Assert.IsTrue(pvpOut.PocketEvents.Exists(e => e.Kind == PieceKind.White), $"{pvpModes[m]}: last White coin must drop.");
+                Assert.IsTrue(pvpOut.StrikerFouled, $"{pvpModes[m]}: striker must follow in and foul.");
+                Assert.AreEqual(1, pvpOut.PenaltyPiecesReturned, $"{pvpModes[m]}: foul must return 1 coin.");
+                Assert.IsFalse(pvpOut.ExtraTurnAwarded, $"{pvpModes[m]}: foul must NEVER grant extra turn.");
+                Assert.IsFalse(st.IsFinished, $"{pvpModes[m]}: last-coin + striker foul must NEVER award a win.");
+                Assert.AreEqual(1, st.ActiveSeat, $"{pvpModes[m]}: turn must immediately pass to opponent (Seat 1).");
+                if (pvpModes[m] == CarromMode.Freestyle)
+                {
+                    Assert.AreEqual(90, st.Team0Score, "Freestyle striker foul must deduct 10 points.");
+                }
+            }
+
+            // 3. Tabletop3D MUST wait for all active 280ms pocket drops AND foul settle beat before finalizing rules!
+            Assert.IsTrue(CarromTabletop3D.ShouldWaitBeforeFinalizingShot(activePocketDropCount: 2, postDropSettleRemainingSec: 0f));
+            Assert.IsTrue(CarromTabletop3D.ShouldWaitBeforeFinalizingShot(activePocketDropCount: 1, postDropSettleRemainingSec: 0f));
+            Assert.IsTrue(CarromTabletop3D.ShouldWaitBeforeFinalizingShot(activePocketDropCount: 0, postDropSettleRemainingSec: 0.15f));
+            Assert.IsFalse(CarromTabletop3D.ShouldWaitBeforeFinalizingShot(activePocketDropCount: 0, postDropSettleRemainingSec: 0f));
+
+            // 4. CarromClashApp TrickShot guards: _isPassAndPlay reset + foul transition banner on last-shot foul
+            string appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
+            int tsStart = appSrc.IndexOf("private void StartTrickShotLevel(int levelId)", System.StringComparison.Ordinal);
+            int tsEnd = appSrc.IndexOf("private void StartGameplayView(", tsStart, System.StringComparison.Ordinal);
+            string tsBody = appSrc.Substring(tsStart, tsEnd - tsStart);
+            Assert.IsTrue(tsBody.Contains("_isPassAndPlay = false;"), "StartTrickShotLevel must reset _isPassAndPlay=false.");
+            Assert.IsTrue(appSrc.Contains("LAST COIN RETURNED TO CENTER · OUT OF SHOTS"), "Trick Shot final-shot foul must show crimson STRIKER FOUL hold before podium.");
         }
     }
 }

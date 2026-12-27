@@ -387,4 +387,60 @@ describe("Carrom Clash Deterministic Physics & Rules Engine (Phase 1)", () => {
 
     expect(totalShotsVerified).toBeGreaterThanOrEqual(60);
   });
+
+  it("blocks last-coin + striker-foul false wins, returns 1 coin, and passes turn across ClassicQueen, DiscPool, Freestyle & TrickShot", () => {
+    const followInShot = {
+      seat: 0,
+      strikerSlideMicro: 1_000_000n,
+      aimDirXMicro: 171_000n,
+      aimDirYMicro: 801_000n,
+      powerMicro: 780_000n,
+    };
+
+    // 1. Trick Shot Level 1: Shot 1 foul returns coin to center & does not win; Shot 2 foul fails (winnerTeam=2)
+    const ts = createTrickShotMatch(getTrickShotById(1)!);
+    ts.pieces[0].x = 410_000n;
+    ts.pieces[0].y = 240_000n;
+    const tsOut1 = executeShot(ts, followInShot);
+    expect(tsOut1.accepted).toBe(true);
+    expect(tsOut1.pocketEvents.some((e) => e.kind === PieceKind.White)).toBe(true);
+    expect(tsOut1.strikerFouled).toBe(true);
+    expect(tsOut1.penaltyPiecesReturned).toBe(1);
+    expect(ts.isFinished).toBe(false);
+    expect(ts.pieces[0].pocketed).toBe(false);
+    expect(ts.pieces[0].x).toBe(0n);
+    expect(ts.pieces[0].y).toBe(0n);
+
+    ts.pieces[0].x = 410_000n;
+    ts.pieces[0].y = 240_000n;
+    const tsOut2 = executeShot(ts, followInShot);
+    expect(tsOut2.strikerFouled).toBe(true);
+    expect(tsOut2.penaltyPiecesReturned).toBe(1);
+    expect(ts.isFinished).toBe(true);
+    expect(ts.winnerTeam).toBe(2);
+
+    // 2. ClassicQueen, DiscPool, Freestyle: no win, 1 coin returned, no extra turn, turn passes to Seat 1
+    for (const mode of [CarromMode.ClassicQueen, CarromMode.DiscPool, CarromMode.Freestyle]) {
+      const st = createStandardMatch(mode, 2);
+      for (const p of st.pieces) {
+        if (p.kind === PieceKind.Striker) continue;
+        if (p.id === 1) { p.pocketed = false; p.x = 410_000n; p.y = 240_000n; }
+        else if (p.id === 2) { p.pocketed = false; p.x = -320_000n; p.y = -200_000n; }
+        else { p.pocketed = true; p.x = 456_000n; p.y = 456_000n; }
+      }
+      if (mode === CarromMode.ClassicQueen) st.queenState = QueenState.CoveredTeam0;
+      st.activeSeat = 0;
+      if (mode === CarromMode.Freestyle) st.team0Score = 100;
+
+      const out = executeShot(st, followInShot);
+      expect(out.accepted).toBe(true);
+      expect(out.pocketEvents.some((e) => e.kind === PieceKind.White)).toBe(true);
+      expect(out.strikerFouled).toBe(true);
+      expect(out.penaltyPiecesReturned).toBe(1);
+      expect(out.extraTurnAwarded).toBe(false);
+      expect(st.isFinished).toBe(false);
+      expect(st.activeSeat).toBe(1);
+      if (mode === CarromMode.Freestyle) expect(st.team0Score).toBe(90);
+    }
+  });
 });

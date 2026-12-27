@@ -1682,6 +1682,18 @@ namespace Emperor.CarromClash.Core
                     }
                 }
 
+                // Guard Queen Trick Shots against unwinnable 0-puck state before Queen is covered (mirrors ClassicQueen)
+                int pucksLeftTrick = CountRemaining(state, PieceKind.White) + CountRemaining(state, PieceKind.Black);
+                if (state.QueenState == QueenState.OnBoard && pucksLeftTrick == 0)
+                {
+                    if (ReturnOneFirstAvailable(state)) penaltyPiecesReturned++;
+                }
+                else if (state.QueenState == QueenState.PendingCoverTeam0 && pucksLeftTrick == 0)
+                {
+                    if (ReturnQueenToBoard(state)) queenReturnedToCenter = true;
+                    if (ReturnOneFirstAvailable(state)) penaltyPiecesReturned++;
+                }
+
                 int remainingTargets =
                     CountRemaining(state, PieceKind.White) +
                     CountRemaining(state, PieceKind.Black) +

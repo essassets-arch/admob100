@@ -180,16 +180,35 @@ namespace Emperor.CarromClash
         private float _opponentAimPower01 = 0f;
         private float _opponentPreviewExpiresAt = 0f;
 
+        private struct ReturnedPiecePopAnim3D
+        {
+            public int PieceId;
+            public float Elapsed;
+        }
+
         // Zero-Alloc Real-Time Incremental Physics Runner (0ms release delay, locked 60/120 FPS!)
         private readonly CarromEngine.CarromLiveShotSim _liveSim = new CarromEngine.CarromLiveShotSim();
         private bool _isAnimating = false;
+        private bool _awaitingShotFinalize = false;
+        private float _postDropSettleTimer = 0f;
         private float _substepAccumulator = 0f;
         private float _clackCooldown = 0f;
         private float _wallCooldown = 0f;
         private float _powderWakeTimer = 0f;
         private readonly List<PocketDropAnim3D> _pocketDrops = new List<PocketDropAnim3D>(8);
+        private readonly List<ReturnedPiecePopAnim3D> _returnedPiecePops = new List<ReturnedPiecePopAnim3D>(4);
         private readonly HashSet<int> _pocketedDuringShot = new HashSet<int>();
+        private readonly HashSet<int> _preFinalizePocketedIds = new HashSet<int>();
         private float _tailSpeedMultiplier = 1f;
+
+        public const float FoulPostDropSettleSec = 0.32f;
+        public const float NormalPocketPostDropSettleSec = 0.06f;
+        public const float ReturnedCoinPopDurationSec = 0.28f;
+
+        public static bool ShouldWaitBeforeFinalizingShot(int activePocketDropCount, float postDropSettleRemainingSec)
+        {
+            return activePocketDropCount > 0 || postDropSettleRemainingSec > 0f;
+        }
 
         // Camera Framing, Micro Recoil & Smooth Pass-and-Play Orbit (0° South, 180° North, 90°/270° 2v2)
         private Vector3 _camBasePos = new Vector3(0f, 17.5f, -2.1f);
@@ -1058,6 +1077,8 @@ namespace Emperor.CarromClash
             _canShoot = canShoot;
             _equippedStrikerId = string.IsNullOrEmpty(strikerCosmeticId) ? "striker_cobalt_comet" : strikerCosmeticId;
             _isAnimating = false;
+            _awaitingShotFinalize = false;
+            _postDropSettleTimer = 0f;
             _liveSim.Active = false;
             _substepAccumulator = 0f;
             _armedBoricPowder = false;
@@ -1071,6 +1092,7 @@ namespace Emperor.CarromClash
                 _boardBedRenderer.sharedMaterial.SetFloat("_PowderAmount", 0f);
             }
             _pocketDrops.Clear();
+            _returnedPiecePops.Clear();
             _pocketedDuringShot.Clear();
             bool wasAiming = _isDraggingAim;
             _isDraggingAim = false;
@@ -1237,10 +1259,13 @@ namespace Emperor.CarromClash
         public void CancelLiveAnimationForSync()
         {
             _isAnimating = false;
+            _awaitingShotFinalize = false;
+            _postDropSettleTimer = 0f;
             _liveSim.Active = false;
             _tailSpeedMultiplier = 1f;
             _substepAccumulator = 0f;
             _pocketedDuringShot.Clear();
+            _returnedPiecePops.Clear();
             bool wasAiming = _isDraggingAim;
             _isDraggingAim = false;
             _isHoveringCancelZone = false;
@@ -1609,6 +1634,8 @@ namespace Emperor.CarromClash
             UpdatePowderVisualTarget();
 
             _isAnimating = true;
+            _awaitingShotFinalize = false;
+            _postDropSettleTimer = 0f;
             _anyPieceHasShine = true;
             _tailSpeedMultiplier = 1f;
             if (_strikerTrail != null)
@@ -1620,6 +1647,7 @@ namespace Emperor.CarromClash
             _clackCooldown = 0f;
             _wallCooldown = 0f;
             _pocketDrops.Clear();
+            _returnedPiecePops.Clear();
             _pocketedDuringShot.Clear();
             SyncVisualPositionsFromState();
             return ShotRejectReason.None;
@@ -1648,6 +1676,7 @@ namespace Emperor.CarromClash
             UpdateRestingPieceMotionShineFade();
             UpdateActiveStrikerAndBaselineHalo();
             UpdatePocketDrops3D();
+            UpdateReturnedPiecePops3D();
 
             // Smoothly blend live Boric Powder coating on the ultra-wood shader
             if (_boardBedRenderer != null && _boardBedRenderer.sharedMaterial != null && _boardBedRenderer.sharedMaterial.HasProperty("_PowderAmount"))
@@ -1659,7 +1688,23 @@ namespace Emperor.CarromClash
                 }
             }
 
-            if (!_isAnimating || _boundState == null || !_liveSim.Active) return;
+            if (!_isAnimating || _boundState == null) return;
+
+            // Wait for every 3-stage pocket drop (including last coin + fouled striker!) and foul settle beat
+            // BEFORE returning penalty coins, resetting the striker, or declaring win/foul!
+            if (_awaitingShotFinalize)
+            {
+                if (_pocketDrops.Count > 0) return;
+                if (_postDropSettleTimer > 0f)
+                {
+                    _postDropSettleTimer -= Time.unscaledDeltaTime;
+                }
+                if (ShouldWaitBeforeFinalizingShot(_pocketDrops.Count, _postDropSettleTimer)) return;
+                CompletePendingShotFinalize();
+                return;
+            }
+
+            if (!_liveSim.Active) return;
 
             float dt = Mathf.Min(Time.unscaledDeltaTime, CarromShotSyncPolicy.PhysicsMaxFrameDeltaSec);
             _clackCooldown -= dt;
@@ -1767,47 +1812,124 @@ namespace Emperor.CarromClash
 
             if (!stillMoving)
             {
-                _isAnimating = false;
+                _liveSim.Active = false;
                 _tailSpeedMultiplier = 1f;
                 if (_strikerTrail != null) _strikerTrail.emitting = false;
-                _activeShotIsPower = false;
-                Vector3 strikerRestPos = Vector3.zero;
-                bool hadStrikerVis = _pieceVisuals.TryGetValue(99, out PieceVisual3D preVis) && preVis.Root != null;
-                if (hadStrikerVis) strikerRestPos = preVis.Root.transform.position;
-                int prevSeat = _lastVisualActiveSeat;
 
-                ShotOutcome outcome = CarromEngine.FinalizeLiveShot(_boundState, _liveSim);
-                _pocketedDuringShot.Clear();
-                UpdateStrikerPowerGlow();
-                UpdatePowderVisualTarget();
-                if (!_boundState.IsFinished && _boundState.ActiveSeat == _localSeat)
+                bool hadStrikerFoul = false;
+                for (int pi = 0; pi < _liveSim.PocketEvents.Count; pi++)
                 {
-                    RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
-                }
-                else
-                {
-                    SyncVisualPositionsFromState();
-                }
-
-                // Visibly glide the striker from where it rested to the next player's rail whenever turn changes or returns to baseline
-                // (skip gliding out of a corner pocket on a striker foul — spawn cleanly on the next player's baseline immediately!).
-                if (!_boundState.IsFinished && !outcome.StrikerFouled && hadStrikerVis && _pieceVisuals.TryGetValue(99, out PieceVisual3D postVis) && postVis.Root != null)
-                {
-                    Vector3 targetPos = postVis.Root.transform.position;
-                    bool sideChanged = prevSeat >= 0 && prevSeat != _boundState.ActiveSeat;
-                    if (sideChanged || (targetPos - strikerRestPos).magnitude > 0.45f)
+                    if (_liveSim.PocketEvents[pi].Kind == PieceKind.Striker)
                     {
-                        postVis.Root.transform.position = strikerRestPos;
-                        TriggerStrikerTurnPassGlide(strikerRestPos, targetPos);
+                        hadStrikerFoul = true;
+                        break;
                     }
                 }
-                _lastVisualActiveSeat = _boundState.ActiveSeat;
 
-                if (outcome.QueenCoveredThisShot)
+                // Wait for all active 280ms 3-stage pocket drops (last coin + striker) to finish before finalizing rules!
+                if (_pocketDrops.Count > 0 || hadStrikerFoul)
                 {
-                    _sound?.PlayQueenChime();
+                    _awaitingShotFinalize = true;
+                    _postDropSettleTimer = hadStrikerFoul ? FoulPostDropSettleSec : NormalPocketPostDropSettleSec;
+                    return;
                 }
-                OnShotAnimationCompleted?.Invoke(outcome);
+
+                CompletePendingShotFinalize();
+            }
+        }
+
+        private void CompletePendingShotFinalize()
+        {
+            _awaitingShotFinalize = false;
+            _postDropSettleTimer = 0f;
+            _isAnimating = false;
+            _tailSpeedMultiplier = 1f;
+            if (_strikerTrail != null) _strikerTrail.emitting = false;
+            _activeShotIsPower = false;
+
+            Vector3 strikerRestPos = Vector3.zero;
+            bool hadStrikerVis = _pieceVisuals.TryGetValue(99, out PieceVisual3D preVis) && preVis.Root != null;
+            if (hadStrikerVis) strikerRestPos = preVis.Root.transform.position;
+            int prevSeat = _lastVisualActiveSeat;
+
+            _preFinalizePocketedIds.Clear();
+            for (int i = 0; i < _boundState.Pieces.Count; i++)
+            {
+                PieceState p = _boundState.Pieces[i];
+                if (p.Kind != PieceKind.Striker && p.Pocketed)
+                {
+                    _preFinalizePocketedIds.Add(p.Id);
+                }
+            }
+
+            ShotOutcome outcome = CarromEngine.FinalizeLiveShot(_boundState, _liveSim);
+            _pocketedDuringShot.Clear();
+            UpdateStrikerPowerGlow();
+            UpdatePowderVisualTarget();
+            if (!_boundState.IsFinished && _boundState.ActiveSeat == _localSeat)
+            {
+                RestoreStrikerToPreferredBaseline(usePreferredSeatCorner: true);
+            }
+            else
+            {
+                SyncVisualPositionsFromState();
+            }
+
+            // Visually pop any returned foul penalty coin or uncovered Queen smoothly onto the center of the board!
+            for (int i = 0; i < _boundState.Pieces.Count; i++)
+            {
+                PieceState p = _boundState.Pieces[i];
+                if (p.Kind != PieceKind.Striker && !p.Pocketed && _preFinalizePocketedIds.Contains(p.Id))
+                {
+                    _returnedPiecePops.Add(new ReturnedPiecePopAnim3D { PieceId = p.Id, Elapsed = 0f });
+                    if (_pieceVisuals.TryGetValue(p.Id, out PieceVisual3D rVis) && rVis.Root != null)
+                    {
+                        rVis.Root.SetActive(true);
+                        rVis.Root.transform.localScale = Vector3.one * 0.22f;
+                    }
+                }
+            }
+            _preFinalizePocketedIds.Clear();
+
+            // Visibly glide the striker from where it rested to the next player's rail whenever turn changes or returns to baseline
+            // (skip gliding out of a corner pocket on a striker foul — spawn cleanly on the next player's baseline immediately!).
+            if (!_boundState.IsFinished && !outcome.StrikerFouled && hadStrikerVis && _pieceVisuals.TryGetValue(99, out PieceVisual3D postVis) && postVis.Root != null)
+            {
+                Vector3 targetPos = postVis.Root.transform.position;
+                bool sideChanged = prevSeat >= 0 && prevSeat != _boundState.ActiveSeat;
+                if (sideChanged || (targetPos - strikerRestPos).magnitude > 0.45f)
+                {
+                    postVis.Root.transform.position = strikerRestPos;
+                    TriggerStrikerTurnPassGlide(strikerRestPos, targetPos);
+                }
+            }
+            _lastVisualActiveSeat = _boundState.ActiveSeat;
+
+            if (outcome.QueenCoveredThisShot)
+            {
+                _sound?.PlayQueenChime();
+            }
+            OnShotAnimationCompleted?.Invoke(outcome);
+        }
+
+        private void UpdateReturnedPiecePops3D()
+        {
+            if (_returnedPiecePops.Count == 0) return;
+            for (int i = _returnedPiecePops.Count - 1; i >= 0; i--)
+            {
+                var pop = _returnedPiecePops[i];
+                pop.Elapsed += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(pop.Elapsed / ReturnedCoinPopDurationSec);
+                if (_pieceVisuals.TryGetValue(pop.PieceId, out PieceVisual3D vis) && vis.Root != null)
+                {
+                    // Spring pop-in: 0.22 -> 1.14 overshoot -> 1.00 settled on board center
+                    float s = u < 0.65f
+                        ? Mathf.Lerp(0.22f, 1.14f, 1f - Mathf.Pow(1f - (u / 0.65f), 2f))
+                        : Mathf.Lerp(1.14f, 1.00f, (u - 0.65f) / 0.35f);
+                    vis.Root.transform.localScale = Vector3.one * (u >= 1f ? 1f : s);
+                }
+                if (u >= 1f) _returnedPiecePops.RemoveAt(i);
+                else _returnedPiecePops[i] = pop;
             }
         }
 
