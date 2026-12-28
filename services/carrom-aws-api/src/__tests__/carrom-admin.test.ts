@@ -1079,4 +1079,133 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
     expect((createCall?.body as Record<string, unknown>)?.targetMode).toBe("SINGLE_GAME");
     expect((createCall?.body as Record<string, unknown>)?.gameIds).toEqual(["75d1c23e-3bad-4a16-b6e3-74d0281986cb"]);
   });
+
+  it("excludes bot matches and finished rooms from Dashboard Active Tables & default Live Tables", async () => {
+    const { app } = await createTestServer();
+    const addr = await app.listen({ port: 0, host: "127.0.0.1" });
+    const port = Number(new URL(addr).port);
+
+    try {
+      const loginRes = await app.inject({
+        method: "POST",
+        url: "/v1/admin/auth/login",
+        payload: { email: "owner@carromclash.test", password: "OwnerPassword!2026" },
+      });
+      const adminToken = (loginRes.json() as { accessToken: string }).accessToken;
+      const adminAuth = { authorization: `Bearer ${adminToken}` };
+
+      // 1. Player 1 enters queue and gets matched with a BOT (400ms fallback in test env)
+      const g1 = await app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "real_vs_bot_filter_test_p1", displayName: "RealPlayerOne" },
+      });
+      const p1Tok = (g1.json() as { accessToken: string }).accessToken;
+      const ws1 = new WebSocket(`ws://127.0.0.1:${port}/v1/ws/carrom?token=${encodeURIComponent(p1Tok)}`);
+      const ws1Inbox: Array<Record<string, unknown>> = [];
+      ws1.on("message", (buf) => {
+        try { ws1Inbox.push(JSON.parse(buf.toString("utf8"))); } catch {}
+      });
+      await new Promise<void>((resolve, reject) => {
+        ws1.once("open", () => resolve());
+        ws1.once("error", reject);
+      });
+      ws1.send(JSON.stringify({ type: "JOIN_QUEUE", mode: "classic_queen", playerCount: 2, clubId: "mumbai", allowBotFallback: true }));
+
+      // Wait for MATCH_STARTED (1 human + 1 bot)
+      for (let i = 0; i < 60; i++) {
+        if (ws1Inbox.some((m) => m.type === "MATCH_STARTED")) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(ws1Inbox.some((m) => m.type === "MATCH_STARTED")).toBe(true);
+
+      // Dashboard Active Tables MUST be 0 (bot match excluded!)
+      const dashBotOnly = await app.inject({ method: "GET", url: "/v1/admin/dashboard?range=7d", headers: adminAuth });
+      const dashBotBody = dashBotOnly.json() as {
+        live: { connectedClients: number; activeRooms: number; mode1v1Tables: number; mode2v2Tables: number; privateRooms: number };
+      };
+      expect(dashBotBody.live.connectedClients).toBe(1);
+      expect(dashBotBody.live.activeRooms).toBe(0);
+      expect(dashBotBody.live.mode1v1Tables).toBe(0);
+      expect(dashBotBody.live.mode2v2Tables).toBe(0);
+      expect(dashBotBody.live.privateRooms).toBe(0);
+
+      // Default Live Tables hides bot matches, while ?humansOnly=false reveals the live bot table
+      const ltDefault = await app.inject({ method: "GET", url: "/v1/admin/live-tables", headers: adminAuth });
+      expect((ltDefault.json() as { rooms: unknown[] }).rooms.length).toBe(0);
+      const ltWithBots = await app.inject({ method: "GET", url: "/v1/admin/live-tables?humansOnly=false", headers: adminAuth });
+      expect((ltWithBots.json() as { rooms: Array<{ hasBot: boolean }> }).rooms.length).toBe(1);
+      expect((ltWithBots.json() as { rooms: Array<{ hasBot: boolean }> }).rooms[0].hasBot).toBe(true);
+
+      // 2. Two real humans join a real-user match (no bots) -> Active Tables = 1 (1 1v1, 1 private)
+      const g2 = await app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "real_vs_real_filter_test_p2", displayName: "RealPlayerTwo" },
+      });
+      const g3 = await app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "real_vs_real_filter_test_p3", displayName: "RealPlayerThree" },
+      });
+      const ws2 = new WebSocket(`ws://127.0.0.1:${port}/v1/ws/carrom?token=${encodeURIComponent((g2.json() as { accessToken: string }).accessToken)}`);
+      const ws3 = new WebSocket(`ws://127.0.0.1:${port}/v1/ws/carrom?token=${encodeURIComponent((g3.json() as { accessToken: string }).accessToken)}`);
+      const ws2Inbox: Array<Record<string, unknown>> = [];
+      ws2.on("message", (buf) => {
+        try { ws2Inbox.push(JSON.parse(buf.toString("utf8"))); } catch {}
+      });
+      await Promise.all([
+        new Promise<void>((r, j) => { ws2.once("open", () => r()); ws2.once("error", j); }),
+        new Promise<void>((r, j) => { ws3.once("open", () => r()); ws3.once("error", j); }),
+      ]);
+      ws2.send(JSON.stringify({ type: "CREATE_ROOM", mode: "classic_queen", playerCount: 2 }));
+      let roomCode = "";
+      for (let i = 0; i < 40; i++) {
+        const created = ws2Inbox.find((m) => m.type === "ROOM_CREATED") as { roomCode?: string } | undefined;
+        if (created?.roomCode) {
+          roomCode = created.roomCode;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(roomCode).toBeTruthy();
+      ws3.send(JSON.stringify({ type: "JOIN_ROOM", roomCode }));
+      for (let i = 0; i < 40; i++) {
+        if (ws2Inbox.some((m) => m.type === "MATCH_STARTED" || m.type === "ROOM_UPDATED")) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      ws2.send(JSON.stringify({ type: "START_ROOM", fillBots: false }));
+      for (let i = 0; i < 40; i++) {
+        if (ws2Inbox.some((m) => m.type === "MATCH_STARTED")) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+
+      const dashReal = await app.inject({ method: "GET", url: "/v1/admin/dashboard?range=7d", headers: adminAuth });
+      const dashRealBody = dashReal.json() as {
+        live: { activeRooms: number; mode1v1Tables: number; privateRooms: number };
+      };
+      expect(dashRealBody.live.activeRooms).toBe(1);
+      expect(dashRealBody.live.mode1v1Tables).toBe(1);
+      expect(dashRealBody.live.privateRooms).toBe(1);
+
+      // 3. Real match forfeits -> FINISHED room MUST drop immediately from Active Tables (= 0)
+      ws2.send(JSON.stringify({ type: "FORFEIT" }));
+      for (let i = 0; i < 40; i++) {
+        if (ws2Inbox.some((m) => m.type === "MATCH_FINISHED")) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(ws2Inbox.some((m) => m.type === "MATCH_FINISHED")).toBe(true);
+
+      const dashAfterFinish = await app.inject({ method: "GET", url: "/v1/admin/dashboard?range=7d", headers: adminAuth });
+      const dashAfterBody = dashAfterFinish.json() as { live: { activeRooms: number; mode1v1Tables: number } };
+      expect(dashAfterBody.live.activeRooms).toBe(0);
+      expect(dashAfterBody.live.mode1v1Tables).toBe(0);
+
+      ws1.close();
+      ws2.close();
+      ws3.close();
+    } finally {
+      await app.close();
+    }
+  });
 });

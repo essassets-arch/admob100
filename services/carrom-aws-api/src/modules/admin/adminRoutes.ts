@@ -689,10 +689,10 @@ export function registerCarromAdminRoutes(
     if (!claims) return;
     const cfg = await adminStore.getConfig();
     const q = req.query as { clubId?: string; format?: string; humansOnly?: string };
-    let rooms = hub.getLiveRoomsSnapshot();
+    const includeBots = q.humansOnly === "false";
+    let rooms = hub.getLiveRoomsSnapshot({ includeBots });
     if (q.clubId && q.clubId !== "ALL") rooms = rooms.filter((r) => r.clubId === q.clubId);
     if (q.format && q.format !== "ALL") rooms = rooms.filter((r) => r.format === q.format);
-    if (q.humansOnly === "true") rooms = rooms.filter((r) => !r.hasBot);
 
     return reply.send({
       stats: hub.getStats(),

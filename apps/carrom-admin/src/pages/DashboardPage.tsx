@@ -114,7 +114,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ refreshSignal, liv
               </div>
               <div className="cc-kpi-val">{formatNum(liveStats?.activeRooms ?? data.live.activeRooms)}</div>
               <div className="cc-kpi-foot">
-                <span>{formatNum(liveStats?.privateRooms ?? data.live.privateRooms)} private friend rooms</span>
+                <span>Real players only · {formatNum(liveStats?.privateRooms ?? data.live.privateRooms)} private rooms</span>
                 <span>Inspect →</span>
               </div>
             </button>

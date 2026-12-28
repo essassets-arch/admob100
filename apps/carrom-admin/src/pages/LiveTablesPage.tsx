@@ -33,7 +33,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
   const [error, setError] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
   const [formatFilter, setFormatFilter] = useState("ALL");
-  const [humansOnly, setHumansOnly] = useState(false);
+  const [humansOnly, setHumansOnly] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const [inspectRoom, setInspectRoom] = useState<LiveRoomItem | null>(null);
@@ -53,7 +53,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
       const qs = new URLSearchParams();
       if (clubFilter !== "ALL") qs.set("clubId", clubFilter);
       if (formatFilter !== "ALL") qs.set("format", formatFilter);
-      if (humansOnly) qs.set("humansOnly", "true");
+      qs.set("humansOnly", humansOnly ? "true" : "false");
       const res = await adminRequest<LiveTablesPayload>(`/v1/admin/live-tables?${qs.toString()}`);
       setData(res);
       setMmDraft((prev) => prev ?? res.matchmaking);
@@ -168,7 +168,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
           <div className="cc-kpi-val">{formatNum(data?.stats.connectedClients ?? 0)}</div>
         </div>
         <div className="cc-kpi-card">
-          <div className="cc-kpi-top"><span>Active Tables</span></div>
+          <div className="cc-kpi-top"><span>Active Tables</span><StatusBadge tone="success" label="Real users" /></div>
           <div className="cc-kpi-val">{formatNum(data?.stats.activeRooms ?? 0)}</div>
         </div>
         <div className="cc-kpi-card">

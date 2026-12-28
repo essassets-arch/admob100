@@ -367,10 +367,24 @@ export class AuthoritativeCarromHub {
     this.waitingDisconnectGraceMs = Math.max(50, ms);
   }
 
+  private isLiveRoom(room: CarromRoom): boolean {
+    if (room.status === "FINISHED") return false;
+    return room.seats.some((s) => s !== null && !s.isBot && s.connected);
+  }
+
+  private isLiveRealUserRoom(room: CarromRoom): boolean {
+    if (!this.isLiveRoom(room)) return false;
+    return !room.seats.some((s) => s !== null && s.isBot);
+  }
+
   getStats() {
+    let activeRealRooms = 0;
+    for (const room of this.rooms.values()) {
+      if (this.isLiveRealUserRoom(room)) activeRealRooms += 1;
+    }
     return {
       connectedClients: this.clients.size,
-      activeRooms: this.rooms.size,
+      activeRooms: activeRealRooms,
       queuedPlayers: [...this.queues.values()].reduce((acc, q) => acc + q.length, 0),
     };
   }
@@ -408,9 +422,11 @@ export class AuthoritativeCarromHub {
     }
   }
 
-  getLiveRoomsSnapshot() {
+  getLiveRoomsSnapshot(options?: { includeBots?: boolean }) {
     const now = Date.now();
+    const includeBots = options?.includeBots ?? true;
     return [...this.rooms.values()]
+      .filter((room) => (includeBots ? this.isLiveRoom(room) : this.isLiveRealUserRoom(room)))
       .sort((a, b) => b.createdAtMs - a.createdAtMs)
       .map((room) => {
         const occupied = room.seats.filter((s): s is SeatSlot => s !== null);
@@ -487,7 +503,7 @@ export class AuthoritativeCarromHub {
       counts[c.id] = { players: 0, tables: 0 };
     }
     for (const room of this.rooms.values()) {
-      if (room.status !== "ACTIVE" || !room.clubId) continue;
+      if (room.status !== "ACTIVE" || !room.clubId || !this.isLiveRealUserRoom(room)) continue;
       const bucket = counts[room.clubId] ?? (counts[room.clubId] = { players: 0, tables: 0 });
       bucket.tables += 1;
       bucket.players += room.seats.filter((s) => s !== null && !s.isBot && s.connected).length;
@@ -506,13 +522,14 @@ export class AuthoritativeCarromHub {
     let mode2v2Tables = 0;
     let privateRooms = 0;
     for (const r of this.rooms.values()) {
+      if (!this.isLiveRealUserRoom(r)) continue;
       if (r.roomCode) privateRooms++;
       if (r.playerCount === 4) mode2v2Tables++;
       else mode1v1Tables++;
     }
     return {
       ccu: this.clients.size,
-      activeTables: Math.max(this.rooms.size, mode1v1Tables + mode2v2Tables),
+      activeTables: mode1v1Tables + mode2v2Tables,
       mode1v1Tables,
       mode2v2Tables,
       privateRooms,
@@ -618,8 +635,8 @@ export class AuthoritativeCarromHub {
         this.destroyRoom(room);
       } else if (
         room.status === "FINISHED" &&
-        !anyHumanConnected &&
-        now - (room.finishedAtMs ?? room.createdAtMs) > 5 * 60_000
+        ((!anyHumanConnected && now - (room.finishedAtMs ?? room.createdAtMs) > 60_000) ||
+          now - (room.finishedAtMs ?? room.createdAtMs) > 3 * 60_000)
       ) {
         this.destroyRoom(room);
       }
