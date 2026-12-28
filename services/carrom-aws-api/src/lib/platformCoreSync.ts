@@ -7,6 +7,8 @@ export interface PodHeartbeatMetrics {
   mode1v1Tables: number;
   mode2v2Tables: number;
   privateRooms: number;
+  humanVsHumanTables?: number;
+  humanVsBotTables?: number;
 }
 
 export interface PodSettlePayload {

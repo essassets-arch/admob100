@@ -677,6 +677,8 @@ export function registerCarromAdminRoutes(
       mode1v1Tables: breakdown.mode1v1Tables,
       mode2v2Tables: breakdown.mode2v2Tables,
       privateRooms: breakdown.privateRooms,
+      humanVsHumanTables: breakdown.humanVsHumanTables ?? 0,
+      humanVsBotTables: breakdown.humanVsBotTables ?? 0,
     });
     return reply.send(dashboard);
   });
@@ -689,7 +691,7 @@ export function registerCarromAdminRoutes(
     if (!claims) return;
     const cfg = await adminStore.getConfig();
     const q = req.query as { clubId?: string; format?: string; humansOnly?: string };
-    const includeBots = q.humansOnly === "false";
+    const includeBots = q.humansOnly !== "true";
     let rooms = hub.getLiveRoomsSnapshot({ includeBots });
     if (q.clubId && q.clubId !== "ALL") rooms = rooms.filter((r) => r.clubId === q.clubId);
     if (q.format && q.format !== "ALL") rooms = rooms.filter((r) => r.format === q.format);

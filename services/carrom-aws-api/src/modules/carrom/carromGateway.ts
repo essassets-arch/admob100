@@ -378,13 +378,13 @@ export class AuthoritativeCarromHub {
   }
 
   getStats() {
-    let activeRealRooms = 0;
+    let activeLiveRooms = 0;
     for (const room of this.rooms.values()) {
-      if (this.isLiveRealUserRoom(room)) activeRealRooms += 1;
+      if (this.isLiveRoom(room)) activeLiveRooms += 1;
     }
     return {
       connectedClients: this.clients.size,
-      activeRooms: activeRealRooms,
+      activeRooms: activeLiveRooms,
       queuedPlayers: [...this.queues.values()].reduce((acc, q) => acc + q.length, 0),
     };
   }
@@ -503,7 +503,7 @@ export class AuthoritativeCarromHub {
       counts[c.id] = { players: 0, tables: 0 };
     }
     for (const room of this.rooms.values()) {
-      if (room.status !== "ACTIVE" || !room.clubId || !this.isLiveRealUserRoom(room)) continue;
+      if (room.status !== "ACTIVE" || !room.clubId || !this.isLiveRoom(room)) continue;
       const bucket = counts[room.clubId] ?? (counts[room.clubId] = { players: 0, tables: 0 });
       bucket.tables += 1;
       bucket.players += room.seats.filter((s) => s !== null && !s.isBot && s.connected).length;
@@ -521,11 +521,15 @@ export class AuthoritativeCarromHub {
     let mode1v1Tables = 0;
     let mode2v2Tables = 0;
     let privateRooms = 0;
+    let humanVsHumanTables = 0;
+    let humanVsBotTables = 0;
     for (const r of this.rooms.values()) {
-      if (!this.isLiveRealUserRoom(r)) continue;
+      if (!this.isLiveRoom(r)) continue;
       if (r.roomCode) privateRooms++;
       if (r.playerCount === 4) mode2v2Tables++;
       else mode1v1Tables++;
+      if (r.seats.some((s) => s !== null && s.isBot)) humanVsBotTables++;
+      else humanVsHumanTables++;
     }
     return {
       ccu: this.clients.size,
@@ -533,6 +537,8 @@ export class AuthoritativeCarromHub {
       mode1v1Tables,
       mode2v2Tables,
       privateRooms,
+      humanVsHumanTables,
+      humanVsBotTables,
     };
   }
 

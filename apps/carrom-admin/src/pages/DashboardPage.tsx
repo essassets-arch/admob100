@@ -40,6 +40,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ refreshSignal, liv
         mode1v1Tables: liveTelemetry.breakdown.mode1v1Tables,
         mode2v2Tables: liveTelemetry.breakdown.mode2v2Tables,
         privateRooms: liveTelemetry.breakdown.privateRooms,
+        humanVsHumanTables: liveTelemetry.breakdown.humanVsHumanTables ?? 0,
+        humanVsBotTables: liveTelemetry.breakdown.humanVsBotTables ?? 0,
       }
     : data?.live;
 
@@ -114,7 +116,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ refreshSignal, liv
               </div>
               <div className="cc-kpi-val">{formatNum(liveStats?.activeRooms ?? data.live.activeRooms)}</div>
               <div className="cc-kpi-foot">
-                <span>Real players only · {formatNum(liveStats?.privateRooms ?? data.live.privateRooms)} private rooms</span>
+                <span>
+                  {formatNum(liveStats?.humanVsHumanTables ?? data.live.humanVsHumanTables ?? 0)} Human vs Human ·{" "}
+                  {formatNum(liveStats?.humanVsBotTables ?? data.live.humanVsBotTables ?? 0)} vs Bot
+                  {(liveStats?.privateRooms ?? data.live.privateRooms) > 0
+                    ? ` · ${formatNum(liveStats?.privateRooms ?? data.live.privateRooms)} private`
+                    : ""}
+                </span>
                 <span>Inspect →</span>
               </div>
             </button>

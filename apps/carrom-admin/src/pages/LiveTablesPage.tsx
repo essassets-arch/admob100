@@ -33,7 +33,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
   const [error, setError] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
   const [formatFilter, setFormatFilter] = useState("ALL");
-  const [humansOnly, setHumansOnly] = useState(true);
+  const [humansOnly, setHumansOnly] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const [inspectRoom, setInspectRoom] = useState<LiveRoomItem | null>(null);
@@ -168,7 +168,13 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
           <div className="cc-kpi-val">{formatNum(data?.stats.connectedClients ?? 0)}</div>
         </div>
         <div className="cc-kpi-card">
-          <div className="cc-kpi-top"><span>Active Tables</span><StatusBadge tone="success" label="Real users" /></div>
+          <div className="cc-kpi-top">
+            <span>Active Tables</span>
+            <StatusBadge
+              tone="info"
+              label={`${formatNum(data?.breakdown.humanVsHumanTables ?? 0)} Human vs Human · ${formatNum(data?.breakdown.humanVsBotTables ?? 0)} vs Bot`}
+            />
+          </div>
           <div className="cc-kpi-val">{formatNum(data?.stats.activeRooms ?? 0)}</div>
         </div>
         <div className="cc-kpi-card">
@@ -203,7 +209,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
           </select>
           <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, cursor: "pointer" }}>
             <input type="checkbox" checked={humansOnly} onChange={(e) => setHumansOnly(e.target.checked)} />
-            <span>Real-player matches only</span>
+            <span>Human vs Human only</span>
           </label>
         </div>
 
