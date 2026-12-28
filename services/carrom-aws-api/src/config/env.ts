@@ -43,6 +43,9 @@ const EnvSchema = z.object({
   FCM_SERVICE_ACCOUNT_JSON: z.string().optional().default(""),
   ESS_PUSH_API_URL: z.string().optional().default(""),
   ESS_PUSH_ADMIN_TOKEN: z.string().optional().default(""),
+  ESS_PUSH_GAME_ID: z.string().optional().default(""),
+  ESS_PUSH_BRIDGE_EMAIL: z.string().optional().default(""),
+  ESS_PUSH_BRIDGE_PASSWORD: z.string().optional().default(""),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
 });
 

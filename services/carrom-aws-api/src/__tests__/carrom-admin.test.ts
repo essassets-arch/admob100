@@ -961,4 +961,122 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
       await app.close();
     }
   });
+
+  it("bridges CarromPushDispatcher cleanly to ESS Push Center (cookie auth, live device counts, 401 refresh, create+send)", async () => {
+    const calls: Array<{ url: string; method: string; auth?: string; body?: unknown }> = [];
+    let summaryCalls = 0;
+
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || "GET").toUpperCase();
+      const hdrs = (init?.headers ?? {}) as Record<string, string>;
+      const auth = hdrs.Authorization || hdrs.authorization;
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url, method, auth, body });
+
+      if (url.endsWith("/api/v1/auth/login")) {
+        const h = new Headers({ "content-type": "application/json" });
+        h.append("set-cookie", "ess_push_access=mock_jwt_v1; Path=/; HttpOnly; Secure");
+        return new Response(JSON.stringify({ admin: { email: "carrom-push-bridge@emperorsmartsolutions.com" } }), {
+          status: 200,
+          headers: h,
+        });
+      }
+      if (url.includes("/api/v1/installations/summary")) {
+        summaryCalls += 1;
+        // Simulate 401 once on first call to test automatic re-login retry
+        if (summaryCalls === 1) {
+          return new Response(JSON.stringify({ code: "TOKEN_INVALID" }), { status: 401 });
+        }
+        if (url.includes("platform=ANDROID")) {
+          return new Response(JSON.stringify({ eligibleDevices: 195, totalRegistered: 583 }), { status: 200 });
+        }
+        if (url.includes("platform=IOS")) {
+          return new Response(JSON.stringify({ eligibleDevices: 2, totalRegistered: 2 }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ eligibleDevices: 197, totalRegistered: 585 }), { status: 200 });
+      }
+      if (url.includes("/api/v1/campaigns") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: "remote-camp-1",
+                title: "Weekend Clash",
+                body: "Double coins active now!",
+                deepLink: "carromclash://lobby",
+                status: "COMPLETED",
+                estimatedTargetCount: 197,
+                fcmAcceptedCount: 194,
+                failedCount: 3,
+                createdAt: "2026-12-27T12:00:00.000Z",
+                completedAt: "2026-12-27T12:00:05.000Z",
+                createdBy: { email: "carrom-push-bridge@emperorsmartsolutions.com" },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/campaigns") && method === "POST") {
+        return new Response(JSON.stringify({ id: "remote-camp-2", estimatedTargetCount: 197 }), { status: 201 });
+      }
+      if (url.endsWith("/api/v1/campaigns/remote-camp-2/send") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            id: "remote-camp-2",
+            status: "QUEUED",
+            estimatedTargetCount: 197,
+            fcmAcceptedCount: 0,
+            failedCount: 0,
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const dispatcher = new CarromPushDispatcher(
+      loadEnv({
+        NODE_ENV: "test",
+        ESS_PUSH_API_URL: "https://push-api.emperorsmartsolutions.com",
+        ESS_PUSH_GAME_ID: "75d1c23e-3bad-4a16-b6e3-74d0281986cb",
+        ESS_PUSH_BRIDGE_EMAIL: "carrom-push-bridge@emperorsmartsolutions.com",
+        ESS_PUSH_BRIDGE_PASSWORD: "TestBridgePassword!2026",
+      }),
+      fakeFetch
+    );
+
+    expect(dispatcher.getProviderStatus().mode).toBe("PUSH_CENTER");
+    expect(dispatcher.getProviderStatus().pushCenterConfigured).toBe(true);
+
+    const counts = await dispatcher.fetchPushCenterDeviceCounts(true);
+    expect(counts).toEqual({ total: 197, android: 195, ios: 2, totalRegistered: 585 });
+
+    const remoteCampaigns = await dispatcher.fetchPushCenterCampaigns(10);
+    expect(remoteCampaigns.length).toBe(1);
+    expect(remoteCampaigns[0].deliveredCount).toBe(194);
+    expect(remoteCampaigns[0].status).toBe("SENT");
+
+    const dispatched = await dispatcher.dispatchCampaign(
+      {
+        id: "local-camp-1",
+        title: "Coin Bucket Full!",
+        body: "Collect 600 free coins now.",
+        deepLink: "carromclash://bucket",
+        audience: "ALL",
+        platform: "ALL",
+        countryCode: "IN",
+      },
+      []
+    );
+    expect(dispatched.deliveryMode).toBe("PUSH_CENTER");
+    expect(dispatched.status).toBe("SENT");
+    expect(dispatched.targetedDevices).toBe(197);
+    expect(dispatched.remoteCampaignId).toBe("remote-camp-2");
+
+    const createCall = calls.find((c) => c.url.endsWith("/api/v1/campaigns") && c.method === "POST");
+    expect((createCall?.body as Record<string, unknown>)?.targetMode).toBe("SINGLE_GAME");
+    expect((createCall?.body as Record<string, unknown>)?.gameIds).toEqual(["75d1c23e-3bad-4a16-b6e3-74d0281986cb"]);
+  });
 });

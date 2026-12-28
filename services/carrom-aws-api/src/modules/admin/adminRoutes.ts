@@ -454,6 +454,7 @@ export function registerCarromAdminRoutes(
     if (!target) return null;
     target.status = result.status;
     target.deliveryMode = result.deliveryMode;
+    if (result.remoteCampaignId) target.remoteCampaignId = result.remoteCampaignId;
     target.targetedDevices = result.targetedDevices;
     target.deliveredCount = result.deliveredCount;
     target.failedCount = result.failedCount;
@@ -1458,15 +1459,46 @@ export function registerCarromAdminRoutes(
   app.get("/v1/admin/system/push", async (req, reply) => {
     const claims = await requireCarromAdmin(req, reply, adminTokens, ALL_ROLES);
     if (!claims) return;
-    const cfg = await adminStore.getConfig();
-    const androidCount = cfg.pushDevices.filter((d) => d.platform === "ANDROID").length;
-    const iosCount = cfg.pushDevices.filter((d) => d.platform === "IOS").length;
+    const [cfg, remoteCounts, remoteCampaigns] = await Promise.all([
+      adminStore.getConfig(),
+      pushDispatcher.fetchPushCenterDeviceCounts(),
+      pushDispatcher.fetchPushCenterCampaigns(50),
+    ]);
+    const localAndroid = cfg.pushDevices.filter((d) => d.platform === "ANDROID").length;
+    const localIos = cfg.pushDevices.filter((d) => d.platform === "IOS").length;
+    const androidCount = remoteCounts ? remoteCounts.android + localAndroid : localAndroid;
+    const iosCount = remoteCounts ? remoteCounts.ios + localIos : localIos;
+    const totalDevices = remoteCounts ? remoteCounts.total + cfg.pushDevices.length : cfg.pushDevices.length;
+
+    // Merge live Push Center delivery metrics with local campaign records (no duplicates)
+    const remoteById = new Map(remoteCampaigns.map((c) => [c.id, c]));
+    const seenRemoteIds = new Set<string>();
+    const mergedLocal = cfg.pushCampaigns.map((c) => {
+      if (c.remoteCampaignId && remoteById.has(c.remoteCampaignId)) {
+        seenRemoteIds.add(c.remoteCampaignId);
+        const remote = remoteById.get(c.remoteCampaignId)!;
+        return {
+          ...c,
+          status: remote.status,
+          targetedDevices: remote.targetedDevices ?? c.targetedDevices,
+          deliveredCount: remote.deliveredCount ?? c.deliveredCount,
+          failedCount: remote.failedCount ?? c.failedCount,
+          sentAt: remote.sentAt ?? c.sentAt,
+        };
+      }
+      return c;
+    });
+    const extraRemote = remoteCampaigns.filter((c) => !seenRemoteIds.has(c.id));
+    const campaigns = [...mergedLocal, ...extraRemote]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 100);
+
     return reply.send({
-      campaigns: cfg.pushCampaigns,
+      campaigns,
       providerStatus: {
         ...pushDispatcher.getProviderStatus(),
         registeredDevices: {
-          total: cfg.pushDevices.length,
+          total: totalDevices,
           android: androidCount,
           ios: iosCount,
         },

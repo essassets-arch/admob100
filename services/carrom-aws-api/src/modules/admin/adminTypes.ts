@@ -249,6 +249,7 @@ export interface AdminPushCampaignRecord {
   scheduledFor: string | null;
   status: "SENT" | "PARTIAL" | "NO_DEVICES" | "FAILED" | "SCHEDULED" | "CANCELLED" | "DRY_RUN";
   deliveryMode?: "FCM_LIVE" | "PUSH_CENTER" | "TEST_PREVIEW";
+  remoteCampaignId?: string | null;
   estimatedRecipients: number;
   targetedDevices?: number;
   deliveredCount?: number;

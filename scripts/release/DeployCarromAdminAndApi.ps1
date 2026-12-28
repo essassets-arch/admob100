@@ -147,11 +147,20 @@ comp_txt = re.sub(
     count=1,
 )
 
-# Ensure ADMIN_JWT_SECRET / ADMIN_SUPER_EMAIL / ADMIN_SUPER_PASSWORD / FCM_SERVICE_ACCOUNT_JSON are passed to carrom_api
-if "ADMIN_JWT_SECRET" not in comp_txt.split("carrom_api:", 1)[1].split("  super_admin:", 1)[0]:
+# Ensure ADMIN_JWT_SECRET / ADMIN_SUPER_EMAIL / ADMIN_SUPER_PASSWORD / FCM_SERVICE_ACCOUNT_JSON / ESS_PUSH_* are passed to carrom_api
+carrom_block = comp_txt.split("carrom_api:", 1)[1].split("  super_admin:", 1)[0]
+if "ADMIN_JWT_SECRET" not in carrom_block:
     comp_txt = re.sub(
         r"(carrom_api:[\s\S]*?JWT_SECRET:\s*\$\{JWT_SECRET\}\n)",
         r"\1      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}\n      ADMIN_SUPER_EMAIL: ${ADMIN_SUPER_EMAIL}\n      ADMIN_SUPER_PASSWORD: ${ADMIN_SUPER_PASSWORD}\n      FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}\n",
+        comp_txt,
+        count=1,
+    )
+carrom_block = comp_txt.split("carrom_api:", 1)[1].split("  super_admin:", 1)[0]
+if "ESS_PUSH_BRIDGE_EMAIL" not in carrom_block:
+    comp_txt = re.sub(
+        r"(carrom_api:[\s\S]*?FCM_SERVICE_ACCOUNT_JSON:\s*\$\{FCM_SERVICE_ACCOUNT_JSON:-\}\n)",
+        r"\1      ESS_PUSH_API_URL: ${ESS_PUSH_API_URL:-}\n      ESS_PUSH_GAME_ID: ${ESS_PUSH_GAME_ID:-}\n      ESS_PUSH_BRIDGE_EMAIL: ${ESS_PUSH_BRIDGE_EMAIL:-}\n      ESS_PUSH_BRIDGE_PASSWORD: ${ESS_PUSH_BRIDGE_PASSWORD:-}\n",
         comp_txt,
         count=1,
     )

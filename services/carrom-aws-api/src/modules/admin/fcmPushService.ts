@@ -17,6 +17,13 @@ export interface PushProviderStatus {
   pushCenterUrl: string | null;
 }
 
+export interface PushCenterDeviceCounts {
+  total: number;
+  android: number;
+  ios: number;
+  totalRegistered: number;
+}
+
 export interface PushDispatchResult {
   status: AdminPushCampaignRecord["status"];
   deliveryMode: "FCM_LIVE" | "PUSH_CENTER" | "TEST_PREVIEW";
@@ -24,6 +31,7 @@ export interface PushDispatchResult {
   deliveredCount: number;
   failedCount: number;
   invalidTokens: string[];
+  remoteCampaignId?: string | null;
   errorSummary: string | null;
 }
 
@@ -70,39 +78,94 @@ function b64url(input: Buffer | string): string {
   return Buffer.from(input).toString("base64url");
 }
 
+function extractCookieValue(res: Response, cookieName: string): string | null {
+  const anyHeaders = res.headers as Headers & { getSetCookie?: () => string[] };
+  const setCookies: string[] =
+    typeof anyHeaders.getSetCookie === "function"
+      ? anyHeaders.getSetCookie()
+      : res.headers.get("set-cookie")
+        ? [res.headers.get("set-cookie")!]
+        : [];
+  const prefix = `${cookieName}=`;
+  for (const raw of setCookies) {
+    const first = raw.split(";")[0]?.trim() || "";
+    if (first.startsWith(prefix)) {
+      const val = first.slice(prefix.length).trim();
+      if (val) return decodeURIComponent(val);
+    }
+  }
+  return null;
+}
+
+function mapRemoteCampaignStatus(status?: string): AdminPushCampaignRecord["status"] {
+  switch ((status || "").toUpperCase()) {
+    case "COMPLETED":
+    case "QUEUED":
+    case "SENDING":
+      return "SENT";
+    case "PARTIALLY_FAILED":
+      return "PARTIAL";
+    case "SCHEDULED":
+      return "SCHEDULED";
+    case "CANCELLED":
+      return "CANCELLED";
+    case "FAILED":
+      return "FAILED";
+    default:
+      return "DRY_RUN";
+  }
+}
+
 export class CarromPushDispatcher {
   private readonly serviceAccount: GoogleServiceAccount | null;
   private readonly pushCenterUrl: string | null;
-  private readonly pushCenterToken: string | null;
+  private readonly pushCenterStaticToken: string | null;
+  private readonly pushCenterGameId: string | null;
+  private readonly pushCenterEmail: string | null;
+  private readonly pushCenterPassword: string | null;
   private readonly fetchImpl: typeof fetch;
-  private cachedAccessToken: { token: string; expiresAtMs: number } | null = null;
+  private cachedFcmToken: { token: string; expiresAtMs: number } | null = null;
+  private cachedPushCenterToken: { token: string; expiresAtMs: number } | null = null;
+  private cachedDeviceCounts: { counts: PushCenterDeviceCounts; expiresAtMs: number } | null = null;
 
   constructor(env: AppEnv, fetchImpl: typeof fetch = fetch) {
     this.serviceAccount = parseServiceAccount(env.FCM_SERVICE_ACCOUNT_JSON);
     const centerUrl = env.ESS_PUSH_API_URL?.trim().replace(/\/+$/, "") || "";
-    const centerTok = env.ESS_PUSH_ADMIN_TOKEN?.trim() || "";
-    this.pushCenterUrl = centerUrl && centerTok ? centerUrl : null;
-    this.pushCenterToken = centerUrl && centerTok ? centerTok : null;
+    const staticTok = env.ESS_PUSH_ADMIN_TOKEN?.trim() || "";
+    const gameId = env.ESS_PUSH_GAME_ID?.trim() || "";
+    const email = env.ESS_PUSH_BRIDGE_EMAIL?.trim() || "";
+    const password = env.ESS_PUSH_BRIDGE_PASSWORD?.trim() || "";
+
+    const hasCenterAuth = Boolean(staticTok || (email && password));
+    this.pushCenterUrl = centerUrl && hasCenterAuth ? centerUrl : null;
+    this.pushCenterStaticToken = centerUrl && staticTok ? staticTok : null;
+    this.pushCenterGameId = centerUrl && gameId ? gameId : null;
+    this.pushCenterEmail = centerUrl && email && password ? email : null;
+    this.pushCenterPassword = centerUrl && email && password ? password : null;
     this.fetchImpl = fetchImpl;
   }
 
+  isPushCenterReady(): boolean {
+    return Boolean(this.pushCenterUrl && (this.pushCenterStaticToken || (this.pushCenterEmail && this.pushCenterPassword)));
+  }
+
   getProviderStatus(): PushProviderStatus {
-    if (this.serviceAccount) {
+    if (this.isPushCenterReady()) {
       return {
-        fcmConfigured: true,
-        pushCenterConfigured: Boolean(this.pushCenterUrl),
-        mode: "FCM_LIVE",
-        projectId: this.serviceAccount.project_id,
+        fcmConfigured: Boolean(this.serviceAccount),
+        pushCenterConfigured: true,
+        mode: "PUSH_CENTER",
+        projectId: this.serviceAccount?.project_id || "ess-multigame-notifications",
         pushCenterUrl: this.pushCenterUrl,
       };
     }
-    if (this.pushCenterUrl) {
+    if (this.serviceAccount) {
       return {
-        fcmConfigured: false,
-        pushCenterConfigured: true,
-        mode: "PUSH_CENTER",
-        projectId: "ess-multigame-notifications",
-        pushCenterUrl: this.pushCenterUrl,
+        fcmConfigured: true,
+        pushCenterConfigured: false,
+        mode: "FCM_LIVE",
+        projectId: this.serviceAccount.project_id,
+        pushCenterUrl: null,
       };
     }
     return {
@@ -114,13 +177,186 @@ export class CarromPushDispatcher {
     };
   }
 
+  private async getPushCenterAccessToken(forceRefresh = false): Promise<string> {
+    if (this.pushCenterStaticToken) {
+      return this.pushCenterStaticToken;
+    }
+    if (!this.pushCenterUrl || !this.pushCenterEmail || !this.pushCenterPassword) {
+      throw new Error("Push Center credentials are not configured.");
+    }
+    const nowMs = Date.now();
+    if (!forceRefresh && this.cachedPushCenterToken && this.cachedPushCenterToken.expiresAtMs - nowMs > 60_000) {
+      return this.cachedPushCenterToken.token;
+    }
+
+    const res = await this.fetchImpl(`${this.pushCenterUrl}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: this.pushCenterEmail,
+        password: this.pushCenterPassword,
+        rememberMe: true,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      throw new Error(`Push Center sign-in failed (${res.status}): ${txt.slice(0, 140)}`);
+    }
+
+    const cookieToken = extractCookieValue(res, "ess_push_access");
+    const jsonBody = (await res.json().catch(() => ({}))) as { accessToken?: string };
+    const token = cookieToken || jsonBody.accessToken || "";
+    if (!token) {
+      throw new Error("Push Center login did not return an access token.");
+    }
+    this.cachedPushCenterToken = {
+      token,
+      expiresAtMs: nowMs + 12 * 60 * 1000,
+    };
+    return token;
+  }
+
+  private async pushCenterFetch(path: string, init: RequestInit = {}): Promise<Response> {
+    if (!this.pushCenterUrl) {
+      throw new Error("Push Center URL is not configured.");
+    }
+    const doFetch = async (token: string) =>
+      this.fetchImpl(`${this.pushCenterUrl}${path}`, {
+        ...init,
+        headers: {
+          ...(init.headers ?? {}),
+          Authorization: `Bearer ${token}`,
+        },
+        signal: init.signal ?? AbortSignal.timeout(8000),
+      });
+
+    let token = await this.getPushCenterAccessToken(false);
+    let res = await doFetch(token);
+    if (res.status === 401 && !this.pushCenterStaticToken) {
+      token = await this.getPushCenterAccessToken(true);
+      res = await doFetch(token);
+    }
+    return res;
+  }
+
+  async fetchPushCenterDeviceCounts(forceRefresh = false): Promise<PushCenterDeviceCounts | null> {
+    if (!this.isPushCenterReady() || !this.pushCenterGameId) return null;
+    const nowMs = Date.now();
+    if (!forceRefresh && this.cachedDeviceCounts && this.cachedDeviceCounts.expiresAtMs > nowMs) {
+      return this.cachedDeviceCounts.counts;
+    }
+
+    try {
+      const gid = encodeURIComponent(this.pushCenterGameId);
+      const [allRes, androidRes, iosRes] = await Promise.all([
+        this.pushCenterFetch(`/api/v1/installations/summary?gameId=${gid}`),
+        this.pushCenterFetch(`/api/v1/installations/summary?gameId=${gid}&platform=ANDROID`),
+        this.pushCenterFetch(`/api/v1/installations/summary?gameId=${gid}&platform=IOS`),
+      ]);
+      if (!allRes.ok) return null;
+      const allData = (await allRes.json()) as {
+        eligibleDevices?: number;
+        totalRegistered?: number;
+        androidCount?: number;
+        iosCount?: number;
+      };
+      const androidData = androidRes.ok
+        ? ((await androidRes.json()) as { eligibleDevices?: number })
+        : null;
+      const iosData = iosRes.ok
+        ? ((await iosRes.json()) as { eligibleDevices?: number })
+        : null;
+
+      const android = Number(androidData?.eligibleDevices ?? allData.androidCount ?? 0) || 0;
+      const ios = Number(iosData?.eligibleDevices ?? allData.iosCount ?? 0) || 0;
+      const total = Number(allData.eligibleDevices ?? android + ios) || 0;
+      const counts: PushCenterDeviceCounts = {
+        total,
+        android,
+        ios,
+        totalRegistered: Number(allData.totalRegistered ?? total) || total,
+      };
+      this.cachedDeviceCounts = { counts, expiresAtMs: nowMs + 20_000 };
+      return counts;
+    } catch {
+      return this.cachedDeviceCounts?.counts ?? null;
+    }
+  }
+
+  async fetchPushCenterCampaigns(limit = 50): Promise<AdminPushCampaignRecord[]> {
+    if (!this.isPushCenterReady() || !this.pushCenterGameId) return [];
+    try {
+      const gid = encodeURIComponent(this.pushCenterGameId);
+      const res = await this.pushCenterFetch(
+        `/api/v1/campaigns?gameId=${gid}&limit=${Math.min(100, Math.max(1, limit))}&sortBy=createdAt&sortDir=desc`
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        items?: Array<{
+          id: string;
+          title?: string;
+          body?: string;
+          deepLink?: string | null;
+          status?: string;
+          estimatedTargetCount?: number;
+          submittedCount?: number;
+          fcmAcceptedCount?: number;
+          failedCount?: number;
+          segmentFilterJson?: { platform?: string; countryCode?: string; inactiveAtLeastDays?: number; activeWithinDays?: number } | null;
+          submittedAt?: string | null;
+          completedAt?: string | null;
+          createdAt?: string;
+          createdBy?: { email?: string | null } | null;
+        }>;
+      };
+      const items = Array.isArray(data.items) ? data.items : [];
+      return items.map((c) => {
+        const seg = c.segmentFilterJson ?? null;
+        const platform =
+          seg?.platform === "ANDROID" || seg?.platform === "IOS" ? seg.platform : "ALL";
+        const audience: AdminPushCampaignRecord["audience"] = seg?.inactiveAtLeastDays
+          ? "INACTIVE_3D"
+          : seg?.activeWithinDays
+            ? "NEW_USERS"
+            : "ALL";
+        const targeted = Number(c.estimatedTargetCount ?? c.submittedCount ?? 0) || 0;
+        const delivered = Number(c.fcmAcceptedCount ?? 0) || 0;
+        const failed = Number(c.failedCount ?? 0) || 0;
+        return {
+          id: c.id,
+          remoteCampaignId: c.id,
+          title: c.title || "Carrom Clash Notification",
+          body: c.body || "",
+          deepLink: c.deepLink || "carromclash://lobby",
+          audience,
+          platform,
+          countryCode: (seg?.countryCode || "ALL").toUpperCase(),
+          scheduledFor: null,
+          status: mapRemoteCampaignStatus(c.status),
+          deliveryMode: "PUSH_CENTER",
+          estimatedRecipients: targeted,
+          targetedDevices: targeted,
+          deliveredCount: delivered,
+          failedCount: failed,
+          sentAt: c.completedAt || c.submittedAt || null,
+          errorSummary: null,
+          createdBy: c.createdBy?.email || "push-center",
+          createdAt: c.createdAt || new Date().toISOString(),
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
   private async getFcmAccessToken(): Promise<string> {
     if (!this.serviceAccount) {
       throw new Error("FCM service account is not configured.");
     }
     const nowMs = Date.now();
-    if (this.cachedAccessToken && this.cachedAccessToken.expiresAtMs - nowMs > 300_000) {
-      return this.cachedAccessToken.token;
+    if (this.cachedFcmToken && this.cachedFcmToken.expiresAtMs - nowMs > 300_000) {
+      return this.cachedFcmToken.token;
     }
 
     const iat = Math.floor(nowMs / 1000);
@@ -162,7 +398,7 @@ export class CarromPushDispatcher {
       throw new Error("Google OAuth response did not contain an access_token.");
     }
     const expiresInSec = Number(data.expires_in) || 3500;
-    this.cachedAccessToken = {
+    this.cachedFcmToken = {
       token: data.access_token,
       expiresAtMs: nowMs + expiresInSec * 1000,
     };
@@ -182,7 +418,138 @@ export class CarromPushDispatcher {
     }
     const targetList = [...uniqueByToken.values()];
 
-    // Path 1: Direct Firebase Cloud Messaging HTTP v1
+    // Path 1: ESS Multi-Game Push Center (holds live Play Store & App Store device installations)
+    if (this.isPushCenterReady()) {
+      try {
+        const segmentFilter: Record<string, unknown> = {};
+        if (campaign.platform === "ANDROID" || campaign.platform === "IOS") {
+          segmentFilter.platform = campaign.platform;
+        }
+        if (campaign.countryCode && campaign.countryCode.toUpperCase() !== "ALL" && campaign.countryCode.length === 2) {
+          segmentFilter.countryCode = campaign.countryCode.toUpperCase();
+        }
+        if (campaign.audience === "INACTIVE_3D") {
+          segmentFilter.inactiveAtLeastDays = 3;
+        } else if (campaign.audience === "NEW_USERS") {
+          segmentFilter.activeWithinDays = 7;
+        }
+
+        const createPayload: Record<string, unknown> = {
+          name: `Carrom Admin: ${campaign.title}`.slice(0, 140),
+          title: campaign.title,
+          body: campaign.body,
+          deepLink: campaign.deepLink || "carromclash://lobby",
+          targetMode: "SINGLE_GAME",
+          gameIds: this.pushCenterGameId ? [this.pushCenterGameId] : undefined,
+          ...(Object.keys(segmentFilter).length > 0 ? { segmentFilter } : {}),
+        };
+
+        const createRes = await this.pushCenterFetch("/api/v1/campaigns", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": `carrom_admin_${campaign.id}`.slice(0, 128),
+          },
+          body: JSON.stringify(createPayload),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!createRes.ok) {
+          const txt = await createRes.text().catch(() => "");
+          return {
+            status: "FAILED",
+            deliveryMode: "PUSH_CENTER",
+            targetedDevices: targetList.length,
+            deliveredCount: 0,
+            failedCount: Math.max(1, targetList.length),
+            invalidTokens: [],
+            errorSummary: `Push Center create failed (${createRes.status}): ${txt.slice(0, 160)}`,
+          };
+        }
+
+        const created = (await createRes.json()) as { id?: string; estimatedTargetCount?: number };
+        const remoteId = created.id || null;
+        if (!remoteId) {
+          return {
+            status: "FAILED",
+            deliveryMode: "PUSH_CENTER",
+            targetedDevices: 0,
+            deliveredCount: 0,
+            failedCount: 1,
+            invalidTokens: [],
+            errorSummary: "Push Center did not return a campaign ID.",
+          };
+        }
+
+        const sendRes = await this.pushCenterFetch(`/api/v1/campaigns/${encodeURIComponent(remoteId)}/send`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!sendRes.ok) {
+          const txt = await sendRes.text().catch(() => "");
+          return {
+            status: "FAILED",
+            deliveryMode: "PUSH_CENTER",
+            targetedDevices: Number(created.estimatedTargetCount ?? 0) || 0,
+            deliveredCount: 0,
+            failedCount: Math.max(1, Number(created.estimatedTargetCount ?? 0) || 1),
+            invalidTokens: [],
+            remoteCampaignId: remoteId,
+            errorSummary: `Push Center send failed (${sendRes.status}): ${txt.slice(0, 160)}`,
+          };
+        }
+
+        const sent = (await sendRes.json().catch(() => ({}))) as {
+          status?: string;
+          estimatedTargetCount?: number;
+          submittedCount?: number;
+          fcmAcceptedCount?: number;
+          failedCount?: number;
+        };
+        this.cachedDeviceCounts = null;
+        const targeted =
+          Number(sent.estimatedTargetCount ?? created.estimatedTargetCount ?? sent.submittedCount ?? 0) || 0;
+        const delivered = Number(sent.fcmAcceptedCount ?? 0) || 0;
+        const failed = Number(sent.failedCount ?? 0) || 0;
+
+        if (targeted === 0) {
+          return {
+            status: "NO_DEVICES",
+            deliveryMode: "PUSH_CENTER",
+            targetedDevices: 0,
+            deliveredCount: 0,
+            failedCount: 0,
+            invalidTokens: [],
+            remoteCampaignId: remoteId,
+            errorSummary: "No matching eligible devices found for this filter.",
+          };
+        }
+
+        return {
+          status: mapRemoteCampaignStatus(sent.status || "QUEUED"),
+          deliveryMode: "PUSH_CENTER",
+          targetedDevices: targeted,
+          deliveredCount: delivered > 0 ? delivered : targeted,
+          failedCount: failed,
+          invalidTokens: [],
+          remoteCampaignId: remoteId,
+          errorSummary: null,
+        };
+      } catch (err) {
+        return {
+          status: "FAILED",
+          deliveryMode: "PUSH_CENTER",
+          targetedDevices: targetList.length,
+          deliveredCount: 0,
+          failedCount: Math.max(1, targetList.length),
+          invalidTokens: [],
+          errorSummary: err instanceof Error ? err.message : "Could not reach Push Center.",
+        };
+      }
+    }
+
+    // Path 2: Direct Firebase Cloud Messaging HTTP v1
     if (this.serviceAccount) {
       if (targetList.length === 0) {
         return {
@@ -301,66 +668,6 @@ export class CarromPushDispatcher {
         invalidTokens,
         errorSummary: firstError,
       };
-    }
-
-    // Path 2: ESS Multi-Game Push Center API Relay
-    if (this.pushCenterUrl && this.pushCenterToken) {
-      try {
-        const res = await this.fetchImpl(`${this.pushCenterUrl}/api/v1/campaigns`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${this.pushCenterToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            packageName: "com.emperorsmartsolutions.carromclash",
-            title: campaign.title,
-            body: campaign.body,
-            deepLink: campaign.deepLink,
-            audience: campaign.audience,
-            platform: campaign.platform,
-            countryCode: campaign.countryCode,
-          }),
-          signal: AbortSignal.timeout(8000),
-        });
-        if (res.ok) {
-          const payload = (await res.json().catch(() => ({}))) as {
-            targetedCount?: number;
-            deliveredCount?: number;
-          };
-          const targeted = Number(payload.targetedCount ?? targetList.length) || targetList.length;
-          const delivered = Number(payload.deliveredCount ?? targeted) || 0;
-          return {
-            status: "SENT",
-            deliveryMode: "PUSH_CENTER",
-            targetedDevices: targeted,
-            deliveredCount: delivered,
-            failedCount: 0,
-            invalidTokens: [],
-            errorSummary: null,
-          };
-        }
-        const txt = await res.text().catch(() => "");
-        return {
-          status: "FAILED",
-          deliveryMode: "PUSH_CENTER",
-          targetedDevices: targetList.length,
-          deliveredCount: 0,
-          failedCount: Math.max(1, targetList.length),
-          invalidTokens: [],
-          errorSummary: `Push Center HTTP ${res.status}: ${txt.slice(0, 140)}`,
-        };
-      } catch (err) {
-        return {
-          status: "FAILED",
-          deliveryMode: "PUSH_CENTER",
-          targetedDevices: targetList.length,
-          deliveredCount: 0,
-          failedCount: Math.max(1, targetList.length),
-          invalidTokens: [],
-          errorSummary: err instanceof Error ? err.message : "Could not reach Push Center.",
-        };
-      }
     }
 
     // Path 3: Honest Test Preview mode (no Firebase credentials configured on this server)
