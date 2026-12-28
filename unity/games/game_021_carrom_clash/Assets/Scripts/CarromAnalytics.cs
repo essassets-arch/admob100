@@ -1,13 +1,15 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
 
 namespace Emperor.CarromClash
 {
     /// <summary>
-    /// Cross-platform Firebase Google Analytics bridge for Carrom Clash.
-    /// - Forwards session, match, Queen, ad, and social-auth milestones to Android
-    ///   `CarromFirebaseAnalyticsBridge` with zero PII and zero runtime allocation spikes.
+    /// Cross-platform Firebase Google Analytics (GA4) bridge for Carrom Clash.
+    /// - Forwards session, match, Queen, ad, and social-auth milestones to native Android
+    ///   (`CarromFirebaseAnalyticsBridge.java`) and native iOS (`CarromFirebaseAnalyticsBridge.mm` /
+    ///   `FIRAnalytics`) with zero PII and zero runtime allocation spikes.
     /// - Pure JSON/identifier sanitization helpers remain deterministic for EditMode tests.
     /// </summary>
     public static class CarromAnalytics
@@ -21,28 +23,43 @@ namespace Emperor.CarromClash
             _initialized = true;
 #if UNITY_ANDROID && !UNITY_EDITOR
             InvokeBridge("initialize");
+#elif UNITY_IOS && !UNITY_EDITOR
+            InvokeIosSafe(() => CarromIosAnalytics_Initialize(), "initialize");
 #endif
         }
 
         public static void SetUserId(string userId)
         {
             if (string.IsNullOrWhiteSpace(userId)) return;
+            Initialize();
 #if UNITY_ANDROID && !UNITY_EDITOR
             InvokeBridge("setUserId", userId.Trim());
+#elif UNITY_IOS && !UNITY_EDITOR
+            string trimmed = userId.Trim();
+            InvokeIosSafe(() => CarromIosAnalytics_SetUserId(trimmed), "setUserId");
 #endif
         }
 
         public static void SetClubTierProperty(string clubId, int playerLevel)
         {
             string tier = $"{SanitizeIdentifier(clubId, "mumbai")}_lv{Mathf.Max(1, playerLevel)}";
+            Initialize();
 #if UNITY_ANDROID && !UNITY_EDITOR
             InvokeBridge("setUserProperty", "club_tier", SanitizeValue(tier, 36));
+#elif UNITY_IOS && !UNITY_EDITOR
+            string val = SanitizeValue(tier, 36);
+            InvokeIosSafe(() => CarromIosAnalytics_SetUserProperty("club_tier", val), "setUserProperty");
 #endif
         }
 
         public static void LogSessionStart(string appVersion, string platform)
         {
-            string json = $"{{\"app_version\":\"{EscapeJson(SanitizeValue(appVersion, 24))}\",\"platform\":\"{EscapeJson(SanitizeIdentifier(platform, "android"))}\"}}";
+#if UNITY_IOS
+            const string defaultPlatform = "ios";
+#else
+            const string defaultPlatform = "android";
+#endif
+            string json = $"{{\"app_version\":\"{EscapeJson(SanitizeValue(appVersion, 24))}\",\"platform\":\"{EscapeJson(SanitizeIdentifier(platform, defaultPlatform))}\"}}";
             LogEvent("carrom_session_start", json);
         }
 
@@ -106,6 +123,9 @@ namespace Emperor.CarromClash
             Initialize();
 #if UNITY_ANDROID && !UNITY_EDITOR
             InvokeBridge("logEvent", cleanName, paramsJson ?? "");
+#elif UNITY_IOS && !UNITY_EDITOR
+            string safeJson = paramsJson ?? "";
+            InvokeIosSafe(() => CarromIosAnalytics_LogEvent(cleanName, safeJson), "logEvent");
 #endif
         }
 
@@ -218,6 +238,30 @@ namespace Emperor.CarromClash
                 _cachedUnityPlayer = null;
                 _cachedBridge = null;
                 Debug.LogWarning($"[CarromAnalytics] Bridge call '{methodName}' skipped: {ex.Message}");
+            }
+        }
+#elif UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern void CarromIosAnalytics_Initialize();
+
+        [DllImport("__Internal")]
+        private static extern void CarromIosAnalytics_SetUserId(string userId);
+
+        [DllImport("__Internal")]
+        private static extern void CarromIosAnalytics_SetUserProperty(string name, string value);
+
+        [DllImport("__Internal")]
+        private static extern void CarromIosAnalytics_LogEvent(string eventName, string paramsJson);
+
+        private static void InvokeIosSafe(Action call, string methodName)
+        {
+            try
+            {
+                call?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[CarromAnalytics] iOS bridge call '{methodName}' skipped: {ex.Message}");
             }
         }
 #endif

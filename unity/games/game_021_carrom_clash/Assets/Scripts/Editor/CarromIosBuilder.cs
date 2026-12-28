@@ -92,6 +92,38 @@ namespace Emperor.CarromClash.Editor
                 throw new Exception($"iOS compliance guard failed — missing CarromIosAuthBridge.mm at {authBridge}");
             }
 
+            string analyticsBridge = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "CarromFirebaseAnalyticsBridge.mm"));
+            if (!File.Exists(analyticsBridge))
+            {
+                throw new Exception($"iOS compliance guard failed — missing CarromFirebaseAnalyticsBridge.mm at {analyticsBridge}");
+            }
+            string analyticsBridgeSrc = File.ReadAllText(analyticsBridge);
+            if (!analyticsBridgeSrc.Contains("FIRAnalytics", StringComparison.Ordinal) ||
+                !analyticsBridgeSrc.Contains("CarromIosAnalytics_LogEvent", StringComparison.Ordinal))
+            {
+                throw new Exception("iOS compliance guard failed — CarromFirebaseAnalyticsBridge.mm must bridge FIRAnalytics.");
+            }
+
+            string googleServicePlist = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "GoogleService-Info.plist"));
+            if (!File.Exists(googleServicePlist))
+            {
+                throw new Exception($"iOS compliance guard failed — missing GoogleService-Info.plist at {googleServicePlist}");
+            }
+            string gsPlistXml = File.ReadAllText(googleServicePlist);
+            if (!gsPlistXml.Contains("1:403886749307:ios:cbd7e265a15a3f1196d4de", StringComparison.Ordinal) ||
+                !gsPlistXml.Contains("ess-multigame-notifications", StringComparison.Ordinal) ||
+                !gsPlistXml.Contains(BundleId, StringComparison.Ordinal))
+            {
+                throw new Exception("iOS compliance guard failed — GoogleService-Info.plist missing Carrom Clash Firebase iOS App ID or Bundle ID.");
+            }
+            if (gsPlistXml.Contains("<key>IS_ANALYTICS_ENABLED</key>\n\t<false", StringComparison.Ordinal) ||
+                gsPlistXml.Contains("<key>IS_ANALYTICS_ENABLED</key>\r\n\t<false", StringComparison.Ordinal) ||
+                (!gsPlistXml.Contains("<key>IS_ANALYTICS_ENABLED</key>\n\t<true", StringComparison.Ordinal) &&
+                 !gsPlistXml.Contains("<key>IS_ANALYTICS_ENABLED</key>\r\n\t<true", StringComparison.Ordinal)))
+            {
+                throw new Exception("iOS compliance guard failed — GoogleService-Info.plist must enable IS_ANALYTICS_ENABLED=true for GA4 iOS stream.");
+            }
+
             var cfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
             if (cfg == null)
             {
@@ -139,7 +171,7 @@ namespace Emperor.CarromClash.Editor
             string envBundleVer = Environment.GetEnvironmentVariable("IOS_BUNDLE_VERSION");
             PlayerSettings.bundleVersion = !string.IsNullOrWhiteSpace(envBundleVer)
                 ? envBundleVer.Trim()
-                : "1.0.27";
+                : "1.0.28";
 
             string envBuildNum = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
             PlayerSettings.iOS.buildNumber = !string.IsNullOrWhiteSpace(envBuildNum)
@@ -235,6 +267,20 @@ namespace Emperor.CarromClash.Editor
                 }
             }
 
+            // 2b. Copy verified GoogleService-Info.plist into Xcode bundle root & main target Resources (required for FirebaseAnalytics / GA4 + Push)
+            string srcGoogleService = Path.GetFullPath(Path.Combine(Application.dataPath, "Plugins", "iOS", "GoogleService-Info.plist"));
+            if (File.Exists(srcGoogleService))
+            {
+                string dstGoogleService = Path.Combine(pathToBuiltProject, "GoogleService-Info.plist");
+                File.Copy(srcGoogleService, dstGoogleService, overwrite: true);
+                string gsFileGuid = pbx.FindFileGuidByProjectPath("GoogleService-Info.plist");
+                if (string.IsNullOrEmpty(gsFileGuid))
+                {
+                    gsFileGuid = pbx.AddFile("GoogleService-Info.plist", "GoogleService-Info.plist", PBXSourceTree.Source);
+                }
+                pbx.AddFileToBuild(mainTargetGuid, gsFileGuid);
+            }
+
             // Disable Bitcode (deprecated by Apple), enforce iPhone-only family & Xcode 26 Swift stdlib search path for GoogleMobileAds + UnityAds
             pbx.SetBuildProperty(mainTargetGuid, "ENABLE_BITCODE", "NO");
             pbx.SetBuildProperty(frameworkTargetGuid, "ENABLE_BITCODE", "NO");
@@ -311,6 +357,8 @@ done
 
             root.SetString("GADApplicationIdentifier", iosAdMobAppId);
             root.SetBoolean("GADIsAdManagerApp", false);
+            root.SetBoolean("FIREBASE_ANALYTICS_COLLECTION_ENABLED", true);
+            root.SetBoolean("GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE", true);
             root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
             root.SetString("NSUserTrackingUsageDescription",
                 "Allow Carrom Clash to show more relevant rewards and offers while keeping active gameplay completely banner-free.");
@@ -366,13 +414,15 @@ done
 
             plist.WriteToFile(plistPath);
 
-            // 5. Generate CocoaPods Podfile linking Google Mobile Ads 13.x + UMP 3.1 + Unity Ads 4.22.0 Fallback + Unity Bidding Mediation Adapter 4.22.0.0
+            // 5. Generate CocoaPods Podfile linking Firebase Analytics (GA4) + Google Mobile Ads 13.x + UMP 3.1 + Unity Ads 4.22.0 Fallback + Unity Bidding Mediation Adapter 4.22.0.0
+            //    (ESSiOSPostProcessBuild [priority 60] also injects FirebaseMessaging & FirebaseAppCheck into UnityFramework idempotently.)
             string podfilePath = Path.Combine(pathToBuiltProject, "Podfile");
             string podfile = @"source 'https://cdn.cocoapods.org/'
 platform :ios, '15.0'
 use_frameworks! :linkage => :static
 
 target 'UnityFramework' do
+  pod 'FirebaseAnalytics', '~> 12.0'
   pod 'Google-Mobile-Ads-SDK', '~> 13.3'
   pod 'GoogleUserMessagingPlatform', '~> 3.1'
   pod 'UnityAds', '4.22.0'

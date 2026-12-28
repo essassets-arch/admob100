@@ -14,15 +14,15 @@ on:
       xcode_release_tag:
         description: "GitHub Release tag containing carrom-ios-xcode.tar.gz (used when build_mode=preexported_release)"
         required: false
-        default: "ios-xcode-v1.0.27-b32"
+        default: "ios-xcode-v1.0.28-b33"
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "32"
+        default: "33"
       bundle_version:
         description: "iOS CFBundleShortVersionString marketing version"
         required: false
-        default: "1.0.27"
+        default: "1.0.28"
       upload_to_testflight:
         description: "Upload signed .ipa directly to App Store Connect / TestFlight"
         required: true
@@ -146,6 +146,11 @@ jobs:
           test -f "$IOS_ROOT/Info.plist"
           test -f "$IOS_ROOT/Podfile"
           test -f "$IOS_ROOT/PrivacyInfo.xcprivacy"
+          test -f "$IOS_ROOT/GoogleService-Info.plist"
+          grep -q "1:403886749307:ios:cbd7e265a15a3f1196d4de" "$IOS_ROOT/GoogleService-Info.plist"
+          grep -q "IS_ANALYTICS_ENABLED" "$IOS_ROOT/GoogleService-Info.plist"
+          grep -q "FirebaseAnalytics" "$IOS_ROOT/Podfile"
+          grep -q "FIREBASE_ANALYTICS_COLLECTION_ENABLED" "$IOS_ROOT/Info.plist"
           grep -q "ca-app-pub-9242941777849545~2247928657" "$IOS_ROOT/Info.plist"
           grep -q "NSUserTrackingUsageDescription" "$IOS_ROOT/Info.plist"
           ! grep -q "3940256099942544" "$IOS_ROOT/Info.plist"
@@ -368,6 +373,15 @@ jobs:
           print(f"ARCHIVE_RESOURCE_BUNDLES ({len(bundles)}): {sorted(bundles)}")
           assert any(b.endswith("UnityAdsResources.bundle") and "/Frameworks/" not in b.replace("\\", "/") for b in bundles), \
               "Expected UnityAdsResources.bundle inside main CarromClash.app bundle!"
+          app_bundles = [os.path.join(root, d) for d in os.listdir(root) if d.endswith(".app")]
+          assert app_bundles, "No .app bundle found inside xcarchive/Products/Applications!"
+          gs_in_app = os.path.join(app_bundles[0], "GoogleService-Info.plist")
+          assert os.path.isfile(gs_in_app), f"GoogleService-Info.plist missing inside archived app bundle: {gs_in_app}"
+          with open(gs_in_app, "rb") as f:
+              gs_data = plistlib.load(f)
+          assert gs_data.get("GOOGLE_APP_ID") == "1:403886749307:ios:cbd7e265a15a3f1196d4de", f"Unexpected GOOGLE_APP_ID: {gs_data.get('GOOGLE_APP_ID')}"
+          assert gs_data.get("IS_ANALYTICS_ENABLED") is True, f"IS_ANALYTICS_ENABLED must be True in archived app bundle!"
+          print(f"ARCHIVE_FIREBASE_PLIST_VERIFIED: {os.path.relpath(gs_in_app, root)} (IS_ANALYTICS_ENABLED=True)")
           assert found >= 2, f"Expected >=2 PrivacyInfo.xcprivacy manifests in archive, found {found}"
           print(f"POST-ARCHIVE PRIVACY & BUNDLE AUDIT PASSED ({found} manifests verified)")
           PYEOF

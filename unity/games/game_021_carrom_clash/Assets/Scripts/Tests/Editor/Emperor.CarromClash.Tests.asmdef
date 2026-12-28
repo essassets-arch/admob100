@@ -7,7 +7,8 @@
     "Unity.TextMeshPro",
     "Emperor.Core",
     "Emperor.Core.UI",
-    "Emperor.CarromClash"
+    "Emperor.CarromClash",
+    "Emperor.CarromClash.Editor"
   ],
   "includePlatforms": [
     "Editor"

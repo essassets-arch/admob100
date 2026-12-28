@@ -548,10 +548,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1041_Android43_Ios32_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1041_Android43_Ios33_AndRefreshTokenStrippedFromBackup()
         {
             Assert.AreEqual(43, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.41 Android release requires versionCode 43.");
-            Assert.AreEqual(32, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.27 iOS release requires build number 32.");
+            Assert.AreEqual(33, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.28 iOS release requires build number 33.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1441,6 +1441,31 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(bootstrap.Contains("https://push-api.emperorsmartsolutions.com"), "Bootstrap must target production Push API URL.");
             Assert.IsTrue(bootstrap.Contains("carromclash://oauth"), "Bootstrap must preserve carromclash://oauth non-push route.");
             Assert.IsTrue(bootstrap.Contains("PromptOnceOnFirstInit"), "Bootstrap must configure one-time Android 13+ permission prompt.");
+
+            // Native iOS Firebase Analytics (GA4 Stream 16629321366) parity checks
+            string iosDir = Path.Combine(Application.dataPath, "Plugins", "iOS");
+            string iosPlistPath = Path.Combine(iosDir, "GoogleService-Info.plist");
+            Assert.IsTrue(File.Exists(iosPlistPath), "Assets/Plugins/iOS/GoogleService-Info.plist must exist.");
+            string iosPlist = File.ReadAllText(iosPlistPath);
+            Assert.IsTrue(iosPlist.Contains("ess-multigame-notifications"), "GoogleService-Info.plist must target ess-multigame-notifications.");
+            Assert.IsTrue(iosPlist.Contains("1:403886749307:ios:cbd7e265a15a3f1196d4de"), "GoogleService-Info.plist must carry Carrom Clash iOS Firebase App ID.");
+            Assert.IsTrue(iosPlist.Contains("com.emperorsmartsolutions.carromclash"), "GoogleService-Info.plist must match Carrom Clash bundle ID.");
+            Assert.IsTrue(iosPlist.Contains("<key>IS_ANALYTICS_ENABLED</key>") && iosPlist.Contains("<true"), "GoogleService-Info.plist must enable IS_ANALYTICS_ENABLED for GA4 iOS stream.");
+            Assert.IsFalse(iosPlist.Contains("BEGIN PRIVATE KEY"), "GoogleService-Info.plist must never contain a private key.");
+
+            string iosAnalyticsBridge = File.ReadAllText(Path.Combine(iosDir, "CarromFirebaseAnalyticsBridge.mm"));
+            Assert.IsTrue(iosAnalyticsBridge.Contains("CarromIosAnalytics_Initialize"), "CarromFirebaseAnalyticsBridge.mm must export CarromIosAnalytics_Initialize.");
+            Assert.IsTrue(iosAnalyticsBridge.Contains("CarromIosAnalytics_SetUserId"), "CarromFirebaseAnalyticsBridge.mm must export CarromIosAnalytics_SetUserId.");
+            Assert.IsTrue(iosAnalyticsBridge.Contains("CarromIosAnalytics_SetUserProperty"), "CarromFirebaseAnalyticsBridge.mm must export CarromIosAnalytics_SetUserProperty.");
+            Assert.IsTrue(iosAnalyticsBridge.Contains("CarromIosAnalytics_LogEvent"), "CarromFirebaseAnalyticsBridge.mm must export CarromIosAnalytics_LogEvent.");
+            Assert.IsTrue(iosAnalyticsBridge.Contains("[FIRAnalytics logEventWithName:"), "CarromFirebaseAnalyticsBridge.mm must forward events to FIRAnalytics.");
+            Assert.IsTrue(iosAnalyticsBridge.Contains("[FIRApp configure]"), "CarromFirebaseAnalyticsBridge.mm must safely ensure FIRApp is configured.");
+
+            string analyticsCs = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromAnalytics.cs"));
+            Assert.IsTrue(analyticsCs.Contains("UNITY_IOS") && analyticsCs.Contains("CarromIosAnalytics_LogEvent"),
+                "CarromAnalytics.cs must bridge UNITY_IOS calls to CarromIosAnalytics_LogEvent.");
+            Assert.DoesNotThrow(() => Emperor.CarromClash.Editor.CarromIosBuilder.ValidateIosComplianceOrThrow(),
+                "CarromIosBuilder.ValidateIosComplianceOrThrow must pass with iOS Firebase Analytics wired.");
         }
 
         [Test]
@@ -1483,7 +1508,9 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.27\""), "CarromIosBuilder must target marketing version 1.0.27.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.28\""), "CarromIosBuilder must target marketing version 1.0.28.");
+            Assert.IsTrue(iosBuilder.Contains("pod 'FirebaseAnalytics', '~> 12.0'"), "CarromIosBuilder must include FirebaseAnalytics ~> 12.0 for iOS GA4.");
+            Assert.IsTrue(iosBuilder.Contains("FIREBASE_ANALYTICS_COLLECTION_ENABLED"), "CarromIosBuilder must enable FIREBASE_ANALYTICS_COLLECTION_ENABLED in Info.plist.");
             Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
                 "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
