@@ -18,7 +18,7 @@ on:
       build_number:
         description: "iOS CFBundleVersion build number (must increment per App Store Connect upload)"
         required: true
-        default: "34"
+        default: "35"
       bundle_version:
         description: "iOS CFBundleShortVersionString marketing version"
         required: false
@@ -307,8 +307,67 @@ jobs:
                 end
               end
             end
+            # Ensure [ESS] Embed Dynamic Pod Frameworks build phase exists on Unity-iPhone (idempotent)
+            # Fixes instant dyld crash on launch when CocoaPods ships a dynamic XCFramework (e.g., FBAudienceNetwork 6.22.1)
+            main_target = proj.targets.find { |t| t.name == "Unity-iPhone" }
+            if main_target
+              phase_name = "[ESS] Embed Dynamic Pod Frameworks"
+              main_target.shell_script_build_phases.select { |p| p.name == phase_name }.each(&:remove_from_project)
+              phase = main_target.new_shell_script_build_phase(phase_name)
+              phase.shell_path = "/bin/sh"
+              phase.shell_script = <<~SH
+                set -euo pipefail
+                APP_FW_DIR="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}"
+                UF_BIN="$APP_FW_DIR/UnityFramework.framework/UnityFramework"
+                if [ ! -f "$UF_BIN" ]; then
+                  echo "[ESS] UnityFramework binary missing at $UF_BIN"
+                  exit 1
+                fi
+                mkdir -p "$APP_FW_DIR"
+                RPATH_FWS=$(/usr/bin/otool -L "$UF_BIN" | awk '/@rpath\\/[^\\/]+\\.framework\\// { print $1 }' | sed -E 's|@rpath/([^/]+\\.framework)/.*|\\1|' | sort -u)
+                echo "[ESS] UnityFramework @rpath framework deps: ${RPATH_FWS:-<none>}"
+                for fw_bundle in $RPATH_FWS; do
+                  fw_name="${fw_bundle%.framework}"
+                  if [ "$fw_name" = "UnityFramework" ]; then
+                    continue
+                  fi
+                  dst_fw="$APP_FW_DIR/$fw_bundle"
+                  if [ -f "$dst_fw/$fw_name" ]; then
+                    echo "[ESS] Already embedded: $fw_bundle"
+                    continue
+                  fi
+                  src_fw=""
+                  for search_root in "${BUILT_PRODUCTS_DIR}/XCFrameworkIntermediates" "${PODS_CONFIGURATION_BUILD_DIR:-}" "${SRCROOT}/Pods"; do
+                    [ -n "$search_root" ] && [ -d "$search_root" ] || continue
+                    while IFS= read -r cand; do
+                      [ -n "$cand" ] || continue
+                      case "$cand" in
+                        *simulator*|*Simulator*|*macos*|*tvos*|*watchos*|*maccatalyst*) continue ;;
+                      esac
+                      if [ -f "$cand/$fw_name" ] && /usr/bin/file "$cand/$fw_name" | grep -q "dynamically linked shared library"; then
+                        src_fw="$cand"
+                        break
+                      fi
+                    done < <(find "$search_root" -maxdepth 5 -type d -name "$fw_bundle" 2>/dev/null)
+                    [ -n "$src_fw" ] && break
+                  done
+                  if [ -z "$src_fw" ]; then
+                    echo "ERROR: Required dynamic framework $fw_bundle referenced by UnityFramework not found in Pods/XCFrameworkIntermediates!"
+                    exit 1
+                  fi
+                  echo "[ESS] Embedding dynamic framework: $src_fw -> $dst_fw"
+                  rm -rf "$dst_fw"
+                  cp -RL "$src_fw" "$dst_fw"
+                  rm -rf "$dst_fw/Headers" "$dst_fw/PrivateHeaders" "$dst_fw/Modules"
+                  if [ "${CODE_SIGNING_ALLOWED:-NO}" = "YES" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+                    /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" --preserve-metadata=identifier,entitlements,flags --generate-entitlement-der "$dst_fw"
+                    echo "[ESS] Signed embedded framework: $fw_bundle"
+                  fi
+                done
+              SH
+            end
             proj.save
-            puts "Patched Unity-iPhone & UnityFramework signing + Swift libs cleanly for team #{ENV["APPLE_TEAM_ID"]}"
+            puts "Patched Unity-iPhone & UnityFramework signing + Swift libs + Dynamic Pod Embed cleanly for team #{ENV["APPLE_TEAM_ID"]}"
           '
 
           cat > "$EXPORT_PLIST" <<EOF
@@ -394,6 +453,62 @@ jobs:
           IPA_FILE=$(find "$EXPORT_DIR" -name "*.ipa" | head -n 1)
           echo "IPA_FILE=$IPA_FILE" >> "$GITHUB_ENV"
           ls -lh "$IPA_FILE"
+
+          # HARD DYLD / DYNAMIC FRAMEWORK INTEGRITY GATE on the ACTUAL exported .ipa!
+          # Prevents instant launch crashes like "dyld: Library not loaded: @rpath/FBAudienceNetwork.framework/FBAudienceNetwork"
+          IPA_CHECK_DIR="$RUNNER_TEMP/ipa_dyld_audit"
+          rm -rf "$IPA_CHECK_DIR"
+          mkdir -p "$IPA_CHECK_DIR"
+          unzip -q "$IPA_FILE" -d "$IPA_CHECK_DIR"
+          python3 - "$IPA_CHECK_DIR/Payload" <<'PYEOF'
+          import os, re, subprocess, sys
+          payload = sys.argv[1]
+          apps = [os.path.join(payload, d) for d in os.listdir(payload) if d.endswith(".app")]
+          assert apps, "No .app found inside exported IPA!"
+          app = apps[0]
+          fw_root = os.path.join(app, "Frameworks")
+          app_name = os.path.basename(app)[:-4]
+          exec_candidates = [os.path.join(app, app_name)]
+          if os.path.isdir(fw_root):
+              embedded_fws = sorted(d for d in os.listdir(fw_root) if d.endswith(".framework"))
+              print(f"IPA_EMBEDDED_FRAMEWORKS ({len(embedded_fws)}): {embedded_fws}")
+              for fw in embedded_fws:
+                  bin_path = os.path.join(fw_root, fw, fw[:-10])
+                  if os.path.isfile(bin_path):
+                      exec_candidates.append(bin_path)
+          else:
+              print("IPA_EMBEDDED_FRAMEWORKS (0): []")
+
+          missing = []
+          for bin_path in exec_candidates:
+              rel = os.path.relpath(bin_path, payload)
+              out = subprocess.check_output(["/usr/bin/otool", "-L", bin_path], text=True)
+              rpaths = re.findall(r"(@rpath/[^\s]+)", out)
+              for dep in sorted(set(rpaths)):
+                  sub = dep[len("@rpath/"):]
+                  if sub.startswith("libswift"):
+                      continue
+                  expected = os.path.join(fw_root, sub)
+                  if not os.path.isfile(expected):
+                      missing.append(f"{rel} -> MISSING {dep} (expected {os.path.relpath(expected, payload)})")
+                  else:
+                      print(f"DYLD_DEP_OK: {rel} -> {dep}")
+              # Ensure arm64 device architecture only (no simulator x86_64 slice)
+              arch_out = subprocess.check_output(["/usr/bin/lipo", "-archs", bin_path], text=True).strip()
+              print(f"ARCH_OK: {rel} -> {arch_out}")
+              assert "arm64" in arch_out.split(), f"{rel} missing arm64 slice ({arch_out})"
+              assert "x86_64" not in arch_out.split(), f"{rel} contains simulator x86_64 slice ({arch_out})"
+
+          if missing:
+              for m in missing:
+                  print(f"DYLD_AUDIT_FAIL: {m}")
+              raise SystemExit(f"IPA DYLD AUDIT FAILED: {len(missing)} unresolved @rpath dynamic dependencies!")
+
+          # Verify strict Apple Distribution code signature across app & every embedded framework
+          subprocess.check_call(["/usr/bin/codesign", "--verify", "--deep", "--strict", "--verbose=2", app])
+          print("IPA_CODESIGN_AND_DYLD_AUDIT_PASSED!")
+          PYEOF
+          rm -rf "$IPA_CHECK_DIR"
 
       - name: Upload Signed IPA to App Store Connect / TestFlight
         if: ${{ github.event.inputs.upload_to_testflight == 'true' }}

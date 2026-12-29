@@ -322,6 +322,59 @@ done
 ";
             pbx.AddShellScriptBuildPhase(mainTargetGuid, "[ESS] Copy Pod Resource Bundles", "/bin/sh", copyBundlesScript);
 
+            // Embed & sign any dynamic CocoaPods frameworks linked by UnityFramework (e.g., FBAudienceNetwork 6.22.1 Dynamic XCFramework)
+            // Prevents instant launch dyld crash: "Library not loaded: @rpath/FBAudienceNetwork.framework/FBAudienceNetwork"
+            const string embedDynamicFrameworksScript = @"set -euo pipefail
+APP_FW_DIR=""${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}""
+UF_BIN=""$APP_FW_DIR/UnityFramework.framework/UnityFramework""
+if [ ! -f ""$UF_BIN"" ]; then
+  echo ""[ESS] UnityFramework binary missing at $UF_BIN""
+  exit 1
+fi
+mkdir -p ""$APP_FW_DIR""
+# Discover every @rpath/<Name>.framework/<Name> dependency referenced by UnityFramework
+RPATH_FWS=$(/usr/bin/otool -L ""$UF_BIN"" | awk '/@rpath\/[^\/]+\.framework\// { print $1 }' | sed -E 's|@rpath/([^/]+\.framework)/.*|\1|' | sort -u)
+for fw_bundle in $RPATH_FWS; do
+  fw_name=""${fw_bundle%.framework}""
+  if [ ""$fw_name"" = ""UnityFramework"" ]; then
+    continue
+  fi
+  dst_fw=""$APP_FW_DIR/$fw_bundle""
+  if [ -f ""$dst_fw/$fw_name"" ]; then
+    echo ""[ESS] Already embedded: $fw_bundle""
+    continue
+  fi
+  src_fw=""""
+  for search_root in ""${BUILT_PRODUCTS_DIR}/XCFrameworkIntermediates"" ""${PODS_CONFIGURATION_BUILD_DIR:-}"" ""${SRCROOT}/Pods""; do
+    [ -n ""$search_root"" ] && [ -d ""$search_root"" ] || continue
+    while IFS= read -r cand; do
+      [ -n ""$cand"" ] || continue
+      case ""$cand"" in
+        *simulator*|*Simulator*|*macos*|*tvos*|*watchos*|*maccatalyst*) continue ;;
+      esac
+      if [ -f ""$cand/$fw_name"" ] && /usr/bin/file ""$cand/$fw_name"" | grep -q ""dynamically linked shared library""; then
+        src_fw=""$cand""
+        break
+      fi
+    done < <(find ""$search_root"" -maxdepth 5 -type d -name ""$fw_bundle"" 2>/dev/null)
+    [ -n ""$src_fw"" ] && break
+  done
+  if [ -z ""$src_fw"" ]; then
+    echo ""ERROR: Required dynamic framework $fw_bundle referenced by UnityFramework not found in Pods/XCFrameworkIntermediates!""
+    exit 1
+  fi
+  echo ""[ESS] Embedding dynamic framework: $src_fw -> $dst_fw""
+  rm -rf ""$dst_fw""
+  cp -RL ""$src_fw"" ""$dst_fw""
+  rm -rf ""$dst_fw/Headers"" ""$dst_fw/PrivateHeaders"" ""$dst_fw/Modules""
+  if [ ""${CODE_SIGNING_ALLOWED:-NO}"" = ""YES"" ] && [ -n ""${EXPANDED_CODE_SIGN_IDENTITY:-}"" ]; then
+    /usr/bin/codesign --force --sign ""${EXPANDED_CODE_SIGN_IDENTITY}"" --preserve-metadata=identifier,entitlements,flags --generate-entitlement-der ""$dst_fw""
+    echo ""[ESS] Signed embedded framework: $fw_bundle""
+  fi
+done
+";
+            pbx.AddShellScriptBuildPhase(mainTargetGuid, "[ESS] Embed Dynamic Pod Frameworks", "/bin/sh", embedDynamicFrameworksScript);
+
             // Write PBXProject BEFORE ProjectCapabilityManager modifies entitlements!
             pbx.WriteToFile(projectPath);
 

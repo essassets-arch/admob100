@@ -543,10 +543,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1042_Android44_Ios34_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1042_Android44_Ios35_AndRefreshTokenStrippedFromBackup()
         {
             Assert.AreEqual(44, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.42 Android release requires versionCode 44.");
-            Assert.AreEqual(34, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.29 iOS release requires build number 34.");
+            Assert.AreEqual(35, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.29 iOS release requires build number 35 (embeds dynamic FBAudienceNetwork.framework).");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
