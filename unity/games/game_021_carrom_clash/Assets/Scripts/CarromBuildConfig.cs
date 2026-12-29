@@ -46,6 +46,24 @@ namespace Emperor.CarromClash
         public string iosAppOpenUnitId = "ca-app-pub-9242941777849545/1772965139";
         public string iosNativeUnitId = "ca-app-pub-9242941777849545/1413359137";
 
+        // Verified Meta Audience Network Bidding Mediation IDs (App ID 1797934894631469; Bidding-only via Google AdMob Mediation)
+        public string metaAppId = "1797934894631469";
+        public string androidMetaBannerPlacementId = "1797934894631469_1797935021298123";
+        public string androidMetaInterstitialPlacementId = "1797934894631469_1797935037964788";
+        public string androidMetaRewardedPlacementId = "1797934894631469_1797935047964787";
+        public string androidMetaRewardedInterstitialPlacementId = "1797934894631469_1797935031298122";
+        public string androidMetaNativePlacementId = "1797934894631469_1797935044631454";
+        public string androidMetaNativeBannerPlacementId = "1797934894631469_1797935034631455";
+        public string androidMetaMediumRectanglePlacementId = "1797934894631469_1797935024631456";
+
+        public string iosMetaBannerPlacementId = "1797934894631469_1797935014631457";
+        public string iosMetaInterstitialPlacementId = "1797934894631469_1797935051298120";
+        public string iosMetaRewardedPlacementId = "1797934894631469_1797935041298121";
+        public string iosMetaRewardedInterstitialPlacementId = "1797934894631469_1797935027964789";
+        public string iosMetaNativePlacementId = "1797934894631469_1797935011298124";
+        public string iosMetaNativeBannerPlacementId = "1797934894631469_1797935007964791";
+        public string iosMetaMediumRectanglePlacementId = "1797934894631469_1797935017964790";
+
         // Public Google OAuth 2.0 Web Server Client ID (used by Android Credential Manager as serverClientId)
         public string googleWebClientId = "186676048596-cjr8b1a61ggrdtn7fhi0511a2lteaelj.apps.googleusercontent.com";
 

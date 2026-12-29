@@ -40,3 +40,20 @@
 # Preserve Google Play In-App Updates API
 -keep class com.google.android.play.core.appupdate.** { *; }
 -keep class com.google.android.play.core.install.** { *; }
+
+# Preserve Meta Audience Network SDK + Google AdMob Bidding Mediation Adapter (6.22.1.0)
+-keep class com.facebook.ads.** { *; }
+-keep interface com.facebook.ads.** { *; }
+-dontwarn com.facebook.ads.**
+-keep class com.google.ads.mediation.facebook.** { *; }
+-keep class com.google.ads.mediation.MetaAdapter { *; }
+-keepclassmembers class com.facebook.ads.AudienceNetworkAds* {
+    *** setAdvertiserTrackingEnabled(boolean);
+}
+-keepclassmembers class com.facebook.ads.AudienceNetworkAds$Settings* {
+    *** setAdvertiserTrackingEnabled(boolean);
+    *** build();
+}
+-keep class com.google.android.gms.ads.identifier.AdvertisingIdClient { *; }
+-keep class com.google.android.gms.ads.identifier.AdvertisingIdClient$Info { *; }
+-dontwarn com.google.android.gms.ads.identifier.**

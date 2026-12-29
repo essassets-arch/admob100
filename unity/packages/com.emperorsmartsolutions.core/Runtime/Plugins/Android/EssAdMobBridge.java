@@ -711,8 +711,18 @@ public final class EssAdMobBridge {
         });
     }
 
+    private static boolean isMetaMediationAdapterPresent() {
+        try {
+            Class.forName("com.google.ads.mediation.facebook.FacebookMediationAdapter");
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public static String getDiagnosticSummaryJson() {
         return "{\"adsStarted\":" + INITIALIZED.get()
+                + ",\"hasMetaAdapter\":" + isMetaMediationAdapterPresent()
                 + ",\"bannerAtTop\":" + sBannerAtTop
                 + ",\"bannerShouldShow\":" + sBannerShouldBeVisible
                 + ",\"gmaBanner\":" + sBannerLoaded

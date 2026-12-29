@@ -126,6 +126,14 @@ namespace Emperor.CarromClash.Editor
             {
                 throw new Exception("iOS compliance guard failed — Google TEST AdMob Unit ID cannot ship to App Store!");
             }
+            if (!string.Equals(cfg.metaAppId, "1797934894631469", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosMetaBannerPlacementId, "1797934894631469_1797935014631457", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosMetaInterstitialPlacementId, "1797934894631469_1797935051298120", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosMetaRewardedPlacementId, "1797934894631469_1797935041298121", StringComparison.Ordinal) ||
+                !string.Equals(cfg.iosMetaNativePlacementId, "1797934894631469_1797935011298124", StringComparison.Ordinal))
+            {
+                throw new Exception("iOS compliance guard failed — CarromBuildConfig Meta Audience Network iOS placement IDs mismatch app 1797934894631469.");
+            }
         }
 
         [MenuItem("Emperor/Carrom Clash/Build iOS Xcode Project (App Store)")]
@@ -389,7 +397,7 @@ done
 
             plist.WriteToFile(plistPath);
 
-            // 5. Generate CocoaPods Podfile linking Firebase Analytics (GA4) + Google Mobile Ads 13.x + UMP 3.1
+            // 5. Generate CocoaPods Podfile linking Firebase Analytics (GA4) + Google Mobile Ads 13.x + UMP 3.1 + Meta Audience Network Bidding Adapter 6.22.1.0
             //    (ESSiOSPostProcessBuild [priority 60] also injects FirebaseMessaging & FirebaseAppCheck into UnityFramework idempotently.)
             string podfilePath = Path.Combine(pathToBuiltProject, "Podfile");
             string podfile = @"source 'https://cdn.cocoapods.org/'
@@ -400,6 +408,7 @@ target 'UnityFramework' do
   pod 'FirebaseAnalytics', '~> 12.0'
   pod 'Google-Mobile-Ads-SDK', '~> 13.3'
   pod 'GoogleUserMessagingPlatform', '~> 3.1'
+  pod 'GoogleMobileAdsMediationFacebook', '6.22.1.0'
 end
 
 target 'Unity-iPhone' do

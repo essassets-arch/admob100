@@ -26,6 +26,13 @@
 #define ESS_HAS_UMP_SDK 0
 #endif
 
+#if __has_include(<FBAudienceNetwork/FBAudienceNetwork.h>)
+#import <FBAudienceNetwork/FBAudienceNetwork.h>
+#define ESS_HAS_META_AUDIENCE_NETWORK 1
+#else
+#define ESS_HAS_META_AUDIENCE_NETWORK 0
+#endif
+
 extern "C" void UnitySendMessage(const char *obj, const char *method, const char *msg);
 extern "C" void UnityPause(int pause);
 extern "C" int UnityIsPaused(void);
@@ -284,6 +291,7 @@ static NSString *EssSafeString(const char *cstr) {
     NSDictionary *payload = @{
         @"appVer": [NSString stringWithFormat:@"%@ (%@)", shortVer, buildVer],
         @"adsStarted": @(self.adsStarted),
+        @"hasMetaAdapter": @(ESS_HAS_META_AUDIENCE_NETWORK),
         @"umpStatus": @(umpConsentStatus),
         @"privacyReq": @(privacyReq),
         @"gdprApplies": @(gdprApplies),
@@ -544,11 +552,22 @@ static NSString *EssSafeString(const char *cstr) {
     });
 }
 
+- (void)syncMetaAdvertiserTrackingFromAtt {
+#if ESS_HAS_META_AUDIENCE_NETWORK
+    BOOL attGranted = NO;
+    if (@available(iOS 14.5, *)) {
+        attGranted = (ATTrackingManager.trackingAuthorizationStatus == ATTrackingManagerAuthorizationStatusAuthorized);
+    }
+    [FBAdSettings setAdvertiserTrackingEnabled:attGranted];
+#endif
+}
+
 - (void)invokeAttPromptWithFailsafe {
     if (self.attPromptDispatched) return;
     self.attPromptDispatched = YES;
     if (@available(iOS 14.5, *)) {
         if (ATTrackingManager.trackingAuthorizationStatus != ATTrackingManagerAuthorizationStatusNotDetermined) {
+            [self syncMetaAdvertiserTrackingFromAtt];
             [self startMobileAdsSdk];
             return;
         }
@@ -557,16 +576,19 @@ static NSString *EssSafeString(const char *cstr) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (strongSelf && !strongSelf.adsStarted) {
+                [strongSelf syncMetaAdvertiserTrackingFromAtt];
                 [strongSelf startMobileAdsSdk];
             }
         });
         [ATTrackingManager requestTrackingAuthorizationWithCompletionHandler:^(ATTrackingManagerAuthorizationStatus newStatus) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (strongSelf) {
+                [strongSelf syncMetaAdvertiserTrackingFromAtt];
                 [strongSelf startMobileAdsSdk];
             }
         }];
     } else {
+        [self syncMetaAdvertiserTrackingFromAtt];
         [self startMobileAdsSdk];
     }
 }
@@ -574,12 +596,14 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)startMobileAdsSdk {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (self.adsStarted) {
+            [self syncMetaAdvertiserTrackingFromAtt];
             [self setupAdaptiveBannerIfNeeded];
             [self updateBannerVisibility];
             [self sendUnityMethod:@"OnNativeAdsReady" message:@"1"];
             return;
         }
         self.adsStarted = YES;
+        [self syncMetaAdvertiserTrackingFromAtt];
         [GADMobileAds sharedInstance].audioVideoManager.audioSessionIsApplicationManaged = NO;
         __weak typeof(self) weakSelf = self;
         [[GADMobileAds sharedInstance] startWithCompletionHandler:^(GADInitializationStatus * _Nonnull status) {

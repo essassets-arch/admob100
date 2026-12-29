@@ -149,7 +149,11 @@ namespace Emperor.CarromClash.Editor
             if (mainTxt.Contains("com.unity3d.ads:unity-ads", StringComparison.Ordinal) ||
                 mainTxt.Contains("com.google.ads.mediation:unity", StringComparison.Ordinal))
             {
-                throw new Exception("mainTemplate.gradle must NOT declare Unity Ads SDK or mediation adapter (AdMob-only policy).");
+                throw new Exception("mainTemplate.gradle must NOT declare Unity Ads SDK or mediation adapter.");
+            }
+            if (!mainTxt.Contains("com.google.ads.mediation:facebook:6.22.1.0", StringComparison.Ordinal))
+            {
+                throw new Exception("mainTemplate.gradle must declare com.google.ads.mediation:facebook:6.22.1.0 for Meta Audience Network Bidding Mediation.");
             }
             if (!mainTxt.Contains("com.google.android.play:app-update", StringComparison.Ordinal))
             {

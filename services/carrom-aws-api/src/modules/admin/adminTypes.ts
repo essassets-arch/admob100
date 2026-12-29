@@ -177,6 +177,28 @@ export interface AdminAdsConfig {
     nativeAdvanced: string;
     appOpen: string;
   };
+  metaMediation: {
+    enabled: boolean;
+    appId: string;
+    androidPlacementIds: {
+      banner: string;
+      interstitial: string;
+      rewarded: string;
+      rewardedInterstitial: string;
+      native: string;
+      nativeBanner: string;
+      mediumRectangle: string;
+    };
+    iosPlacementIds: {
+      banner: string;
+      interstitial: string;
+      rewarded: string;
+      rewardedInterstitial: string;
+      native: string;
+      nativeBanner: string;
+      mediumRectangle: string;
+    };
+  };
   placements: AdminAdPlacementConfig[];
 }
 
@@ -464,6 +486,28 @@ export function createDefaultCarromAdminConfig(): CarromAdminConfigBlob {
         nativeAdvanced: "ca-app-pub-9242941777849545/1413359137",
         appOpen: "ca-app-pub-9242941777849545/1772965139",
       },
+      metaMediation: {
+        enabled: true,
+        appId: "1797934894631469",
+        androidPlacementIds: {
+          banner: "1797934894631469_1797935021298123",
+          interstitial: "1797934894631469_1797935037964788",
+          rewarded: "1797934894631469_1797935047964787",
+          rewardedInterstitial: "1797934894631469_1797935031298122",
+          native: "1797934894631469_1797935044631454",
+          nativeBanner: "1797934894631469_1797935034631455",
+          mediumRectangle: "1797934894631469_1797935024631456",
+        },
+        iosPlacementIds: {
+          banner: "1797934894631469_1797935014631457",
+          interstitial: "1797934894631469_1797935051298120",
+          rewarded: "1797934894631469_1797935041298121",
+          rewardedInterstitial: "1797934894631469_1797935027964789",
+          native: "1797934894631469_1797935011298124",
+          nativeBanner: "1797934894631469_1797935007964791",
+          mediumRectangle: "1797934894631469_1797935017964790",
+        },
+      },
       placements: [
         { id: "lobby_banner", label: "Bottom Banner (Lounge / Tricks / Armory / Ranks)", group: "banner", enabled: true, dailyCap: 0, cooldownSec: 50, unitIdOverrideAndroid: "", unitIdOverrideIos: "" },
         { id: "gameplay_top_banner", label: "Top Fixed Gameplay Banner Dock (Online & Offline)", group: "banner", enabled: true, dailyCap: 0, cooldownSec: 50, unitIdOverrideAndroid: "", unitIdOverrideIos: "" },
@@ -585,6 +629,18 @@ export function mergeAdminConfig(raw: unknown): CarromAdminConfigBlob {
         ...(mergedAds as unknown as AdminAdsConfig),
         androidUnitIds: { ...defaults.ads.androidUnitIds, ...(src.ads?.androidUnitIds ?? {}) },
         iosUnitIds: { ...defaults.ads.iosUnitIds, ...(src.ads?.iosUnitIds ?? {}) },
+        metaMediation: {
+          ...defaults.ads.metaMediation,
+          ...(src.ads?.metaMediation ?? {}),
+          androidPlacementIds: {
+            ...defaults.ads.metaMediation.androidPlacementIds,
+            ...(src.ads?.metaMediation?.androidPlacementIds ?? {}),
+          },
+          iosPlacementIds: {
+            ...defaults.ads.metaMediation.iosPlacementIds,
+            ...(src.ads?.metaMediation?.iosPlacementIds ?? {}),
+          },
+        },
         placements:
           Array.isArray(src.ads?.placements) && src.ads.placements.length > 0
             ? src.ads.placements

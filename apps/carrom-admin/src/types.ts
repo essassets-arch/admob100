@@ -461,6 +461,28 @@ export interface AdsConfig {
     nativeAdvanced: string;
     appOpen: string;
   };
+  metaMediation: {
+    enabled: boolean;
+    appId: string;
+    androidPlacementIds: {
+      banner: string;
+      interstitial: string;
+      rewarded: string;
+      rewardedInterstitial: string;
+      native: string;
+      nativeBanner: string;
+      mediumRectangle: string;
+    };
+    iosPlacementIds: {
+      banner: string;
+      interstitial: string;
+      rewarded: string;
+      rewardedInterstitial: string;
+      native: string;
+      nativeBanner: string;
+      mediumRectangle: string;
+    };
+  };
   placements: AdPlacement[];
 }
 

@@ -102,7 +102,7 @@ export const AdsControlPage: React.FC<{
     <>
       <div className="cc-page-head">
         <div>
-          <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Ads Control (Google AdMob)</h2>
+          <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Ads Control (AdMob + Meta Bidding)</h2>
           <p className="cc-page-sub">Manage master switches, pacing timers, every button placement, Ad Unit IDs, and verified rewarded payouts.</p>
         </div>
         {tab !== "payouts" ? (
@@ -272,6 +272,7 @@ export const AdsControlPage: React.FC<{
       ) : null}
 
       {tab === "units" ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div className="cc-split-50-50">
           <div className="cc-card">
             <div className="cc-card-head"><h3 className="cc-card-title">Android AdMob IDs</h3></div>
@@ -314,6 +315,56 @@ export const AdsControlPage: React.FC<{
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="cc-card">
+          <div className="cc-card-head">
+            <div>
+              <h3 className="cc-card-title">Meta Audience Network (AdMob Bidding Mediation)</h3>
+              <p className="cc-card-sub">Bidding-only partner inside Google AdMob Mediation groups</p>
+            </div>
+            <label className="cc-switch">
+              <input type="checkbox" checked={draft.metaMediation.enabled} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, enabled: e.target.checked } })} />
+              <span className="cc-switch-track" />
+            </label>
+          </div>
+          <div className="cc-card-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="cc-field" style={{ maxWidth: 320 }}>
+              <label className="cc-label">Meta App ID</label>
+              <input className="cc-input mono" disabled={!canEdit} value={draft.metaMediation.appId} onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, appId: e.target.value } })} />
+            </div>
+            <div className="cc-split-50-50">
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <strong style={{ fontSize: 13 }}>Android Placement IDs (Ad Space for android)</strong>
+                {(["banner", "interstitial", "rewarded", "rewardedInterstitial", "native", "nativeBanner", "mediumRectangle"] as const).map((k) => (
+                  <div key={k} className="cc-field">
+                    <label className="cc-label" style={{ textTransform: "capitalize" }}>{k.replace(/([A-Z])/g, " $1")}</label>
+                    <input
+                      className="cc-input mono"
+                      disabled={!canEdit}
+                      value={draft.metaMediation.androidPlacementIds[k]}
+                      onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, androidPlacementIds: { ...draft.metaMediation.androidPlacementIds, [k]: e.target.value } } })}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <strong style={{ fontSize: 13 }}>iOS Placement IDs (Ad Space for ios)</strong>
+                {(["banner", "interstitial", "rewarded", "rewardedInterstitial", "native", "nativeBanner", "mediumRectangle"] as const).map((k) => (
+                  <div key={k} className="cc-field">
+                    <label className="cc-label" style={{ textTransform: "capitalize" }}>{k.replace(/([A-Z])/g, " $1")}</label>
+                    <input
+                      className="cc-input mono"
+                      disabled={!canEdit}
+                      value={draft.metaMediation.iosPlacementIds[k]}
+                      onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, iosPlacementIds: { ...draft.metaMediation.iosPlacementIds, [k]: e.target.value } } })}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
         </div>
       ) : null}
 

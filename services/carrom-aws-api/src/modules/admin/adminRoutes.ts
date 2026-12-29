@@ -266,6 +266,28 @@ const AdsUpdateSchema = z
       nativeAdvanced: z.string().trim().max(120),
       appOpen: z.string().trim().max(120),
     }),
+    metaMediation: z.object({
+      enabled: z.boolean(),
+      appId: z.string().trim().max(64),
+      androidPlacementIds: z.object({
+        banner: z.string().trim().max(120),
+        interstitial: z.string().trim().max(120),
+        rewarded: z.string().trim().max(120),
+        rewardedInterstitial: z.string().trim().max(120),
+        native: z.string().trim().max(120),
+        nativeBanner: z.string().trim().max(120),
+        mediumRectangle: z.string().trim().max(120),
+      }),
+      iosPlacementIds: z.object({
+        banner: z.string().trim().max(120),
+        interstitial: z.string().trim().max(120),
+        rewarded: z.string().trim().max(120),
+        rewardedInterstitial: z.string().trim().max(120),
+        native: z.string().trim().max(120),
+        nativeBanner: z.string().trim().max(120),
+        mediumRectangle: z.string().trim().max(120),
+      }),
+    }),
     placements: z
       .array(
         z.object({
@@ -1162,7 +1184,7 @@ export function registerCarromAdminRoutes(
       action: "ADS_CONFIG_UPDATED",
       entityType: "ads_control",
       entityId: "carrom_clash_021",
-      reason: "Updated Google AdMob placement settings",
+      reason: "Updated Google AdMob & Meta Audience Network mediation settings",
       meta: {
         masterAndroidEnabled: parsed.data.masterAndroidEnabled,
         masterIosEnabled: parsed.data.masterIosEnabled,

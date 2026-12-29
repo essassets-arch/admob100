@@ -1474,10 +1474,30 @@ namespace Emperor.CarromClash.Tests
             string mainTpl = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle"));
             Assert.IsFalse(mainTpl.Contains("com.unity3d.ads:unity-ads", StringComparison.OrdinalIgnoreCase), "mainTemplate.gradle must NOT declare unity-ads.");
             Assert.IsFalse(mainTpl.Contains("com.google.ads.mediation:unity", StringComparison.OrdinalIgnoreCase), "mainTemplate.gradle must NOT declare Unity mediation adapter.");
+            Assert.IsTrue(mainTpl.Contains("com.google.ads.mediation:facebook:6.22.1.0", StringComparison.Ordinal), "mainTemplate.gradle must declare Meta Audience Network AdMob Mediation adapter 6.22.1.0.");
 
             string proguard = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "proguard-user.txt"));
             Assert.IsFalse(proguard.Contains("com.unity3d.ads", StringComparison.OrdinalIgnoreCase), "proguard-user.txt must NOT keep Unity Ads.");
             Assert.IsFalse(proguard.Contains("com.google.ads.mediation.unity", StringComparison.OrdinalIgnoreCase), "proguard-user.txt must NOT keep Unity Mediation.");
+            Assert.IsTrue(proguard.Contains("com.google.ads.mediation.facebook.**", StringComparison.Ordinal) && proguard.Contains("com.facebook.ads.**", StringComparison.Ordinal),
+                "proguard-user.txt must keep Meta Audience Network SDK & AdMob Mediation adapter.");
+
+            // Verify all 14 exact Meta Audience Network Bidding Placement IDs (App 1797934894631469)
+            Assert.AreEqual("1797934894631469", cfg.metaAppId);
+            Assert.AreEqual("1797934894631469_1797935021298123", cfg.androidMetaBannerPlacementId);
+            Assert.AreEqual("1797934894631469_1797935037964788", cfg.androidMetaInterstitialPlacementId);
+            Assert.AreEqual("1797934894631469_1797935047964787", cfg.androidMetaRewardedPlacementId);
+            Assert.AreEqual("1797934894631469_1797935031298122", cfg.androidMetaRewardedInterstitialPlacementId);
+            Assert.AreEqual("1797934894631469_1797935044631454", cfg.androidMetaNativePlacementId);
+            Assert.AreEqual("1797934894631469_1797935034631455", cfg.androidMetaNativeBannerPlacementId);
+            Assert.AreEqual("1797934894631469_1797935024631456", cfg.androidMetaMediumRectanglePlacementId);
+            Assert.AreEqual("1797934894631469_1797935014631457", cfg.iosMetaBannerPlacementId);
+            Assert.AreEqual("1797934894631469_1797935051298120", cfg.iosMetaInterstitialPlacementId);
+            Assert.AreEqual("1797934894631469_1797935041298121", cfg.iosMetaRewardedPlacementId);
+            Assert.AreEqual("1797934894631469_1797935027964789", cfg.iosMetaRewardedInterstitialPlacementId);
+            Assert.AreEqual("1797934894631469_1797935011298124", cfg.iosMetaNativePlacementId);
+            Assert.AreEqual("1797934894631469_1797935007964791", cfg.iosMetaNativeBannerPlacementId);
+            Assert.AreEqual("1797934894631469_1797935017964790", cfg.iosMetaMediumRectanglePlacementId);
 
             // Verify analytics logs pure AdMob events cleanly
             var analyticsSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromAnalytics.cs"));
@@ -1494,6 +1514,8 @@ namespace Emperor.CarromClash.Tests
             Assert.IsTrue(iosBuilder.Contains("FIREBASE_ANALYTICS_COLLECTION_ENABLED"), "CarromIosBuilder must enable FIREBASE_ANALYTICS_COLLECTION_ENABLED in Info.plist.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3.");
             Assert.IsTrue(iosBuilder.Contains("pod 'GoogleUserMessagingPlatform', '~> 3.1'"), "CarromIosBuilder must use GoogleUserMessagingPlatform ~> 3.1.");
+            Assert.IsTrue(iosBuilder.Contains("pod 'GoogleMobileAdsMediationFacebook', '6.22.1.0'"), "CarromIosBuilder must include Meta Audience Network AdMob Mediation adapter 6.22.1.0.");
+            Assert.IsTrue(iosBuilder.Contains("v9wttpbfk9.skadnetwork") && iosBuilder.Contains("n38lu8286q.skadnetwork"), "CarromIosBuilder must include Meta SKAdNetwork IDs.");
             Assert.IsFalse(iosBuilder.Contains("pod 'UnityAds'", StringComparison.OrdinalIgnoreCase), "CarromIosBuilder must NOT include UnityAds pod.");
             Assert.IsFalse(iosBuilder.Contains("GoogleMobileAdsMediationUnity", StringComparison.OrdinalIgnoreCase), "CarromIosBuilder must NOT include Unity Mediation adapter pod.");
             Assert.IsFalse(iosBuilder.Contains("4468km3qt4.skadnetwork", StringComparison.OrdinalIgnoreCase), "CarromIosBuilder must NOT include Unity Ads SKAdNetwork ID.");
@@ -1509,12 +1531,14 @@ namespace Emperor.CarromClash.Tests
             Assert.IsFalse(androidBridge.Contains("configureUnityAdsFallback", StringComparison.OrdinalIgnoreCase));
             Assert.IsFalse(androidBridge.Contains("com.unity3d.ads", StringComparison.OrdinalIgnoreCase));
             Assert.IsFalse(androidBridge.Contains("com.google.ads.mediation.unity", StringComparison.OrdinalIgnoreCase));
+            Assert.IsTrue(androidBridge.Contains("FacebookMediationAdapter") && androidBridge.Contains("hasMetaAdapter"));
             Assert.IsTrue(androidBridge.Contains("REWARDED_CALLBACK_SENT"));
 
             string iosBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "iOS", "EssAdMobBridge.mm"));
             Assert.IsFalse(iosBridge.Contains("EssIosAdMob_ConfigureUnityAdsFallback", StringComparison.OrdinalIgnoreCase));
             Assert.IsFalse(iosBridge.Contains("UnityAds", StringComparison.OrdinalIgnoreCase));
             Assert.IsFalse(iosBridge.Contains("GADMediationAdapterUnity", StringComparison.OrdinalIgnoreCase));
+            Assert.IsTrue(iosBridge.Contains("FBAdSettings setAdvertiserTrackingEnabled") && iosBridge.Contains("hasMetaAdapter"));
             Assert.IsTrue(iosBridge.Contains("[strongSelf loadInterstitial];") && iosBridge.Contains("[strongSelf loadAppOpen];"),
                 "iOS EssAdMobBridge.mm must preload Interstitial and App Open alongside Rewarded on GMA init.");
             Assert.IsTrue(iosBridge.Contains("UnityPause(1)") && iosBridge.Contains("UnityPause(0)"),
