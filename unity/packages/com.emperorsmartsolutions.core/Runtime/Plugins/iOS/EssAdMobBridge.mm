@@ -9,7 +9,6 @@
 #import <AVFoundation/AVFoundation.h>
 #import <AppTrackingTransparency/AppTrackingTransparency.h>
 #import <AdSupport/AdSupport.h>
-#import <objc/message.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,21 +24,6 @@
 #define ESS_HAS_UMP_SDK 1
 #else
 #define ESS_HAS_UMP_SDK 0
-#endif
-
-#if __has_include(<UnityAds/UnityAds.h>) && __has_include(<UnityAds/UnityAds-Swift.h>)
-#import <UnityAds/UnityAds.h>
-#import <UnityAds/UnityAds-Swift.h>
-#define ESS_HAS_UNITY_ADS_SDK 1
-#else
-#define ESS_HAS_UNITY_ADS_SDK 0
-#endif
-
-#if __has_include(<UnityAdapter/GADMediationAdapterUnity.h>)
-#import <UnityAdapter/GADMediationAdapterUnity.h>
-#define ESS_HAS_UNITY_MEDIATION_ADAPTER 1
-#else
-#define ESS_HAS_UNITY_MEDIATION_ADAPTER 0
 #endif
 
 extern "C" void UnitySendMessage(const char *obj, const char *method, const char *msg);
@@ -108,73 +92,6 @@ static NSString *EssSafeString(const char *cstr) {
     return [NSString stringWithUTF8String:cstr] ?: @"";
 }
 
-#if ESS_HAS_UNITY_ADS_SDK
-@interface EssUnityInterstitialDelegate : NSObject <UADSInterstitialShowDelegate>
-@property (nonatomic, copy) void (^onShowStart)(void);
-@property (nonatomic, copy) void (^onShowFinished)(void);
-@property (nonatomic, copy) void (^onShowFailed)(NSInteger code, NSString *message);
-@end
-
-@implementation EssUnityInterstitialDelegate
-- (void)showDidStart:(UADSInterstitialAd *)unityAd {
-    if (self.onShowStart) self.onShowStart();
-}
-- (void)showDidClick:(UADSInterstitialAd *)unityAd {}
-- (void)showDidComplete:(UADSInterstitialAd *)unityAd with:(enum UADSShowFinishState)finishState {
-    if (self.onShowFinished) self.onShowFinished();
-}
-- (void)showDidFail:(UADSInterstitialAd *)unityAd error:(id<UnityAdsError>)error {
-    NSInteger code = error ? error.code : -1;
-    NSString *msg = error ? (error.message ?: @"") : @"";
-    if (self.onShowFailed) {
-        self.onShowFailed(code, msg);
-    } else if (self.onShowFinished) {
-        self.onShowFinished();
-    }
-}
-@end
-
-@interface EssUnityRewardedDelegate : NSObject <UADSRewardedShowDelegate>
-@property (nonatomic, copy) void (^onShowStart)(void);
-@property (nonatomic, copy) void (^onReward)(void);
-@property (nonatomic, copy) void (^onComplete)(BOOL completed);
-@property (nonatomic, copy) void (^onFail)(NSInteger code, NSString *message);
-@end
-
-@implementation EssUnityRewardedDelegate
-- (void)showDidStart:(UADSRewardedAd *)unityAd {
-    if (self.onShowStart) self.onShowStart();
-}
-- (void)showDidClick:(UADSRewardedAd *)unityAd {}
-- (void)showDidReceiveReward:(UADSRewardedAd *)unityAd {
-    if (self.onReward) self.onReward();
-}
-- (void)showDidComplete:(UADSRewardedAd *)unityAd with:(enum UADSShowFinishState)finishState {
-    if (self.onComplete) self.onComplete(finishState == UADSShowFinishStateCompleted);
-}
-- (void)showDidFail:(UADSRewardedAd *)unityAd error:(id<UnityAdsError>)error {
-    NSInteger code = error ? error.code : -1;
-    NSString *msg = error ? (error.message ?: @"") : @"";
-    if (self.onFail) self.onFail(code, msg);
-}
-@end
-
-@interface EssUnityBannerDelegate : NSObject <UADSBannerAdDelegate>
-@property (nonatomic, copy) void (^onImpression)(void);
-@property (nonatomic, copy) void (^onFailShow)(void);
-@end
-
-@implementation EssUnityBannerDelegate
-- (void)bannerImpression:(UADSBannerAd *)banner {
-    if (self.onImpression) self.onImpression();
-}
-- (void)bannerDidClick:(UADSBannerAd *)banner {}
-- (void)bannerDidFailShow:(UADSBannerAd *)banner error:(id<UnityAdsError>)error {
-    if (self.onFailShow) self.onFailShow();
-}
-@end
-#endif
-
 #if ESS_HAS_GMA_SDK
 @interface EssIosAdMobController : NSObject <GADBannerViewDelegate, GADFullScreenContentDelegate, GADNativeAdLoaderDelegate, GADNativeAdDelegate>
 @property (nonatomic, copy) NSString *unityObjectName;
@@ -211,7 +128,6 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) BOOL bannerShouldShow;
 @property (nonatomic, assign) BOOL bannerAtTop;
 @property (nonatomic, strong) NSArray<NSLayoutConstraint *> *adMobBannerConstraints;
-@property (nonatomic, strong) NSArray<NSLayoutConstraint *> *unityBannerConstraints;
 @property (nonatomic, assign) BOOL bannerLoaded;
 @property (nonatomic, assign) BOOL bannerFailed;
 @property (nonatomic, assign) BOOL bannerLoading;
@@ -220,7 +136,6 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) BOOL rewardedCallbackSent;
 @property (nonatomic, assign) BOOL rewardedInFlight;
 @property (nonatomic, assign) BOOL showingRewarded;
-@property (nonatomic, assign) BOOL interstitialAllowUnityFallback;
 @property (nonatomic, copy) NSString *pendingRewardedUserId;
 @property (nonatomic, copy) NSString *pendingRewardedCustomData;
 @property (nonatomic, copy) NSString *activeFullScreenFormat;
@@ -228,10 +143,6 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, assign) NSTimeInterval lastInterstitialLoadAt;
 @property (nonatomic, assign) NSTimeInterval lastRewardedLoadAt;
 @property (nonatomic, assign) NSTimeInterval lastAppOpenLoadAt;
-@property (nonatomic, assign) NSTimeInterval lastUnityInitAttemptAt;
-@property (nonatomic, assign) NSTimeInterval lastUnityInterstitialLoadAt;
-@property (nonatomic, assign) NSTimeInterval lastUnityRewardedLoadAt;
-@property (nonatomic, assign) NSTimeInterval lastUnityBannerLoadAt;
 @property (nonatomic, assign) BOOL interstitialLoading;
 @property (nonatomic, assign) BOOL rewardedLoading;
 @property (nonatomic, assign) BOOL appOpenLoading;
@@ -250,33 +161,7 @@ static NSString *EssSafeString(const char *cstr) {
 @property (nonatomic, strong) id<GADFullScreenPresentingAd> presentingGmaAd;
 @property (nonatomic, weak) UIViewController *presentingViewControllerRef;
 @property (nonatomic, assign) NSInteger appOpenPendingRetries;
-
-// Unity Ads Direct SDK Fallback Waterfall State
-@property (nonatomic, copy) NSString *unityGameId;
-@property (nonatomic, copy) NSString *unityBannerPlacement;
-@property (nonatomic, copy) NSString *unityInterstitialPlacement;
-@property (nonatomic, copy) NSString *unityRewardedPlacement;
-@property (nonatomic, assign) BOOL unityTestMode;
-@property (nonatomic, assign) BOOL unityInitStarted;
-@property (nonatomic, assign) BOOL unityInitialized;
-@property (nonatomic, assign) BOOL unityInterstitialLoading;
-@property (nonatomic, assign) BOOL unityRewardedLoading;
-@property (nonatomic, assign) BOOL unityBannerLoading;
-@property (nonatomic, assign) BOOL unityRewardedEarned;
-@property (nonatomic, assign) NSInteger unityInterstitialRetryAttempt;
-@property (nonatomic, assign) NSInteger unityRewardedRetryAttempt;
-@property (nonatomic, assign) NSInteger unityBannerRetryAttempt;
 @property (nonatomic, strong) NSMutableArray<NSString *> *recentDiagnostics;
-#if ESS_HAS_UNITY_ADS_SDK
-@property (nonatomic, strong) UADSInterstitialAd *unityInterstitialAd;
-@property (nonatomic, strong) UADSRewardedAd *unityRewardedAd;
-@property (nonatomic, strong) UADSInterstitialAd *presentingUnityInterstitialAd;
-@property (nonatomic, strong) UADSRewardedAd *presentingUnityRewardedAd;
-@property (nonatomic, strong) UADSBannerAd *unityBannerAd;
-@property (nonatomic, strong) EssUnityInterstitialDelegate *unityInterstitialDelegate;
-@property (nonatomic, strong) EssUnityRewardedDelegate *unityRewardedDelegate;
-@property (nonatomic, strong) EssUnityBannerDelegate *unityBannerDelegate;
-#endif
 @end
 
 @implementation EssIosAdMobController
@@ -389,14 +274,6 @@ static NSString *EssSafeString(const char *cstr) {
             }
         }
     }
-    BOOL unityInterReady = NO;
-    BOOL unityRewReady = NO;
-    BOOL unityBannerReady = NO;
-#if ESS_HAS_UNITY_ADS_SDK
-    unityInterReady = (self.unityInterstitialAd != nil);
-    unityRewReady = (self.unityRewardedAd != nil);
-    unityBannerReady = (self.unityBannerAd != nil);
-#endif
     NSArray<NSString *> *recentCopy = @[];
     @synchronized (self) {
         recentCopy = self.recentDiagnostics ? [self.recentDiagnostics copy] : @[];
@@ -407,23 +284,17 @@ static NSString *EssSafeString(const char *cstr) {
     NSDictionary *payload = @{
         @"appVer": [NSString stringWithFormat:@"%@ (%@)", shortVer, buildVer],
         @"adsStarted": @(self.adsStarted),
-        @"hasUnitySdk": @(ESS_HAS_UNITY_ADS_SDK),
-        @"hasUnityAdapter": @(ESS_HAS_UNITY_MEDIATION_ADAPTER),
         @"umpStatus": @(umpConsentStatus),
         @"privacyReq": @(privacyReq),
         @"gdprApplies": @(gdprApplies),
         @"attStatus": @(attStatus),
         @"idfa": idfaStr,
-        @"unityInit": @(self.unityInitialized),
         @"presenting": @(self.activeFullScreenFormat.length > 0),
         @"bannerAtTop": @(self.bannerAtTop),
         @"bannerShouldShow": @(self.bannerShouldShow),
         @"gmaBanner": @(self.bannerLoaded),
-        @"unityBanner": @(unityBannerReady),
         @"gmaInter": @(self.interstitialAd != nil),
-        @"unityInter": @(unityInterReady),
         @"gmaRew": @(self.rewardedAd != nil),
-        @"unityRew": @(unityRewReady),
         @"gmaAppOpen": @([self isAppOpenReady]),
         @"gmaNative": @(self.preloadedNativeAd != nil),
         @"nativeLoading": @(self.nativeAdLoading),
@@ -481,10 +352,6 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)releasePresentingAdReferences {
     self.presentingGmaAd = nil;
     self.presentingViewControllerRef = nil;
-#if ESS_HAS_UNITY_ADS_SDK
-    self.presentingUnityInterstitialAd = nil;
-    self.presentingUnityRewardedAd = nil;
-#endif
 }
 
 - (void)clearFullScreenShowTracking {
@@ -498,16 +365,13 @@ static NSString *EssSafeString(const char *cstr) {
     if (self.fullScreenShowSeq != seq) return;
     [self clearFullScreenShowTracking];
     [self resumeUnityAfterFullScreenAd];
-    if ([format isEqualToString:@"rewarded"] || [format isEqualToString:@"unity_rewarded"]) {
+    if ([format isEqualToString:@"rewarded"]) {
         self.rewardedEarnedInCurrentShow = NO;
-        self.unityRewardedEarned = NO;
         [self emitRewardedResultOnce:NO];
         [self loadRewarded];
-        [self loadUnityRewarded];
-    } else if ([format isEqualToString:@"interstitial"] || [format isEqualToString:@"unity_interstitial"]) {
+    } else if ([format isEqualToString:@"interstitial"]) {
         [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
         [self loadInterstitial];
-        [self loadUnityInterstitial];
     } else if ([format isEqualToString:@"app_open"]) {
         [self loadAppOpen];
     }
@@ -540,24 +404,6 @@ static NSString *EssSafeString(const char *cstr) {
         } else {
             [strongSelf emitDiagnostic:[NSString stringWithFormat:@"blank_show_stalled:%@", format]];
             [strongSelf handleBlankModalRecoveredForFormat:format seq:seq];
-        }
-    });
-}
-
-- (void)configureUnityAdsFallback:(NSString *)gameId
-                             banner:(NSString *)bannerPlacement
-                       interstitial:(NSString *)interPlacement
-                           rewarded:(NSString *)rewardPlacement
-                           testMode:(BOOL)testMode {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        self.unityGameId = gameId ?: @"";
-        self.unityBannerPlacement = bannerPlacement ?: @"";
-        self.unityInterstitialPlacement = interPlacement ?: @"";
-        self.unityRewardedPlacement = rewardPlacement ?: @"";
-        self.unityTestMode = testMode;
-        [self syncUnityMediationTestMode];
-        if (self.adsStarted && self.unityGameId.length > 0) {
-            [self startUnityAdsIfConfigured];
         }
     });
 }
@@ -728,28 +574,18 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)startMobileAdsSdk {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (self.adsStarted) {
-            [self startUnityAdsIfConfigured];
             [self setupAdaptiveBannerIfNeeded];
             [self updateBannerVisibility];
             [self sendUnityMethod:@"OnNativeAdsReady" message:@"1"];
             return;
         }
         self.adsStarted = YES;
-        [self syncUnityAdsPrivacy];
         [GADMobileAds sharedInstance].audioVideoManager.audioSessionIsApplicationManaged = NO;
         __weak typeof(self) weakSelf = self;
-        // Failsafe: start Unity Ads fallback even if GMA initialization stalls on slow/offline start
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) fbSelf = weakSelf;
-            if (fbSelf && !fbSelf.unityInitialized && !fbSelf.unityInitStarted && fbSelf.unityGameId.length > 0) {
-                [fbSelf startUnityAdsIfConfigured];
-            }
-        });
         [[GADMobileAds sharedInstance] startWithCompletionHandler:^(GADInitializationStatus * _Nonnull status) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 __strong typeof(weakSelf) strongSelf = weakSelf;
                 if (!strongSelf) return;
-                [strongSelf startUnityAdsIfConfigured];
                 [strongSelf setupAdaptiveBannerIfNeeded];
                 [strongSelf requestBannerLoadIfEligible];
                 [strongSelf loadInterstitial];
@@ -799,42 +635,6 @@ static NSString *EssSafeString(const char *cstr) {
     [vc.view bringSubviewToFront:banner];
 }
 
-- (void)attachUnityBannerConstraints:(UIView *)bannerView inViewController:(UIViewController *)vc {
-    if (self.unityBannerConstraints.count > 0) {
-        [NSLayoutConstraint deactivateConstraints:self.unityBannerConstraints];
-        self.unityBannerConstraints = nil;
-    }
-    if (bannerView.superview != vc.view) {
-        [bannerView removeFromSuperview];
-        [vc.view addSubview:bannerView];
-    }
-    NSArray<NSLayoutConstraint *> *constraints;
-    if (@available(iOS 11.0, *)) {
-        NSLayoutConstraint *edge = self.bannerAtTop
-            ? [bannerView.topAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.topAnchor]
-            : [bannerView.bottomAnchor constraintEqualToAnchor:vc.view.safeAreaLayoutGuide.bottomAnchor];
-        constraints = @[
-            edge,
-            [bannerView.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor],
-            [bannerView.widthAnchor constraintEqualToConstant:320.0],
-            [bannerView.heightAnchor constraintEqualToConstant:50.0]
-        ];
-    } else {
-        NSLayoutConstraint *edge = self.bannerAtTop
-            ? [bannerView.topAnchor constraintEqualToAnchor:vc.view.topAnchor]
-            : [bannerView.bottomAnchor constraintEqualToAnchor:vc.view.bottomAnchor];
-        constraints = @[
-            edge,
-            [bannerView.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor],
-            [bannerView.widthAnchor constraintEqualToConstant:320.0],
-            [bannerView.heightAnchor constraintEqualToConstant:50.0]
-        ];
-    }
-    self.unityBannerConstraints = constraints;
-    [NSLayoutConstraint activateConstraints:constraints];
-    [vc.view bringSubviewToFront:bannerView];
-}
-
 - (void)setBannerAtTop:(BOOL)top {
     dispatch_async(dispatch_get_main_queue(), ^{
         self->_bannerAtTop = top;
@@ -844,11 +644,6 @@ static NSString *EssSafeString(const char *cstr) {
                 self.bannerView.rootViewController = vc;
                 [self attachBannerConstraints:self.bannerView inViewController:vc];
             }
-#if ESS_HAS_UNITY_ADS_SDK
-            if (self.unityBannerAd != nil) {
-                [self attachUnityBannerConstraints:self.unityBannerAd.view inViewController:vc];
-            }
-#endif
             [vc.view setNeedsLayout];
             [vc.view layoutIfNeeded];
         }
@@ -917,27 +712,12 @@ static NSString *EssSafeString(const char *cstr) {
     dispatch_async(dispatch_get_main_queue(), ^{
         self.bannerShouldShow = visible;
         if (visible && self.adsStarted) {
-            [self maybeRetryUnityAdsInit];
             [self setupAdaptiveBannerIfNeeded];
             NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
             if (!self.bannerLoaded && self.bannerRetryAttempt >= 2 && (now - self.lastBannerLoadAt) >= 15.0) {
                 self.bannerRetryAttempt = 0;
             }
-            if (!self.bannerLoaded && self.unityBannerRetryAttempt >= 2 && (now - self.lastUnityBannerLoadAt) >= 15.0) {
-                self.unityBannerRetryAttempt = 0;
-            }
             [self requestBannerLoadIfEligible];
-            if (!self.bannerLoaded && (self.bannerUnitId.length == 0 || self.bannerFailed || (self.lastBannerLoadAt > 0 && (now - self.lastBannerLoadAt) >= 5.0))) {
-                [self loadUnityBannerFallbackIfEligible];
-            } else if (!self.bannerLoaded) {
-                __weak typeof(self) weakSelf = self;
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    __strong typeof(weakSelf) fbSelf = weakSelf;
-                    if (fbSelf && fbSelf.bannerShouldShow && !fbSelf.bannerLoaded) {
-                        [fbSelf loadUnityBannerFallbackIfEligible];
-                    }
-                });
-            }
         }
         [self updateBannerVisibility];
     });
@@ -946,16 +726,6 @@ static NSString *EssSafeString(const char *cstr) {
 - (void)updateBannerVisibility {
     BOOL fullScreenOpen = self.showingRewarded || self.nativeOverlayVisible || (self.activeFullScreenFormat.length > 0);
     BOOL showAdMob = !fullScreenOpen && self.bannerShouldShow && self.bannerLoaded && (self.bannerView != nil);
-    BOOL showUnity = NO;
-#if ESS_HAS_UNITY_ADS_SDK
-    showUnity = !fullScreenOpen && self.bannerShouldShow && !self.bannerLoaded && (self.unityBannerAd != nil);
-    if (self.unityBannerAd != nil) {
-        self.unityBannerAd.view.hidden = !showUnity;
-        if (showUnity && self.unityBannerAd.view.superview) {
-            [self.unityBannerAd.view.superview bringSubviewToFront:self.unityBannerAd.view];
-        }
-    }
-#endif
     if (self.bannerView != nil) {
         self.bannerView.hidden = !showAdMob;
         if (showAdMob && self.bannerView.superview) {
@@ -970,12 +740,6 @@ static NSString *EssSafeString(const char *cstr) {
         CGFloat rawPt = MAX(self.bannerView.bounds.size.height, self.bannerView.adSize.size.height);
         CGFloat clampedPt = MIN(MAX(rawPt, 50.0), 54.0);
         heightPx = (int)llround(clampedPt * scale);
-    } else if (showUnity) {
-#if ESS_HAS_UNITY_ADS_SDK
-        CGFloat rawPt = MAX(self.unityBannerAd.view.bounds.size.height, 50.0);
-        CGFloat clampedPt = MIN(rawPt, 54.0);
-        heightPx = (int)llround(clampedPt * scale);
-#endif
     }
     [self sendUnityMethod:@"OnNativeBannerHeightPx" message:[NSString stringWithFormat:@"%d", MAX(0, heightPx)]];
 }
@@ -1004,7 +768,6 @@ static NSString *EssSafeString(const char *cstr) {
         strongSelf.interstitialLoading = NO;
         if (error || !ad) {
             [strongSelf emitDiagnostic:[NSString stringWithFormat:@"gma_interstitial_load_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
-            [strongSelf loadUnityInterstitial];
             if (strongSelf.interstitialRetryAttempt < 2) {
                 NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.interstitialRetryAttempt++];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1024,19 +787,12 @@ static NSString *EssSafeString(const char *cstr) {
 
 - (void)warmUpInterstitial {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self maybeRetryUnityAdsInit];
         NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
         if (self.adsStarted && self.interstitialAd == nil && self.interstitialUnitId.length > 0) {
             if ((now - self.lastInterstitialLoadAt) >= 8.0) {
                 self.interstitialRetryAttempt = 0;
             }
             [self loadInterstitial];
-        }
-        if (self.unityInitialized) {
-            if ((now - self.lastUnityInterstitialLoadAt) >= 8.0) {
-                self.unityInterstitialRetryAttempt = 0;
-            }
-            [self loadUnityInterstitial];
         }
     });
 }
@@ -1060,7 +816,6 @@ static NSString *EssSafeString(const char *cstr) {
         strongSelf.rewardedLoading = NO;
         if (error || !ad) {
             [strongSelf emitDiagnostic:[NSString stringWithFormat:@"gma_rewarded_load_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
-            [strongSelf loadUnityRewarded];
             if (strongSelf.rewardedRetryAttempt < 2) {
                 NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.rewardedRetryAttempt++];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1080,19 +835,12 @@ static NSString *EssSafeString(const char *cstr) {
 
 - (void)warmUpRewarded {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self maybeRetryUnityAdsInit];
         NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
         if (self.adsStarted && self.rewardedAd == nil && self.rewardedUnitId.length > 0) {
             if ((now - self.lastRewardedLoadAt) >= 8.0) {
                 self.rewardedRetryAttempt = 0;
             }
             [self loadRewarded];
-        }
-        if (self.unityInitialized) {
-            if ((now - self.lastUnityRewardedLoadAt) >= 8.0) {
-                self.unityRewardedRetryAttempt = 0;
-            }
-            [self loadUnityRewarded];
         }
     });
 }
@@ -1146,24 +894,11 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (BOOL)isInterstitialReady {
-    if (self.interstitialAd != nil) return YES;
-#if ESS_HAS_UNITY_ADS_SDK
-    if (self.unityInterstitialAd != nil) return YES;
-#endif
-    return NO;
-}
-
-- (BOOL)isAdMobInterstitialReady {
     return self.interstitialAd != nil;
 }
 
 - (BOOL)isRewardedReady {
-    if (self.rewardedInFlight) return NO;
-    if (self.rewardedAd != nil) return YES;
-#if ESS_HAS_UNITY_ADS_SDK
-    if (self.unityRewardedAd != nil) return YES;
-#endif
-    return NO;
+    return !self.rewardedInFlight && self.rewardedAd != nil;
 }
 
 - (BOOL)isAppOpenReady {
@@ -1173,16 +908,10 @@ static NSString *EssSafeString(const char *cstr) {
 }
 
 - (void)showInterstitial {
-    [self showInterstitialAllowUnityFallback:YES];
-}
-
-- (void)showInterstitialAllowUnityFallback:(BOOL)allowUnityFallback {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if ([self.activeFullScreenFormat isEqualToString:@"interstitial"] ||
-            [self.activeFullScreenFormat isEqualToString:@"unity_interstitial"]) {
+        if ([self.activeFullScreenFormat isEqualToString:@"interstitial"]) {
             return;
         }
-        self.interstitialAllowUnityFallback = allowUnityFallback;
         if (self.rewardedInFlight || self.nativeOverlayVisible || self.activeFullScreenFormat.length > 0 ||
             UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
             [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
@@ -1194,12 +923,8 @@ static NSString *EssSafeString(const char *cstr) {
             return;
         }
         if (!self.interstitialAd) {
-            if (allowUnityFallback) [self maybeRetryUnityAdsInit];
-            BOOL fbShown = allowUnityFallback ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
             [self loadInterstitial];
-            if (!fbShown) {
-                [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
-            }
+            [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
             return;
         }
         GADInterstitialAd *ad = self.interstitialAd;
@@ -1208,10 +933,7 @@ static NSString *EssSafeString(const char *cstr) {
             self.interstitialAd = nil;
             [self emitDiagnostic:[NSString stringWithFormat:@"gma_interstitial_cant_present:%ld:%@", (long)presentError.code, presentError.localizedDescription ?: @""]];
             [self loadInterstitial];
-            BOOL fbShown = allowUnityFallback ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
-            if (!fbShown) {
-                [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
-            }
+            [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
             return;
         }
         self.interstitialAd = nil;
@@ -1300,11 +1022,8 @@ static NSString *EssSafeString(const char *cstr) {
             return;
         }
         if (!self.rewardedAd) {
-            [self maybeRetryUnityAdsInit];
             [self loadRewarded];
-            if (![self tryShowUnityRewardedFallbackFromViewController:vc userId:userId customData:customData]) {
-                [self emitRewardedResultOnce:NO];
-            }
+            [self emitRewardedResultOnce:NO];
             return;
         }
         GADRewardedAd *ad = self.rewardedAd;
@@ -1313,9 +1032,7 @@ static NSString *EssSafeString(const char *cstr) {
             self.rewardedAd = nil;
             [self emitDiagnostic:[NSString stringWithFormat:@"gma_rewarded_cant_present:%ld:%@", (long)presentError.code, presentError.localizedDescription ?: @""]];
             [self loadRewarded];
-            if (![self tryShowUnityRewardedFallbackFromViewController:vc userId:userId customData:customData]) {
-                [self emitRewardedResultOnce:NO];
-            }
+            [self emitRewardedResultOnce:NO];
             return;
         }
         self.rewardedAd = nil;
@@ -1365,7 +1082,6 @@ static NSString *EssSafeString(const char *cstr) {
         [UMPConsentForm presentPrivacyOptionsFormFromViewController:vc completionHandler:^(NSError * _Nullable formError) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (strongSelf) {
-                [strongSelf syncUnityAdsPrivacy];
                 [strongSelf sendUnityMethod:@"OnNativePrivacyOptionsClosed" message:@"1"];
             }
         }];
@@ -1382,12 +1098,6 @@ static NSString *EssSafeString(const char *cstr) {
     self.bannerLoaded = YES;
     self.bannerFailed = NO;
     self.bannerRetryAttempt = 0;
-#if ESS_HAS_UNITY_ADS_SDK
-    if (self.unityBannerAd != nil) {
-        [self.unityBannerAd.view removeFromSuperview];
-        self.unityBannerAd = nil;
-    }
-#endif
     [self updateBannerVisibility];
 }
 
@@ -1401,7 +1111,6 @@ static NSString *EssSafeString(const char *cstr) {
     self.bannerFailed = YES;
     [self emitDiagnostic:[NSString stringWithFormat:@"gma_banner_load_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
     [self updateBannerVisibility];
-    [self loadUnityBannerFallbackIfEligible];
     if (self.bannerRetryAttempt < 2 && self.bannerShouldShow && self.bannerView) {
         NSTimeInterval delay = [self retryDelayForAttempt:self.bannerRetryAttempt++];
         __weak typeof(self) weakSelf = self;
@@ -1460,422 +1169,17 @@ static NSString *EssSafeString(const char *cstr) {
     [self clearFullScreenShowTracking];
     [self resumeUnityAfterFullScreenAd];
     [self emitDiagnostic:[NSString stringWithFormat:@"gma_present_fail:%ld:%@", (long)error.code, error.localizedDescription ?: @""]];
-    UIViewController *vc = EssTopViewController();
     if (isRewarded) {
         self.showingRewarded = NO;
         self.rewardedEarnedInCurrentShow = NO;
-        NSString *uid = self.pendingRewardedUserId;
-        NSString *cdata = self.pendingRewardedCustomData;
         [self loadRewarded];
-        if (!vc || ![self tryShowUnityRewardedFallbackFromViewController:vc userId:uid customData:cdata]) {
-            [self emitRewardedResultOnce:NO];
-        }
+        [self emitRewardedResultOnce:NO];
     } else if (isAppOpen) {
         [self loadAppOpen];
     } else {
         [self loadInterstitial];
-        BOOL fbShown = (self.interstitialAllowUnityFallback && vc) ? [self tryShowUnityInterstitialFallbackFromViewController:vc] : NO;
-        if (!fbShown) {
-            [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
-        }
+        [self sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
     }
-}
-
-#pragma mark - Unity Ads Direct SDK Fallback Waterfall
-
-- (void)syncUnityMediationTestMode {
-#if ESS_HAS_UNITY_MEDIATION_ADAPTER
-    GADMediationAdapterUnity.testMode = self.unityTestMode;
-#else
-    Class adapterCls = NSClassFromString(@"GADMediationAdapterUnity");
-    SEL setSel = NSSelectorFromString(@"setTestMode:");
-    if (adapterCls && [adapterCls respondsToSelector:setSel]) {
-        ((void (*)(Class, SEL, BOOL))objc_msgSend)(adapterCls, setSel, self.unityTestMode);
-    }
-#endif
-}
-
-- (void)syncUnityAdsPrivacy {
-    [self syncUnityMediationTestMode];
-#if ESS_HAS_UNITY_ADS_SDK
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    NSInteger gdprApplies = [defaults integerForKey:@"IABTCF_gdprApplies"];
-    NSString *purposes = [defaults stringForKey:@"IABTCF_PurposeConsents"] ?: @"";
-    BOOL tcfConsent = (gdprApplies != 1) || (purposes.length > 0 && [purposes characterAtIndex:0] == '1');
-    BOOL attGranted = YES;
-    if (@available(iOS 14.5, *)) {
-        attGranted = (ATTrackingManager.trackingAuthorizationStatus == ATTrackingManagerAuthorizationStatusAuthorized);
-    }
-    [UnityAds setUserConsent:tcfConsent];
-    [UnityAds setNonBehavioral:(!tcfConsent || !attGranted)];
-#endif
-}
-
-- (void)maybeRetryUnityAdsInit {
-#if ESS_HAS_UNITY_ADS_SDK
-    if (self.unityInitialized || self.unityInitStarted || self.unityGameId.length == 0) return;
-    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    if ((now - self.lastUnityInitAttemptAt) >= 15.0) {
-        [self startUnityAdsIfConfigured];
-    }
-#endif
-}
-
-- (void)startUnityAdsIfConfigured {
-#if ESS_HAS_UNITY_ADS_SDK
-    if (self.unityGameId.length == 0) return;
-    [self syncUnityAdsPrivacy];
-
-    if ([UnityAds isInitialized]) {
-        self.unityInitialized = YES;
-        [self loadUnityInterstitial];
-        [self loadUnityRewarded];
-        if (!self.bannerLoaded && (self.bannerUnitId.length == 0 || self.bannerFailed)) {
-            [self loadUnityBannerFallbackIfEligible];
-        }
-        return;
-    }
-    if (self.unityInitStarted) return;
-    self.unityInitStarted = YES;
-    self.lastUnityInitAttemptAt = [[NSDate date] timeIntervalSince1970];
-
-    UADSInitializationConfigurationBuilder *builder = [[UADSInitializationConfigurationBuilder alloc] initWithGameId:self.unityGameId];
-    builder = [builder withTestMode:self.unityTestMode];
-    UADSInitializationConfiguration *config = [builder build];
-
-    __weak typeof(self) weakSelf = self;
-    [UnityAds initialize:config completion:^(id<UnityAdsError> _Nullable error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            if (error) {
-                strongSelf.unityInitStarted = NO;
-                [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_init_fail:%ld:%@", (long)error.code, error.message ?: @""]];
-                return;
-            }
-            strongSelf.unityInitialized = YES;
-            [strongSelf loadUnityInterstitial];
-            [strongSelf loadUnityRewarded];
-            if (!strongSelf.bannerLoaded && (strongSelf.bannerUnitId.length == 0 || strongSelf.bannerFailed)) {
-                [strongSelf loadUnityBannerFallbackIfEligible];
-            }
-        });
-    }];
-#endif
-}
-
-- (void)loadUnityInterstitial {
-#if ESS_HAS_UNITY_ADS_SDK
-    if (!self.unityInitialized || self.unityInterstitialPlacement.length == 0) return;
-    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    if (self.unityInterstitialLoading && (now - self.lastUnityInterstitialLoadAt) >= 20.0) {
-        self.unityInterstitialLoading = NO;
-    }
-    if (self.unityInterstitialAd != nil || self.unityInterstitialLoading) return;
-    self.unityInterstitialLoading = YES;
-    self.lastUnityInterstitialLoadAt = now;
-    UADSLoadConfiguration *loadCfg = [[[UADSLoadConfigurationBuilder alloc] initWithPlacementId:self.unityInterstitialPlacement] build];
-    __weak typeof(self) weakSelf = self;
-    [UADSInterstitialAd load:loadCfg completion:^(UADSInterstitialAd * _Nullable ad, id<UnityAdsError> _Nullable error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            strongSelf.unityInterstitialLoading = NO;
-            if (error || !ad) {
-                [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_interstitial_load_fail:%ld:%@", (long)(error ? error.code : -1), error ? (error.message ?: @"") : @"nil_ad"]];
-                if (strongSelf.unityInterstitialRetryAttempt < 2) {
-                    NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.unityInterstitialRetryAttempt++];
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                        __strong typeof(weakSelf) retrySelf = weakSelf;
-                        if (retrySelf && retrySelf.unityInterstitialAd == nil) [retrySelf loadUnityInterstitial];
-                    });
-                }
-                return;
-            }
-            strongSelf.unityInterstitialRetryAttempt = 0;
-            __weak typeof(self) expireWeakSelf = strongSelf;
-            ad.onAdExpired = ^(UnityAd * _Nonnull expiredAd) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    __strong typeof(weakSelf) expSelf = expireWeakSelf;
-                    if (expSelf && expSelf.unityInterstitialAd == expiredAd) {
-                        expSelf.unityInterstitialAd = nil;
-                        [expSelf loadUnityInterstitial];
-                    }
-                });
-            };
-            strongSelf.unityInterstitialAd = ad;
-        });
-    }];
-#endif
-}
-
-- (void)loadUnityRewarded {
-#if ESS_HAS_UNITY_ADS_SDK
-    if (!self.unityInitialized || self.unityRewardedPlacement.length == 0) return;
-    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    if (self.unityRewardedLoading && (now - self.lastUnityRewardedLoadAt) >= 20.0) {
-        self.unityRewardedLoading = NO;
-    }
-    if (self.unityRewardedAd != nil || self.unityRewardedLoading) return;
-    self.unityRewardedLoading = YES;
-    self.lastUnityRewardedLoadAt = now;
-    UADSLoadConfiguration *loadCfg = [[[UADSLoadConfigurationBuilder alloc] initWithPlacementId:self.unityRewardedPlacement] build];
-    __weak typeof(self) weakSelf = self;
-    [UADSRewardedAd load:loadCfg completion:^(UADSRewardedAd * _Nullable ad, id<UnityAdsError> _Nullable error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            strongSelf.unityRewardedLoading = NO;
-            if (error || !ad) {
-                [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_rewarded_load_fail:%ld:%@", (long)(error ? error.code : -1), error ? (error.message ?: @"") : @"nil_ad"]];
-                if (strongSelf.unityRewardedRetryAttempt < 2) {
-                    NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.unityRewardedRetryAttempt++];
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                        __strong typeof(weakSelf) retrySelf = weakSelf;
-                        if (retrySelf && retrySelf.unityRewardedAd == nil) [retrySelf loadUnityRewarded];
-                    });
-                }
-                return;
-            }
-            strongSelf.unityRewardedRetryAttempt = 0;
-            __weak typeof(self) expireWeakSelf = strongSelf;
-            ad.onAdExpired = ^(UnityAd * _Nonnull expiredAd) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    __strong typeof(weakSelf) expSelf = expireWeakSelf;
-                    if (expSelf && expSelf.unityRewardedAd == expiredAd) {
-                        expSelf.unityRewardedAd = nil;
-                        [expSelf loadUnityRewarded];
-                    }
-                });
-            };
-            strongSelf.unityRewardedAd = ad;
-        });
-    }];
-#endif
-}
-
-- (BOOL)tryShowUnityInterstitialFallbackFromViewController:(UIViewController *)vc {
-#if ESS_HAS_UNITY_ADS_SDK
-    if (!self.unityInitialized || self.unityInterstitialAd == nil || !vc ||
-        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
-        [self loadUnityInterstitial];
-        return NO;
-    }
-    UADSInterstitialAd *ad = self.unityInterstitialAd;
-    self.unityInterstitialAd = nil;
-    self.presentingUnityInterstitialAd = ad;
-    self.presentingViewControllerRef = vc;
-    NSInteger seq = [self beginFullScreenShowForFormat:@"unity_interstitial"];
-    [self scheduleBlankModalWatchdogForFormat:@"unity_interstitial" seq:seq];
-
-    EssUnityInterstitialDelegate *del = [[EssUnityInterstitialDelegate alloc] init];
-    __weak typeof(self) weakSelf = self;
-    del.onShowStart = ^{
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            [strongSelf markFullScreenContentVerified];
-            [strongSelf pauseUnityForFullScreenAd];
-            [strongSelf sendUnityMethod:@"OnNativeAdImpression" message:@"unity_ads:interstitial"];
-        });
-    };
-    del.onShowFinished = ^{
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            BOOL verified = strongSelf.fullScreenContentVerified;
-            [strongSelf clearFullScreenShowTracking];
-            [strongSelf resumeUnityAfterFullScreenAd];
-            strongSelf.unityInterstitialRetryAttempt = 0;
-            [strongSelf sendUnityMethod:@"OnNativeInterstitialClosed" message:(verified ? @"1" : @"0")];
-            [strongSelf loadUnityInterstitial];
-        });
-    };
-    del.onShowFailed = ^(NSInteger code, NSString *message) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            [strongSelf clearFullScreenShowTracking];
-            [strongSelf resumeUnityAfterFullScreenAd];
-            [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_interstitial_show_fail:%ld:%@", (long)code, message ?: @""]];
-            [strongSelf sendUnityMethod:@"OnNativeInterstitialClosed" message:@"0"];
-            [strongSelf loadUnityInterstitial];
-        });
-    };
-    self.unityInterstitialDelegate = del;
-
-    [self pauseUnityForFullScreenAd];
-    @try {
-        UADSShowConfigurationBuilder *sb = [[UADSShowConfigurationBuilder alloc] init];
-        sb = [sb withViewController:vc];
-        [ad show:[sb build] delegate:del];
-        return YES;
-    } @catch (NSException *ex) {
-        [self clearFullScreenShowTracking];
-        [self resumeUnityAfterFullScreenAd];
-        [self emitDiagnostic:[NSString stringWithFormat:@"unity_interstitial_exc:%@", ex.reason ?: @""]];
-        [self loadUnityInterstitial];
-        return NO;
-    }
-#else
-    return NO;
-#endif
-}
-
-- (BOOL)tryShowUnityRewardedFallbackFromViewController:(UIViewController *)vc userId:(NSString *)userId customData:(NSString *)customData {
-#if ESS_HAS_UNITY_ADS_SDK
-    if (!self.unityInitialized || self.unityRewardedAd == nil || !vc ||
-        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
-        [self loadUnityRewarded];
-        return NO;
-    }
-    UADSRewardedAd *ad = self.unityRewardedAd;
-    self.unityRewardedAd = nil;
-    self.presentingUnityRewardedAd = ad;
-    self.presentingViewControllerRef = vc;
-    self.unityRewardedEarned = NO;
-    self.showingRewarded = YES;
-    NSInteger seq = [self beginFullScreenShowForFormat:@"unity_rewarded"];
-    [self scheduleBlankModalWatchdogForFormat:@"unity_rewarded" seq:seq];
-
-    if (userId.length > 0) {
-        [UnityAds setUserIdentifier:userId];
-    }
-
-    EssUnityRewardedDelegate *del = [[EssUnityRewardedDelegate alloc] init];
-    __weak typeof(self) weakSelf = self;
-    del.onShowStart = ^{
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            [strongSelf markFullScreenContentVerified];
-            [strongSelf pauseUnityForFullScreenAd];
-            [strongSelf sendUnityMethod:@"OnNativeAdImpression" message:@"unity_ads:rewarded"];
-        });
-    };
-    del.onReward = ^{
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (strongSelf) {
-            [strongSelf markFullScreenContentVerified];
-            strongSelf.unityRewardedEarned = YES;
-        }
-    };
-    del.onComplete = ^(BOOL completed) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            [strongSelf clearFullScreenShowTracking];
-            [strongSelf resumeUnityAfterFullScreenAd];
-            BOOL earned = strongSelf.unityRewardedEarned || completed;
-            strongSelf.unityRewardedEarned = NO;
-            [strongSelf emitRewardedResultOnce:earned];
-            strongSelf.unityRewardedRetryAttempt = 0;
-            [strongSelf loadUnityRewarded];
-        });
-    };
-    del.onFail = ^(NSInteger code, NSString *message) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            [strongSelf clearFullScreenShowTracking];
-            [strongSelf resumeUnityAfterFullScreenAd];
-            [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_rewarded_show_fail:%ld:%@", (long)code, message ?: @""]];
-            strongSelf.unityRewardedEarned = NO;
-            [strongSelf emitRewardedResultOnce:NO];
-            [strongSelf loadUnityRewarded];
-        });
-    };
-    self.unityRewardedDelegate = del;
-
-    [self pauseUnityForFullScreenAd];
-    @try {
-        UADSShowConfigurationBuilder *sb = [[UADSShowConfigurationBuilder alloc] init];
-        sb = [sb withViewController:vc];
-        if (customData.length > 0) {
-            sb = [sb withCustomRewardString:customData];
-        }
-        [ad show:[sb build] delegate:del];
-        return YES;
-    } @catch (NSException *ex) {
-        [self clearFullScreenShowTracking];
-        [self resumeUnityAfterFullScreenAd];
-        self.showingRewarded = NO;
-        [self emitDiagnostic:[NSString stringWithFormat:@"unity_rewarded_exc:%@", ex.reason ?: @""]];
-        [self loadUnityRewarded];
-        return NO;
-    }
-#else
-    return NO;
-#endif
-}
-
-- (void)loadUnityBannerFallbackIfEligible {
-#if ESS_HAS_UNITY_ADS_SDK
-    if (!self.unityInitialized || self.unityBannerPlacement.length == 0) return;
-    if (self.bannerLoaded || self.unityBannerAd != nil) return;
-    NSTimeInterval nowBanner = [[NSDate date] timeIntervalSince1970];
-    if (self.unityBannerLoading && (nowBanner - self.lastUnityBannerLoadAt) < 15.0) return;
-    UIViewController *rootVc = EssRootUnityViewController();
-    if (!rootVc || !rootVc.view) return;
-
-    self.unityBannerLoading = YES;
-    self.lastUnityBannerLoadAt = [[NSDate date] timeIntervalSince1970];
-    EssUnityBannerDelegate *del = [[EssUnityBannerDelegate alloc] init];
-    __weak typeof(self) weakSelf = self;
-    del.onImpression = ^{
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (strongSelf) [strongSelf sendUnityMethod:@"OnNativeAdImpression" message:@"unity_ads:banner"];
-    };
-    del.onFailShow = ^{
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (strongSelf) {
-                [strongSelf emitDiagnostic:@"unity_banner_show_fail"];
-                if (strongSelf.unityBannerAd) {
-                    [strongSelf.unityBannerAd.view removeFromSuperview];
-                    strongSelf.unityBannerAd = nil;
-                }
-                [strongSelf updateBannerVisibility];
-            }
-        });
-    };
-    self.unityBannerDelegate = del;
-
-    UADSBannerLoadConfigurationBuilder *bb = [[UADSBannerLoadConfigurationBuilder alloc]
-        initWithPlacementId:self.unityBannerPlacement
-                 bannerSize:CGSizeMake(320.0, 50.0)
-                   delegate:del];
-    [UADSBannerAd load:[bb build] completion:^(UADSBannerAd * _Nullable banner, id<UnityAdsError> _Nullable error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            strongSelf.unityBannerLoading = NO;
-            if (error || !banner || strongSelf.bannerLoaded) {
-                if (!strongSelf.bannerLoaded && (error || !banner)) {
-                    [strongSelf emitDiagnostic:[NSString stringWithFormat:@"unity_banner_load_fail:%ld:%@", (long)(error ? error.code : -1), error ? (error.message ?: @"") : @"nil_banner"]];
-                }
-                if (!strongSelf.bannerLoaded && strongSelf.bannerShouldShow && strongSelf.unityBannerRetryAttempt < 2) {
-                    NSTimeInterval delay = [strongSelf retryDelayForAttempt:strongSelf.unityBannerRetryAttempt++];
-                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                        __strong typeof(weakSelf) retrySelf = weakSelf;
-                        if (retrySelf && !retrySelf.bannerLoaded && retrySelf.bannerShouldShow && retrySelf.unityBannerAd == nil) {
-                            [retrySelf loadUnityBannerFallbackIfEligible];
-                        }
-                    });
-                }
-                return;
-            }
-            UIViewController *vcNow = EssRootUnityViewController();
-            if (!vcNow || !vcNow.view) return;
-            strongSelf.unityBannerRetryAttempt = 0;
-            strongSelf.unityBannerAd = banner;
-            banner.view.translatesAutoresizingMaskIntoConstraints = NO;
-            banner.view.hidden = !strongSelf.bannerShouldShow;
-            [strongSelf attachUnityBannerConstraints:banner.view inViewController:vcNow];
-            [strongSelf updateBannerVisibility];
-        });
-    }];
-#endif
 }
 
 // ==================== GOOGLE ADMOB NATIVE ADVANCED FULL-SCREEN OVERLAY ====================
@@ -2351,16 +1655,6 @@ static NSString *EssSafeString(const char *cstr) {
 
 extern "C" {
 
-void EssIosAdMob_ConfigureUnityAdsFallback(const char *gameId, const char *bannerPlacement, const char *interPlacement, const char *rewardPlacement, bool testMode) {
-#if ESS_HAS_GMA_SDK
-    [[EssIosAdMobController shared] configureUnityAdsFallback:EssSafeString(gameId)
-                                                       banner:EssSafeString(bannerPlacement)
-                                                 interstitial:EssSafeString(interPlacement)
-                                                     rewarded:EssSafeString(rewardPlacement)
-                                                     testMode:testMode ? YES : NO];
-#endif
-}
-
 void EssIosAdMob_Initialize(const char *unityObj, const char *bannerId, const char *interId, const char *rewardId, const char *appOpenId) {
 #if ESS_HAS_GMA_SDK
     [[EssIosAdMobController shared] initializeWithObject:EssSafeString(unityObj)
@@ -2405,23 +1699,9 @@ bool EssIosAdMob_IsInterstitialReady(void) {
 #endif
 }
 
-bool EssIosAdMob_IsAdMobInterstitialReady(void) {
-#if ESS_HAS_GMA_SDK
-    return [[EssIosAdMobController shared] isAdMobInterstitialReady] ? true : false;
-#else
-    return false;
-#endif
-}
-
 void EssIosAdMob_ShowInterstitial(void) {
 #if ESS_HAS_GMA_SDK
     [[EssIosAdMobController shared] showInterstitial];
-#endif
-}
-
-void EssIosAdMob_ShowInterstitialWithFallbackOption(bool allowUnityFallback) {
-#if ESS_HAS_GMA_SDK
-    [[EssIosAdMobController shared] showInterstitialAllowUnityFallback:allowUnityFallback ? YES : NO];
 #endif
 }
 

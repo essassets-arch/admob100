@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -6,6 +7,7 @@ using NUnit.Framework;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Emperor.CarromClash.Tests
 {
@@ -322,17 +324,10 @@ namespace Emperor.CarromClash.Tests
                 Assert.IsFalse(iosBridgeSrc.Contains("GADLargeAnchoredAdaptiveBannerAdSizeWithWidth"), "iOS banner must NOT use oversized GADLargeAnchoredAdaptiveBannerAdSizeWithWidth.");
                 Assert.IsTrue(iosBridgeSrc.Contains("GADMediaAspectRatioAny"), "iOS Native Advanced must allow Any media aspect ratio for higher fill.");
                 Assert.IsTrue(androidBridgeSrc.Contains("gma_interstitial_load_fail:"));
-                Assert.IsTrue(androidBridgeSrc.Contains("unity_interstitial_load_fail:"));
                 Assert.IsTrue(androidBridgeSrc.Contains("getDiagnosticSummaryJson"));
-                Assert.IsTrue(androidBridgeSrc.Contains("isAdMobInterstitialReady"));
-                Assert.IsTrue(androidBridgeSrc.Contains("showInterstitialWithFallbackOption"));
                 Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_SetBannerAtTop"));
-                Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_IsAdMobInterstitialReady"));
-                Assert.IsTrue(iosBridgeSrc.Contains("EssIosAdMob_ShowInterstitialWithFallbackOption"));
-                Assert.IsTrue(iosBridgeSrc.Contains("loadUnityBannerFallbackIfEligible"));
                 Assert.IsTrue(iosBridgeSrc.Contains("[self.bannerView layoutIfNeeded]"));
                 Assert.IsTrue(iosBridgeSrc.Contains("self.interstitialLoading = NO;"));
-                Assert.IsTrue(iosBridgeSrc.Contains("self.unityInterstitialLoading = NO;"));
 
                 // Google AdMob Native Advanced Full-Screen Overlay (3 -> 2 -> 1 countdown + instant X outside NativeAdView + AdChoices + Ad label + disposal)
                 Assert.IsTrue(androidBridgeSrc.Contains("showNativeAdOverlay"), "Android bridge must expose showNativeAdOverlay.");
@@ -1469,74 +1464,57 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void UnityAdsFallback_CarromConfigAnalyticsAndNativeBridges_AreWiredAndPolicySafe()
+        public void AdMobOnly_CarromConfigAnalyticsAndNativeBridges_HaveZeroUnityAdsAndStayPolicySafe()
         {
             var cfg = Resources.Load<CarromBuildConfig>("CarromBuildConfig");
             Assert.IsNotNull(cfg, "Resources/CarromBuildConfig.asset must exist.");
-            Assert.AreEqual("800536583", cfg.androidUnityAdsGameId);
-            Assert.AreEqual("Banner_Android", cfg.androidUnityAdsBannerPlacement);
-            Assert.AreEqual("Interstitial_Android", cfg.androidUnityAdsInterstitialPlacement);
-            Assert.AreEqual("Rewarded_Android", cfg.androidUnityAdsRewardedPlacement);
-            Assert.AreEqual("BP_Banner_Android", cfg.androidUnityAdsBiddingBannerPlacement);
-            Assert.AreEqual("BP_Interstitial_Android", cfg.androidUnityAdsBiddingInterstitialPlacement);
-            Assert.AreEqual("BP_Rewarded_Android", cfg.androidUnityAdsBiddingRewardedPlacement);
+            Assert.AreEqual("ca-app-pub-9242941777849545~8872725952", cfg.androidAdMobAppId);
+            Assert.AreEqual("ca-app-pub-9242941777849545~2247928657", cfg.iosAdMobAppId);
 
-            string mainTplMed = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle"));
-            Assert.IsTrue(mainTplMed.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must keep Unity Ads 4.22.0.");
-            Assert.IsTrue(mainTplMed.Contains("com.google.ads.mediation:unity:4.22.0.0"), "mainTemplate.gradle must declare Unity Mediation Adapter 4.22.0.0.");
+            string mainTpl = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle"));
+            Assert.IsFalse(mainTpl.Contains("com.unity3d.ads:unity-ads", StringComparison.OrdinalIgnoreCase), "mainTemplate.gradle must NOT declare unity-ads.");
+            Assert.IsFalse(mainTpl.Contains("com.google.ads.mediation:unity", StringComparison.OrdinalIgnoreCase), "mainTemplate.gradle must NOT declare Unity mediation adapter.");
 
-            string proguardMed = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "proguard-user.txt"));
-            Assert.IsTrue(proguardMed.Contains("com.google.ads.mediation.unity.**"), "proguard-user.txt must keep UnityMediationAdapter classes.");
-            Assert.AreEqual("800536591", cfg.iosUnityAdsGameId);
-            Assert.AreEqual("Banner_iOS", cfg.iosUnityAdsBannerPlacement);
-            Assert.AreEqual("Interstitial_iOS", cfg.iosUnityAdsInterstitialPlacement);
-            Assert.AreEqual("Rewarded_iOS", cfg.iosUnityAdsRewardedPlacement);
-            Assert.AreEqual("BP_Banner_iOS", cfg.iosUnityAdsBiddingBannerPlacement);
-            Assert.AreEqual("BP_Interstitial_iOS", cfg.iosUnityAdsBiddingInterstitialPlacement);
-            Assert.AreEqual("BP_Rewarded_iOS", cfg.iosUnityAdsBiddingRewardedPlacement);
+            string proguard = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "proguard-user.txt"));
+            Assert.IsFalse(proguard.Contains("com.unity3d.ads", StringComparison.OrdinalIgnoreCase), "proguard-user.txt must NOT keep Unity Ads.");
+            Assert.IsFalse(proguard.Contains("com.google.ads.mediation.unity", StringComparison.OrdinalIgnoreCase), "proguard-user.txt must NOT keep Unity Mediation.");
 
-            // Verify analytics logs distinguish Unity Ads fallback vs AdMob cleanly
+            // Verify analytics logs pure AdMob events cleanly
             var analyticsSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromAnalytics.cs"));
-            Assert.IsTrue(analyticsSrc.Contains("unity_ads:"), "CarromAnalytics.LogAdEvent must parse unity_ads: prefix.");
+            Assert.IsFalse(analyticsSrc.Contains("unity_ads", StringComparison.OrdinalIgnoreCase), "CarromAnalytics.cs must not reference unity_ads.");
             Assert.AreEqual("ad_impression", CarromAnalytics.MapAdEventName("AD_IMPRESSION"));
             Assert.AreEqual("carrom_ad_rewarded", CarromAnalytics.MapAdEventName("AD_REWARDED_COMPLETE"));
 
             var appSrc = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "CarromClashApp.cs"));
-            Assert.IsTrue(appSrc.Contains("ConfigureUnityAdsFallback"), "CarromClashApp must wire Unity Ads fallback.");
-
-            var mainTpl = File.ReadAllText(Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle"));
-            Assert.IsTrue(mainTpl.Contains("com.unity3d.ads:unity-ads:4.22.0"), "mainTemplate.gradle must pin verified unity-ads:4.22.0.");
+            Assert.IsFalse(appSrc.Contains("ConfigureUnityAdsFallback", StringComparison.OrdinalIgnoreCase), "CarromClashApp must NOT wire Unity Ads.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
             Assert.IsTrue(iosBuilder.Contains("\"1.0.28\""), "CarromIosBuilder must target marketing version 1.0.28.");
             Assert.IsTrue(iosBuilder.Contains("pod 'FirebaseAnalytics', '~> 12.0'"), "CarromIosBuilder must include FirebaseAnalytics ~> 12.0 for iOS GA4.");
             Assert.IsTrue(iosBuilder.Contains("FIREBASE_ANALYTICS_COLLECTION_ENABLED"), "CarromIosBuilder must enable FIREBASE_ANALYTICS_COLLECTION_ENABLED in Info.plist.");
-            Assert.IsTrue(iosBuilder.Contains("zq492l623r.skadnetwork") && iosBuilder.Contains("4pfyvq9l8r.skadnetwork") && iosBuilder.Contains("xga6mpmplv.skadnetwork"),
-                "CarromIosBuilder must include official Unity SKAdNetwork partner IDs.");
-            Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3 for UnityAdapter 4.22.0.0.");
+            Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3.");
             Assert.IsTrue(iosBuilder.Contains("pod 'GoogleUserMessagingPlatform', '~> 3.1'"), "CarromIosBuilder must use GoogleUserMessagingPlatform ~> 3.1.");
-            Assert.IsTrue(iosBuilder.Contains("pod 'UnityAds', '4.22.0'"), "CarromIosBuilder must pin UnityAds 4.22.0 for iOS mediation parity.");
-            Assert.IsTrue(iosBuilder.Contains("pod 'GoogleMobileAdsMediationUnity', '4.22.0.0'"), "CarromIosBuilder must include Unity Mediation adapter 4.22.0.0 for iOS bidding.");
+            Assert.IsFalse(iosBuilder.Contains("pod 'UnityAds'", StringComparison.OrdinalIgnoreCase), "CarromIosBuilder must NOT include UnityAds pod.");
+            Assert.IsFalse(iosBuilder.Contains("GoogleMobileAdsMediationUnity", StringComparison.OrdinalIgnoreCase), "CarromIosBuilder must NOT include Unity Mediation adapter pod.");
+            Assert.IsFalse(iosBuilder.Contains("4468km3qt4.skadnetwork", StringComparison.OrdinalIgnoreCase), "CarromIosBuilder must NOT include Unity Ads SKAdNetwork ID.");
             Assert.IsTrue(iosBuilder.Contains("Dummy.swift") && iosBuilder.Contains("[ESS] Copy Pod Resource Bundles"),
                 "CarromIosBuilder must include Dummy.swift and copy pod resource bundles into the main app bundle.");
             Assert.IsTrue(iosBuilder.Contains("NSAppTransportSecurity") && iosBuilder.Contains("NSAllowsArbitraryLoadsInWebContent") && iosBuilder.Contains("NSAllowsArbitraryLoadsForMedia"),
                 "CarromIosBuilder must configure ATS web content and media exceptions for fullscreen video/webview creatives.");
             Assert.IsTrue(iosBuilder.Contains("-Wl,-U,_UnityPause") && iosBuilder.Contains("-ObjC"),
                 "CarromIosBuilder must add -ObjC and -Wl,-U,_UnityPause linker flags.");
-            Assert.IsTrue(iosBuilder.Contains("4468km3qt4.skadnetwork"), "CarromIosBuilder must declare Unity Ads SKAdNetwork ID.");
 
             string pkgPluginsRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "Plugins"));
             string androidBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "Android", "EssAdMobBridge.java"));
-            Assert.IsTrue(androidBridge.Contains("configureUnityAdsFallback"));
-            Assert.IsTrue(androidBridge.Contains("showUnityRewardedFallback"));
-            Assert.IsTrue(androidBridge.Contains("showUnityInterstitialFallback"));
-            Assert.IsTrue(androidBridge.Contains("preloadUnityBannerIfEligible"));
+            Assert.IsFalse(androidBridge.Contains("configureUnityAdsFallback", StringComparison.OrdinalIgnoreCase));
+            Assert.IsFalse(androidBridge.Contains("com.unity3d.ads", StringComparison.OrdinalIgnoreCase));
+            Assert.IsFalse(androidBridge.Contains("com.google.ads.mediation.unity", StringComparison.OrdinalIgnoreCase));
             Assert.IsTrue(androidBridge.Contains("REWARDED_CALLBACK_SENT"));
 
             string iosBridge = File.ReadAllText(Path.Combine(pkgPluginsRoot, "iOS", "EssAdMobBridge.mm"));
-            Assert.IsTrue(iosBridge.Contains("EssIosAdMob_ConfigureUnityAdsFallback"));
-            Assert.IsTrue(iosBridge.Contains("syncUnityMediationTestMode"));
-            Assert.IsTrue(iosBridge.Contains("GADMediationAdapterUnity"));
+            Assert.IsFalse(iosBridge.Contains("EssIosAdMob_ConfigureUnityAdsFallback", StringComparison.OrdinalIgnoreCase));
+            Assert.IsFalse(iosBridge.Contains("UnityAds", StringComparison.OrdinalIgnoreCase));
+            Assert.IsFalse(iosBridge.Contains("GADMediationAdapterUnity", StringComparison.OrdinalIgnoreCase));
             Assert.IsTrue(iosBridge.Contains("[strongSelf loadInterstitial];") && iosBridge.Contains("[strongSelf loadAppOpen];"),
                 "iOS EssAdMobBridge.mm must preload Interstitial and App Open alongside Rewarded on GMA init.");
             Assert.IsTrue(iosBridge.Contains("UnityPause(1)") && iosBridge.Contains("UnityPause(0)"),
@@ -1545,21 +1523,15 @@ namespace Emperor.CarromClash.Tests
                 "iOS EssAdMobBridge.mm must implement adWillPresentFullScreenContent and canPresentFromRootViewController precheck.");
             Assert.IsTrue(iosBridge.Contains("scheduleBlankModalWatchdogForFormat:") && iosBridge.Contains("UISceneActivationStateForegroundActive"),
                 "iOS EssAdMobBridge.mm must enforce active window-scene lookup and blank-modal watchdog recovery.");
-            Assert.IsTrue(iosBridge.Contains("tryShowUnityRewardedFallbackFromViewController"));
-            Assert.IsTrue(iosBridge.Contains("tryShowUnityInterstitialFallbackFromViewController"));
-            Assert.IsTrue(iosBridge.Contains("loadUnityBannerFallbackIfEligible"));
-            Assert.IsTrue(iosBridge.Contains("[UnityAds setUserConsent:tcfConsent];") && iosBridge.Contains("[UnityAds setNonBehavioral:(!tcfConsent || !attGranted)];"),
-                "iOS EssAdMobBridge.mm must decouple GDPR consent from ATT denial so Unity Ads can fill non-personalized ads.");
-            Assert.IsTrue(iosBridge.Contains("EssIosAdMob_GetDiagnosticSummary") && iosBridge.Contains("unity_interstitial_load_fail") && iosBridge.Contains("unity_rewarded_load_fail"),
-                "iOS EssAdMobBridge.mm must export live diagnostic summary and log Unity Ads load/show errors.");
-            Assert.IsTrue(iosBridge.Contains("presentingGmaAd") && iosBridge.Contains("presentingUnityInterstitialAd") && iosBridge.Contains("presentingUnityRewardedAd"),
-                "iOS EssAdMobBridge.mm must retain presenting AdMob and Unity Ads objects until dismissal/failure.");
+            Assert.IsTrue(iosBridge.Contains("EssIosAdMob_GetDiagnosticSummary") && iosBridge.Contains("gma_interstitial_load_fail") && iosBridge.Contains("gma_rewarded_load_fail"),
+                "iOS EssAdMobBridge.mm must export live diagnostic summary and log AdMob load/show errors.");
+            Assert.IsTrue(iosBridge.Contains("presentingGmaAd"),
+                "iOS EssAdMobBridge.mm must retain presenting AdMob objects until dismissal/failure.");
             Assert.IsTrue(iosBridge.Contains("UnityGetGLViewController") && iosBridge.Contains("UnityGetMainWindow") && iosBridge.Contains("TextEffects") && iosBridge.Contains("GADAdSizeBanner"),
                 "iOS EssAdMobBridge.mm must prioritize Unity root VC, avoid utility windows, restore main window, and use compact 320x50pt GADAdSizeBanner sizing.");
-            Assert.IsTrue(iosBridge.Contains(">= 5.0"),
-                "iOS EssAdMobBridge.mm must fall back to Unity Banner within 5s when GMA banner stalls.");
 
             string admobMgrSrc = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "packages", "com.emperorsmartsolutions.core", "Runtime", "AdMobManager.cs")));
+            Assert.IsFalse(admobMgrSrc.Contains("ConfigureUnityAdsFallback", StringComparison.OrdinalIgnoreCase));
             Assert.IsTrue(admobMgrSrc.Contains("WaitAndShowRewardedRoutine") && admobMgrSrc.Contains("TryShowColdStartAppOpenIfReady") && admobMgrSrc.Contains("EvaluateAppOpenReadiness") && admobMgrSrc.Contains("TryShowSmokeAppOpenDiagnostic"),
                 "AdMobManager must support 6.0s Rewarded load wait, 2nd+ cold-launch App Open, AppOpen readiness diagnostics, and Smoke App Open test.");
             Assert.IsTrue(admobMgrSrc.Contains("RewardedTapWaitTimeoutSec = 6.0f") && admobMgrSrc.Contains("ColdStartAppOpenWindowSec = 12.0f"),
@@ -2183,8 +2155,8 @@ namespace Emperor.CarromClash.Tests
                 "Android onActivityDestroyed must notify Unity when Native Overlay is torn down.");
             Assert.IsTrue(androidSrc.Contains("emitInterstitialClosed(false)"),
                 "Android bridge must distinguish failed/aborted interstitials (\"0\") from actually shown ones (\"1\").");
-            Assert.IsTrue(iosSrc.Contains("[strongSelf loadUnityInterstitial];") && iosSrc.Contains("[strongSelf loadUnityRewarded];"),
-                "iOS GMA load failures must kick Unity Ads fallback preloads.");
+            Assert.IsFalse(iosSrc.Contains("loadUnityInterstitial") || iosSrc.Contains("loadUnityRewarded"),
+                "iOS GMA bridge must NOT contain Unity Ads fallback preloads.");
 
             // 5. Atomic banner state sync + Lobby Native warmup + 5-format Smoke Diagnostics
             Assert.IsTrue(appSrc.Contains("ApplyScreenBannerState("), "CarromClashApp must sync banner anchor + visibility atomically.");

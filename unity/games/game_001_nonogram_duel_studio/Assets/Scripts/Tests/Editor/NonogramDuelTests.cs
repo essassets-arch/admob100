@@ -722,28 +722,24 @@ namespace Emperor.NonogramDuel.Tests
         }
 
         [Test]
-        public void AndroidReleaseV227_ManifestGameActivity_ProductionAdMob_UnityFallback_MandatoryUpdate_AndIconsPresent()
+        public void AndroidReleaseV227_ManifestGameActivity_ProductionAdMob_MandatoryUpdate_AndIconsPresent()
         {
             Assert.AreEqual("2.2.8", InkClashBuildConfig.AndroidVersionName);
             Assert.AreEqual(13, InkClashBuildConfig.CurrentAndroidVersionCode);
             Assert.AreEqual("inkclash_001", InkClashBuildConfig.PlatformGameId);
-            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.7 ships with UX-safe Play-linked production AdMob + Unity Ads fallback enabled.");
+            Assert.IsTrue(InkClashBuildConfig.AdsEnabledInRelease, "v2.2.8 ships with UX-safe Play-linked production AdMob enabled.");
             Assert.AreEqual("ca-app-pub-9661048212416719~1335674414", InkClashBuildConfig.AndroidAdMobAppId);
             Assert.AreEqual("ca-app-pub-9661048212416719/2075703147", InkClashBuildConfig.AndroidBannerUnitId);
             Assert.AreEqual("ca-app-pub-9661048212416719/8462303044", InkClashBuildConfig.AndroidInterstitialUnitId);
             Assert.AreEqual("ca-app-pub-9661048212416719/6957649683", InkClashBuildConfig.AndroidRewardedUnitId);
             Assert.AreEqual("ca-app-pub-9661048212416719/5644568015", InkClashBuildConfig.AndroidAppOpenUnitId);
-            Assert.AreEqual("800543724", InkClashBuildConfig.AndroidUnityAdsGameId);
-            Assert.AreEqual("BP_Banner_Android", InkClashBuildConfig.AndroidUnityAdsBannerPlacement);
-            Assert.AreEqual("BP_Interstitial_Android", InkClashBuildConfig.AndroidUnityAdsInterstitialPlacement);
-            Assert.AreEqual("BP_Rewarded_Android", InkClashBuildConfig.AndroidUnityAdsRewardedPlacement);
             Assert.AreEqual("https://nonogram.emperorsmartsolutions.com", InkClashBuildConfig.ProductionApiHost);
             Assert.IsFalse(InkClashBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidRewardedUnitId.Contains("3940256099942544"));
             Assert.IsFalse(InkClashBuildConfig.AndroidAppOpenUnitId.Contains("3940256099942544"));
 
-            // Verify AdMobManager accepts InkClash AdMob + Unity Ads fallback configuration cleanly
+            // Verify AdMobManager accepts InkClash AdMob configuration cleanly
             var adGo = new GameObject("InkClashAdMobTest");
             try
             {
@@ -753,16 +749,7 @@ namespace Emperor.NonogramDuel.Tests
                     InkClashBuildConfig.AndroidInterstitialUnitId,
                     InkClashBuildConfig.AndroidRewardedUnitId,
                     InkClashBuildConfig.AndroidAppOpenUnitId);
-                adMob.ConfigureUnityAdsFallback(
-                    InkClashBuildConfig.AndroidUnityAdsGameId,
-                    InkClashBuildConfig.AndroidUnityAdsBannerPlacement,
-                    InkClashBuildConfig.AndroidUnityAdsInterstitialPlacement,
-                    InkClashBuildConfig.AndroidUnityAdsRewardedPlacement);
-                Assert.IsTrue(adMob.HasUnityAdsFallbackConfigured);
-                Assert.AreEqual("800543724", adMob.UnityGameId);
-                Assert.AreEqual("BP_Banner_Android", adMob.UnityBannerPlacement);
-                Assert.AreEqual("BP_Interstitial_Android", adMob.UnityInterstitialPlacement);
-                Assert.AreEqual("BP_Rewarded_Android", adMob.UnityRewardedPlacement);
+                Assert.AreEqual(InkClashBuildConfig.AndroidRewardedUnitId, adMob.ResolveRawPlacementProdId("rewarded_daily", "REWARDED", useIos: false));
             }
             finally
             {
@@ -788,10 +775,10 @@ namespace Emperor.NonogramDuel.Tests
 
             string mainGradlePath = Path.Combine(Application.dataPath, "Plugins", "Android", "mainTemplate.gradle");
             string gradle = File.ReadAllText(mainGradlePath);
-            Assert.IsTrue(gradle.Contains("com.google.android.gms:play-services-ads:25.5.0"), "AdMob SDK 25.5.0 required for Unity Mediation 4.22.0.0 parity");
+            Assert.IsTrue(gradle.Contains("com.google.android.gms:play-services-ads:25.5.0"), "AdMob SDK 25.5.0 required");
             Assert.IsTrue(gradle.Contains("com.google.android.ump:user-messaging-platform:3.1.0"), "UMP SDK 3.1.0 required");
-            Assert.IsTrue(gradle.Contains("com.unity3d.ads:unity-ads:4.22.0"), "Unity Ads SDK 4.22.0 required for fallback waterfall & bidding");
-            Assert.IsTrue(gradle.Contains("com.google.ads.mediation:unity:4.22.0.0"), "Google AdMob Unity Mediation Adapter 4.22.0.0 required");
+            Assert.IsFalse(gradle.Contains("com.unity3d.ads:unity-ads", StringComparison.OrdinalIgnoreCase), "Unity Ads SDK must be removed");
+            Assert.IsFalse(gradle.Contains("com.google.ads.mediation:unity", StringComparison.OrdinalIgnoreCase), "Unity Mediation Adapter must be removed");
             Assert.IsTrue(gradle.Contains("com.google.android.play:app-update:2.1.0"), "Google Play In-App Updates SDK 2.1.0 required for mandatory updates");
             Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-bom:35.3.0"), "Firebase BoM 35.3.0 required");
             Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-messaging"), "Firebase Messaging required");
@@ -807,11 +794,11 @@ namespace Emperor.NonogramDuel.Tests
         [Test]
         public void FirebaseAnalytics_BridgeGradleAndSanitizers_AreConsistentAndPiiSafe()
         {
-            // Ad event mapping distinguishes AdMob vs Unity Ads cleanly
+            // Ad event mapping logs pure AdMob events cleanly
             Assert.AreEqual("ad_impression", InkClashAnalytics.MapAdEventName("AD_IMPRESSION"));
             Assert.AreEqual("inkclash_ad_rewarded", InkClashAnalytics.MapAdEventName("AD_REWARDED_COMPLETE"));
-            Assert.AreEqual("{\"ad_platform\":\"unity_ads\",\"placement\":\"daily_2x_claim\"}",
-                InkClashAnalytics.BuildAdEventJson("AD_REWARDED_COMPLETE", "unity_ads:daily_2x_claim"));
+            Assert.AreEqual("{\"ad_platform\":\"admob\",\"placement\":\"daily_2x_claim\"}",
+                InkClashAnalytics.BuildAdEventJson("AD_REWARDED_COMPLETE", "daily_2x_claim"));
             Assert.AreEqual("{\"ad_platform\":\"admob\",\"ad_format\":\"interstitial\"}",
                 InkClashAnalytics.BuildAdEventJson("AD_IMPRESSION", "interstitial"));
 
@@ -943,7 +930,7 @@ namespace Emperor.NonogramDuel.Tests
         }
 
         [Test]
-        public void IosAppStoreV10_Compliance_PrivacyInfo_AdMob_UnityFallback_AndOpaqueIcon()
+        public void IosAppStoreV10_Compliance_PrivacyInfo_AdMob_AndOpaqueIcon()
         {
             Assert.AreEqual("1.0", InkClashBuildConfig.IosVersionName);
             Assert.AreEqual(1, InkClashBuildConfig.CurrentIosBuildNumber);
@@ -953,10 +940,6 @@ namespace Emperor.NonogramDuel.Tests
             Assert.AreEqual("ca-app-pub-9661048212416719/1569968934", InkClashBuildConfig.IosInterstitialUnitId);
             Assert.AreEqual("ca-app-pub-9661048212416719/9014857456", InkClashBuildConfig.IosRewardedUnitId);
             Assert.AreEqual("ca-app-pub-9661048212416719/4004560581", InkClashBuildConfig.IosAppOpenUnitId);
-            Assert.AreEqual("800543768", InkClashBuildConfig.IosUnityAdsGameId);
-            Assert.AreEqual("BP_Banner_iOS", InkClashBuildConfig.IosUnityAdsBannerPlacement);
-            Assert.AreEqual("BP_Interstitial_iOS", InkClashBuildConfig.IosUnityAdsInterstitialPlacement);
-            Assert.AreEqual("BP_Rewarded_iOS", InkClashBuildConfig.IosUnityAdsRewardedPlacement);
 
             InkClashIosPostProcess.ValidateIosComplianceOrThrow();
         }

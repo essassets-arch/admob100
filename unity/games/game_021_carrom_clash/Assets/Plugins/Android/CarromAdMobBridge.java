@@ -11,16 +11,6 @@ import com.emperorsmartsolutions.core.EssAdMobBridge;
 public final class CarromAdMobBridge {
     private CarromAdMobBridge() {}
 
-    public static void configureUnityAdsFallback(
-            final String gameId,
-            final String bannerPlacement,
-            final String interstitialPlacement,
-            final String rewardedPlacement,
-            final boolean testMode
-    ) {
-        EssAdMobBridge.configureUnityAdsFallback(gameId, bannerPlacement, interstitialPlacement, rewardedPlacement, testMode);
-    }
-
     public static void initialize(
             final Activity activity,
             final String callbackGameObject,

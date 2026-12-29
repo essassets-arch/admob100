@@ -25,7 +25,6 @@ namespace Emperor.NonogramDuel
 
         /// <summary>
         /// v2.2.8 (versionCode 13) ships with Google Play-linked Ready AdMob App ID (pub-9661048212416719~1335674414)
-        /// + Unity Ads Bidding Mediation &amp; Direct SDK Fallback (Game ID 800543724)
         /// + Firebase Google Analytics (inkclash_session_start, login, match_start/complete, ad_impression/rewarded)
         /// + Hardened Google Play Mandatory In-App Update Gate (runtime PackageManager versionCode, non-bypassable UPDATE NOW / CANCEL / EXIT)
         /// + UMP EEA/UK GDPR Consent + ESS Central Push Notifications (FID + Play Integrity App Check + one-time Android 13+ permission prompt)
@@ -39,12 +38,6 @@ namespace Emperor.NonogramDuel
         public const string AndroidRewardedUnitId = "ca-app-pub-9661048212416719/6957649683";
         public const string AndroidAppOpenUnitId = "ca-app-pub-9661048212416719/5644568015";
 
-        // Public Unity Ads Android identifiers (AdMob Bidding Mediation + Direct SDK Fallback; Stats API Key stays strictly server-side)
-        public const string AndroidUnityAdsGameId = "800543724";
-        public const string AndroidUnityAdsBannerPlacement = "BP_Banner_Android";
-        public const string AndroidUnityAdsInterstitialPlacement = "BP_Interstitial_Android";
-        public const string AndroidUnityAdsRewardedPlacement = "BP_Rewarded_Android";
-
         // Apple App Store (iOS) Production Release Identifiers (App ID 6849505401)
         public const string IosVersionName = "1.0";
         public const int CurrentIosBuildNumber = 1;
@@ -54,12 +47,6 @@ namespace Emperor.NonogramDuel
         public const string IosInterstitialUnitId = "ca-app-pub-9661048212416719/1569968934";
         public const string IosRewardedUnitId = "ca-app-pub-9661048212416719/9014857456";
         public const string IosAppOpenUnitId = "ca-app-pub-9661048212416719/4004560581";
-
-        // Public Unity Ads iOS identifiers (AdMob Bidding Mediation + Direct SDK Fallback; Stats API Key stays strictly server-side)
-        public const string IosUnityAdsGameId = "800543768";
-        public const string IosUnityAdsBannerPlacement = "BP_Banner_iOS";
-        public const string IosUnityAdsInterstitialPlacement = "BP_Interstitial_iOS";
-        public const string IosUnityAdsRewardedPlacement = "BP_Rewarded_iOS";
 
         [Header("Active Environment (Auto-Promoted to Prod on Release Native Builds)")]
         public InkClashEnvironment activeEnvironment = InkClashEnvironment.Dev;

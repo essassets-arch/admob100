@@ -875,11 +875,6 @@ namespace Emperor.CarromClash
                 ? buildCfg.iosNativeUnitId
                 : "ca-app-pub-9242941777849545/1413359137";
             _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId, nativeId);
-            _adMob.ConfigureUnityAdsFallback(
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsGameId) ? buildCfg.iosUnityAdsGameId : "800536591",
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsBannerPlacement) ? buildCfg.iosUnityAdsBannerPlacement : "Banner_iOS",
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsInterstitialPlacement) ? buildCfg.iosUnityAdsInterstitialPlacement : "Interstitial_iOS",
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.iosUnityAdsRewardedPlacement) ? buildCfg.iosUnityAdsRewardedPlacement : "Rewarded_iOS");
 #else
             string bannerId = buildCfg != null ? buildCfg.androidBannerUnitId : "ca-app-pub-9242941777849545/5076262810";
             string interId = buildCfg != null ? buildCfg.androidInterstitialUnitId : "ca-app-pub-9242941777849545/3383907196";
@@ -891,11 +886,6 @@ namespace Emperor.CarromClash
                 ? buildCfg.androidNativeUnitId
                 : "ca-app-pub-9242941777849545/8401952667";
             _adMob.ConfigureProductionUnitIds(bannerId, interId, rewardId, appOpenId, nativeId);
-            _adMob.ConfigureUnityAdsFallback(
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidUnityAdsGameId) ? buildCfg.androidUnityAdsGameId : "800536583",
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidUnityAdsBannerPlacement) ? buildCfg.androidUnityAdsBannerPlacement : "Banner_Android",
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidUnityAdsInterstitialPlacement) ? buildCfg.androidUnityAdsInterstitialPlacement : "Interstitial_Android",
-                buildCfg != null && !string.IsNullOrWhiteSpace(buildCfg.androidUnityAdsRewardedPlacement) ? buildCfg.androidUnityAdsRewardedPlacement : "Rewarded_Android");
 #endif
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.SetAllowTopBannerInGameplay(false);

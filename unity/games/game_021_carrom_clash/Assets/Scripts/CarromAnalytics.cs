@@ -72,17 +72,10 @@ namespace Emperor.CarromClash
         public static void LogAdEvent(string eventType, string formatOrPlacement)
         {
             string mappedEvent = MapAdEventName(eventType);
-            string raw = formatOrPlacement ?? "";
-            string adPlatform = "admob";
-            if (raw.StartsWith("unity_ads:", StringComparison.OrdinalIgnoreCase))
-            {
-                adPlatform = "unity_ads";
-                raw = raw.Substring("unity_ads:".Length);
-            }
-            string detail = SanitizeIdentifier(raw, "unknown");
+            string detail = SanitizeIdentifier(formatOrPlacement ?? "", "unknown");
             string json = string.Equals(mappedEvent, "ad_impression", StringComparison.Ordinal)
-                ? $"{{\"ad_platform\":\"{adPlatform}\",\"ad_format\":\"{EscapeJson(detail)}\"}}"
-                : $"{{\"ad_platform\":\"{adPlatform}\",\"placement\":\"{EscapeJson(detail)}\"}}";
+                ? $"{{\"ad_platform\":\"admob\",\"ad_format\":\"{EscapeJson(detail)}\"}}"
+                : $"{{\"ad_platform\":\"admob\",\"placement\":\"{EscapeJson(detail)}\"}}";
             LogEvent(mappedEvent, json);
         }
 

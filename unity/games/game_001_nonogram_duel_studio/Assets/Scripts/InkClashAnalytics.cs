@@ -92,17 +92,10 @@ namespace Emperor.NonogramDuel
         public static string BuildAdEventJson(string eventType, string formatOrPlacement)
         {
             string mapped = MapAdEventName(eventType);
-            string raw = formatOrPlacement ?? "";
-            string adPlatform = "admob";
-            if (raw.StartsWith("unity_ads:", StringComparison.OrdinalIgnoreCase))
-            {
-                adPlatform = "unity_ads";
-                raw = raw.Substring("unity_ads:".Length);
-            }
-            string detail = EscapeJson(SanitizeIdentifier(raw, "unknown"));
+            string detail = EscapeJson(SanitizeIdentifier(formatOrPlacement ?? "", "unknown"));
             return string.Equals(mapped, "ad_impression", StringComparison.Ordinal)
-                ? $"{{\"ad_platform\":\"{adPlatform}\",\"ad_format\":\"{detail}\"}}"
-                : $"{{\"ad_platform\":\"{adPlatform}\",\"placement\":\"{detail}\"}}";
+                ? $"{{\"ad_platform\":\"admob\",\"ad_format\":\"{detail}\"}}"
+                : $"{{\"ad_platform\":\"admob\",\"placement\":\"{detail}\"}}";
         }
 
         public static string BuildSessionStartJson(string appVersion, string platform)

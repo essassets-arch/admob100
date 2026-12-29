@@ -461,7 +461,6 @@ export interface AdsConfig {
     nativeAdvanced: string;
     appOpen: string;
   };
-  unityFallback: { enabled: boolean; androidGameId: string; iosGameId: string };
   placements: AdPlacement[];
 }
 

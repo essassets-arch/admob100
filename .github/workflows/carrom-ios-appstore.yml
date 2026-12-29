@@ -371,8 +371,8 @@ jobs:
                   elif tracking is True:
                       raise SystemExit(f"ITMS-91064 VIOLATION in {rel}: tracking=True with missing domains")
           print(f"ARCHIVE_RESOURCE_BUNDLES ({len(bundles)}): {sorted(bundles)}")
-          assert any(b.endswith("UnityAdsResources.bundle") and "/Frameworks/" not in b.replace("\\", "/") for b in bundles), \
-              "Expected UnityAdsResources.bundle inside main CarromClash.app bundle!"
+          assert not any("UnityAds" in b for b in bundles), \
+              f"Unexpected Unity Ads bundle found in archive: {[b for b in bundles if 'UnityAds' in b]}"
           app_bundles = [os.path.join(root, d) for d in os.listdir(root) if d.endswith(".app")]
           assert app_bundles, "No .app bundle found inside xcarchive/Products/Applications!"
           gs_in_app = os.path.join(app_bundles[0], "GoogleService-Info.plist")

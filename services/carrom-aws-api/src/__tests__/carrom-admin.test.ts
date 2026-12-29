@@ -464,8 +464,7 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
       const ads = adsRes.json().ads;
       expect(ads.androidAppId).toBe("ca-app-pub-9242941777849545~8872725952");
       expect(ads.iosAppId).toBe("ca-app-pub-9242941777849545~2247928657");
-      expect(ads.unityFallback.androidGameId).toBe("800536583");
-      expect(ads.unityFallback.iosGameId).toBe("800536591");
+      expect("unityFallback" in ads).toBe(false);
 
       // 2. DEVICE ban blocks guest login immediately, then revoking allows login
       const devBan = await app.inject({

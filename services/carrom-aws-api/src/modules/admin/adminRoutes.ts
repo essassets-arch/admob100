@@ -266,11 +266,6 @@ const AdsUpdateSchema = z
       nativeAdvanced: z.string().trim().max(120),
       appOpen: z.string().trim().max(120),
     }),
-    unityFallback: z.object({
-      enabled: z.boolean(),
-      androidGameId: z.string().trim().max(40),
-      iosGameId: z.string().trim().max(40),
-    }),
     placements: z
       .array(
         z.object({
@@ -1167,7 +1162,7 @@ export function registerCarromAdminRoutes(
       action: "ADS_CONFIG_UPDATED",
       entityType: "ads_control",
       entityId: "carrom_clash_021",
-      reason: "Updated AdMob / Unity Ads placement settings",
+      reason: "Updated Google AdMob placement settings",
       meta: {
         masterAndroidEnabled: parsed.data.masterAndroidEnabled,
         masterIosEnabled: parsed.data.masterIosEnabled,

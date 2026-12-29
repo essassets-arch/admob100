@@ -46,23 +46,6 @@ namespace Emperor.CarromClash
         public string iosAppOpenUnitId = "ca-app-pub-9242941777849545/1772965139";
         public string iosNativeUnitId = "ca-app-pub-9242941777849545/1413359137";
 
-        // Verified Unity Ads Fallback IDs (Direct SDK Waterfall when AdMob fails / no-fill + Mediation Bidding IDs)
-        public string androidUnityAdsGameId = "800536583";
-        public string androidUnityAdsBannerPlacement = "Banner_Android";
-        public string androidUnityAdsInterstitialPlacement = "Interstitial_Android";
-        public string androidUnityAdsRewardedPlacement = "Rewarded_Android";
-        public string androidUnityAdsBiddingBannerPlacement = "BP_Banner_Android";
-        public string androidUnityAdsBiddingInterstitialPlacement = "BP_Interstitial_Android";
-        public string androidUnityAdsBiddingRewardedPlacement = "BP_Rewarded_Android";
-
-        public string iosUnityAdsGameId = "800536591";
-        public string iosUnityAdsBannerPlacement = "Banner_iOS";
-        public string iosUnityAdsInterstitialPlacement = "Interstitial_iOS";
-        public string iosUnityAdsRewardedPlacement = "Rewarded_iOS";
-        public string iosUnityAdsBiddingBannerPlacement = "BP_Banner_iOS";
-        public string iosUnityAdsBiddingInterstitialPlacement = "BP_Interstitial_iOS";
-        public string iosUnityAdsBiddingRewardedPlacement = "BP_Rewarded_iOS";
-
         // Public Google OAuth 2.0 Web Server Client ID (used by Android Credential Manager as serverClientId)
         public string googleWebClientId = "186676048596-cjr8b1a61ggrdtn7fhi0511a2lteaelj.apps.googleusercontent.com";
 

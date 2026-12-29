@@ -15,9 +15,8 @@ namespace Emperor.NonogramDuel.Editor
     /// <summary>
     /// Automated Apple App Store (iOS) Xcode Project Exporter & Post-Build Hardening Pipeline for InkClash (#001).
     /// - Enforces iOS 15.0+, iPhone Only (Portrait), IL2CPP ARM64, opaque 1024x1024 RGB App Store Icon.
-    /// - Validates TN3181 PrivacyInfo.xcprivacy (preventing ITMS-91064), InkClashIosAuthBridge.mm, production iOS AdMob IDs,
-    ///   and Unity Ads iOS fallback/mediation IDs.
-    /// - Generates Podfile (Google-Mobile-Ads-SDK + GoogleUserMessagingPlatform + UnityAds + GoogleMobileAdsMediationUnity),
+    /// - Validates TN3181 PrivacyInfo.xcprivacy (preventing ITMS-91064), InkClashIosAuthBridge.mm, and production iOS AdMob IDs.
+    /// - Generates Podfile (Google-Mobile-Ads-SDK + GoogleUserMessagingPlatform),
     ///   bundles brand_notify.caf + PrivacyInfo.xcprivacy, enables Sign in with Apple / Push Notifications / Associated Domains,
     ///   and patches Info.plist with GADApplicationIdentifier, ATT prompt, ITSAppUsesNonExemptEncryption=false, and SKAdNetworkItems.
     /// </summary>
@@ -29,7 +28,7 @@ namespace Emperor.NonogramDuel.Editor
         private const string PrivacyManifestAssetPath = "Assets/Plugins/iOS/PrivacyInfo.xcprivacy";
         private const string OpaqueIconAssetPath = "Assets/Art/AppIcon/inkclash_ios_icon_1024.png";
 
-        private static readonly string[] GoogleAndUnitySkAdNetworkIds =
+        private static readonly string[] GoogleSkAdNetworkIds =
         {
             "cstr6suwn9.skadnetwork", "4fzdc2evr5.skadnetwork", "2fnua5tdw4.skadnetwork",
             "ydx93a7ass.skadnetwork", "p78axxw29g.skadnetwork", "v72qych5uu.skadnetwork",
@@ -47,9 +46,7 @@ namespace Emperor.NonogramDuel.Editor
             "uw77j35x4d.skadnetwork", "578prtvx9j.skadnetwork", "4dzt52r2t5.skadnetwork",
             "tl55sbb4fm.skadnetwork", "c3frkrj4fj.skadnetwork", "e5fvkxwrpn.skadnetwork",
             "8c4e2ghe7u.skadnetwork", "3rd42ekr43.skadnetwork", "97r2b46745.skadnetwork",
-            "3qcr597p9d.skadnetwork",
-            // Unity Ads Primary SKAdNetwork ID
-            "4468km3qt4.skadnetwork"
+            "3qcr597p9d.skadnetwork"
         };
 
         public static void ValidateIosComplianceOrThrow()
@@ -99,14 +96,6 @@ namespace Emperor.NonogramDuel.Editor
                 InkClashBuildConfig.IosAppOpenUnitId.Contains("3940256099942544", StringComparison.Ordinal))
             {
                 throw new Exception("iOS compliance guard failed — Google TEST AdMob ID cannot ship to Apple App Store!");
-            }
-
-            if (string.IsNullOrWhiteSpace(InkClashBuildConfig.IosUnityAdsGameId) ||
-                string.IsNullOrWhiteSpace(InkClashBuildConfig.IosUnityAdsBannerPlacement) ||
-                string.IsNullOrWhiteSpace(InkClashBuildConfig.IosUnityAdsInterstitialPlacement) ||
-                string.IsNullOrWhiteSpace(InkClashBuildConfig.IosUnityAdsRewardedPlacement))
-            {
-                throw new Exception("iOS compliance guard failed — Unity Ads iOS Game ID or placements are empty!");
             }
         }
 
@@ -331,7 +320,7 @@ namespace Emperor.NonogramDuel.Editor
 
             plist.WriteToFile(plistPath);
 
-            // 6. Generate CocoaPods Podfile linking Google Mobile Ads + UMP + Unity Ads 4.22.0 + Unity Mediation Adapter 4.22.0.0
+            // 6. Generate CocoaPods Podfile linking Google Mobile Ads + UMP
             string podfilePath = Path.Combine(pathToBuiltProject, "Podfile");
             string podfile = @"source 'https://cdn.cocoapods.org/'
 platform :ios, '15.0'
@@ -340,8 +329,6 @@ target 'UnityFramework' do
   use_frameworks! :linkage => :static
   pod 'Google-Mobile-Ads-SDK', '~> 13.3'
   pod 'GoogleUserMessagingPlatform', '~> 2.7'
-  pod 'UnityAds', '4.22.0'
-  pod 'GoogleMobileAdsMediationUnity', '4.22.0.0'
 end
 
 post_install do |installer|

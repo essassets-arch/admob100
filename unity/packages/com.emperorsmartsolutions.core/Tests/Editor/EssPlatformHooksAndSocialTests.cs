@@ -278,37 +278,24 @@ namespace Emperor.Core.Tests
         }
 
         [Test]
-        public void AdMobManager_UnityAdsFallbackConfig_ValidatesIdsTestModeAndNativeImpressionRouting()
+        public void AdMobManager_AdMobOnlyFlow_KillSwitchPrivacyAndDiagnosticsWorkCleanly()
         {
-            var go = new GameObject("TestUnityFallbackMgr");
+            var go = new GameObject("TestAdMobOnlyMgr");
             try
             {
                 var mgr = go.AddComponent<AdMobManager>();
                 var events = new System.Collections.Generic.List<(string ev, string detail)>();
                 mgr.OnAdTelemetryEvent += (ev, detail) => events.Add((ev, detail));
 
-                mgr.ConfigureUnityAdsFallback("800536583", "Banner_Android", "Interstitial_Android", "Rewarded_Android");
-                Assert.IsTrue(mgr.HasUnityAdsFallbackConfigured);
-                Assert.AreEqual("800536583", mgr.UnityGameId);
-                Assert.AreEqual("Banner_Android", mgr.UnityBannerPlacement);
-                Assert.AreEqual("Interstitial_Android", mgr.UnityInterstitialPlacement);
-                Assert.AreEqual("Rewarded_Android", mgr.UnityRewardedPlacement);
-                Assert.IsTrue(mgr.ResolveEffectiveUnityTestMode(), "Editor/Debug must enforce Unity Ads testMode=true.");
-
                 mgr.InitializeConsentAndPreload();
-                mgr.OnNativeAdImpression("unity_ads:rewarded");
-                Assert.AreEqual("unity_ads:rewarded", mgr.LastImpressionFormat);
-                Assert.Contains(("AD_IMPRESSION", "unity_ads:rewarded"), events);
-
-                mgr.OnNativeRewardedResult("1");
-                Assert.AreEqual("unity_ads", mgr.LastRewardedProvider);
-                Assert.Contains(("AD_REWARDED_COMPLETE", "unity_ads:rewarded"), events);
-
                 mgr.OnNativeAdImpression("rewarded");
-                mgr.OnNativeRewardedResult("1");
-                Assert.AreEqual("admob", mgr.LastRewardedProvider);
+                Assert.AreEqual("rewarded", mgr.LastImpressionFormat);
+                Assert.Contains(("AD_IMPRESSION", "rewarded"), events);
 
-                // Kill-switch must disable both AdMob and Unity Ads fallback placements cleanly
+                mgr.OnNativeRewardedResult("1");
+                Assert.Contains(("AD_REWARDED_COMPLETE", "rewarded"), events);
+
+                // Kill-switch must disable all AdMob placements cleanly
                 mgr.ApplyRemotePolicy(new EssRemoteAdMobPolicyDto { enabled = false });
                 Assert.IsFalse(mgr.AdsEnabled);
                 Assert.IsFalse(mgr.CanShowInterstitialNow());
@@ -333,11 +320,11 @@ namespace Emperor.Core.Tests
                 // Post-rewarded suppression & diagnostics snapshot verification
                 Assert.IsFalse(mgr.EvaluateInterstitialReadiness("interstitial_lobby_play_computer"));
                 Assert.IsTrue(mgr.LastInterstitialSkipReason.StartsWith("POST_REWARDED_WAIT_", StringComparison.Ordinal));
-                mgr.OnNativeAdDiagnostic("unity_rewarded_load_fail:10:NO_FILL");
+                mgr.OnNativeAdDiagnostic("gma_rewarded_load_fail:3:NO_FILL");
                 Assert.AreEqual(1, mgr.RecentDiagnostics.Count);
                 mgr.WarmUpAllEligibleAds();
                 string snapshot = mgr.GetDiagnosticSnapshot("interstitial_lobby_play_computer");
-                Assert.IsTrue(snapshot.Contains("POST_REWARDED_WAIT_") && snapshot.Contains("unity_rewarded_load_fail:10:NO_FILL"));
+                Assert.IsTrue(snapshot.Contains("POST_REWARDED_WAIT_") && snapshot.Contains("gma_rewarded_load_fail:3:NO_FILL"));
             }
             finally
             {

@@ -37,16 +37,13 @@ namespace Emperor.Core
         public const string IosTestNativeId = "ca-app-pub-3940256099942544/3986624511";
 
 #if UNITY_IOS && !UNITY_EDITOR
-        [DllImport("__Internal")] private static extern void EssIosAdMob_ConfigureUnityAdsFallback(string gameId, string bannerPlacement, string interPlacement, string rewardPlacement, bool testMode);
         [DllImport("__Internal")] private static extern void EssIosAdMob_Initialize(string unityObj, string bannerId, string interId, string rewardId, string appOpenId);
         [DllImport("__Internal")] private static extern void EssIosAdMob_UpdateUnitIds(string bannerId, string interId, string rewardId, string appOpenId);
         [DllImport("__Internal")] private static extern void EssIosAdMob_SetBannerVisible(bool visible);
         [DllImport("__Internal")] private static extern void EssIosAdMob_SetBannerAtTop(bool top);
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsInterstitialReady();
-        [DllImport("__Internal")] private static extern bool EssIosAdMob_IsAdMobInterstitialReady();
         [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpInterstitial();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowInterstitial();
-        [DllImport("__Internal")] private static extern void EssIosAdMob_ShowInterstitialWithFallbackOption(bool allowUnityFallback);
         [DllImport("__Internal")] private static extern bool EssIosAdMob_IsRewardedReady();
         [DllImport("__Internal")] private static extern void EssIosAdMob_WarmUpRewarded();
         [DllImport("__Internal")] private static extern void EssIosAdMob_ShowRewardedWithSsv(string ssvUserId, string ssvCustomData);
@@ -115,12 +112,6 @@ namespace Emperor.Core
         private Action _pendingNativeOverlayClosedCallback;
         private string _pendingNativeOverlayPlacementId = "";
         private string _lastNativeOverlayReason = "NONE";
-        private string _unityGameId = "";
-        private string _unityBannerPlacement = "";
-        private string _unityInterstitialPlacement = "";
-        private string _unityRewardedPlacement = "";
-        private bool? _unityTestModeOverride = null;
-        private string _activeRewardedProvider = "admob";
         private Action<bool> _pendingRewardedCallback;
         private string _pendingRewardedPlacementId = "";
         private bool _isRewardedInFlight = false;
@@ -187,11 +178,6 @@ namespace Emperor.Core
         public string LastRewardedSkipReason { get; private set; } = "NONE";
         public string LastAppOpenSkipReason { get; private set; } = "NONE";
         public IReadOnlyList<string> RecentDiagnostics => _recentDiagnostics;
-        public bool HasUnityAdsFallbackConfigured => !string.IsNullOrWhiteSpace(_unityGameId);
-        public string UnityGameId => _unityGameId;
-        public string UnityBannerPlacement => _unityBannerPlacement;
-        public string UnityInterstitialPlacement => _unityInterstitialPlacement;
-        public string UnityRewardedPlacement => _unityRewardedPlacement;
         public bool HasColdStartAppOpenPending => _coldStartAppOpenPending && !_isFirstLaunchSession;
         public bool IsRewardedBusy => _isRewardedInFlight || _isWaitingForRewardedLoad;
         public bool IsBonusInterstitialBusy => _isInterstitialInFlight || _isWaitingForBonusInterstitial;
@@ -200,7 +186,6 @@ namespace Emperor.Core
         public string LastNativeOverlayCloseReason => _lastNativeOverlayReason;
         public string ConfiguredNativeUnitId => _prodNativeUnitId;
         public string LastImpressionFormat { get; private set; } = "";
-        public string LastRewardedProvider { get; private set; } = "admob";
 
         public bool IsLobbyBannerVisible
         {
@@ -461,65 +446,6 @@ namespace Emperor.Core
             if (safeNative == _pushedNativeUnitId) return;
             _pushedNativeUnitId = safeNative;
             try { EssIosAdMob_ConfigureNativeAdUnitId(safeNative); } catch { }
-#endif
-        }
-
-        public void ConfigureUnityAdsFallback(
-            string gameId,
-            string bannerPlacement,
-            string interstitialPlacement,
-            string rewardedPlacement,
-            bool? forceTestMode = null)
-        {
-            _unityGameId = string.IsNullOrWhiteSpace(gameId) ? string.Empty : gameId.Trim();
-            _unityBannerPlacement = string.IsNullOrWhiteSpace(bannerPlacement) ? string.Empty : bannerPlacement.Trim();
-            _unityInterstitialPlacement = string.IsNullOrWhiteSpace(interstitialPlacement) ? string.Empty : interstitialPlacement.Trim();
-            _unityRewardedPlacement = string.IsNullOrWhiteSpace(rewardedPlacement) ? string.Empty : rewardedPlacement.Trim();
-            _unityTestModeOverride = forceTestMode;
-            PushUnityAdsFallbackConfigToNative();
-            PushBannerPositionToNative();
-            PushNativeUnitIdToNativeIfChanged();
-        }
-
-        public bool ResolveEffectiveUnityTestMode()
-        {
-            return _unityTestModeOverride ?? (Application.isEditor || Debug.isDebugBuild);
-        }
-
-        private void PushUnityAdsFallbackConfigToNative()
-        {
-            if (string.IsNullOrEmpty(_unityGameId)) return;
-            bool testMode = ResolveEffectiveUnityTestMode();
-#if UNITY_ANDROID && !UNITY_EDITOR
-            try
-            {
-                var bridge = GetAndroidBridge();
-                bridge?.CallStatic(
-                    "configureUnityAdsFallback",
-                    _unityGameId,
-                    _unityBannerPlacement,
-                    _unityInterstitialPlacement,
-                    _unityRewardedPlacement,
-                    testMode);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[Emperor.AdMobManager] Native Android Unity Ads fallback config warning: {ex.Message}");
-            }
-#elif UNITY_IOS && !UNITY_EDITOR
-            try
-            {
-                EssIosAdMob_ConfigureUnityAdsFallback(
-                    _unityGameId,
-                    _unityBannerPlacement,
-                    _unityInterstitialPlacement,
-                    _unityRewardedPlacement,
-                    testMode);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[Emperor.AdMobManager] Native iOS Unity Ads fallback config warning: {ex.Message}");
-            }
 #endif
         }
 
@@ -1202,17 +1128,16 @@ namespace Emperor.Core
         }
 
         /// <summary>
-        /// 2-Tier Home Lounge Play-Button Waterfall:
+        /// 2-Tier Home Lounge Play-Button Waterfall (AdMob-only):
         /// 1) Primary: Google AdMob Native Advanced full-screen overlay (immediate ad + 3 -> 2 -> 1 -> X outside NativeAdView).
         /// 2) Automatic Fallback: If AdMob Native has No Fill / isn't ready yet, warms up Native in the background and
-        ///    immediately falls back to a preloaded Interstitial (AdMob + Unity Ads Mediation/Fallback) so ads play reliably.
+        ///    immediately falls back to a preloaded Google AdMob Interstitial so ads play reliably.
         /// 3) Never blocks navigation: if both are unavailable or on cooldown, invokes <paramref name="onClosed"/> immediately.
         /// </summary>
         public bool ShowNativeOrFallbackInterstitialThen(
             string placementId,
             Action onClosed,
-            int countdownSec = 3,
-            bool allowUnityFallback = true)
+            int countdownSec = 3)
         {
             if (!_masterAdsEnabled)
             {
@@ -1252,16 +1177,16 @@ namespace Emperor.Core
                 return false;
             }
 
-            // Tier 2 (0ms): Native Advanced had No Fill / not loaded -> warm Native in background & fall back immediately to Interstitial (AdMob + Unity Ads).
+            // Tier 2 (0ms): Native Advanced had No Fill / not loaded -> warm Native in background & fall back immediately to AdMob Interstitial.
             LastNativeOverlaySkipReason = string.IsNullOrEmpty(_prodNativeUnitId) ? "NO_NATIVE_UNIT_ID_FALLBACK" : "NATIVE_NO_FILL_FALLBACK_INTER";
             WarmUpNativeAdIfEligible();
-            if (CanShowInterstitialNow(placementId, allowUnityFallback))
+            if (CanShowInterstitialNow(placementId))
             {
-                return ShowInterstitialThen(placementId, onClosed, allowUnityFallback);
+                return ShowInterstitialThen(placementId, onClosed);
             }
 
-            // Tier 3 (Online cold-start catch up to 1.8s): If neither Native nor Unity/AdMob Interstitial finished loading yet
-            // (strictly AD_NOT_READY, never during cooldown/cap/offline), wait briefly so Unity Ads fallback catches the tap!
+            // Tier 3 (Online cold-start catch up to 1.8s): If neither Native nor AdMob Interstitial finished loading yet
+            // (strictly AD_NOT_READY, never during cooldown/cap/offline), wait briefly for preload to complete.
 #if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             if (string.Equals(LastInterstitialSkipReason, "AD_NOT_READY", StringComparison.Ordinal)
                 && Application.internetReachability != NetworkReachability.NotReachable
@@ -1269,7 +1194,7 @@ namespace Emperor.Core
             {
                 WarmUpInterstitialIfEligible();
                 _isWaitingForLobbyPlayAd = true;
-                _lobbyPlayAdWaitCoroutine = StartCoroutine(WaitAndShowLobbyPlayAdRoutine(placementId, onClosed, countdownSec, allowUnityFallback));
+                _lobbyPlayAdWaitCoroutine = StartCoroutine(WaitAndShowLobbyPlayAdRoutine(placementId, onClosed, countdownSec));
                 return true;
             }
 #endif
@@ -1281,8 +1206,7 @@ namespace Emperor.Core
         private System.Collections.IEnumerator WaitAndShowLobbyPlayAdRoutine(
             string placementId,
             Action onClosed,
-            int countdownSec,
-            bool allowUnityFallback)
+            int countdownSec)
         {
             float deadline = Time.realtimeSinceStartup + LobbyPlayAdWaitTimeoutSec;
             bool launched = false;
@@ -1305,13 +1229,13 @@ namespace Emperor.Core
                         yield break;
                     }
 
-                    bool interReady = IsNativeInterstitialReadyForFallback(allowUnityFallback);
+                    bool interReady = IsNativeInterstitialReady();
                     if (interReady)
                     {
                         _isWaitingForLobbyPlayAd = false;
                         _lobbyPlayAdWaitCoroutine = null;
                         launched = true;
-                        ShowInterstitialThen(placementId, onClosed, allowUnityFallback);
+                        ShowInterstitialThen(placementId, onClosed);
                         yield break;
                     }
                 }
@@ -1327,17 +1251,17 @@ namespace Emperor.Core
             }
         }
 
-        private bool IsNativeInterstitialReadyForFallback(bool allowUnityFallback)
+        private bool IsNativeInterstitialReady()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
                 var bridge = GetAndroidBridge();
-                return bridge != null && bridge.CallStatic<bool>(allowUnityFallback ? "isInterstitialReady" : "isAdMobInterstitialReady");
+                return bridge != null && bridge.CallStatic<bool>("isInterstitialReady");
             }
             catch { return false; }
 #elif UNITY_IOS && !UNITY_EDITOR
-            try { return allowUnityFallback ? EssIosAdMob_IsInterstitialReady() : EssIosAdMob_IsAdMobInterstitialReady(); } catch { return false; }
+            try { return EssIosAdMob_IsInterstitialReady(); } catch { return false; }
 #else
             return _isInterstitialPreloaded;
 #endif
@@ -1417,9 +1341,9 @@ namespace Emperor.Core
             }
         }
 
-        public bool CanShowInterstitialNow(string placementId = "post_match_interstitial", bool allowUnityFallback = true)
+        public bool CanShowInterstitialNow(string placementId = "post_match_interstitial")
         {
-            bool ready = EvaluateInterstitialReadiness(placementId, allowUnityFallback);
+            bool ready = EvaluateInterstitialReadiness(placementId);
             if (!ready && string.Equals(LastInterstitialSkipReason, "AD_NOT_READY", StringComparison.Ordinal))
             {
                 WarmUpInterstitialIfEligible();
@@ -1427,7 +1351,7 @@ namespace Emperor.Core
             return ready;
         }
 
-        public bool EvaluateInterstitialReadiness(string placementId = "post_match_interstitial", bool allowUnityFallback = true)
+        public bool EvaluateInterstitialReadiness(string placementId = "post_match_interstitial")
         {
             if (!_masterAdsEnabled)
             {
@@ -1479,12 +1403,12 @@ namespace Emperor.Core
             try
             {
                 var bridge = GetAndroidBridge();
-                if (bridge != null) nativeReady = bridge.CallStatic<bool>(allowUnityFallback ? "isInterstitialReady" : "isAdMobInterstitialReady");
+                if (bridge != null) nativeReady = bridge.CallStatic<bool>("isInterstitialReady");
             }
             catch { }
 #elif UNITY_IOS && !UNITY_EDITOR
             nativeReady = _isInterstitialPreloaded;
-            try { nativeReady = allowUnityFallback ? EssIosAdMob_IsInterstitialReady() : EssIosAdMob_IsAdMobInterstitialReady(); } catch { }
+            try { nativeReady = EssIosAdMob_IsInterstitialReady(); } catch { }
 #else
             nativeReady = _isInterstitialPreloaded;
 #endif
@@ -1515,7 +1439,6 @@ namespace Emperor.Core
                 onReady?.Invoke();
                 return;
             }
-            PushUnityAdsFallbackConfigToNative();
             PushBannerPositionToNative();
             PushNativeUnitIdToNativeIfChanged();
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -1600,16 +1523,11 @@ namespace Emperor.Core
             _rewardedFocusReturnedAt = -999f;
             string placement = string.IsNullOrEmpty(_pendingRewardedPlacementId) ? "rewarded" : _pendingRewardedPlacementId;
             _pendingRewardedPlacementId = "";
-            LastRewardedProvider = _activeRewardedProvider;
-            _activeRewardedProvider = "admob";
             if (earned)
             {
                 _lastRewardedCompletedAt = Time.realtimeSinceStartup;
                 RecordPlacementUse(placement);
-                string telemetryDetail = string.Equals(LastRewardedProvider, "unity_ads", StringComparison.Ordinal)
-                    ? $"unity_ads:{placement}"
-                    : placement;
-                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", telemetryDetail);
+                OnAdTelemetryEvent?.Invoke("AD_REWARDED_COMPLETE", placement);
             }
             var cb = _pendingRewardedCallback;
             _pendingRewardedCallback = null;
@@ -1687,14 +1605,6 @@ namespace Emperor.Core
             if (!string.IsNullOrEmpty(format))
             {
                 LastImpressionFormat = format;
-                if (format.StartsWith("unity_ads:rewarded", StringComparison.OrdinalIgnoreCase))
-                {
-                    _activeRewardedProvider = "unity_ads";
-                }
-                else if (string.Equals(format, "rewarded", StringComparison.OrdinalIgnoreCase))
-                {
-                    _activeRewardedProvider = "admob";
-                }
                 OnAdTelemetryEvent?.Invoke("AD_IMPRESSION", format);
             }
         }
@@ -1771,7 +1681,7 @@ namespace Emperor.Core
             sb.AppendLine($"Screen: {_currentScreen} | ModalOpen: {IsModalOverlayOpen} | Gameplay: {IsGameplayActive}");
             sb.AppendLine($"BannerVisible: {IsLobbyBannerVisible} (H={CurrentBannerHeightPx}px)");
             sb.AppendLine($"Interstitial: {LastInterstitialSkipReason} (CooldownLeft={Mathf.CeilToInt(interLeft)}s, PostRewWait={Mathf.CeilToInt(postRewLeft)}s, Count={_sessionInterstitialCount}/{maxInterstitialsPerSession}, Matches={_lifetimeMatchesCompleted}, FreeFirst={adFreeFirstNGames})");
-            sb.AppendLine($"Rewarded: Ready={rewardedReady} | LastSkip={LastRewardedSkipReason} | Provider={LastRewardedProvider} | LastImpression={LastImpressionFormat} | WaitTimeout={RewardedTapWaitTimeoutSec:0.0}s");
+            sb.AppendLine($"Rewarded: Ready={rewardedReady} | LastSkip={LastRewardedSkipReason} | LastImpression={LastImpressionFormat} | WaitTimeout={RewardedTapWaitTimeoutSec:0.0}s");
             EvaluateAppOpenReadiness("app_open_resume");
             sb.AppendLine($"AppOpen: {LastAppOpenSkipReason} | ColdWindow={ColdStartAppOpenWindowSec:0.0}s | FirstLaunch={_isFirstLaunchSession} | CooldownHr={appOpenCooldownHours}");
             sb.AppendLine($"NativeAdvanced: Ready={IsNativeAdReady()} | Skip={LastNativeOverlaySkipReason} | LastClose={_lastNativeOverlayReason} | Count={_sessionNativeOverlayCount}/{maxInterstitialsPerSession}");
@@ -1883,13 +1793,13 @@ namespace Emperor.Core
             return ShowInterstitialThen(placementId, onClosed);
         }
 
-        public bool TryShowPreloadedInterstitial(string placementId = "post_match_interstitial", bool allowUnityFallback = true)
+        public bool TryShowPreloadedInterstitial(string placementId = "post_match_interstitial")
         {
-            if (!CanShowInterstitialNow(placementId, allowUnityFallback)) return false;
-            return DispatchNativeInterstitial(placementId, allowUnityFallback);
+            if (!CanShowInterstitialNow(placementId)) return false;
+            return DispatchNativeInterstitial(placementId);
         }
 
-        private bool DispatchNativeInterstitial(string placementId, bool allowUnityFallback)
+        private bool DispatchNativeInterstitial(string placementId)
         {
             ResolvePlacementUnitId(placementId, "INTERSTITIAL");
             _lastInterstitialShownAt = Time.realtimeSinceStartup;
@@ -1901,14 +1811,14 @@ namespace Emperor.Core
             {
                 var bridge = GetAndroidBridge();
                 if (bridge == null) return false;
-                bridge.CallStatic("showInterstitialWithFallbackOption", allowUnityFallback);
+                bridge.CallStatic("showInterstitial");
                 return true;
             }
             catch { return false; }
 #elif UNITY_IOS && !UNITY_EDITOR
             try
             {
-                EssIosAdMob_ShowInterstitialWithFallbackOption(allowUnityFallback);
+                EssIosAdMob_ShowInterstitial();
                 return true;
             }
             catch { return false; }
@@ -1919,11 +1829,10 @@ namespace Emperor.Core
         }
 
         /// <summary>
-        /// Shows a preloaded AdMob (or optional Unity fallback) interstitial if eligible, then runs <paramref name="onClosed"/>
+        /// Shows a preloaded Google AdMob interstitial if eligible, then runs <paramref name="onClosed"/>
         /// once dismissed (or immediately if no interstitial is ready or cooldown is active).
-        /// Pass <paramref name="allowUnityFallback"/> = false for strict 0-second closable AdMob-only interstitials.
         /// </summary>
-        public bool ShowInterstitialThen(string placementId, Action onClosed, bool allowUnityFallback = true)
+        public bool ShowInterstitialThen(string placementId, Action onClosed)
         {
             if (_isInterstitialInFlight || _isWaitingForBonusInterstitial || _isRewardedInFlight || _isWaitingForRewardedLoad || _isNativeOverlayInFlight || _isWaitingForLobbyPlayAd)
             {
@@ -1931,7 +1840,7 @@ namespace Emperor.Core
                 onClosed?.Invoke();
                 return false;
             }
-            if (!CanShowInterstitialNow(placementId, allowUnityFallback))
+            if (!CanShowInterstitialNow(placementId))
             {
                 WarmUpInterstitialIfEligible();
                 onClosed?.Invoke();
@@ -1942,14 +1851,14 @@ namespace Emperor.Core
             _interstitialStartedAt = Time.realtimeSinceStartup;
             _interstitialFocusReturnedAt = -999f;
             _pendingInterstitialClosedCallback = onClosed;
-            if (!DispatchNativeInterstitial(placementId, allowUnityFallback))
+            if (!DispatchNativeInterstitial(placementId))
             {
                 ResolvePendingInterstitial(shown: false);
                 return false;
             }
             return true;
 #else
-            DispatchNativeInterstitial(placementId, allowUnityFallback);
+            DispatchNativeInterstitial(placementId);
             onClosed?.Invoke();
             return false;
 #endif

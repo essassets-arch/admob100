@@ -146,10 +146,10 @@ namespace Emperor.CarromClash.Editor
             {
                 throw new Exception("mainTemplate.gradle must declare firebase-analytics, firebase-messaging, and firebase-appcheck-playintegrity.");
             }
-            if (!mainTxt.Contains("com.unity3d.ads:unity-ads", StringComparison.Ordinal) ||
-                !mainTxt.Contains("com.google.ads.mediation:unity", StringComparison.Ordinal))
+            if (mainTxt.Contains("com.unity3d.ads:unity-ads", StringComparison.Ordinal) ||
+                mainTxt.Contains("com.google.ads.mediation:unity", StringComparison.Ordinal))
             {
-                throw new Exception("mainTemplate.gradle must declare com.unity3d.ads:unity-ads and com.google.ads.mediation:unity.");
+                throw new Exception("mainTemplate.gradle must NOT declare Unity Ads SDK or mediation adapter (AdMob-only policy).");
             }
             if (!mainTxt.Contains("com.google.android.play:app-update", StringComparison.Ordinal))
             {

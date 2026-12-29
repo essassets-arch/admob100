@@ -159,10 +159,6 @@ namespace Emperor.BlockGridZen.Tests
             Assert.AreEqual("ca-app-pub-9661048212416719/1073225625", BlockGridBuildConfig.AndroidInterstitialUnitId);
             Assert.AreEqual("ca-app-pub-9661048212416719/5447971944", BlockGridBuildConfig.AndroidRewardedUnitId);
             Assert.AreEqual("ca-app-pub-9661048212416719/7962067605", BlockGridBuildConfig.AndroidAppOpenUnitId);
-            Assert.AreEqual("800543800", BlockGridBuildConfig.AndroidUnityAdsGameId);
-            Assert.AreEqual("BP_Banner_Android", BlockGridBuildConfig.AndroidUnityAdsBannerPlacement);
-            Assert.AreEqual("BP_Interstitial_Android", BlockGridBuildConfig.AndroidUnityAdsInterstitialPlacement);
-            Assert.AreEqual("BP_Rewarded_Android", BlockGridBuildConfig.AndroidUnityAdsRewardedPlacement);
             Assert.IsFalse(BlockGridBuildConfig.AndroidBannerUnitId.Contains("3940256099942544"));
             Assert.IsFalse(BlockGridBuildConfig.AndroidInterstitialUnitId.Contains("3940256099942544"));
             Assert.IsFalse(BlockGridBuildConfig.AndroidRewardedUnitId.Contains("3940256099942544"));
@@ -173,8 +169,8 @@ namespace Emperor.BlockGridZen.Tests
             string gradle = File.ReadAllText(mainGradlePath);
             Assert.IsTrue(gradle.Contains("com.google.android.gms:play-services-ads:25.5.0"), "AdMob SDK 25.5.0 required");
             Assert.IsTrue(gradle.Contains("com.google.android.ump:user-messaging-platform:3.1.0"), "UMP SDK 3.1.0 required");
-            Assert.IsTrue(gradle.Contains("com.unity3d.ads:unity-ads:4.22.0"), "Unity Ads SDK 4.22.0 required for AdMob fallback");
-            Assert.IsTrue(gradle.Contains("com.google.ads.mediation:unity:4.22.0.0"), "Google AdMob Unity Mediation Adapter 4.22.0.0 required");
+            Assert.IsFalse(gradle.Contains("com.unity3d.ads:unity-ads", StringComparison.OrdinalIgnoreCase), "Unity Ads SDK must be removed");
+            Assert.IsFalse(gradle.Contains("com.google.ads.mediation:unity", StringComparison.OrdinalIgnoreCase), "Unity Mediation Adapter must be removed");
             Assert.IsTrue(gradle.Contains("com.google.android.play:app-update:2.1.0"), "Google Play In-App Updates SDK 2.1.0 required for mandatory updates");
             Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-bom:35.3.0"), "Firebase BoM 35.3.0 required");
             Assert.IsTrue(gradle.Contains("com.google.firebase:firebase-messaging"), "Firebase Messaging required");

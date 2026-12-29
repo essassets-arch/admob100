@@ -399,12 +399,6 @@ namespace Emperor.BlockGridZen
                 BlockGridBuildConfig.AndroidRewardedUnitId,
                 BlockGridBuildConfig.AndroidAppOpenUnitId
             );
-            _adMob.ConfigureUnityAdsFallback(
-                BlockGridBuildConfig.AndroidUnityAdsGameId,
-                BlockGridBuildConfig.AndroidUnityAdsBannerPlacement,
-                BlockGridBuildConfig.AndroidUnityAdsInterstitialPlacement,
-                BlockGridBuildConfig.AndroidUnityAdsRewardedPlacement
-            );
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.SetMasterAdsEnabled(BlockGridBuildConfig.AdsEnabledInRelease);
             _adMob.OnBannerHeightPxChanged += HandleBannerHeightChanged;

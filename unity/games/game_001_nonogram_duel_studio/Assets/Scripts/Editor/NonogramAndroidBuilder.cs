@@ -65,7 +65,7 @@ namespace Emperor.NonogramDuel.Editor
         }
 
         /// <summary>
-        /// Guards the 4-SDK stack (AdMob + Unity Ads mediation, Firebase push, Firebase Google Analytics)
+        /// Guards the 3-SDK stack (AdMob, Firebase push, Firebase Google Analytics)
         /// so a template regression can never silently ship a build missing any of them.
         /// </summary>
         public static void ValidateSdkStackGradleOrThrow()
@@ -77,8 +77,6 @@ namespace Emperor.NonogramDuel.Editor
             {
                 "com.google.android.gms:play-services-ads:",
                 "com.google.android.ump:user-messaging-platform:",
-                "com.unity3d.ads:unity-ads:",
-                "com.google.ads.mediation:unity:",
                 "com.google.firebase:firebase-bom:",
                 "com.google.firebase:firebase-analytics",
                 "com.google.firebase:firebase-messaging",

@@ -102,7 +102,7 @@ export const AdsControlPage: React.FC<{
     <>
       <div className="cc-page-head">
         <div>
-          <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Ads Control (AdMob & Unity Ads)</h2>
+          <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Ads Control (Google AdMob)</h2>
           <p className="cc-page-sub">Manage master switches, pacing timers, every button placement, Ad Unit IDs, and verified rewarded payouts.</p>
         </div>
         {tab !== "payouts" ? (
@@ -294,46 +294,24 @@ export const AdsControlPage: React.FC<{
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div className="cc-card">
-              <div className="cc-card-head"><h3 className="cc-card-title">iOS AdMob IDs</h3></div>
-              <div className="cc-card-body" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-                <div className="cc-field">
-                  <label className="cc-label">iOS App ID</label>
-                  <input className="cc-input mono" disabled={!canEdit} value={draft.iosAppId} onChange={(e) => setDraft({ ...draft, iosAppId: e.target.value })} />
-                </div>
-                {(["banner", "interstitial", "rewarded", "rewardedInterstitial", "nativeAdvanced", "appOpen"] as const).map((k) => (
-                  <div key={k} className="cc-field">
-                    <label className="cc-label" style={{ textTransform: "capitalize" }}>{k.replace(/([A-Z])/g, " $1")}</label>
-                    <input
-                      className="cc-input mono"
-                      disabled={!canEdit}
-                      value={draft.iosUnitIds[k]}
-                      onChange={(e) => setDraft({ ...draft, iosUnitIds: { ...draft.iosUnitIds, [k]: e.target.value } })}
-                    />
-                  </div>
-                ))}
+          <div className="cc-card">
+            <div className="cc-card-head"><h3 className="cc-card-title">iOS AdMob IDs</h3></div>
+            <div className="cc-card-body" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+              <div className="cc-field">
+                <label className="cc-label">iOS App ID</label>
+                <input className="cc-input mono" disabled={!canEdit} value={draft.iosAppId} onChange={(e) => setDraft({ ...draft, iosAppId: e.target.value })} />
               </div>
-            </div>
-
-            <div className="cc-card">
-              <div className="cc-card-head">
-                <h3 className="cc-card-title">Unity Ads Fallback</h3>
-                <label className="cc-switch">
-                  <input type="checkbox" checked={draft.unityFallback.enabled} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, unityFallback: { ...draft.unityFallback, enabled: e.target.checked } })} />
-                  <span className="cc-switch-track" />
-                </label>
-              </div>
-              <div className="cc-card-body cc-form-grid-2">
-                <div className="cc-field">
-                  <label className="cc-label">Android Game ID</label>
-                  <input className="cc-input mono" disabled={!canEdit} value={draft.unityFallback.androidGameId} onChange={(e) => setDraft({ ...draft, unityFallback: { ...draft.unityFallback, androidGameId: e.target.value } })} />
+              {(["banner", "interstitial", "rewarded", "rewardedInterstitial", "nativeAdvanced", "appOpen"] as const).map((k) => (
+                <div key={k} className="cc-field">
+                  <label className="cc-label" style={{ textTransform: "capitalize" }}>{k.replace(/([A-Z])/g, " $1")}</label>
+                  <input
+                    className="cc-input mono"
+                    disabled={!canEdit}
+                    value={draft.iosUnitIds[k]}
+                    onChange={(e) => setDraft({ ...draft, iosUnitIds: { ...draft.iosUnitIds, [k]: e.target.value } })}
+                  />
                 </div>
-                <div className="cc-field">
-                  <label className="cc-label">iOS Game ID</label>
-                  <input className="cc-input mono" disabled={!canEdit} value={draft.unityFallback.iosGameId} onChange={(e) => setDraft({ ...draft, unityFallback: { ...draft.unityFallback, iosGameId: e.target.value } })} />
-                </div>
-              </div>
+              ))}
             </div>
           </div>
         </div>

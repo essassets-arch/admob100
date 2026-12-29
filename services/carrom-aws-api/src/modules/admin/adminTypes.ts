@@ -177,11 +177,6 @@ export interface AdminAdsConfig {
     nativeAdvanced: string;
     appOpen: string;
   };
-  unityFallback: {
-    enabled: boolean;
-    androidGameId: string;
-    iosGameId: string;
-  };
   placements: AdminAdPlacementConfig[];
 }
 
@@ -469,11 +464,6 @@ export function createDefaultCarromAdminConfig(): CarromAdminConfigBlob {
         nativeAdvanced: "ca-app-pub-9242941777849545/1413359137",
         appOpen: "ca-app-pub-9242941777849545/1772965139",
       },
-      unityFallback: {
-        enabled: true,
-        androidGameId: "800536583",
-        iosGameId: "800536591",
-      },
       placements: [
         { id: "lobby_banner", label: "Bottom Banner (Lounge / Tricks / Armory / Ranks)", group: "banner", enabled: true, dailyCap: 0, cooldownSec: 50, unitIdOverrideAndroid: "", unitIdOverrideIos: "" },
         { id: "gameplay_top_banner", label: "Top Fixed Gameplay Banner Dock (Online & Offline)", group: "banner", enabled: true, dailyCap: 0, cooldownSec: 50, unitIdOverrideAndroid: "", unitIdOverrideIos: "" },
@@ -588,17 +578,19 @@ export function mergeAdminConfig(raw: unknown): CarromAdminConfigBlob {
           ? src.rewards.dailyQuests
           : defaults.rewards.dailyQuests,
     },
-    ads: {
-      ...defaults.ads,
-      ...(src.ads ?? {}),
-      androidUnitIds: { ...defaults.ads.androidUnitIds, ...(src.ads?.androidUnitIds ?? {}) },
-      iosUnitIds: { ...defaults.ads.iosUnitIds, ...(src.ads?.iosUnitIds ?? {}) },
-      unityFallback: { ...defaults.ads.unityFallback, ...(src.ads?.unityFallback ?? {}) },
-      placements:
-        Array.isArray(src.ads?.placements) && src.ads.placements.length > 0
-          ? src.ads.placements
-          : defaults.ads.placements,
-    },
+    ads: (() => {
+      const mergedAds: Record<string, unknown> = { ...defaults.ads, ...(src.ads ?? {}) };
+      delete mergedAds.unityFallback;
+      return {
+        ...(mergedAds as unknown as AdminAdsConfig),
+        androidUnitIds: { ...defaults.ads.androidUnitIds, ...(src.ads?.androidUnitIds ?? {}) },
+        iosUnitIds: { ...defaults.ads.iosUnitIds, ...(src.ads?.iosUnitIds ?? {}) },
+        placements:
+          Array.isArray(src.ads?.placements) && src.ads.placements.length > 0
+            ? src.ads.placements
+            : defaults.ads.placements,
+      };
+    })(),
     moderation: {
       bans: Array.isArray(src.moderation?.bans) ? src.moderation.bans : defaults.moderation.bans,
       chatReports: Array.isArray(src.moderation?.chatReports)

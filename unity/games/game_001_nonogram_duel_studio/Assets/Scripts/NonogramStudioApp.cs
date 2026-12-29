@@ -611,22 +611,12 @@ namespace Emperor.NonogramDuel
                 InkClashBuildConfig.IosInterstitialUnitId,
                 InkClashBuildConfig.IosRewardedUnitId,
                 InkClashBuildConfig.IosAppOpenUnitId);
-            _adMob.ConfigureUnityAdsFallback(
-                InkClashBuildConfig.IosUnityAdsGameId,
-                InkClashBuildConfig.IosUnityAdsBannerPlacement,
-                InkClashBuildConfig.IosUnityAdsInterstitialPlacement,
-                InkClashBuildConfig.IosUnityAdsRewardedPlacement);
 #else
             _adMob.ConfigureProductionUnitIds(
                 InkClashBuildConfig.AndroidBannerUnitId,
                 InkClashBuildConfig.AndroidInterstitialUnitId,
                 InkClashBuildConfig.AndroidRewardedUnitId,
                 InkClashBuildConfig.AndroidAppOpenUnitId);
-            _adMob.ConfigureUnityAdsFallback(
-                InkClashBuildConfig.AndroidUnityAdsGameId,
-                InkClashBuildConfig.AndroidUnityAdsBannerPlacement,
-                InkClashBuildConfig.AndroidUnityAdsInterstitialPlacement,
-                InkClashBuildConfig.AndroidUnityAdsRewardedPlacement);
 #endif
             _adMob.SetAllowBottomBannerInGameplay(false);
             _adMob.SetMasterAdsEnabled(InkClashBuildConfig.AdsEnabledInRelease);
