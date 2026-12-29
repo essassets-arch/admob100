@@ -273,6 +273,70 @@ jobs:
           ls -la "$SWIFT_LIB_DIR"/libswiftCompatibility*.a || true
           export SWIFT_LIB_DIR
 
+          # Write the [ESS] Embed Dynamic Pod Frameworks build phase script to a file (avoids nested bash/ruby single-quote escaping)
+          EMBED_SCRIPT_PATH="$RUNNER_TEMP/embed_dynamic_fws.sh"
+          cat > "$EMBED_SCRIPT_PATH" <<'EMBEOF'
+          #!/bin/bash
+          set -euo pipefail
+          APP_FW_DIR="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}"
+          UF_BIN="$APP_FW_DIR/UnityFramework.framework/UnityFramework"
+          if [ ! -f "$UF_BIN" ]; then
+            echo "[ESS] UnityFramework binary missing at $UF_BIN"
+            exit 1
+          fi
+          mkdir -p "$APP_FW_DIR"
+          RPATH_FWS=$(/usr/bin/python3 - "$UF_BIN" <<'PYR'
+          import re, subprocess, sys
+          out = subprocess.check_output(["/usr/bin/otool", "-L", sys.argv[1]], text=True)
+          names = sorted(set(re.findall(r"@rpath/([^/\s]+\.framework)/", out)))
+          print("\n".join(names))
+          PYR
+          )
+          echo "[ESS] UnityFramework @rpath framework deps: ${RPATH_FWS:-<none>}"
+          for fw_bundle in $RPATH_FWS; do
+            fw_name="${fw_bundle%.framework}"
+            if [ "$fw_name" = "UnityFramework" ]; then
+              continue
+            fi
+            dst_fw="$APP_FW_DIR/$fw_bundle"
+            if [ -f "$dst_fw/$fw_name" ]; then
+              echo "[ESS] Already embedded: $fw_bundle"
+              continue
+            fi
+            src_fw=""
+            for search_root in "${BUILT_PRODUCTS_DIR}/XCFrameworkIntermediates" "${PODS_CONFIGURATION_BUILD_DIR:-}" "${SRCROOT}/Pods"; do
+              [ -n "$search_root" ] && [ -d "$search_root" ] || continue
+              while IFS= read -r cand; do
+                [ -n "$cand" ] || continue
+                case "$cand" in
+                  *simulator*|*Simulator*|*macos*|*tvos*|*watchos*|*maccatalyst*) continue ;;
+                esac
+                if [ -f "$cand/$fw_name" ] && /usr/bin/file "$cand/$fw_name" | grep -q "dynamically linked shared library"; then
+                  src_fw="$cand"
+                  break
+                fi
+              done < <(find "$search_root" -maxdepth 5 -type d -name "$fw_bundle" 2>/dev/null)
+              [ -n "$src_fw" ] && break
+            done
+            if [ -z "$src_fw" ]; then
+              echo "ERROR: Required dynamic framework $fw_bundle referenced by UnityFramework not found in Pods/XCFrameworkIntermediates!"
+              exit 1
+            fi
+            echo "[ESS] Embedding dynamic framework: $src_fw -> $dst_fw"
+            rm -rf "$dst_fw"
+            cp -RL "$src_fw" "$dst_fw"
+            rm -rf "$dst_fw/Headers" "$dst_fw/PrivateHeaders" "$dst_fw/Modules"
+            if [ "${CODE_SIGNING_ALLOWED:-NO}" = "YES" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+              /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" --preserve-metadata=identifier,entitlements,flags --generate-entitlement-der "$dst_fw"
+              echo "[ESS] Signed embedded framework: $fw_bundle"
+            fi
+          done
+          EMBEOF
+          # Strip leading indentation so #!/bin/sh is at column 0
+          sed -i '' 's/^          //' "$EMBED_SCRIPT_PATH"
+          head -n 3 "$EMBED_SCRIPT_PATH"
+          export EMBED_SCRIPT_PATH
+
           # Patch signing on Unity-iPhone (Manual + App Store profile) and UnityFramework (Manual + cert, no profile) + Swift stdlib paths
           ruby -rxcodeproj -e '
             proj = Xcodeproj::Project.open("Unity-iPhone.xcodeproj")
@@ -307,64 +371,13 @@ jobs:
                 end
               end
             end
-            # Ensure [ESS] Embed Dynamic Pod Frameworks build phase exists on Unity-iPhone (idempotent)
-            # Fixes instant dyld crash on launch when CocoaPods ships a dynamic XCFramework (e.g., FBAudienceNetwork 6.22.1)
             main_target = proj.targets.find { |t| t.name == "Unity-iPhone" }
             if main_target
               phase_name = "[ESS] Embed Dynamic Pod Frameworks"
               main_target.shell_script_build_phases.select { |p| p.name == phase_name }.each(&:remove_from_project)
               phase = main_target.new_shell_script_build_phase(phase_name)
-              phase.shell_path = "/bin/sh"
-              phase.shell_script = <<~SH
-                set -euo pipefail
-                APP_FW_DIR="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}"
-                UF_BIN="$APP_FW_DIR/UnityFramework.framework/UnityFramework"
-                if [ ! -f "$UF_BIN" ]; then
-                  echo "[ESS] UnityFramework binary missing at $UF_BIN"
-                  exit 1
-                fi
-                mkdir -p "$APP_FW_DIR"
-                RPATH_FWS=$(/usr/bin/otool -L "$UF_BIN" | awk '/@rpath\\/[^\\/]+\\.framework\\// { print $1 }' | sed -E 's|@rpath/([^/]+\\.framework)/.*|\\1|' | sort -u)
-                echo "[ESS] UnityFramework @rpath framework deps: ${RPATH_FWS:-<none>}"
-                for fw_bundle in $RPATH_FWS; do
-                  fw_name="${fw_bundle%.framework}"
-                  if [ "$fw_name" = "UnityFramework" ]; then
-                    continue
-                  fi
-                  dst_fw="$APP_FW_DIR/$fw_bundle"
-                  if [ -f "$dst_fw/$fw_name" ]; then
-                    echo "[ESS] Already embedded: $fw_bundle"
-                    continue
-                  fi
-                  src_fw=""
-                  for search_root in "${BUILT_PRODUCTS_DIR}/XCFrameworkIntermediates" "${PODS_CONFIGURATION_BUILD_DIR:-}" "${SRCROOT}/Pods"; do
-                    [ -n "$search_root" ] && [ -d "$search_root" ] || continue
-                    while IFS= read -r cand; do
-                      [ -n "$cand" ] || continue
-                      case "$cand" in
-                        *simulator*|*Simulator*|*macos*|*tvos*|*watchos*|*maccatalyst*) continue ;;
-                      esac
-                      if [ -f "$cand/$fw_name" ] && /usr/bin/file "$cand/$fw_name" | grep -q "dynamically linked shared library"; then
-                        src_fw="$cand"
-                        break
-                      fi
-                    done < <(find "$search_root" -maxdepth 5 -type d -name "$fw_bundle" 2>/dev/null)
-                    [ -n "$src_fw" ] && break
-                  done
-                  if [ -z "$src_fw" ]; then
-                    echo "ERROR: Required dynamic framework $fw_bundle referenced by UnityFramework not found in Pods/XCFrameworkIntermediates!"
-                    exit 1
-                  fi
-                  echo "[ESS] Embedding dynamic framework: $src_fw -> $dst_fw"
-                  rm -rf "$dst_fw"
-                  cp -RL "$src_fw" "$dst_fw"
-                  rm -rf "$dst_fw/Headers" "$dst_fw/PrivateHeaders" "$dst_fw/Modules"
-                  if [ "${CODE_SIGNING_ALLOWED:-NO}" = "YES" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
-                    /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" --preserve-metadata=identifier,entitlements,flags --generate-entitlement-der "$dst_fw"
-                    echo "[ESS] Signed embedded framework: $fw_bundle"
-                  fi
-                done
-              SH
+              phase.shell_path = "/bin/bash"
+              phase.shell_script = File.read(ENV["EMBED_SCRIPT_PATH"])
             end
             proj.save
             puts "Patched Unity-iPhone & UnityFramework signing + Swift libs + Dynamic Pod Embed cleanly for team #{ENV["APPLE_TEAM_ID"]}"

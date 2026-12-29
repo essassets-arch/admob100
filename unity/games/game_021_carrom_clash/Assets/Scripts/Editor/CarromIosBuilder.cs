@@ -373,7 +373,7 @@ for fw_bundle in $RPATH_FWS; do
   fi
 done
 ";
-            pbx.AddShellScriptBuildPhase(mainTargetGuid, "[ESS] Embed Dynamic Pod Frameworks", "/bin/sh", embedDynamicFrameworksScript);
+            pbx.AddShellScriptBuildPhase(mainTargetGuid, "[ESS] Embed Dynamic Pod Frameworks", "/bin/bash", embedDynamicFrameworksScript);
 
             // Write PBXProject BEFORE ProjectCapabilityManager modifies entitlements!
             pbx.WriteToFile(projectPath);
