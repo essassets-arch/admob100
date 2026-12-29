@@ -543,10 +543,10 @@ namespace Emperor.CarromClash.Tests
         }
 
         [Test]
-        public void ReleaseV1041_Android43_Ios33_AndRefreshTokenStrippedFromBackup()
+        public void ReleaseV1042_Android44_Ios34_AndRefreshTokenStrippedFromBackup()
         {
-            Assert.AreEqual(43, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.41 Android release requires versionCode 43.");
-            Assert.AreEqual(33, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.28 iOS release requires build number 33.");
+            Assert.AreEqual(44, CarromBuildConfig.CurrentAndroidVersionCode, "v1.0.42 Android release requires versionCode 44.");
+            Assert.AreEqual(34, CarromBuildConfig.CurrentIosBuildNumber, "v1.0.29 iOS release requires build number 34.");
             var data = CarromSaveStore.CreateFresh();
             data.accessToken = "jwt-access-secret";
             data.refreshToken = "jwt-refresh-secret";
@@ -1509,7 +1509,7 @@ namespace Emperor.CarromClash.Tests
             Assert.IsFalse(appSrc.Contains("ConfigureUnityAdsFallback", StringComparison.OrdinalIgnoreCase), "CarromClashApp must NOT wire Unity Ads.");
 
             var iosBuilder = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Editor", "CarromIosBuilder.cs"));
-            Assert.IsTrue(iosBuilder.Contains("\"1.0.28\""), "CarromIosBuilder must target marketing version 1.0.28.");
+            Assert.IsTrue(iosBuilder.Contains("\"1.0.29\""), "CarromIosBuilder must target marketing version 1.0.29.");
             Assert.IsTrue(iosBuilder.Contains("pod 'FirebaseAnalytics', '~> 12.0'"), "CarromIosBuilder must include FirebaseAnalytics ~> 12.0 for iOS GA4.");
             Assert.IsTrue(iosBuilder.Contains("FIREBASE_ANALYTICS_COLLECTION_ENABLED"), "CarromIosBuilder must enable FIREBASE_ANALYTICS_COLLECTION_ENABLED in Info.plist.");
             Assert.IsTrue(iosBuilder.Contains("pod 'Google-Mobile-Ads-SDK', '~> 13.3'"), "CarromIosBuilder must target Google-Mobile-Ads-SDK ~> 13.3.");

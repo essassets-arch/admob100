@@ -154,7 +154,7 @@ namespace Emperor.CarromClash.Editor
             string envBundleVer = Environment.GetEnvironmentVariable("IOS_BUNDLE_VERSION");
             PlayerSettings.bundleVersion = !string.IsNullOrWhiteSpace(envBundleVer)
                 ? envBundleVer.Trim()
-                : "1.0.28";
+                : "1.0.29";
 
             string envBuildNum = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER");
             PlayerSettings.iOS.buildNumber = !string.IsNullOrWhiteSpace(envBuildNum)
