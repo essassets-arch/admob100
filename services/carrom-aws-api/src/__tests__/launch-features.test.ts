@@ -137,11 +137,12 @@ describe("Carrom Clash Play Store Launch Features (100-Girl Bots, Powder/Power S
       expect(badAvatar.statusCode).toBe(200);
       expect(badAvatar.json().player.avatarUrl).not.toContain("169.254.169.254");
 
-      // 3. AdMob + Unity Ads app-ads.txt + Play Store Privacy & Account Deletion routes return 200
+      // 3. AdMob + Unity Ads + Meta Audience Network app-ads.txt + Play Store Privacy & Account Deletion routes return 200
       const adsTxt = await server.app.inject({ method: "GET", url: "/app-ads.txt" });
       expect(adsTxt.statusCode).toBe(200);
       expect(adsTxt.body).toContain("google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0");
       expect(adsTxt.body).toContain("unity.com, 165507400, DIRECT, 96cabb5fbdde37a7");
+      expect(adsTxt.body).toContain("facebook.com, 1015715961606549, DIRECT, c3e20eee3f780d68");
 
       const privacy = await server.app.inject({ method: "GET", url: "/privacy" });
       expect(privacy.statusCode).toBe(200);

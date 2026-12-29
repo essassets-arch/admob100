@@ -1,8 +1,9 @@
-// Authorized sellers mirrored from https://emperorsmartsolutions.com/app-ads.txt (Google AdMob + Unity Ads Bidding & Resellers)
+// Authorized sellers for https://carrom.emperorsmartsolutions.com/app-ads.txt (Google AdMob + Unity Ads + Meta Audience Network & Resellers)
 export const CARROM_APP_ADS_TXT = [
   "google.com, pub-9242941777849545, DIRECT, f08c47fec0942fa0",
   "google.com, pub-9661048212416719, DIRECT, f08c47fec0942fa0",
   "unity.com, 165507400, DIRECT, 96cabb5fbdde37a7",
+  "facebook.com, 1015715961606549, DIRECT, c3e20eee3f780d68",
   "adwmg.com, 159512, RESELLER, c9688a22012618e7",
   "appads.in, 106246, RESELLER",
   "appnexus.com, 11826, RESELLER, f5ab79cb980f11d1",
