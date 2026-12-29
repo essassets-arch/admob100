@@ -183,29 +183,114 @@ export function sanitizeEquippedAgainstTrials(
   };
 }
 
-export function computeCoinBucketSnapshot(startedAt: Date, nowUtc: Date = new Date()): CoinBucketSnapshot {
+export interface CosmeticRuntimeOverride {
+  coinCost?: number;
+  requiredLevel?: number;
+  enabled?: boolean;
+  allow24hTrial?: boolean;
+}
+
+export interface ClubRuntimeOverride {
+  id?: string;
+  name?: string;
+  entryCoins?: number;
+  prizeCoins?: number;
+  unlockLevel?: number;
+  mode?: "classic_queen" | "disc_pool" | "freestyle";
+  turnTimerSec?: number;
+  botDifficulty?: "casual" | "club" | "pro" | "master";
+  enabled?: boolean;
+}
+
+export interface XpRulesRuntimeOverride {
+  online1v1Win?: number;
+  online2v2Win?: number;
+  onlineLoss?: number;
+  xpPerLevel?: number;
+}
+
+export interface ChestRuntimeOverride {
+  slots?: number;
+  winsPerGoldenKey?: number;
+  vaultKeyCost?: number;
+  vaultRewardCoins?: number;
+  vaultRewardXp?: number;
+  rarities?: Partial<Record<ChestRarity, { unlockMinutes: number; coins: number; xp: number }>>;
+}
+
+export interface LuckyWheelSliceRuntime {
+  index: number;
+  id: string;
+  label: string;
+  rewardType?: "coins" | "golden_keys" | "freezes" | "trial_cosmetic";
+  coins: number;
+  keys: number;
+  weight: number;
+}
+
+export interface LuckyWheelRuntimeOverride {
+  freeSpinsPerDay?: number;
+  maxRewardedSpinsPerDay?: number;
+  slices?: readonly LuckyWheelSliceRuntime[];
+}
+
+export interface CoinBucketRuntimeOverride {
+  refillMinutes?: number;
+  baseCoins?: number;
+  levelBonusPerLevel?: number;
+  rewardedMultiplier?: number;
+}
+
+export interface DailyStreakRuntimeOverride {
+  days?: ReadonlyArray<{ day: number; coins: number; freezes: number }>;
+  allow2xRewarded?: boolean;
+}
+
+export interface DailyQuestRuntimeOverride {
+  id: string;
+  title: string;
+  target: number;
+  rewardCoins: number;
+  enabled: boolean;
+}
+
+export function computeCoinBucketSnapshot(
+  startedAt: Date,
+  nowUtc: Date = new Date(),
+  override?: CoinBucketRuntimeOverride,
+  playerLevel: number = 1
+): CoinBucketSnapshot {
+  const fillSec = Math.max(60, Math.round((override?.refillMinutes ?? 210) * 60));
+  const maxCapacityCoins = Math.max(
+    1,
+    Math.round((override?.baseCoins ?? BUCKET_MAX_COINS) + Math.max(0, playerLevel - 1) * (override?.levelBonusPerLevel ?? 0))
+  );
   const elapsedSec = Math.max(0, (nowUtc.getTime() - startedAt.getTime()) / 1000);
-  const fillRatio = Math.min(1, Math.max(0, elapsedSec / BUCKET_FILL_SEC));
-  const accumulatedCoins = Math.floor(fillRatio * BUCKET_MAX_COINS);
-  const secondsUntilFull = Math.max(0, Math.ceil(BUCKET_FILL_SEC - elapsedSec));
+  const fillRatio = Math.min(1, Math.max(0, elapsedSec / fillSec));
+  const accumulatedCoins = Math.floor(fillRatio * maxCapacityCoins);
+  const secondsUntilFull = Math.max(0, Math.ceil(fillSec - elapsedSec));
   return {
     accumulatedCoins,
-    maxCapacityCoins: BUCKET_MAX_COINS,
+    maxCapacityCoins,
     fillRatio,
     isFull: fillRatio >= 0.999,
     secondsUntilFull,
   };
 }
 
-export function pickWeightedSpinSegment() {
-  const totalWeight = LUCKY_WHEEL_SEGMENTS.reduce((sum, s) => sum + s.weight, 0);
-  const roll = crypto.randomInt(0, totalWeight);
+export function pickWeightedSpinSegment(
+  slices: readonly LuckyWheelSliceRuntime[] = LUCKY_WHEEL_SEGMENTS
+): LuckyWheelSliceRuntime {
+  const active = slices.filter((s) => Number(s.weight) > 0);
+  const pool = active.length > 0 ? active : LUCKY_WHEEL_SEGMENTS;
+  const totalWeight = pool.reduce((sum, s) => sum + Math.max(0, Math.floor(s.weight)), 0);
+  const roll = crypto.randomInt(0, Math.max(1, totalWeight));
   let acc = 0;
-  for (const seg of LUCKY_WHEEL_SEGMENTS) {
-    acc += seg.weight;
+  for (const seg of pool) {
+    acc += Math.max(0, Math.floor(seg.weight));
     if (roll < acc) return seg;
   }
-  return LUCKY_WHEEL_SEGMENTS[0];
+  return pool[0];
 }
 
 export function computeEloDelta(
@@ -298,6 +383,8 @@ export interface MatchSettlementInput {
   clubId?: string;
   prizeCoins?: number;
   isRanked?: boolean;
+  xpRules?: XpRulesRuntimeOverride;
+  chestConfig?: ChestRuntimeOverride;
   participants: Array<{
     userId: string;
     isBot: boolean;
@@ -379,14 +466,23 @@ export interface ICarromStore {
     countryCode?: string
   ): Promise<PlayerSnapshot>;
 
-  unlockCosmetic(userId: string, cosmeticId: string): Promise<PlayerSnapshot>;
+  unlockCosmetic(
+    userId: string,
+    cosmeticId: string,
+    override?: CosmeticRuntimeOverride
+  ): Promise<PlayerSnapshot>;
   equipCosmetic(userId: string, cosmeticId: string): Promise<PlayerSnapshot>;
-  activateCosmeticTrial(userId: string, cosmeticId: string): Promise<PlayerSnapshot>;
+  activateCosmeticTrial(
+    userId: string,
+    cosmeticId: string,
+    override?: CosmeticRuntimeOverride
+  ): Promise<PlayerSnapshot>;
 
   claimDailyReward(
     userId: string,
     doubled: boolean,
-    nowUtc?: Date
+    nowUtc?: Date,
+    override?: DailyStreakRuntimeOverride
   ): Promise<{
     snapshot: PlayerSnapshot;
     coinsAwarded: number;
@@ -399,7 +495,8 @@ export interface ICarromStore {
     userId: string,
     chestId: string,
     instantViaRewardedAd: boolean,
-    idempotencyKey?: string
+    idempotencyKey?: string,
+    override?: ChestRuntimeOverride
   ): Promise<{
     snapshot: PlayerSnapshot;
     coinsAwarded: number;
@@ -430,7 +527,8 @@ export interface ICarromStore {
   debitMatchEntry(
     userId: string,
     clubId: string,
-    matchRef: string
+    matchRef: string,
+    clubOverride?: ClubRuntimeOverride
   ): Promise<
     | { ok: true; entryCoins: number; snapshot: PlayerSnapshot }
     | { ok: false; code: string; message: string }
@@ -438,19 +536,27 @@ export interface ICarromStore {
   refundMatchEntry(userId: string, entryCoins: number, matchRef: string): Promise<void>;
   debitTableGift(userId: string, giftId: string, coinCost: number, txRef: string): Promise<boolean>;
 
-  spinLuckyWheel(userId: string, usedRewardedAd: boolean, nowUtc?: Date): Promise<DailySpinResult>;
+  spinLuckyWheel(
+    userId: string,
+    usedRewardedAd: boolean,
+    nowUtc?: Date,
+    override?: LuckyWheelRuntimeOverride
+  ): Promise<DailySpinResult>;
   claimCoinBucket(
     userId: string,
     doubled: boolean,
-    nowUtc?: Date
+    nowUtc?: Date,
+    override?: CoinBucketRuntimeOverride
   ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; doubled: boolean }>;
   openGoldenKeyVault(
-    userId: string
+    userId: string,
+    override?: ChestRuntimeOverride
   ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; xpAwarded: number }>;
   claimDailyMission(
     userId: string,
     missionId: string,
-    nowUtc?: Date
+    nowUtc?: Date,
+    questOverrides?: readonly DailyQuestRuntimeOverride[]
   ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; missionId: string }>;
   doubleMatchReward(
     userId: string,
@@ -495,8 +601,9 @@ const CHEST_REWARDS: Record<ChestRarity, { coins: number; xp: number }> = {
   emperor: { coins: 1100, xp: 320 },
 };
 
-export function xpToLevel(xp: number): number {
-  return Math.max(1, 1 + Math.floor(Math.max(0, xp) / 250));
+export function xpToLevel(xp: number, xpPerLevel: number = 250): number {
+  const step = Math.max(50, Math.round(xpPerLevel || 250));
+  return Math.max(1, 1 + Math.floor(Math.max(0, xp) / step));
 }
 
 export function formatUtcDate(date: Date): string {
@@ -1047,7 +1154,11 @@ export class InMemoryCarromStore implements ICarromStore {
     return this.clone(profile, now);
   }
 
-  async unlockCosmetic(userId: string, cosmeticId: string): Promise<PlayerSnapshot> {
+  async unlockCosmetic(
+    userId: string,
+    cosmeticId: string,
+    override?: CosmeticRuntimeOverride
+  ): Promise<PlayerSnapshot> {
     const user = this.users.get(userId);
     if (!user || user.status !== "ACTIVE") {
       throw Object.assign(new Error("Account not found."), { statusCode: 404 });
@@ -1059,21 +1170,29 @@ export class InMemoryCarromStore implements ICarromStore {
     if (user.ownedCosmetics.includes(item.id)) {
       return this.clone(user);
     }
-    if (user.playerLevel < item.requiredLevel) {
+    if (override && override.enabled === false) {
+      throw Object.assign(new Error("This item is currently unavailable in the Armory."), {
+        statusCode: 403,
+        code: "ITEM_DISABLED",
+      });
+    }
+    const requiredLevel = override?.requiredLevel ?? item.requiredLevel;
+    const coinCost = override?.coinCost ?? item.coinCost;
+    if (user.playerLevel < requiredLevel) {
       throw Object.assign(
-        new Error(`Requires Player Level ${item.requiredLevel} (current: ${user.playerLevel}).`),
+        new Error(`Requires Player Level ${requiredLevel} (current: ${user.playerLevel}).`),
         { statusCode: 403 }
       );
     }
-    if (user.coins < item.coinCost) {
+    if (user.coins < coinCost) {
       throw Object.assign(
-        new Error(`Insufficient coins: requires ${item.coinCost}, have ${user.coins}.`),
+        new Error(`Insufficient coins: requires ${coinCost}, have ${user.coins}.`),
         { statusCode: 400 }
       );
     }
 
-    if (item.coinCost > 0) {
-      this.addLedger(user, "coins", -item.coinCost, `unlock_${item.id}`, `unlock_${item.id}`);
+    if (coinCost > 0) {
+      this.addLedger(user, "coins", -coinCost, `unlock_${item.id}`, `unlock_${item.id}`);
     }
     user.ownedCosmetics.push(item.id);
     return this.clone(user);
@@ -1107,7 +1226,11 @@ export class InMemoryCarromStore implements ICarromStore {
     return this.clone(user);
   }
 
-  async activateCosmeticTrial(userId: string, cosmeticId: string): Promise<PlayerSnapshot> {
+  async activateCosmeticTrial(
+    userId: string,
+    cosmeticId: string,
+    override?: CosmeticRuntimeOverride
+  ): Promise<PlayerSnapshot> {
     const user = this.users.get(userId);
     if (!user || user.status !== "ACTIVE") {
       throw Object.assign(new Error("Account not found."), { statusCode: 404 });
@@ -1115,6 +1238,18 @@ export class InMemoryCarromStore implements ICarromStore {
     const item = getCosmeticById(cosmeticId);
     if (!item) {
       throw Object.assign(new Error("Cosmetic item not found."), { statusCode: 404 });
+    }
+    if (override && override.enabled === false) {
+      throw Object.assign(new Error("This item is currently unavailable in the Armory."), {
+        statusCode: 403,
+        code: "ITEM_DISABLED",
+      });
+    }
+    if (override && override.allow24hTrial === false) {
+      throw Object.assign(new Error("24-hour free trial is disabled for this item."), {
+        statusCode: 403,
+        code: "TRIAL_DISABLED",
+      });
     }
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     user.activeTrials[item.id] = expiresAt;
@@ -1128,7 +1263,8 @@ export class InMemoryCarromStore implements ICarromStore {
   async claimDailyReward(
     userId: string,
     doubled: boolean,
-    nowUtc: Date = new Date()
+    nowUtc: Date = new Date(),
+    override?: DailyStreakRuntimeOverride
   ): Promise<{
     snapshot: PlayerSnapshot;
     coinsAwarded: number;
@@ -1139,6 +1275,12 @@ export class InMemoryCarromStore implements ICarromStore {
     const user = this.users.get(userId);
     if (!user || user.status !== "ACTIVE") {
       throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    if (doubled && override && override.allow2xRewarded === false) {
+      throw Object.assign(new Error("2X daily streak bonus is currently disabled."), {
+        statusCode: 403,
+        code: "DAILY_2X_DISABLED",
+      });
     }
 
     const today = formatUtcDate(nowUtc);
@@ -1163,9 +1305,10 @@ export class InMemoryCarromStore implements ICarromStore {
       }
     }
 
-    const baseCoins = 100 + nextStreak * 40;
+    const dayCfg = override?.days?.find((d) => d.day === nextStreak);
+    const baseCoins = dayCfg ? dayCfg.coins : 100 + nextStreak * 40;
     const coinsAwarded = doubled ? baseCoins * 2 : baseCoins;
-    const freezesAwarded = nextStreak === 7 ? 1 : 0;
+    const freezesAwarded = dayCfg ? dayCfg.freezes : nextStreak === 7 ? 1 : 0;
 
     this.addLedger(user, "coins", coinsAwarded, "daily_reward", `daily_coins_${today}`);
     if (freezesAwarded > 0) {
@@ -1194,7 +1337,8 @@ export class InMemoryCarromStore implements ICarromStore {
     userId: string,
     chestId: string,
     instantViaRewardedAd: boolean,
-    _idempotencyKey?: string
+    _idempotencyKey?: string,
+    override?: ChestRuntimeOverride
   ): Promise<{
     snapshot: PlayerSnapshot;
     coinsAwarded: number;
@@ -1219,7 +1363,7 @@ export class InMemoryCarromStore implements ICarromStore {
       );
     }
 
-    const reward = CHEST_REWARDS[chest.rarity];
+    const reward = override?.rarities?.[chest.rarity] ?? CHEST_REWARDS[chest.rarity];
     // Server-derived deterministic idempotency key (never trust client-supplied key!)
     const key = `chest_claim_${chest.id}`;
     if (!this.addLedger(user, "coins", reward.coins, `chest_${chest.rarity}`, key)) {
@@ -1317,8 +1461,12 @@ export class InMemoryCarromStore implements ICarromStore {
           if (user.winStreak > user.bestWinStreak) user.bestWinStreak = user.winStreak;
         }
         if (!suppressRanked) {
+          const xpPerLevel = input.xpRules?.xpPerLevel ?? 250;
+          const winXp = input.format === "2v2" ? (input.xpRules?.online2v2Win ?? 90) : (input.xpRules?.online1v1Win ?? 90);
+          const winsPerKey = Math.max(1, input.chestConfig?.winsPerGoldenKey ?? 1);
+          const chestSlots = Math.max(1, Math.min(6, input.chestConfig?.slots ?? 4));
           coinsAwarded = basePrize + (part.queenCovered ? 50 : 0);
-          xpAwarded = 90 + (part.queenCovered ? 25 : 0);
+          xpAwarded = winXp + (part.queenCovered ? 25 : 0);
           if (
             this.addLedger(
               user,
@@ -1329,20 +1477,23 @@ export class InMemoryCarromStore implements ICarromStore {
             )
           ) {
             this.matchWinPayouts.set(`${input.matchId}:${user.userId}`, coinsAwarded);
-            user.goldenKeys += 1;
+            if (user.totalWins % winsPerKey === 0) user.goldenKeys += 1;
           }
           user.playerXp += xpAwarded;
-          user.playerLevel = xpToLevel(user.playerXp);
+          user.playerLevel = xpToLevel(user.playerXp, xpPerLevel);
 
           const usedSlots = new Set(user.winChests.map((c) => c.slotIndex));
-          for (let slot = 0; slot < 4; slot++) {
+          for (let slot = 0; slot < chestSlots; slot++) {
             if (!usedSlots.has(slot)) {
               const rarity = pickChestRarity(user.totalWins);
+              const durationMs = input.chestConfig?.rarities?.[rarity]
+                ? Math.max(60_000, input.chestConfig.rarities[rarity]!.unlockMinutes * 60_000)
+                : CHEST_DURATION_MS[rarity];
               chestDropped = {
                 id: crypto.randomUUID(),
                 slotIndex: slot,
                 rarity,
-                unlocksAt: new Date(now.getTime() + CHEST_DURATION_MS[rarity]).toISOString(),
+                unlocksAt: new Date(now.getTime() + durationMs).toISOString(),
                 openedAt: null,
               };
               user.winChests.push(chestDropped);
@@ -1352,14 +1503,14 @@ export class InMemoryCarromStore implements ICarromStore {
         } else if (!input.antiFarmSuppressed) {
           xpAwarded = 30;
           user.playerXp += xpAwarded;
-          user.playerLevel = xpToLevel(user.playerXp);
+          user.playerLevel = xpToLevel(user.playerXp, input.xpRules?.xpPerLevel ?? 250);
         }
       } else {
         if (isRanked) user.winStreak = 0;
         if (!input.antiFarmSuppressed) {
-          xpAwarded = isRanked ? 30 : 10;
+          xpAwarded = isRanked ? (input.xpRules?.onlineLoss ?? 30) : 10;
           user.playerXp += xpAwarded;
-          user.playerLevel = xpToLevel(user.playerXp);
+          user.playerLevel = xpToLevel(user.playerXp, input.xpRules?.xpPerLevel ?? 250);
         }
       }
 
@@ -1451,7 +1602,8 @@ export class InMemoryCarromStore implements ICarromStore {
   async debitMatchEntry(
     userId: string,
     clubId: string,
-    matchRef: string
+    matchRef: string,
+    clubOverride?: ClubRuntimeOverride
   ): Promise<
     | { ok: true; entryCoins: number; snapshot: PlayerSnapshot }
     | { ok: false; code: string; message: string }
@@ -1460,25 +1612,35 @@ export class InMemoryCarromStore implements ICarromStore {
     if (!user || user.status !== "ACTIVE") {
       return { ok: false, code: "ACCOUNT_NOT_FOUND", message: "Account not found." };
     }
-    const club = getClubStakeById(clubId);
-    if (user.playerLevel < club.unlockLevel) {
+    const baseClub = getClubStakeById(clubId);
+    const clubName = clubOverride?.name ?? baseClub.name;
+    const unlockLevel = clubOverride?.unlockLevel ?? baseClub.unlockLevel;
+    const entryCoins = clubOverride?.entryCoins ?? baseClub.entryCoins;
+    if (clubOverride && clubOverride.enabled === false) {
+      return {
+        ok: false,
+        code: "CLUB_DISABLED",
+        message: `${clubName} is temporarily closed.`,
+      };
+    }
+    if (user.playerLevel < unlockLevel) {
       return {
         ok: false,
         code: "CLUB_LEVEL_LOCKED",
-        message: `${club.name} unlocks at Level ${club.unlockLevel}.`,
+        message: `${clubName} unlocks at Level ${unlockLevel}.`,
       };
     }
-    if (user.coins < club.entryCoins) {
+    if (user.coins < entryCoins) {
       return {
         ok: false,
         code: "INSUFFICIENT_COINS",
-        message: `Requires ${club.entryCoins} coins to enter ${club.name}.`,
+        message: `Requires ${entryCoins} coins to enter ${clubName}.`,
       };
     }
-    if (club.entryCoins > 0) {
-      this.addLedger(user, "coins", -club.entryCoins, `club_entry_${club.id}`, `entry_${matchRef}_${userId}`);
+    if (entryCoins > 0) {
+      this.addLedger(user, "coins", -entryCoins, `club_entry_${baseClub.id}`, `entry_${matchRef}_${userId}`);
     }
-    return { ok: true, entryCoins: club.entryCoins, snapshot: this.clone(user) };
+    return { ok: true, entryCoins, snapshot: this.clone(user) };
   }
 
   async refundMatchEntry(userId: string, entryCoins: number, matchRef: string): Promise<void> {
@@ -1505,16 +1667,19 @@ export class InMemoryCarromStore implements ICarromStore {
   async spinLuckyWheel(
     userId: string,
     usedRewardedAd: boolean,
-    nowUtc: Date = new Date()
+    nowUtc: Date = new Date(),
+    override?: LuckyWheelRuntimeOverride
   ): Promise<DailySpinResult> {
     const user = this.users.get(userId);
     if (!user || user.status !== "ACTIVE") {
       throw Object.assign(new Error("Account not found."), { statusCode: 404 });
     }
+    const maxFreeSpins = Math.max(0, override?.freeSpinsPerDay ?? 1);
+    const maxRewardedSpins = Math.max(0, override?.maxRewardedSpinsPerDay ?? MAX_REWARDED_SPINS_PER_DAY);
     const today = formatUtcDate(nowUtc);
     const counters = this.getSpinCounters(userId, nowUtc);
     if (!usedRewardedAd) {
-      if (counters.freeUsed >= 1) {
+      if (counters.freeUsed >= maxFreeSpins) {
         throw Object.assign(new Error("Daily free spin already used (UTC)."), {
           statusCode: 409,
           code: "FREE_SPIN_USED",
@@ -1522,7 +1687,7 @@ export class InMemoryCarromStore implements ICarromStore {
       }
       counters.freeUsed += 1;
     } else {
-      if (counters.rewardedUsed >= MAX_REWARDED_SPINS_PER_DAY) {
+      if (counters.rewardedUsed >= maxRewardedSpins) {
         throw Object.assign(new Error("Daily bonus spins exhausted (UTC)."), {
           statusCode: 409,
           code: "REWARDED_SPINS_EXHAUSTED",
@@ -1532,7 +1697,7 @@ export class InMemoryCarromStore implements ICarromStore {
     }
 
     const spinIndex = counters.freeUsed + counters.rewardedUsed;
-    const seg = pickWeightedSpinSegment();
+    const seg = pickWeightedSpinSegment(override?.slices);
     if (seg.coins > 0) {
       this.addLedger(user, "coins", seg.coins, "lucky_spin", `spin_${today}_${spinIndex}`);
     }
@@ -1556,8 +1721,8 @@ export class InMemoryCarromStore implements ICarromStore {
       coinsAwarded: seg.coins,
       keysAwarded: seg.keys,
       usedRewardedAd,
-      freeSpinsRemaining: Math.max(0, 1 - counters.freeUsed),
-      rewardedSpinsRemaining: Math.max(0, MAX_REWARDED_SPINS_PER_DAY - counters.rewardedUsed),
+      freeSpinsRemaining: Math.max(0, maxFreeSpins - counters.freeUsed),
+      rewardedSpinsRemaining: Math.max(0, maxRewardedSpins - counters.rewardedUsed),
       snapshot: this.clone(user, nowUtc),
     };
   }
@@ -1565,14 +1730,15 @@ export class InMemoryCarromStore implements ICarromStore {
   async claimCoinBucket(
     userId: string,
     doubled: boolean,
-    nowUtc: Date = new Date()
+    nowUtc: Date = new Date(),
+    override?: CoinBucketRuntimeOverride
   ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; doubled: boolean }> {
     const user = this.users.get(userId);
     if (!user || user.status !== "ACTIVE") {
       throw Object.assign(new Error("Account not found."), { statusCode: 404 });
     }
     const started = this.bucketStartedAtByUser.get(userId) ?? nowUtc;
-    const snap = computeCoinBucketSnapshot(started, nowUtc);
+    const snap = computeCoinBucketSnapshot(started, nowUtc, override, user.playerLevel);
     if (snap.accumulatedCoins < 1) {
       throw Object.assign(new Error("Coin bucket has no coins ready yet."), {
         statusCode: 409,
@@ -1580,7 +1746,8 @@ export class InMemoryCarromStore implements ICarromStore {
       });
     }
 
-    const coinsAwarded = doubled ? snap.accumulatedCoins * 2 : snap.accumulatedCoins;
+    const mult = Math.max(1, override?.rewardedMultiplier ?? 2);
+    const coinsAwarded = doubled ? Math.round(snap.accumulatedCoins * mult) : snap.accumulatedCoins;
     this.addLedger(
       user,
       "coins",
@@ -1598,45 +1765,57 @@ export class InMemoryCarromStore implements ICarromStore {
   }
 
   async openGoldenKeyVault(
-    userId: string
+    userId: string,
+    override?: ChestRuntimeOverride
   ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; xpAwarded: number }> {
     const user = this.users.get(userId);
     if (!user || user.status !== "ACTIVE") {
       throw Object.assign(new Error("Account not found."), { statusCode: 404 });
     }
-    if (user.goldenKeys < GOLDEN_KEYS_FOR_VAULT) {
+    const keyCost = Math.max(1, override?.vaultKeyCost ?? GOLDEN_KEYS_FOR_VAULT);
+    const rewardCoins = Math.max(0, override?.vaultRewardCoins ?? GOLDEN_KEY_VAULT_REWARD.coins);
+    const rewardXp = Math.max(0, override?.vaultRewardXp ?? GOLDEN_KEY_VAULT_REWARD.xp);
+    if (user.goldenKeys < keyCost) {
       throw Object.assign(
-        new Error(`Need ${GOLDEN_KEYS_FOR_VAULT} Golden Keys to open the Royal Vault.`),
+        new Error(`Need ${keyCost} Golden Keys to open the Royal Vault.`),
         { statusCode: 409, code: "INSUFFICIENT_GOLDEN_KEYS" }
       );
     }
 
-    user.goldenKeys -= GOLDEN_KEYS_FOR_VAULT;
+    user.goldenKeys -= keyCost;
     this.addLedger(
       user,
       "coins",
-      GOLDEN_KEY_VAULT_REWARD.coins,
+      rewardCoins,
       "golden_key_vault",
       `vault_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`
     );
-    user.playerXp += GOLDEN_KEY_VAULT_REWARD.xp;
+    user.playerXp += rewardXp;
     user.playerLevel = xpToLevel(user.playerXp);
 
     return {
       snapshot: this.clone(user),
-      coinsAwarded: GOLDEN_KEY_VAULT_REWARD.coins,
-      xpAwarded: GOLDEN_KEY_VAULT_REWARD.xp,
+      coinsAwarded: rewardCoins,
+      xpAwarded: rewardXp,
     };
   }
 
   async claimDailyMission(
     userId: string,
     missionId: string,
-    nowUtc: Date = new Date()
+    nowUtc: Date = new Date(),
+    questOverrides?: readonly DailyQuestRuntimeOverride[]
   ): Promise<{ snapshot: PlayerSnapshot; coinsAwarded: number; missionId: string }> {
     const user = this.users.get(userId);
     if (!user || user.status !== "ACTIVE") {
       throw Object.assign(new Error("Account not found."), { statusCode: 404 });
+    }
+    const ov = questOverrides?.find((q) => q.id === missionId);
+    if (ov && !ov.enabled) {
+      throw Object.assign(new Error("This daily quest is currently disabled."), {
+        statusCode: 403,
+        code: "MISSION_DISABLED",
+      });
     }
     const today = formatUtcDate(nowUtc);
     const missions = this.getOrInitMissions(userId, nowUtc);
@@ -1647,7 +1826,9 @@ export class InMemoryCarromStore implements ICarromStore {
     if (mission.claimed) {
       throw Object.assign(new Error("Daily mission already claimed."), { statusCode: 409 });
     }
-    if (mission.progress < mission.target) {
+    const effectiveTarget = ov?.target ?? mission.target;
+    const effectiveReward = ov?.rewardCoins ?? mission.rewardCoins;
+    if (mission.progress < effectiveTarget) {
       throw Object.assign(new Error("Daily mission is not complete yet."), {
         statusCode: 409,
         code: "MISSION_INCOMPLETE",
@@ -1658,14 +1839,14 @@ export class InMemoryCarromStore implements ICarromStore {
     this.addLedger(
       user,
       "coins",
-      mission.rewardCoins,
+      effectiveReward,
       `daily_mission_${mission.id}`,
       `mission_${today}_${mission.id}`
     );
 
     return {
       snapshot: this.clone(user, nowUtc),
-      coinsAwarded: mission.rewardCoins,
+      coinsAwarded: effectiveReward,
       missionId: mission.id,
     };
   }

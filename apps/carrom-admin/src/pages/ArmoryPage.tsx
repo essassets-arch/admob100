@@ -62,13 +62,34 @@ export const ArmoryPage: React.FC<{
   if (error) return <ErrorCard message={error} onRetry={load} />;
 
   const filtered = items.filter((i) => i.category === tab);
+  const totalOwned = items.reduce((sum, i) => sum + i.stats.ownedCount, 0);
+  const activeTrials = items.reduce((sum, i) => sum + i.stats.activeTrialCount, 0);
 
   return (
     <>
       <div className="cc-page-head">
         <div>
           <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Armory Catalog</h2>
-          <p className="cc-page-sub">Manage Strikers, Boards, Pucks, and Flick Trails with real ownership & 24H trial stats.</p>
+          <p className="cc-page-sub">Manage Strikers, Boards, Pucks, and Flick Trails. Prices, level locks, and 24H trials enforce live on purchase.</p>
+        </div>
+      </div>
+
+      <div className="cc-kpi-grid">
+        <div className="cc-kpi-card">
+          <div className="cc-kpi-top"><span>Active Items</span></div>
+          <div className="cc-kpi-val">{items.filter((i) => i.enabled).length} / {items.length}</div>
+        </div>
+        <div className="cc-kpi-card">
+          <div className="cc-kpi-top"><span>24H Trial Eligible</span></div>
+          <div className="cc-kpi-val">{items.filter((i) => i.allow24hTrial && i.enabled).length}</div>
+        </div>
+        <div className="cc-kpi-card">
+          <div className="cc-kpi-top"><span>Total Player Unlocks</span></div>
+          <div className="cc-kpi-val">{formatNum(totalOwned)}</div>
+        </div>
+        <div className="cc-kpi-card">
+          <div className="cc-kpi-top"><span>Active 24H Trials</span></div>
+          <div className="cc-kpi-val">{formatNum(activeTrials)}</div>
         </div>
       </div>
 

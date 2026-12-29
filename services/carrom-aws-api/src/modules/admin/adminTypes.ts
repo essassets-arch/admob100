@@ -544,7 +544,7 @@ export function createDefaultCarromAdminConfig(): CarromAdminConfigBlob {
       maintenanceMessage: "Carrom Clash servers are undergoing quick maintenance. Back in a few minutes.",
       minAndroidVersionCode: 5,
       minIosBuildNumber: 1,
-      latestVersionName: "1.0.41",
+      latestVersionName: "1.0.42",
       forceUpdate: false,
       lobbyAnnouncementBanner: "",
       eventCoinMultiplier: 1,

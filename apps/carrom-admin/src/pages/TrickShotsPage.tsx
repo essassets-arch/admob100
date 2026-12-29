@@ -36,6 +36,10 @@ export const TrickShotsPage: React.FC<{
 
   async function handleSave() {
     if (!editing) return;
+    if (Number(editing.parShots) > Number(editing.maxShots)) {
+      onToast("error", "Par shots cannot be greater than max allowed shots.");
+      return;
+    }
     setSaving(true);
     try {
       await adminRequest(`/v1/admin/trick-shots/${editing.id}`, {
@@ -157,12 +161,22 @@ export const TrickShotsPage: React.FC<{
           footer={
             <>
               <button type="button" className="cc-btn" onClick={() => setEditing(null)}>Cancel</button>
-              <button type="button" className="cc-btn cc-btn-primary" disabled={saving} onClick={handleSave}>
+              <button
+                type="button"
+                className="cc-btn cc-btn-primary"
+                disabled={saving || Number(editing.parShots) > Number(editing.maxShots)}
+                onClick={handleSave}
+              >
                 {saving ? "Saving..." : "Save Level"}
               </button>
             </>
           }
         >
+          {Number(editing.parShots) > Number(editing.maxShots) ? (
+            <div style={{ color: "var(--danger, #dc2626)", fontSize: 13, marginBottom: 8 }}>
+              Par shots cannot be higher than max allowed shots.
+            </div>
+          ) : null}
           <div className="cc-form-grid-3">
             <div className="cc-field">
               <label className="cc-label">Par Shots (3★)</label>

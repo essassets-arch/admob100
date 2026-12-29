@@ -14,22 +14,25 @@ export const RewardsPage: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
   const canEdit = role === "OWNER" || role === "LIVE_OPS";
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
+    if (!force && dirty) return;
     setLoading(true);
     setError("");
     try {
       const res = await adminRequest<RewardsPayload>("/v1/admin/rewards");
       setPayload(res);
       setDraft(res.config);
+      setDirty(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load daily rewards.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dirty]);
 
   useEffect(() => {
     void load();
@@ -46,8 +49,9 @@ export const RewardsPage: React.FC<{
     setSaving(true);
     try {
       await adminRequest("/v1/admin/rewards", { method: "PUT", body: draft });
+      setDirty(false);
       onToast("success", "Daily rewards & retention rules saved live.");
-      await load();
+      await load(true);
     } catch (err) {
       onToast("error", err instanceof Error ? err.message : "Unable to save rewards.");
     } finally {
@@ -55,24 +59,33 @@ export const RewardsPage: React.FC<{
     }
   }
 
-  if (error) return <ErrorCard message={error} onRetry={load} />;
-  if (loading || !payload || !draft) return <div className="cc-card"><SkeletonRows rows={6} cols={5} /></div>;
+  if (error) return <ErrorCard message={error} onRetry={() => void load(true)} />;
+  if (loading && !draft) return <div className="cc-card"><SkeletonRows rows={6} cols={5} /></div>;
+  if (!payload || !draft) return <div className="cc-card"><SkeletonRows rows={6} cols={5} /></div>;
+
+  const patchDraft = (next: RewardsConfig) => {
+    setDraft(next);
+    setDirty(true);
+  };
 
   return (
     <>
       <div className="cc-page-head">
         <div>
           <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Daily Rewards & Retention</h2>
-          <p className="cc-page-sub">Tune Lucky Wheel odds, Coin Bucket refill, 7-Day Streak, Win Chests, and Daily Quests.</p>
+          <p className="cc-page-sub">Tune Lucky Wheel odds, Coin Bucket refill, 7-Day Streak, Win Chests, and Daily Quests — enforced live on claim.</p>
         </div>
-        <button
-          type="button"
-          className="cc-btn cc-btn-primary"
-          disabled={!canEdit || saving || wheelTotal !== 100}
-          onClick={handleSave}
-        >
-          {saving ? "Saving..." : "Save Reward Settings"}
-        </button>
+        <div className="cc-actions-row">
+          {dirty ? <StatusBadge tone="warning" label="Unsaved changes" /> : <StatusBadge tone="success" label="Synced live" />}
+          <button
+            type="button"
+            className="cc-btn cc-btn-primary"
+            disabled={!canEdit || saving || wheelTotal !== 100}
+            onClick={handleSave}
+          >
+            {saving ? "Saving..." : "Save Reward Settings"}
+          </button>
+        </div>
       </div>
 
       <div className="cc-kpi-grid">
@@ -127,7 +140,7 @@ export const RewardsPage: React.FC<{
                   className="cc-input mono"
                   disabled={!canEdit}
                   value={draft.luckyWheel.freeSpinsPerDay}
-                  onChange={(e) => setDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, freeSpinsPerDay: Number(e.target.value) } })}
+                  onChange={(e) => patchDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, freeSpinsPerDay: Number(e.target.value) } })}
                 />
               </div>
               <div className="cc-field">
@@ -139,7 +152,7 @@ export const RewardsPage: React.FC<{
                   className="cc-input mono"
                   disabled={!canEdit}
                   value={draft.luckyWheel.maxRewardedSpinsPerDay}
-                  onChange={(e) => setDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, maxRewardedSpinsPerDay: Number(e.target.value) } })}
+                  onChange={(e) => patchDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, maxRewardedSpinsPerDay: Number(e.target.value) } })}
                 />
               </div>
             </div>
@@ -168,7 +181,7 @@ export const RewardsPage: React.FC<{
                         onChange={(e) => {
                           const slices = [...draft.luckyWheel.slices];
                           slices[idx] = { ...s, label: e.target.value };
-                          setDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
+                          patchDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
                         }}
                       />
                     </td>
@@ -183,7 +196,7 @@ export const RewardsPage: React.FC<{
                         onChange={(e) => {
                           const slices = [...draft.luckyWheel.slices];
                           slices[idx] = { ...s, coins: Math.max(0, Number(e.target.value)) };
-                          setDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
+                          patchDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
                         }}
                       />
                     </td>
@@ -198,14 +211,14 @@ export const RewardsPage: React.FC<{
                         onChange={(e) => {
                           const slices = [...draft.luckyWheel.slices];
                           slices[idx] = { ...s, keys: Math.max(0, Number(e.target.value)) };
-                          setDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
+                          patchDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
                         }}
                       />
                     </td>
                     <td>
                       <input
                         type="number"
-                        min={1}
+                        min={0}
                         max={100}
                         className="cc-input mono"
                         style={{ width: 75 }}
@@ -213,8 +226,8 @@ export const RewardsPage: React.FC<{
                         value={s.weight}
                         onChange={(e) => {
                           const slices = [...draft.luckyWheel.slices];
-                          slices[idx] = { ...s, weight: Math.max(1, Number(e.target.value)) };
-                          setDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
+                          slices[idx] = { ...s, weight: Math.max(0, Math.min(100, Number(e.target.value) || 0)) };
+                          patchDraft({ ...draft, luckyWheel: { ...draft.luckyWheel, slices } });
                         }}
                       />
                     </td>
@@ -234,19 +247,19 @@ export const RewardsPage: React.FC<{
             <div className="cc-form-grid-2">
               <div className="cc-field">
                 <label className="cc-label">Full Refill Duration (Minutes)</label>
-                <input type="number" min={15} max={1440} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.refillMinutes} onChange={(e) => setDraft({ ...draft, coinBucket: { ...draft.coinBucket, refillMinutes: Number(e.target.value) } })} />
+                <input type="number" min={15} max={1440} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.refillMinutes} onChange={(e) => patchDraft({ ...draft, coinBucket: { ...draft.coinBucket, refillMinutes: Number(e.target.value) } })} />
               </div>
               <div className="cc-field">
                 <label className="cc-label">Base Coin Capacity</label>
-                <input type="number" min={50} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.baseCoins} onChange={(e) => setDraft({ ...draft, coinBucket: { ...draft.coinBucket, baseCoins: Number(e.target.value) } })} />
+                <input type="number" min={50} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.baseCoins} onChange={(e) => patchDraft({ ...draft, coinBucket: { ...draft.coinBucket, baseCoins: Number(e.target.value) } })} />
               </div>
               <div className="cc-field">
                 <label className="cc-label">Bonus Coins per Player Level</label>
-                <input type="number" min={0} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.levelBonusPerLevel} onChange={(e) => setDraft({ ...draft, coinBucket: { ...draft.coinBucket, levelBonusPerLevel: Number(e.target.value) } })} />
+                <input type="number" min={0} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.levelBonusPerLevel} onChange={(e) => patchDraft({ ...draft, coinBucket: { ...draft.coinBucket, levelBonusPerLevel: Number(e.target.value) } })} />
               </div>
               <div className="cc-field">
                 <label className="cc-label">Rewarded Video Boost Multiplier</label>
-                <input type="number" min={1} max={5} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.rewardedMultiplier} onChange={(e) => setDraft({ ...draft, coinBucket: { ...draft.coinBucket, rewardedMultiplier: Number(e.target.value) } })} />
+                <input type="number" min={1} max={5} className="cc-input mono" disabled={!canEdit} value={draft.coinBucket.rewardedMultiplier} onChange={(e) => patchDraft({ ...draft, coinBucket: { ...draft.coinBucket, rewardedMultiplier: Number(e.target.value) } })} />
               </div>
             </div>
           </div>
@@ -258,7 +271,7 @@ export const RewardsPage: React.FC<{
           <div className="cc-card-head">
             <h3 className="cc-card-title">7-Day Club Streak Rewards</h3>
             <label className="cc-switch">
-              <input type="checkbox" checked={draft.dailyStreak.allow2xRewarded} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, dailyStreak: { ...draft.dailyStreak, allow2xRewarded: e.target.checked } })} />
+              <input type="checkbox" checked={draft.dailyStreak.allow2xRewarded} disabled={!canEdit} onChange={(e) => patchDraft({ ...draft, dailyStreak: { ...draft.dailyStreak, allow2xRewarded: e.target.checked } })} />
               <span className="cc-switch-track" />
               <span style={{ fontSize: 13 }}>Allow 2X Rewarded Claim</span>
             </label>
@@ -281,7 +294,7 @@ export const RewardsPage: React.FC<{
                         onChange={(e) => {
                           const days = [...draft.dailyStreak.days];
                           days[idx] = { ...d, coins: Math.max(0, Number(e.target.value)) };
-                          setDraft({ ...draft, dailyStreak: { ...draft.dailyStreak, days } });
+                          patchDraft({ ...draft, dailyStreak: { ...draft.dailyStreak, days } });
                         }}
                       />
                     </td>
@@ -297,7 +310,7 @@ export const RewardsPage: React.FC<{
                         onChange={(e) => {
                           const days = [...draft.dailyStreak.days];
                           days[idx] = { ...d, freezes: Math.max(0, Number(e.target.value)) };
-                          setDraft({ ...draft, dailyStreak: { ...draft.dailyStreak, days } });
+                          patchDraft({ ...draft, dailyStreak: { ...draft.dailyStreak, days } });
                         }}
                       />
                     </td>
@@ -316,15 +329,15 @@ export const RewardsPage: React.FC<{
             <div className="cc-form-grid-3">
               <div className="cc-field">
                 <label className="cc-label">Online Wins per Golden Key</label>
-                <input type="number" min={1} max={20} className="cc-input mono" disabled={!canEdit} value={draft.winChests.winsPerGoldenKey} onChange={(e) => setDraft({ ...draft, winChests: { ...draft.winChests, winsPerGoldenKey: Number(e.target.value) } })} />
+                <input type="number" min={1} max={20} className="cc-input mono" disabled={!canEdit} value={draft.winChests.winsPerGoldenKey} onChange={(e) => patchDraft({ ...draft, winChests: { ...draft.winChests, winsPerGoldenKey: Number(e.target.value) } })} />
               </div>
               <div className="cc-field">
                 <label className="cc-label">Golden Keys to Open Vault</label>
-                <input type="number" min={1} max={50} className="cc-input mono" disabled={!canEdit} value={draft.winChests.vaultKeyCost} onChange={(e) => setDraft({ ...draft, winChests: { ...draft.winChests, vaultKeyCost: Number(e.target.value) } })} />
+                <input type="number" min={1} max={50} className="cc-input mono" disabled={!canEdit} value={draft.winChests.vaultKeyCost} onChange={(e) => patchDraft({ ...draft, winChests: { ...draft.winChests, vaultKeyCost: Number(e.target.value) } })} />
               </div>
               <div className="cc-field">
                 <label className="cc-label">Vault Coin Payout</label>
-                <input type="number" min={50} className="cc-input mono" disabled={!canEdit} value={draft.winChests.vaultRewardCoins} onChange={(e) => setDraft({ ...draft, winChests: { ...draft.winChests, vaultRewardCoins: Number(e.target.value) } })} />
+                <input type="number" min={50} className="cc-input mono" disabled={!canEdit} value={draft.winChests.vaultRewardCoins} onChange={(e) => patchDraft({ ...draft, winChests: { ...draft.winChests, vaultRewardCoins: Number(e.target.value) } })} />
               </div>
             </div>
             <div className="cc-table-wrap">
@@ -342,7 +355,7 @@ export const RewardsPage: React.FC<{
                           style={{ width: 95 }}
                           disabled={!canEdit}
                           value={draft.winChests.rarities[rar].unlockMinutes}
-                          onChange={(e) => setDraft({ ...draft, winChests: { ...draft.winChests, rarities: { ...draft.winChests.rarities, [rar]: { ...draft.winChests.rarities[rar], unlockMinutes: Number(e.target.value) } } } })}
+                          onChange={(e) => patchDraft({ ...draft, winChests: { ...draft.winChests, rarities: { ...draft.winChests.rarities, [rar]: { ...draft.winChests.rarities[rar], unlockMinutes: Number(e.target.value) } } } })}
                         />
                       </td>
                       <td>
@@ -353,7 +366,7 @@ export const RewardsPage: React.FC<{
                           style={{ width: 95 }}
                           disabled={!canEdit}
                           value={draft.winChests.rarities[rar].coins}
-                          onChange={(e) => setDraft({ ...draft, winChests: { ...draft.winChests, rarities: { ...draft.winChests.rarities, [rar]: { ...draft.winChests.rarities[rar], coins: Number(e.target.value) } } } })}
+                          onChange={(e) => patchDraft({ ...draft, winChests: { ...draft.winChests, rarities: { ...draft.winChests.rarities, [rar]: { ...draft.winChests.rarities[rar], coins: Number(e.target.value) } } } })}
                         />
                       </td>
                       <td>
@@ -364,7 +377,7 @@ export const RewardsPage: React.FC<{
                           style={{ width: 85 }}
                           disabled={!canEdit}
                           value={draft.winChests.rarities[rar].xp}
-                          onChange={(e) => setDraft({ ...draft, winChests: { ...draft.winChests, rarities: { ...draft.winChests.rarities, [rar]: { ...draft.winChests.rarities[rar], xp: Number(e.target.value) } } } })}
+                          onChange={(e) => patchDraft({ ...draft, winChests: { ...draft.winChests, rarities: { ...draft.winChests.rarities, [rar]: { ...draft.winChests.rarities[rar], xp: Number(e.target.value) } } } })}
                         />
                       </td>
                       <td className="right mono">{formatNum(payload.analytics.chestCounts[rar])}</td>

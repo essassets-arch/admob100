@@ -187,7 +187,7 @@ const RewardsUpdateSchema = z
             rewardType: z.enum(["coins", "golden_keys", "freezes", "trial_cosmetic"]),
             coins: z.number().int().min(0).max(500_000),
             keys: z.number().int().min(0).max(50),
-            weight: z.number().int().min(1).max(100),
+            weight: z.number().int().min(0).max(100),
           })
         )
         .length(8),
@@ -1009,7 +1009,13 @@ export function registerCarromAdminRoutes(
     cfg.clubs = parsed.data.clubs;
     cfg.playModes = parsed.data.playModes;
     cfg.xpRules = parsed.data.xpRules;
+    for (const c of parsed.data.clubs) {
+      cfg.matchmaking.clubBotDifficulty[c.id] = c.botDifficulty;
+    }
     const saved = await adminStore.saveConfig(cfg);
+    hub.updateMatchmakingRuntime({
+      clubBotDifficulty: cfg.matchmaking.clubBotDifficulty,
+    });
     await adminStore.recordAudit({
       actor: { id: claims.sub, email: claims.email, role: claims.role },
       action: "CLUBS_RULES_UPDATED",

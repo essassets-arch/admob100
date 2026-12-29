@@ -1236,4 +1236,200 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
       await app.close();
     }
   });
+
+  it("enforces live Admin edits across Clubs & Rules, Armory, Trick Shots maxShots, Daily Rewards, and Ads Control", async () => {
+    const built = await buildCarromApp({
+      NODE_ENV: "test",
+      ADMIN_SUPER_EMAIL: "owner@carromclash.test",
+      ADMIN_SUPER_PASSWORD: "OwnerPassword!2026",
+      ADMOB_SSV_ENFORCE: "false",
+    });
+    const { app } = built;
+    try {
+      const login = await app.inject({
+        method: "POST",
+        url: "/v1/admin/auth/login",
+        payload: { email: "owner@carromclash.test", password: "OwnerPassword!2026" },
+      });
+      const adminAuth = { authorization: `Bearer ${login.json().accessToken}` };
+
+      const guest = await app.inject({
+        method: "POST",
+        url: "/v1/auth/guest",
+        payload: { deviceKey: "content_ads_live_test_01", displayName: "LiveConfigTester", countryCode: "IN" },
+      });
+      const pTok = guest.json().accessToken as string;
+      const pId = guest.json().player.userId as string;
+      const pAuth = { authorization: `Bearer ${pTok}` };
+
+      // Credit coins for armory test
+      await app.inject({
+        method: "POST",
+        url: `/v1/admin/players/${pId}/wallet`,
+        headers: adminAuth,
+        payload: { currency: "coins", direction: "CREDIT", amount: 5000, reason: "Test balance" },
+      });
+
+      // 1. Clubs & Rules: updating club botDifficulty syncs with matchmaking & exposes playModes in /v1/liveops/config
+      const clubsGet = (await app.inject({ method: "GET", url: "/v1/admin/clubs-rules", headers: adminAuth })).json();
+      const updatedClubs = clubsGet.clubs.map((c: Record<string, unknown>) =>
+        c.id === "mumbai" ? { ...c, entryCoins: 175, prizeCoins: 350, botDifficulty: "master", turnTimerSec: 35 } : c
+      );
+      const clubsPut = await app.inject({
+        method: "PUT",
+        url: "/v1/admin/clubs-rules",
+        headers: adminAuth,
+        payload: { clubs: updatedClubs, playModes: { ...clubsGet.playModes, offlineVsBot: false }, xpRules: clubsGet.xpRules },
+      });
+      expect(clubsPut.statusCode).toBe(200);
+      const liveClubs = (await app.inject({ method: "GET", url: "/v1/clubs/live-counts" })).json().clubs;
+      const mumbai = liveClubs.find((c: { id: string }) => c.id === "mumbai");
+      expect(mumbai.entryCoins).toBe(175);
+      expect(mumbai.prizeCoins).toBe(350);
+      expect(mumbai.turnTimerSec).toBe(35);
+      expect(mumbai.botDifficulty).toBe("master");
+      const liveopsCfg = (await app.inject({ method: "GET", url: "/v1/liveops/config" })).json();
+      expect(liveopsCfg.playModes.offlineVsBot).toBe(false);
+
+      // 2. Armory: enforce live price override, disabled flag, and 24H trial disable
+      const disableArmory = await app.inject({
+        method: "PUT",
+        url: "/v1/admin/armory/striker_kyoto_jade",
+        headers: adminAuth,
+        payload: { coinCost: 900, requiredLevel: 1, rarity: "classic", allow24hTrial: false, featured: false, enabled: false },
+      });
+      expect(disableArmory.statusCode).toBe(200);
+      const blockedUnlock = await app.inject({
+        method: "POST",
+        url: "/v1/armory/unlock",
+        headers: pAuth,
+        payload: { cosmeticId: "striker_kyoto_jade" },
+      });
+      expect(blockedUnlock.statusCode).toBe(403);
+      expect(blockedUnlock.json().code).toBe("ITEM_DISABLED");
+
+      await app.inject({
+        method: "PUT",
+        url: "/v1/admin/armory/striker_kyoto_jade",
+        headers: adminAuth,
+        payload: { coinCost: 900, requiredLevel: 1, rarity: "classic", allow24hTrial: false, featured: false, enabled: true },
+      });
+      const blockedTrial = await app.inject({
+        method: "POST",
+        url: "/v1/armory/trial",
+        headers: pAuth,
+        payload: { cosmeticId: "striker_kyoto_jade" },
+      });
+      expect(blockedTrial.statusCode).toBe(403);
+      expect(blockedTrial.json().code).toBe("TRIAL_DISABLED");
+
+      const coinsBeforeUnlock = (await app.inject({ method: "GET", url: "/v1/auth/me", headers: pAuth })).json().player.coins as number;
+      const unlocked = await app.inject({
+        method: "POST",
+        url: "/v1/armory/unlock",
+        headers: pAuth,
+        payload: { cosmeticId: "striker_kyoto_jade" },
+      });
+      expect(unlocked.statusCode).toBe(200);
+      expect(unlocked.json().player.coins).toBe(coinsBeforeUnlock - 900);
+
+      // 3. Trick Shots: live catalog reflects maxShots override & completion enforces par-based star clamping
+      await app.inject({
+        method: "PUT",
+        url: "/v1/admin/trick-shots/2",
+        headers: adminAuth,
+        payload: { parShots: 1, maxShots: 2, coinReward: 120, enabled: true },
+      });
+      const sagaCat = (await app.inject({ method: "GET", url: "/v1/saga/catalog" })).json().levels;
+      expect(sagaCat.find((l: { id: number }) => l.id === 2).maxShots).toBe(2);
+      const clampedSaga = await app.inject({
+        method: "POST",
+        url: "/v1/saga/complete",
+        headers: pAuth,
+        payload: { levelId: 2, stars: 3, shotsUsed: 4 },
+      });
+      expect(clampedSaga.statusCode).toBe(200);
+      expect(clampedSaga.json().starsAwarded).toBe(1);
+      expect(clampedSaga.json().coinsAwarded).toBe(120);
+
+      // 4. Daily Rewards: enforce live Lucky Wheel weights (100% on custom slice), Streak Day 1 coins, & Quest disable
+      const rwGet = (await app.inject({ method: "GET", url: "/v1/admin/rewards", headers: adminAuth })).json().config;
+      const customSlices = rwGet.luckyWheel.slices.map((s: Record<string, unknown>, idx: number) => ({
+        ...s,
+        coins: idx === 0 ? 777 : 0,
+        keys: 0,
+        weight: idx === 0 ? 100 : 0,
+      }));
+      const customDays = rwGet.dailyStreak.days.map((d: Record<string, unknown>) =>
+        d.day === 1 ? { ...d, coins: 333, freezes: 0 } : d
+      );
+      const customQuests = rwGet.dailyQuests.map((q: Record<string, unknown>) =>
+        q.id === "m_pocket_10" ? { ...q, enabled: false } : q
+      );
+      const rwPut = await app.inject({
+        method: "PUT",
+        url: "/v1/admin/rewards",
+        headers: adminAuth,
+        payload: {
+          ...rwGet,
+          luckyWheel: { ...rwGet.luckyWheel, slices: customSlices },
+          dailyStreak: { ...rwGet.dailyStreak, days: customDays, allow2xRewarded: false },
+          dailyQuests: customQuests,
+        },
+      });
+      expect(rwPut.statusCode).toBe(200);
+
+      const spin = await app.inject({ method: "POST", url: "/v1/hooks/spin", headers: pAuth, payload: { usedRewardedAd: false } });
+      expect(spin.statusCode).toBe(200);
+      expect(spin.json().coinsAwarded).toBe(777);
+
+      const blocked2xDaily = await app.inject({ method: "POST", url: "/v1/daily/claim", headers: pAuth, payload: { doubled: true } });
+      expect(blocked2xDaily.statusCode).toBe(403);
+      expect(blocked2xDaily.json().code).toBe("DAILY_2X_DISABLED");
+
+      const dailyOk = await app.inject({ method: "POST", url: "/v1/daily/claim", headers: pAuth, payload: { doubled: false } });
+      expect(dailyOk.statusCode).toBe(200);
+      expect(dailyOk.json().coinsAwarded).toBe(333);
+
+      const missions = (await app.inject({ method: "GET", url: "/v1/missions/daily", headers: pAuth })).json().missions;
+      expect(missions.some((m: { id: string }) => m.id === "m_pocket_10")).toBe(false);
+
+      // 5. Ads Control: public /v1/ads/config serves full config & disabling rewarded placement / iOS master switch enforces live
+      const adsGet = (await app.inject({ method: "GET", url: "/v1/admin/ads", headers: adminAuth })).json().ads;
+      const updatedPlacements = adsGet.placements.map((p: Record<string, unknown>) =>
+        p.id === "rewarded_daily_spin" ? { ...p, enabled: false } : p
+      );
+      const adsPut = await app.inject({
+        method: "PUT",
+        url: "/v1/admin/ads",
+        headers: adminAuth,
+        payload: { ...adsGet, masterIosEnabled: false, placements: updatedPlacements },
+      });
+      expect(adsPut.statusCode).toBe(200);
+
+      const pubAds = (await app.inject({ method: "GET", url: "/v1/ads/config" })).json().ads;
+      expect(pubAds.masterIosEnabled).toBe(false);
+      expect(pubAds.metaMediation.appId).toBe("1797934894631469");
+
+      const iosBlocked = await app.inject({
+        method: "POST",
+        url: "/v1/hooks/spin",
+        headers: { ...pAuth, "x-platform": "ios" },
+        payload: { usedRewardedAd: true },
+      });
+      expect(iosBlocked.statusCode).toBe(403);
+      expect(iosBlocked.json().code).toBe("ADS_DISABLED_PLATFORM");
+
+      const placementBlocked = await app.inject({
+        method: "POST",
+        url: "/v1/hooks/spin",
+        headers: { ...pAuth, "x-platform": "android" },
+        payload: { usedRewardedAd: true },
+      });
+      expect(placementBlocked.statusCode).toBe(403);
+      expect(placementBlocked.json().code).toBe("AD_PLACEMENT_DISABLED");
+    } finally {
+      await app.close();
+    }
+  });
 });

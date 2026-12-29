@@ -238,6 +238,7 @@ interface CarromRoom {
   clubId: string | null;
   entryCoins: number;
   prizeCoins: number;
+  turnTimeoutMs?: number;
   mode: ModeWire;
   playerCount: 2 | 3 | 4;
   hostUserId: string;
@@ -661,8 +662,32 @@ export class AuthoritativeCarromHub {
     }
   }
 
+  private async resolveEffectiveClub(clubId?: string) {
+    const base = getClubStakeById(clubId);
+    if (!this.adminStore) {
+      return { ...base, mode: "classic_queen" as ModeWire, turnTimerSec: Math.round(this.turnTimeoutMs / 1000), enabled: true };
+    }
+    const cfg = await this.adminStore.getConfig().catch(() => null);
+    const ov = cfg?.clubs.find((c) => c.id === base.id);
+    if (!ov) {
+      return { ...base, mode: "classic_queen" as ModeWire, turnTimerSec: Math.round(this.turnTimeoutMs / 1000), enabled: true };
+    }
+    return {
+      id: ov.id,
+      name: ov.name,
+      boardId: ov.boardId,
+      entryCoins: ov.entryCoins,
+      prizeCoins: ov.prizeCoins,
+      unlockLevel: ov.unlockLevel,
+      mode: ov.mode as ModeWire,
+      turnTimerSec: ov.turnTimerSec,
+      botDifficulty: ov.botDifficulty,
+      enabled: ov.enabled,
+    };
+  }
+
   private getTurnTimingFields(room: CarromRoom): { turnDurationMs: number; turnRemainingMs: number } {
-    const duration = this.turnTimeoutMs;
+    const duration = room.turnTimeoutMs ?? this.turnTimeoutMs;
     if (!room.turnDeadlineAtMs) {
       return { turnDurationMs: duration, turnRemainingMs: duration };
     }
@@ -1089,7 +1114,7 @@ export class AuthoritativeCarromHub {
         this.handleLeaveRoom(client);
       }
     }
-    const club = getClubStakeById(requestedClubId);
+    const club = await this.resolveEffectiveClub(requestedClubId);
     const freshProfile = await this.store.getPlayer(client.userId);
     if (this.clients.get(client.userId) !== client || this.enqueueGen.get(client.userId) !== myGen || client.socket.readyState !== 1) {
       return;
@@ -1146,6 +1171,7 @@ export class AuthoritativeCarromHub {
       clubId: club.id,
       entryCoins: club.entryCoins,
       prizeCoins: club.prizeCoins,
+      turnTimeoutMs: this.isTestEnv ? undefined : Math.max(10_000, Math.min(90_000, club.turnTimerSec * 1000)),
       mode,
       playerCount,
       position: list.length,
@@ -1185,14 +1211,14 @@ export class AuthoritativeCarromHub {
     humans: ConnectedClient[]
   ) {
     if (humans.length === 0) return;
-    const club = getClubStakeById(clubId);
+    const club = await this.resolveEffectiveClub(clubId);
     const roomId = crypto.randomUUID();
     const escrowRef = `${roomId}_1`;
 
     // Atomic club entry escrow with full rollback if any participant fails debit!
     const debited: Array<{ client: ConnectedClient; entryCoins: number }> = [];
     for (const c of humans) {
-      const debit = await this.store.debitMatchEntry(c.userId, club.id, escrowRef);
+      const debit = await this.store.debitMatchEntry(c.userId, club.id, escrowRef, club);
       if (!debit.ok) {
         for (const prev of debited) {
           await this.store.refundMatchEntry(prev.client.userId, prev.entryCoins, escrowRef);
@@ -1248,6 +1274,7 @@ export class AuthoritativeCarromHub {
       clubId: club.id,
       entryCoins: club.entryCoins,
       prizeCoins: club.prizeCoins,
+      turnTimeoutMs: this.isTestEnv ? undefined : Math.max(10_000, Math.min(90_000, club.turnTimerSec * 1000)),
       mode,
       playerCount,
       hostUserId: humans[0].userId,
@@ -1637,7 +1664,7 @@ export class AuthoritativeCarromHub {
       playerCount: room.playerCount,
       hostUserId: room.hostUserId,
       firstTurnSeat: room.state.activeSeat,
-      turnTimeoutSec: Math.round(this.turnTimeoutMs / 1000),
+      turnTimeoutSec: Math.round((room.turnTimeoutMs ?? this.turnTimeoutMs) / 1000),
       introCountdownMs: this.matchIntroCountdownMs,
       ...this.getTurnTimingFields(room),
       matchSeed: room.matchSeed,
@@ -1658,7 +1685,7 @@ export class AuthoritativeCarromHub {
 
     const activeUserId = activeSlot.userId;
     const expectedTurn = room.state.turnNumber;
-    const totalMs = this.turnTimeoutMs + Math.max(0, extraRollMs);
+    const totalMs = (room.turnTimeoutMs ?? this.turnTimeoutMs) + Math.max(0, extraRollMs);
     room.turnDeadlineAtMs = Date.now() + totalMs;
 
     room.turnTimer = setTimeout(() => {
@@ -2398,9 +2425,13 @@ export class AuthoritativeCarromHub {
     const matchId = crypto.randomUUID();
     const isRanked = !room.roomCode;
     let eventMult = 1;
+    let adminXpRules: { online1v1Win?: number; online2v2Win?: number; onlineLoss?: number; xpPerLevel?: number } | undefined;
+    let adminChestCfg: import("../../store/dataStore.js").ChestRuntimeOverride | undefined;
     if (this.adminStore) {
       const adminCfg = await this.adminStore.getConfig().catch(() => null);
       eventMult = Math.max(1, Math.min(5, Number(adminCfg?.appControl.eventCoinMultiplier ?? 1) || 1));
+      adminXpRules = adminCfg?.xpRules;
+      adminChestCfg = adminCfg?.rewards.winChests;
     }
     const basePrizeCoins =
       room.prizeCoins > 0 ? room.prizeCoins : room.playerCount === 4 ? 220 : 180;
@@ -2418,6 +2449,8 @@ export class AuthoritativeCarromHub {
         clubId: room.clubId ?? undefined,
         prizeCoins: effectivePrizeCoins,
         isRanked,
+        xpRules: adminXpRules,
+        chestConfig: adminChestCfg,
         matchSeed: room.matchSeed,
         winnerTeam,
         finalStateHash: computeStateHash(room.state),
@@ -2534,7 +2567,7 @@ export class AuthoritativeCarromHub {
 
       // Immediate pre-vote coin & level validation on staked club tables so low-coin players never invite a rival
       if (!room.roomCode && room.clubId && room.entryCoins > 0) {
-        const club = getClubStakeById(room.clubId);
+        const club = await this.resolveEffectiveClub(room.clubId);
         const freshProfile = await this.store.getPlayer(client.userId);
         if (!freshProfile) {
           this.send(client.socket, { type: "ERROR", code: "ACCOUNT_INACTIVE", message: "Account unavailable." });
@@ -2613,10 +2646,11 @@ export class AuthoritativeCarromHub {
         const nextSeq = room.matchSeq + 1;
         // Escrow stakes again if ranked club match
         if (!room.roomCode && room.clubId && room.entryCoins > 0) {
+          const rematchClub = await this.resolveEffectiveClub(room.clubId);
           const escrowRef = `${room.id}_${nextSeq}`;
           const debited: Array<{ userId: string; entryCoins: number }> = [];
           for (const uid of humanIds) {
-            const debit = await this.store.debitMatchEntry(uid, room.clubId, escrowRef);
+            const debit = await this.store.debitMatchEntry(uid, room.clubId, escrowRef, rematchClub);
             if (!debit.ok) {
               for (const prev of debited) {
                 await this.store.refundMatchEntry(prev.userId, prev.entryCoins, escrowRef);

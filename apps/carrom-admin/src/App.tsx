@@ -448,22 +448,39 @@ export const App: React.FC = () => {
             <WalletPage refreshSignal={refreshSignal + live.signals.wallet} onOpenPlayer={openPlayer} />
           ) : null}
           {page === "clubs-rules" ? (
-            <ClubsRulesPage role={admin.role} refreshSignal={refreshSignal} onToast={pushToast} />
+            <ClubsRulesPage
+              role={admin.role}
+              refreshSignal={refreshSignal + live.signals.config}
+              liveTelemetry={live.liveTelemetry}
+              onToast={pushToast}
+            />
           ) : null}
           {page === "armory" ? (
-            <ArmoryPage role={admin.role} refreshSignal={refreshSignal} onToast={pushToast} />
+            <ArmoryPage
+              role={admin.role}
+              refreshSignal={refreshSignal + live.signals.config}
+              onToast={pushToast}
+            />
           ) : null}
           {page === "trick-shots" ? (
-            <TrickShotsPage role={admin.role} refreshSignal={refreshSignal} onToast={pushToast} />
+            <TrickShotsPage
+              role={admin.role}
+              refreshSignal={refreshSignal + live.signals.config}
+              onToast={pushToast}
+            />
           ) : null}
           {page === "rewards" ? (
-            <RewardsPage role={admin.role} refreshSignal={refreshSignal} onToast={pushToast} />
+            <RewardsPage
+              role={admin.role}
+              refreshSignal={refreshSignal + live.signals.config}
+              onToast={pushToast}
+            />
           ) : null}
           {page === "ads" ? (
             <AdsControlPage
               role={admin.role}
               initialTab={subTab}
-              refreshSignal={refreshSignal}
+              refreshSignal={refreshSignal + live.signals.config}
               onToast={pushToast}
               onOpenPlayer={openPlayer}
             />

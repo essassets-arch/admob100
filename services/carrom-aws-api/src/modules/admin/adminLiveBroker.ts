@@ -169,6 +169,7 @@ export class AdminLiveBroker {
       entityType === "trick_shot" ||
       entityType === "rewards" ||
       entityType === "ads" ||
+      entityType === "ads_control" ||
       entityType === "admin_team"
     ) {
       this.publish("config", { section: entityType, action });

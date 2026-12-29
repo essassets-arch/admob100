@@ -6,7 +6,7 @@ import { TRICK_SHOT_CATALOG, getTrickShotById } from "../../engine/trickShotCata
 import { CLUB_STAKES } from "../../lib/clubStakes.js";
 import { COSMETICS_CATALOG } from "../../lib/cosmeticsCatalog.js";
 import { submitSocialReportToCore, syncOfflineXpToCore } from "../../lib/platformCoreSync.js";
-import { LUCKY_WHEEL_SEGMENTS, type ICarromStore } from "../../store/dataStore.js";
+import { LUCKY_WHEEL_SEGMENTS, computeCoinBucketSnapshot, type ICarromStore } from "../../store/dataStore.js";
 import type { AdminLiveBroker } from "../admin/adminLiveBroker.js";
 import type { CarromAdminStore } from "../admin/adminStore.js";
 import { requireActivePlayer } from "../auth/authRoutes.js";
@@ -121,13 +121,43 @@ export function registerProgressionRoutes(
   const enforceRewardedGate = async (
     userId: string,
     rewardType: string,
-    dailyCap: number
+    fallbackDailyCap: number,
+    options?: { placementId?: string; platformHeader?: string }
   ): Promise<boolean> => {
+    let effectiveCap = fallbackDailyCap;
+    if (adminStore) {
+      const cfg = await adminStore.getConfig();
+      const plat = (options?.platformHeader ?? "").trim().toLowerCase();
+      if (plat === "android" && !cfg.ads.masterAndroidEnabled) {
+        throw Object.assign(new Error("Rewarded ads are currently paused on Android."), {
+          statusCode: 403,
+          code: "ADS_DISABLED_PLATFORM",
+        });
+      }
+      if (plat === "ios" && !cfg.ads.masterIosEnabled) {
+        throw Object.assign(new Error("Rewarded ads are currently paused on iOS."), {
+          statusCode: 403,
+          code: "ADS_DISABLED_PLATFORM",
+        });
+      }
+      if (options?.placementId) {
+        const placement = cfg.ads.placements.find((p) => p.id === options.placementId);
+        if (placement) {
+          if (!placement.enabled) {
+            throw Object.assign(new Error("This rewarded ad offer is temporarily paused."), {
+              statusCode: 403,
+              code: "AD_PLACEMENT_DISABLED",
+            });
+          }
+          if (placement.dailyCap > 0) effectiveCap = placement.dailyCap;
+        }
+      }
+    }
     const check = await store.consumeAdMobRewardOrCap(
       userId,
       rewardType,
       env.ADMOB_SSV_ENFORCE,
-      dailyCap
+      effectiveCap
     );
     if (!check.ok) {
       throw Object.assign(new Error(check.message), {
@@ -247,7 +277,9 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
-    const updated = await store.unlockCosmetic(player.userId, parsed.data.cosmeticId);
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const ov = cfg?.armoryOverrides[parsed.data.cosmeticId];
+    const updated = await store.unlockCosmetic(player.userId, parsed.data.cosmeticId, ov);
     return reply.send({ player: updated });
   });
 
@@ -277,8 +309,19 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
-    await enforceRewardedGate(player.userId, "armory_trial", 10);
-    const updated = await store.activateCosmeticTrial(player.userId, parsed.data.cosmeticId);
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const ov = cfg?.armoryOverrides[parsed.data.cosmeticId];
+    if (ov && !ov.enabled) {
+      return reply.code(403).send({ statusCode: 403, code: "ITEM_DISABLED", message: "This item is currently unavailable in the Armory." });
+    }
+    if (ov && !ov.allow24hTrial) {
+      return reply.code(403).send({ statusCode: 403, code: "TRIAL_DISABLED", message: "24-hour free trial is disabled for this item." });
+    }
+    await enforceRewardedGate(player.userId, "armory_trial", 10, {
+      placementId: "rewarded_armory_trial",
+      platformHeader: String(req.headers["x-platform"] ?? ""),
+    });
+    const updated = await store.activateCosmeticTrial(player.userId, parsed.data.cosmeticId, ov);
     return reply.send({ player: updated, trialHours: 24 });
   });
 
@@ -293,10 +336,14 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
+    const cfg = adminStore ? await adminStore.getConfig() : null;
     if (parsed.data.doubled) {
-      await enforceRewardedGate(player.userId, "daily_2x", 2);
+      await enforceRewardedGate(player.userId, "daily_2x", 2, {
+        placementId: "rewarded_daily_2x",
+        platformHeader: String(req.headers["x-platform"] ?? ""),
+      });
     }
-    const res = await store.claimDailyReward(player.userId, parsed.data.doubled);
+    const res = await store.claimDailyReward(player.userId, parsed.data.doubled, undefined, cfg?.rewards.dailyStreak);
     return reply.send({
       coinsAwarded: res.coinsAwarded,
       freezesAwarded: res.freezesAwarded,
@@ -317,14 +364,19 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
+    const cfg = adminStore ? await adminStore.getConfig() : null;
     if (parsed.data.instantViaRewardedAd) {
-      await enforceRewardedGate(player.userId, "chest_instant", 8);
+      await enforceRewardedGate(player.userId, "chest_instant", 8, {
+        placementId: "rewarded_chest_boost",
+        platformHeader: String(req.headers["x-platform"] ?? ""),
+      });
     }
     const res = await store.claimChest(
       player.userId,
       parsed.data.chestId,
       parsed.data.instantViaRewardedAd,
-      parsed.data.idempotencyKey
+      parsed.data.idempotencyKey,
+      cfg?.rewards.winChests
     );
     return reply.send({
       coinsAwarded: res.coinsAwarded,
@@ -346,12 +398,26 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const wheelCfg = cfg?.rewards.luckyWheel;
     if (parsed.data.usedRewardedAd) {
-      await enforceRewardedGate(player.userId, "lucky_spin", 4);
+      const current = await store.getPlayer(player.userId);
+      if (current && current.rewardedSpinsRemainingToday <= 0) {
+        return reply.code(409).send({
+          statusCode: 409,
+          code: "REWARDED_SPINS_EXHAUSTED",
+          message: "Daily bonus spins exhausted (UTC).",
+          requestId: req.id,
+        });
+      }
+      await enforceRewardedGate(player.userId, "lucky_spin", wheelCfg?.maxRewardedSpinsPerDay ?? 4, {
+        placementId: "rewarded_daily_spin",
+        platformHeader: String(req.headers["x-platform"] ?? ""),
+      });
     }
-    const res = await store.spinLuckyWheel(player.userId, parsed.data.usedRewardedAd);
+    const res = await store.spinLuckyWheel(player.userId, parsed.data.usedRewardedAd, undefined, wheelCfg);
     return reply.send({
-      segments: LUCKY_WHEEL_SEGMENTS,
+      segments: wheelCfg?.slices ?? LUCKY_WHEEL_SEGMENTS,
       segmentIndex: res.segmentIndex,
       segmentLabel: res.segmentLabel,
       coinsAwarded: res.coinsAwarded,
@@ -366,8 +432,19 @@ export function registerProgressionRoutes(
   // Server-clock Timed Coin Bucket
   app.get("/v1/hooks/bucket", async (req, reply) => {
     const player = await requireActivePlayer(req, store, tokens);
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const bucketCfg = cfg?.rewards.coinBucket;
+    const bucket = bucketCfg
+      ? computeCoinBucketSnapshot(
+          new Date(Date.now() - Math.max(0, player.coinBucket.fillRatio * (bucketCfg.refillMinutes * 60_000))),
+          new Date(),
+          bucketCfg,
+          player.playerLevel
+        )
+      : player.coinBucket;
     return reply.send({
-      coinBucket: player.coinBucket,
+      coinBucket: bucket,
+      rewardedMultiplier: bucketCfg?.rewardedMultiplier ?? 2,
       coins: player.coins,
     });
   });
@@ -383,10 +460,14 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
+    const cfg = adminStore ? await adminStore.getConfig() : null;
     if (parsed.data.doubled) {
-      await enforceRewardedGate(player.userId, "coin_bucket_2x", 6);
+      await enforceRewardedGate(player.userId, "coin_bucket_2x", 6, {
+        placementId: "rewarded_bucket_2x",
+        platformHeader: String(req.headers["x-platform"] ?? ""),
+      });
     }
-    const res = await store.claimCoinBucket(player.userId, parsed.data.doubled);
+    const res = await store.claimCoinBucket(player.userId, parsed.data.doubled, undefined, cfg?.rewards.coinBucket);
     return reply.send({
       coinsAwarded: res.coinsAwarded,
       doubled: res.doubled,
@@ -397,7 +478,8 @@ export function registerProgressionRoutes(
   // Server-tracked 10-Key Golden Royal Vault
   app.post("/v1/hooks/vault/open", async (req, reply) => {
     const player = await requireActivePlayer(req, store, tokens);
-    const res = await store.openGoldenKeyVault(player.userId);
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const res = await store.openGoldenKeyVault(player.userId, cfg?.rewards.winChests);
     return reply.send({
       coinsAwarded: res.coinsAwarded,
       xpAwarded: res.xpAwarded,
@@ -408,8 +490,25 @@ export function registerProgressionRoutes(
   // Server-tracked Daily Missions (3 objectives/day UTC)
   app.get("/v1/missions/daily", async (req, reply) => {
     const player = await requireActivePlayer(req, store, tokens);
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const questsCfg = cfg?.rewards.dailyQuests;
+    const missions = questsCfg
+      ? player.dailyMissions
+          .map((m) => {
+            const ov = questsCfg.find((q) => q.id === m.id);
+            if (!ov) return m;
+            return {
+              ...m,
+              title: ov.title,
+              target: ov.target,
+              rewardCoins: ov.rewardCoins,
+              enabled: ov.enabled,
+            };
+          })
+          .filter((m) => !("enabled" in m) || m.enabled !== false)
+      : player.dailyMissions;
     return reply.send({
-      missions: player.dailyMissions,
+      missions,
       goldenKeys: player.goldenKeys,
     });
   });
@@ -425,7 +524,8 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
-    const res = await store.claimDailyMission(player.userId, parsed.data.missionId);
+    const cfg = adminStore ? await adminStore.getConfig() : null;
+    const res = await store.claimDailyMission(player.userId, parsed.data.missionId, undefined, cfg?.rewards.dailyQuests);
     return reply.send({
       missionId: res.missionId,
       coinsAwarded: res.coinsAwarded,
@@ -445,7 +545,10 @@ export function registerProgressionRoutes(
         requestId: req.id,
       });
     }
-    await enforceRewardedGate(player.userId, "match_2x", 10);
+    await enforceRewardedGate(player.userId, "match_2x", 10, {
+      placementId: "rewarded_double_coins",
+      platformHeader: String(req.headers["x-platform"] ?? ""),
+    });
     const res = await store.doubleMatchReward(player.userId, parsed.data.matchId);
     return reply.send({
       coinsAwarded: res.coinsAwarded,

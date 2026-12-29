@@ -218,7 +218,25 @@ export async function buildCarromApp(
         message,
         bannerInGameplayEnabled: adminCfg.ads.bannerTopInGameplayEnabled,
         interstitialCooldownSec: adminCfg.ads.interstitialCooldownSec,
+        masterAndroidEnabled: adminCfg.ads.masterAndroidEnabled,
+        masterIosEnabled: adminCfg.ads.masterIosEnabled,
+        adFreeFirstNGames: adminCfg.ads.adFreeFirstNGames,
+        bannerRefreshSec: adminCfg.ads.bannerRefreshSec,
+        appOpenCooldownHours: adminCfg.ads.appOpenCooldownHours,
+        maxAdsPerSession: adminCfg.ads.maxAdsPerSession,
+        metaMediationEnabled: adminCfg.ads.metaMediation.enabled,
         globalAudioKillSwitch: adminCfg.moderation.globalVoiceMute,
+      });
+  });
+
+  app.get("/v1/ads/config", async (_req, reply) => {
+    const adminCfg = await adminStore.getConfig();
+    return reply
+      .header("Cache-Control", "public, max-age=15")
+      .code(200)
+      .send({
+        ads: adminCfg.ads,
+        updatedAt: adminCfg.updatedAt,
       });
   });
 

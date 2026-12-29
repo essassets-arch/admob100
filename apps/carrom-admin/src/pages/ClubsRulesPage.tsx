@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { adminRequest, formatNum } from "../api";
 import { ErrorCard, SkeletonRows, StatusBadge } from "../components/UiPrimitives";
-import type { AdminRole, ClubConfig, PlayModesConfig, XpRulesConfig } from "../types";
+import type { AdminRole, ClubConfig, LiveTelemetrySnapshot, PlayModesConfig, XpRulesConfig } from "../types";
 
 interface ClubsRulesPayload {
   clubs: ClubConfig[];
@@ -14,8 +14,9 @@ interface ClubsRulesPayload {
 export const ClubsRulesPage: React.FC<{
   role: AdminRole;
   refreshSignal: number;
+  liveTelemetry?: LiveTelemetrySnapshot | null;
   onToast: (kind: "success" | "error", msg: string) => void;
-}> = ({ role, refreshSignal, onToast }) => {
+}> = ({ role, refreshSignal, liveTelemetry, onToast }) => {
   const [clubs, setClubs] = useState<ClubConfig[]>([]);
   const [playModes, setPlayModes] = useState<PlayModesConfig | null>(null);
   const [xpRules, setXpRules] = useState<XpRulesConfig | null>(null);
@@ -23,10 +24,12 @@ export const ClubsRulesPage: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
   const canEdit = role === "OWNER" || role === "LIVE_OPS";
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
+    if (!force && dirty) return;
     setLoading(true);
     setError("");
     try {
@@ -35,16 +38,19 @@ export const ClubsRulesPage: React.FC<{
       setPlayModes(res.playModes);
       setXpRules(res.xpRules);
       setLiveCounts(res.liveCounts);
+      setDirty(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load Clubs & Rules.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dirty]);
 
   useEffect(() => {
     void load();
   }, [load, refreshSignal]);
+
+  const activeLiveCounts = liveTelemetry?.clubCounts ?? liveCounts;
 
   async function handleSave() {
     if (!playModes || !xpRules) return;
@@ -54,8 +60,9 @@ export const ClubsRulesPage: React.FC<{
         method: "PUT",
         body: { clubs, playModes, xpRules },
       });
+      setDirty(false);
       onToast("success", "Clubs, play modes & XP rules saved live.");
-      await load();
+      await load(true);
     } catch (err) {
       onToast("error", err instanceof Error ? err.message : "Could not save clubs & rules.");
     } finally {
@@ -63,26 +70,39 @@ export const ClubsRulesPage: React.FC<{
     }
   }
 
-  if (error) return <ErrorCard message={error} onRetry={load} />;
-  if (loading || !playModes || !xpRules) return <div className="cc-card"><SkeletonRows rows={6} cols={5} /></div>;
+  if (error) return <ErrorCard message={error} onRetry={() => void load(true)} />;
+  if (loading && !playModes) return <div className="cc-card"><SkeletonRows rows={6} cols={5} /></div>;
+  if (!playModes || !xpRules) return <div className="cc-card"><SkeletonRows rows={6} cols={5} /></div>;
+
+  const hasLowPrize = clubs.some((c) => c.enabled && c.entryCoins > 0 && c.prizeCoins < c.entryCoins);
 
   return (
     <>
       <div className="cc-page-head">
         <div>
           <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Clubs, Modes & Rules</h2>
-          <p className="cc-page-sub">Configure City Club stakes, unlock levels, play modes, and XP progression live.</p>
+          <p className="cc-page-sub">Live City Club entry fees, prize pots, unlock levels, turn timers, bot skill, play modes & XP rules.</p>
         </div>
-        <button type="button" className="cc-btn cc-btn-primary" disabled={!canEdit || saving} onClick={handleSave}>
-          {saving ? "Saving..." : "Save All Changes"}
-        </button>
+        <div className="cc-actions-row">
+          {dirty ? <StatusBadge tone="warning" label="Unsaved changes" /> : <StatusBadge tone="success" label="Synced live" />}
+          <button type="button" className="cc-btn cc-btn-primary" disabled={!canEdit || saving} onClick={handleSave}>
+            {saving ? "Saving..." : "Save All Changes"}
+          </button>
+        </div>
       </div>
+
+      {hasLowPrize ? (
+        <div className="cc-card" style={{ borderColor: "var(--amber, #f59e0b)", background: "rgba(245, 158, 11, 0.08)", padding: "10px 14px" }}>
+          <strong style={{ fontSize: 13 }}>Heads up:</strong>{" "}
+          <span style={{ fontSize: 13 }}>One or more active clubs have a Prize Pot smaller than their Entry Coins.</span>
+        </div>
+      ) : null}
 
       <div className="cc-card">
         <div className="cc-card-head">
           <div>
             <h3 className="cc-card-title">City Club Arenas</h3>
-            <p className="cc-card-sub">Entry fees, prize pots, unlock levels, and turn timers</p>
+            <p className="cc-card-sub">Changes apply immediately to new matches, turn timers, and entry/prize payouts.</p>
           </div>
         </div>
         <div className="cc-table-wrap">
@@ -90,18 +110,19 @@ export const ClubsRulesPage: React.FC<{
             <thead>
               <tr>
                 <th>Club</th>
-                <th>Live</th>
+                <th>Live (Real)</th>
                 <th>Entry Coins</th>
                 <th>Prize Pot</th>
                 <th>Unlock Lv</th>
                 <th>Turn (s)</th>
+                <th>Bot Skill</th>
                 <th>Mode</th>
                 <th>Active</th>
               </tr>
             </thead>
             <tbody>
               {clubs.map((c, idx) => {
-                const live = liveCounts[c.id] ?? { players: 0, tables: 0 };
+                const live = activeLiveCounts[c.id] ?? { players: 0, tables: 0 };
                 return (
                   <tr key={c.id}>
                     <td>
@@ -109,7 +130,7 @@ export const ClubsRulesPage: React.FC<{
                       <div className="cc-cell-sub mono">{c.boardId}</div>
                     </td>
                     <td>
-                      <StatusBadge tone={live.players > 0 ? "success" : "neutral"} label={`${live.players} / ${live.tables}T`} />
+                      <StatusBadge tone={live.players > 0 ? "success" : "neutral"} label={`${live.players}P / ${live.tables}T`} />
                     </td>
                     <td>
                       <input
@@ -122,6 +143,7 @@ export const ClubsRulesPage: React.FC<{
                           const next = [...clubs];
                           next[idx] = { ...c, entryCoins: Math.max(0, Number(e.target.value)) };
                           setClubs(next);
+                          setDirty(true);
                         }}
                       />
                     </td>
@@ -136,6 +158,7 @@ export const ClubsRulesPage: React.FC<{
                           const next = [...clubs];
                           next[idx] = { ...c, prizeCoins: Math.max(0, Number(e.target.value)) };
                           setClubs(next);
+                          setDirty(true);
                         }}
                       />
                     </td>
@@ -152,6 +175,7 @@ export const ClubsRulesPage: React.FC<{
                           const next = [...clubs];
                           next[idx] = { ...c, unlockLevel: Math.max(1, Number(e.target.value)) };
                           setClubs(next);
+                          setDirty(true);
                         }}
                       />
                     </td>
@@ -168,8 +192,28 @@ export const ClubsRulesPage: React.FC<{
                           const next = [...clubs];
                           next[idx] = { ...c, turnTimerSec: Math.max(10, Number(e.target.value)) };
                           setClubs(next);
+                          setDirty(true);
                         }}
                       />
+                    </td>
+                    <td>
+                      <select
+                        className="cc-select"
+                        style={{ width: 105 }}
+                        disabled={!canEdit}
+                        value={c.botDifficulty}
+                        onChange={(e) => {
+                          const next = [...clubs];
+                          next[idx] = { ...c, botDifficulty: e.target.value as ClubConfig["botDifficulty"] };
+                          setClubs(next);
+                          setDirty(true);
+                        }}
+                      >
+                        <option value="casual">Casual</option>
+                        <option value="club">Club</option>
+                        <option value="pro">Pro</option>
+                        <option value="master">Master</option>
+                      </select>
                     </td>
                     <td>
                       <select
@@ -181,6 +225,7 @@ export const ClubsRulesPage: React.FC<{
                           const next = [...clubs];
                           next[idx] = { ...c, mode: e.target.value as ClubConfig["mode"] };
                           setClubs(next);
+                          setDirty(true);
                         }}
                       >
                         <option value="classic_queen">Classic Queen</option>
@@ -198,6 +243,7 @@ export const ClubsRulesPage: React.FC<{
                             const next = [...clubs];
                             next[idx] = { ...c, enabled: e.target.checked };
                             setClubs(next);
+                            setDirty(true);
                           }}
                         />
                         <span className="cc-switch-track" />
@@ -236,7 +282,7 @@ export const ClubsRulesPage: React.FC<{
                   type="checkbox"
                   checked={playModes[key]}
                   disabled={!canEdit}
-                  onChange={(e) => setPlayModes({ ...playModes, [key]: e.target.checked })}
+                  onChange={(e) => { setPlayModes({ ...playModes, [key]: e.target.checked }); setDirty(true); }}
                 />
                 <span className="cc-switch-track" />
               </label>
@@ -272,7 +318,7 @@ export const ClubsRulesPage: React.FC<{
                     className="cc-input mono"
                     disabled={!canEdit}
                     value={xpRules[field]}
-                    onChange={(e) => setXpRules({ ...xpRules, [field]: Math.max(0, Number(e.target.value)) })}
+                    onChange={(e) => { setXpRules({ ...xpRules, [field]: Math.max(0, Number(e.target.value)) }); setDirty(true); }}
                   />
                 </div>
               ))}

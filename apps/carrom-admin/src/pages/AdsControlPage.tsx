@@ -22,6 +22,7 @@ export const AdsControlPage: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [groupFilter, setGroupFilter] = useState("ALL");
 
   // Verified Payouts Log state
@@ -37,18 +38,20 @@ export const AdsControlPage: React.FC<{
     else if (initialTab === "units") setTab("units");
   }, [initialTab]);
 
-  const loadConfig = useCallback(async () => {
+  const loadConfig = useCallback(async (force = false) => {
+    if (!force && dirty) return;
     setLoading(true);
     setError("");
     try {
       const res = await adminRequest<{ ads: AdsConfig }>("/v1/admin/ads");
       setDraft(res.ads);
+      setDirty(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load Ads Control.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dirty]);
 
   const loadPayouts = useCallback(async () => {
     try {
@@ -75,8 +78,9 @@ export const AdsControlPage: React.FC<{
     setSaving(true);
     try {
       await adminRequest("/v1/admin/ads", { method: "PUT", body: draft });
-      onToast("success", "Ad settings and placements updated live.");
-      await loadConfig();
+      setDirty(false);
+      onToast("success", "Ad settings and placements published live.");
+      await loadConfig(true);
     } catch (err) {
       onToast("error", err instanceof Error ? err.message : "Could not save ad settings.");
     } finally {
@@ -84,8 +88,14 @@ export const AdsControlPage: React.FC<{
     }
   }
 
-  if (error) return <ErrorCard message={error} onRetry={loadConfig} />;
-  if (loading || !draft) return <div className="cc-card"><SkeletonRows rows={7} cols={5} /></div>;
+  const updateDraft = (next: AdsConfig) => {
+    setDraft(next);
+    setDirty(true);
+  };
+
+  if (error) return <ErrorCard message={error} onRetry={() => void loadConfig(true)} />;
+  if (loading && !draft) return <div className="cc-card"><SkeletonRows rows={7} cols={5} /></div>;
+  if (!draft) return <div className="cc-card"><SkeletonRows rows={7} cols={5} /></div>;
 
   const visiblePlacements =
     groupFilter === "ALL" ? draft.placements : draft.placements.filter((p) => p.group === groupFilter);
@@ -106,9 +116,12 @@ export const AdsControlPage: React.FC<{
           <p className="cc-page-sub">Manage master switches, pacing timers, every button placement, Ad Unit IDs, and verified rewarded payouts.</p>
         </div>
         {tab !== "payouts" ? (
-          <button type="button" className="cc-btn cc-btn-primary" disabled={!canEdit || saving} onClick={handleSave}>
-            {saving ? "Saving..." : "Publish Ad Changes"}
-          </button>
+          <div className="cc-actions-row">
+            {dirty ? <StatusBadge tone="warning" label="Unsaved changes" /> : <StatusBadge tone="success" label="Synced live" />}
+            <button type="button" className="cc-btn cc-btn-primary" disabled={!canEdit || saving} onClick={handleSave}>
+              {saving ? "Saving..." : "Publish Ad Changes"}
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -134,17 +147,17 @@ export const AdsControlPage: React.FC<{
               </div>
               <div className="cc-actions-row">
                 <label className="cc-switch">
-                  <input type="checkbox" checked={draft.masterAndroidEnabled} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, masterAndroidEnabled: e.target.checked })} />
+                  <input type="checkbox" checked={draft.masterAndroidEnabled} disabled={!canEdit} onChange={(e) => updateDraft({ ...draft, masterAndroidEnabled: e.target.checked })} />
                   <span className="cc-switch-track" />
                   <span style={{ fontWeight: 600 }}>Android Ads</span>
                 </label>
                 <label className="cc-switch">
-                  <input type="checkbox" checked={draft.masterIosEnabled} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, masterIosEnabled: e.target.checked })} />
+                  <input type="checkbox" checked={draft.masterIosEnabled} disabled={!canEdit} onChange={(e) => updateDraft({ ...draft, masterIosEnabled: e.target.checked })} />
                   <span className="cc-switch-track" />
                   <span style={{ fontWeight: 600 }}>iOS Ads</span>
                 </label>
                 <label className="cc-switch">
-                  <input type="checkbox" checked={draft.bannerTopInGameplayEnabled} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, bannerTopInGameplayEnabled: e.target.checked })} />
+                  <input type="checkbox" checked={draft.bannerTopInGameplayEnabled} disabled={!canEdit} onChange={(e) => updateDraft({ ...draft, bannerTopInGameplayEnabled: e.target.checked })} />
                   <span className="cc-switch-track" />
                   <span style={{ fontWeight: 600 }}>Top Gameplay Banner</span>
                 </label>
@@ -154,23 +167,23 @@ export const AdsControlPage: React.FC<{
               <div className="cc-form-grid-3">
                 <div className="cc-field">
                   <label className="cc-label">Banner Refresh Timer (sec)</label>
-                  <input type="number" min={30} max={180} className="cc-input mono" disabled={!canEdit} value={draft.bannerRefreshSec} onChange={(e) => setDraft({ ...draft, bannerRefreshSec: Number(e.target.value) })} />
+                  <input type="number" min={30} max={180} className="cc-input mono" disabled={!canEdit} value={draft.bannerRefreshSec} onChange={(e) => updateDraft({ ...draft, bannerRefreshSec: Number(e.target.value) })} />
                 </div>
                 <div className="cc-field">
                   <label className="cc-label">Post-Match Cooldown (sec)</label>
-                  <input type="number" min={15} max={600} className="cc-input mono" disabled={!canEdit} value={draft.interstitialCooldownSec} onChange={(e) => setDraft({ ...draft, interstitialCooldownSec: Number(e.target.value) })} />
+                  <input type="number" min={15} max={600} className="cc-input mono" disabled={!canEdit} value={draft.interstitialCooldownSec} onChange={(e) => updateDraft({ ...draft, interstitialCooldownSec: Number(e.target.value) })} />
                 </div>
                 <div className="cc-field">
                   <label className="cc-label">Ad-Free First Matches</label>
-                  <input type="number" min={0} max={20} className="cc-input mono" disabled={!canEdit} value={draft.adFreeFirstNGames} onChange={(e) => setDraft({ ...draft, adFreeFirstNGames: Number(e.target.value) })} />
+                  <input type="number" min={0} max={20} className="cc-input mono" disabled={!canEdit} value={draft.adFreeFirstNGames} onChange={(e) => updateDraft({ ...draft, adFreeFirstNGames: Number(e.target.value) })} />
                 </div>
                 <div className="cc-field">
                   <label className="cc-label">App Open Cooldown (hours)</label>
-                  <input type="number" min={1} max={24} className="cc-input mono" disabled={!canEdit} value={draft.appOpenCooldownHours} onChange={(e) => setDraft({ ...draft, appOpenCooldownHours: Number(e.target.value) })} />
+                  <input type="number" min={1} max={24} className="cc-input mono" disabled={!canEdit} value={draft.appOpenCooldownHours} onChange={(e) => updateDraft({ ...draft, appOpenCooldownHours: Number(e.target.value) })} />
                 </div>
                 <div className="cc-field">
                   <label className="cc-label">Max Full-Screen Ads / Session</label>
-                  <input type="number" min={0} max={100} className="cc-input mono" disabled={!canEdit} value={draft.maxAdsPerSession} onChange={(e) => setDraft({ ...draft, maxAdsPerSession: Number(e.target.value) })} />
+                  <input type="number" min={0} max={100} className="cc-input mono" disabled={!canEdit} value={draft.maxAdsPerSession} onChange={(e) => updateDraft({ ...draft, maxAdsPerSession: Number(e.target.value) })} />
                 </div>
               </div>
             </div>
@@ -226,7 +239,7 @@ export const AdsControlPage: React.FC<{
                             onChange={(e) => {
                               const next = [...draft.placements];
                               next[realIdx] = { ...p, dailyCap: Math.max(0, Number(e.target.value)) };
-                              setDraft({ ...draft, placements: next });
+                              updateDraft({ ...draft, placements: next });
                             }}
                           />
                         </td>
@@ -242,7 +255,7 @@ export const AdsControlPage: React.FC<{
                             onChange={(e) => {
                               const next = [...draft.placements];
                               next[realIdx] = { ...p, cooldownSec: Math.max(0, Number(e.target.value)) };
-                              setDraft({ ...draft, placements: next });
+                              updateDraft({ ...draft, placements: next });
                             }}
                           />
                         </td>
@@ -255,7 +268,7 @@ export const AdsControlPage: React.FC<{
                               onChange={(e) => {
                                 const next = [...draft.placements];
                                 next[realIdx] = { ...p, enabled: e.target.checked };
-                                setDraft({ ...draft, placements: next });
+                                updateDraft({ ...draft, placements: next });
                               }}
                             />
                             <span className="cc-switch-track" />
@@ -279,7 +292,7 @@ export const AdsControlPage: React.FC<{
             <div className="cc-card-body" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
               <div className="cc-field">
                 <label className="cc-label">Android App ID</label>
-                <input className="cc-input mono" disabled={!canEdit} value={draft.androidAppId} onChange={(e) => setDraft({ ...draft, androidAppId: e.target.value })} />
+                <input className="cc-input mono" disabled={!canEdit} value={draft.androidAppId} onChange={(e) => updateDraft({ ...draft, androidAppId: e.target.value })} />
               </div>
               {(["banner", "interstitial", "rewarded", "rewardedInterstitial", "nativeAdvanced", "appOpen"] as const).map((k) => (
                 <div key={k} className="cc-field">
@@ -288,7 +301,7 @@ export const AdsControlPage: React.FC<{
                     className="cc-input mono"
                     disabled={!canEdit}
                     value={draft.androidUnitIds[k]}
-                    onChange={(e) => setDraft({ ...draft, androidUnitIds: { ...draft.androidUnitIds, [k]: e.target.value } })}
+                    onChange={(e) => updateDraft({ ...draft, androidUnitIds: { ...draft.androidUnitIds, [k]: e.target.value } })}
                   />
                 </div>
               ))}
@@ -300,7 +313,7 @@ export const AdsControlPage: React.FC<{
             <div className="cc-card-body" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
               <div className="cc-field">
                 <label className="cc-label">iOS App ID</label>
-                <input className="cc-input mono" disabled={!canEdit} value={draft.iosAppId} onChange={(e) => setDraft({ ...draft, iosAppId: e.target.value })} />
+                <input className="cc-input mono" disabled={!canEdit} value={draft.iosAppId} onChange={(e) => updateDraft({ ...draft, iosAppId: e.target.value })} />
               </div>
               {(["banner", "interstitial", "rewarded", "rewardedInterstitial", "nativeAdvanced", "appOpen"] as const).map((k) => (
                 <div key={k} className="cc-field">
@@ -309,7 +322,7 @@ export const AdsControlPage: React.FC<{
                     className="cc-input mono"
                     disabled={!canEdit}
                     value={draft.iosUnitIds[k]}
-                    onChange={(e) => setDraft({ ...draft, iosUnitIds: { ...draft.iosUnitIds, [k]: e.target.value } })}
+                    onChange={(e) => updateDraft({ ...draft, iosUnitIds: { ...draft.iosUnitIds, [k]: e.target.value } })}
                   />
                 </div>
               ))}
@@ -321,17 +334,17 @@ export const AdsControlPage: React.FC<{
           <div className="cc-card-head">
             <div>
               <h3 className="cc-card-title">Meta Audience Network (AdMob Bidding Mediation)</h3>
-              <p className="cc-card-sub">Bidding-only partner inside Google AdMob Mediation groups</p>
+              <p className="cc-card-sub">10 / 10 matching placements connected &amp; Ready in AdMob (Banner, Interstitial, Rewarded, Native, Rewarded Interstitial × Android &amp; iOS)</p>
             </div>
             <label className="cc-switch">
-              <input type="checkbox" checked={draft.metaMediation.enabled} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, enabled: e.target.checked } })} />
+              <input type="checkbox" checked={draft.metaMediation.enabled} disabled={!canEdit} onChange={(e) => updateDraft({ ...draft, metaMediation: { ...draft.metaMediation, enabled: e.target.checked } })} />
               <span className="cc-switch-track" />
             </label>
           </div>
           <div className="cc-card-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div className="cc-field" style={{ maxWidth: 320 }}>
               <label className="cc-label">Meta App ID</label>
-              <input className="cc-input mono" disabled={!canEdit} value={draft.metaMediation.appId} onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, appId: e.target.value } })} />
+              <input className="cc-input mono" disabled={!canEdit} value={draft.metaMediation.appId} onChange={(e) => updateDraft({ ...draft, metaMediation: { ...draft.metaMediation, appId: e.target.value } })} />
             </div>
             <div className="cc-split-50-50">
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -343,7 +356,7 @@ export const AdsControlPage: React.FC<{
                       className="cc-input mono"
                       disabled={!canEdit}
                       value={draft.metaMediation.androidPlacementIds[k]}
-                      onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, androidPlacementIds: { ...draft.metaMediation.androidPlacementIds, [k]: e.target.value } } })}
+                      onChange={(e) => updateDraft({ ...draft, metaMediation: { ...draft.metaMediation, androidPlacementIds: { ...draft.metaMediation.androidPlacementIds, [k]: e.target.value } } })}
                     />
                   </div>
                 ))}
@@ -357,7 +370,7 @@ export const AdsControlPage: React.FC<{
                       className="cc-input mono"
                       disabled={!canEdit}
                       value={draft.metaMediation.iosPlacementIds[k]}
-                      onChange={(e) => setDraft({ ...draft, metaMediation: { ...draft.metaMediation, iosPlacementIds: { ...draft.metaMediation.iosPlacementIds, [k]: e.target.value } } })}
+                      onChange={(e) => updateDraft({ ...draft, metaMediation: { ...draft.metaMediation, iosPlacementIds: { ...draft.metaMediation.iosPlacementIds, [k]: e.target.value } } })}
                     />
                   </div>
                 ))}
