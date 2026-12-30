@@ -1402,3 +1402,82 @@ button.cc-kpi-card.active {
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(20, 18, 15, 0.08);
 }
+
+/* Live Tables Matchup Names (Player vs Player / Bot) */
+.cc-matchup-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 190px;
+}
+
+.cc-matchup-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.cc-matchup-player.is-human {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.cc-matchup-player.is-human:hover {
+  color: #0b5d40;
+  text-decoration: underline;
+}
+
+.cc-matchup-player.is-bot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  color: #7d4a05;
+}
+
+.cc-bot-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(192, 120, 20, 0.14);
+  color: #844e05;
+}
+
+.cc-offline-tag {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.cc-matchup-vs {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: lowercase;
+}
+
+.cc-matchup-sep {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cc-matchup-wait {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-muted);
+}

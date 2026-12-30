@@ -21,6 +21,31 @@ interface LiveTablesPageProps {
   onOpenPlayer: (userId: string) => void;
 }
 
+const renderSeatLabel = (
+  seat: LiveRoomItem["seats"][number],
+  onOpenPlayer: (userId: string) => void
+) => {
+  if (seat.isBot) {
+    return (
+      <span key={`${seat.seat}_${seat.userId}`} className="cc-matchup-player is-bot">
+        {seat.displayName} <span className="cc-bot-tag">Bot</span>
+      </span>
+    );
+  }
+  return (
+    <button
+      key={`${seat.seat}_${seat.userId}`}
+      type="button"
+      className="cc-matchup-player is-human"
+      onClick={() => onOpenPlayer(seat.userId)}
+      title={seat.connected ? "Open player profile" : "Disconnected — open player profile"}
+    >
+      {seat.displayName}
+      {!seat.connected ? <span className="cc-offline-tag"> (offline)</span> : null}
+    </button>
+  );
+};
+
 export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
   role,
   initialOpponent = "all",
@@ -291,10 +316,45 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
                       <div className="cc-cell-sub">{r.mode.replace("_", " ")}</div>
                     </td>
                     <td>
-                      <StatusBadge
-                        tone={r.hasBot ? "warning" : "success"}
-                        label={`${r.humanCount} Human${r.botCount > 0 ? ` · ${r.botCount} Bot` : ""}`}
-                      />
+                      {(() => {
+                        const teams = new Map<number, LiveRoomItem["seats"]>();
+                        for (const s of r.seats) {
+                          const list = teams.get(s.team) ?? [];
+                          list.push(s);
+                          teams.set(s.team, list);
+                        }
+                        const sortedTeams = [...teams.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list);
+                        if (sortedTeams.length === 1 && r.format !== "3p") {
+                          sortedTeams.push([]);
+                        }
+                        return (
+                          <div className="cc-matchup-cell">
+                            <div className="cc-matchup-line">
+                              {sortedTeams.map((side, tIdx) => (
+                                <React.Fragment key={tIdx}>
+                                  {tIdx > 0 ? <span className="cc-matchup-vs">vs</span> : null}
+                                  {side.length > 0 ? (
+                                    side.map((s, sIdx) => (
+                                      <React.Fragment key={`${s.seat}_${s.userId}`}>
+                                        {sIdx > 0 ? <span className="cc-matchup-sep"> &amp; </span> : null}
+                                        {renderSeatLabel(s, onOpenPlayer)}
+                                      </React.Fragment>
+                                    ))
+                                  ) : (
+                                    <span className="cc-matchup-wait">Waiting...</span>
+                                  )}
+                                </React.Fragment>
+                              ))}
+                            </div>
+                            <div style={{ marginTop: 4 }}>
+                              <StatusBadge
+                                tone={r.hasBot ? "warning" : "success"}
+                                label={`${r.humanCount} Human${r.botCount > 0 ? ` · ${r.botCount} Bot` : ""}`}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="right mono">
                       {formatNum(r.entryCoins)} / {formatNum(r.prizeCoins)}
