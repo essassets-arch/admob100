@@ -524,6 +524,8 @@ export class AuthoritativeCarromHub {
     let privateRooms = 0;
     let humanVsHumanTables = 0;
     let humanVsBotTables = 0;
+    let activeHumanPlayers = 0;
+    let activeBotPlayers = 0;
     for (const r of this.rooms.values()) {
       if (!this.isLiveRoom(r)) continue;
       if (r.roomCode) privateRooms++;
@@ -531,6 +533,11 @@ export class AuthoritativeCarromHub {
       else mode1v1Tables++;
       if (r.seats.some((s) => s !== null && s.isBot)) humanVsBotTables++;
       else humanVsHumanTables++;
+      for (const s of r.seats) {
+        if (!s) continue;
+        if (s.isBot) activeBotPlayers++;
+        else if (s.connected) activeHumanPlayers++;
+      }
     }
     return {
       ccu: this.clients.size,
@@ -540,6 +547,8 @@ export class AuthoritativeCarromHub {
       privateRooms,
       humanVsHumanTables,
       humanVsBotTables,
+      activeHumanPlayers,
+      activeBotPlayers,
     };
   }
 

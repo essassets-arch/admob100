@@ -387,6 +387,8 @@ export class CarromAdminStore {
       privateRooms: number;
       humanVsHumanTables?: number;
       humanVsBotTables?: number;
+      activeHumanPlayers?: number;
+      activeBotPlayers?: number;
     }
   ) {
     const cfg = await this.getConfig();

@@ -9,6 +9,8 @@ export interface PodHeartbeatMetrics {
   privateRooms: number;
   humanVsHumanTables?: number;
   humanVsBotTables?: number;
+  activeHumanPlayers?: number;
+  activeBotPlayers?: number;
 }
 
 export interface PodSettlePayload {

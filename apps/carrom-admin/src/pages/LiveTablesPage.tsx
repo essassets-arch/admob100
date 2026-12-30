@@ -12,6 +12,8 @@ import type {
 
 interface LiveTablesPageProps {
   role: AdminRole;
+  initialOpponent?: "all" | "human" | "bot";
+  onOpponentChange?: (opponent: "all" | "human" | "bot") => void;
   refreshSignal: number;
   liveTelemetry?: LiveTelemetrySnapshot | null;
   wsLive?: boolean;
@@ -21,6 +23,8 @@ interface LiveTablesPageProps {
 
 export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
   role,
+  initialOpponent = "all",
+  onOpponentChange,
   refreshSignal,
   liveTelemetry,
   wsLive = false,
@@ -33,8 +37,17 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
   const [error, setError] = useState("");
   const [clubFilter, setClubFilter] = useState("ALL");
   const [formatFilter, setFormatFilter] = useState("ALL");
-  const [humansOnly, setHumansOnly] = useState(false);
+  const [opponentFilter, setOpponentFilter] = useState<"all" | "human" | "bot">(initialOpponent);
   const [autoRefresh, setAutoRefresh] = useState(true);
+
+  useEffect(() => {
+    setOpponentFilter(initialOpponent);
+  }, [initialOpponent]);
+
+  const setOpponent = (next: "all" | "human" | "bot") => {
+    setOpponentFilter(next);
+    onOpponentChange?.(next);
+  };
 
   const [inspectRoom, setInspectRoom] = useState<LiveRoomItem | null>(null);
   const [closingRoom, setClosingRoom] = useState<LiveRoomItem | null>(null);
@@ -53,7 +66,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
       const qs = new URLSearchParams();
       if (clubFilter !== "ALL") qs.set("clubId", clubFilter);
       if (formatFilter !== "ALL") qs.set("format", formatFilter);
-      qs.set("humansOnly", humansOnly ? "true" : "false");
+      if (opponentFilter !== "all") qs.set("opponent", opponentFilter);
       const res = await adminRequest<LiveTablesPayload>(`/v1/admin/live-tables?${qs.toString()}`);
       setData(res);
       setMmDraft((prev) => prev ?? res.matchmaking);
@@ -62,7 +75,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [clubFilter, formatFilter, humansOnly]);
+  }, [clubFilter, formatFilter, opponentFilter]);
 
   useEffect(() => {
     void load();
@@ -76,7 +89,8 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
       let nextRooms = liveTelemetry.rooms;
       if (clubFilter !== "ALL") nextRooms = nextRooms.filter((r) => r.clubId === clubFilter);
       if (formatFilter !== "ALL") nextRooms = nextRooms.filter((r) => r.format === formatFilter);
-      if (humansOnly) nextRooms = nextRooms.filter((r) => !r.hasBot);
+      if (opponentFilter === "human") nextRooms = nextRooms.filter((r) => !r.hasBot);
+      if (opponentFilter === "bot") nextRooms = nextRooms.filter((r) => r.hasBot);
       return {
         ...prev,
         stats: liveTelemetry.stats,
@@ -89,7 +103,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
       if (!prev) return prev;
       return liveTelemetry.rooms.find((r) => r.roomId === prev.roomId) ?? prev;
     });
-  }, [autoRefresh, liveTelemetry, clubFilter, formatFilter, humansOnly]);
+  }, [autoRefresh, liveTelemetry, clubFilter, formatFilter, opponentFilter]);
 
   // Fallback safety poll only if WebSocket is disconnected
   useEffect(() => {
@@ -171,11 +185,29 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
           <div className="cc-kpi-top">
             <span>Active Tables</span>
             <StatusBadge
-              tone="info"
-              label={`${formatNum(data?.breakdown.humanVsHumanTables ?? 0)} Human vs Human · ${formatNum(data?.breakdown.humanVsBotTables ?? 0)} vs Bot`}
+              tone="neutral"
+              label={`${formatNum(data?.breakdown.activeHumanPlayers ?? 0)} Humans · ${formatNum(data?.breakdown.activeBotPlayers ?? 0)} Bots`}
             />
           </div>
           <div className="cc-kpi-val">{formatNum(data?.stats.activeRooms ?? 0)}</div>
+          <div className="cc-kpi-split-row">
+            <button
+              type="button"
+              className={`cc-kpi-split-pill is-human ${opponentFilter === "human" ? "is-active" : ""}`}
+              onClick={() => setOpponent(opponentFilter === "human" ? "all" : "human")}
+            >
+              <strong>{formatNum(data?.breakdown.humanVsHumanTables ?? 0)}</strong>
+              <span>Human vs Human</span>
+            </button>
+            <button
+              type="button"
+              className={`cc-kpi-split-pill is-bot ${opponentFilter === "bot" ? "is-active" : ""}`}
+              onClick={() => setOpponent(opponentFilter === "bot" ? "all" : "bot")}
+            >
+              <strong>{formatNum(data?.breakdown.humanVsBotTables ?? 0)}</strong>
+              <span>vs Bot</span>
+            </button>
+          </div>
         </div>
         <div className="cc-kpi-card">
           <div className="cc-kpi-top"><span>Players in Queue</span></div>
@@ -207,10 +239,24 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
             <option value="2v2">2v2</option>
             <option value="3p">3-Player</option>
           </select>
-          <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, cursor: "pointer" }}>
-            <input type="checkbox" checked={humansOnly} onChange={(e) => setHumansOnly(e.target.checked)} />
-            <span>Human vs Human only</span>
-          </label>
+          <div className="cc-seg-group" role="group" aria-label="Filter tables by opponent type">
+            {(
+              [
+                { id: "all", label: "All Tables" },
+                { id: "human", label: `Human vs Human (${formatNum(data?.breakdown.humanVsHumanTables ?? 0)})` },
+                { id: "bot", label: `vs Bot (${formatNum(data?.breakdown.humanVsBotTables ?? 0)})` },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`cc-seg-btn ${opponentFilter === opt.id ? "is-active" : ""}`}
+                onClick={() => setOpponent(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading && !data ? (

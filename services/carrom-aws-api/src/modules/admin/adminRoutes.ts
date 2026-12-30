@@ -696,6 +696,8 @@ export function registerCarromAdminRoutes(
       privateRooms: breakdown.privateRooms,
       humanVsHumanTables: breakdown.humanVsHumanTables ?? 0,
       humanVsBotTables: breakdown.humanVsBotTables ?? 0,
+      activeHumanPlayers: breakdown.activeHumanPlayers ?? 0,
+      activeBotPlayers: breakdown.activeBotPlayers ?? 0,
     });
     return reply.send(dashboard);
   });
@@ -707,9 +709,10 @@ export function registerCarromAdminRoutes(
     const claims = await requireCarromAdmin(req, reply, adminTokens, ALL_ROLES);
     if (!claims) return;
     const cfg = await adminStore.getConfig();
-    const q = req.query as { clubId?: string; format?: string; humansOnly?: string };
-    const includeBots = q.humansOnly !== "true";
-    let rooms = hub.getLiveRoomsSnapshot({ includeBots });
+    const q = req.query as { clubId?: string; format?: string; humansOnly?: string; opponent?: string };
+    const opponent = q.opponent === "human" || q.opponent === "bot" ? q.opponent : q.humansOnly === "true" ? "human" : "all";
+    let rooms = hub.getLiveRoomsSnapshot({ includeBots: opponent !== "human" });
+    if (opponent === "bot") rooms = rooms.filter((r) => r.hasBot);
     if (q.clubId && q.clubId !== "ALL") rooms = rooms.filter((r) => r.clubId === q.clubId);
     if (q.format && q.format !== "ALL") rooms = rooms.filter((r) => r.format === q.format);
 

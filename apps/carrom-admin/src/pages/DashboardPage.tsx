@@ -42,6 +42,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ refreshSignal, liv
         privateRooms: liveTelemetry.breakdown.privateRooms,
         humanVsHumanTables: liveTelemetry.breakdown.humanVsHumanTables ?? 0,
         humanVsBotTables: liveTelemetry.breakdown.humanVsBotTables ?? 0,
+        activeHumanPlayers:
+          liveTelemetry.breakdown.activeHumanPlayers ??
+          liveTelemetry.rooms.reduce(
+            (sum, r) => sum + r.seats.filter((s) => !s.isBot && s.connected).length,
+            0
+          ),
+        activeBotPlayers:
+          liveTelemetry.breakdown.activeBotPlayers ??
+          liveTelemetry.rooms.reduce((sum, r) => sum + r.botCount, 0),
       }
     : data?.live;
 
@@ -106,7 +115,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ refreshSignal, liv
               </div>
             </button>
 
-            <button type="button" className="cc-kpi-card" onClick={() => onNavigate("live-tables")}>
+            <div
+              role="link"
+              tabIndex={0}
+              className="cc-kpi-card"
+              onClick={() => onNavigate("live-tables")}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onNavigate("live-tables");
+                }
+              }}
+            >
               <div className="cc-kpi-top">
                 <span>Active Tables</span>
                 <StatusBadge
@@ -115,17 +135,41 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ refreshSignal, liv
                 />
               </div>
               <div className="cc-kpi-val">{formatNum(liveStats?.activeRooms ?? data.live.activeRooms)}</div>
+              <div className="cc-kpi-split-row">
+                <button
+                  type="button"
+                  className="cc-kpi-split-pill is-human"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNavigate("live-tables", { opponent: "human" });
+                  }}
+                >
+                  <strong>{formatNum(liveStats?.humanVsHumanTables ?? data.live.humanVsHumanTables ?? 0)}</strong>
+                  <span>Human vs Human</span>
+                </button>
+                <button
+                  type="button"
+                  className="cc-kpi-split-pill is-bot"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNavigate("live-tables", { opponent: "bot" });
+                  }}
+                >
+                  <strong>{formatNum(liveStats?.humanVsBotTables ?? data.live.humanVsBotTables ?? 0)}</strong>
+                  <span>vs Bot</span>
+                </button>
+              </div>
               <div className="cc-kpi-foot">
                 <span>
-                  {formatNum(liveStats?.humanVsHumanTables ?? data.live.humanVsHumanTables ?? 0)} Human vs Human ·{" "}
-                  {formatNum(liveStats?.humanVsBotTables ?? data.live.humanVsBotTables ?? 0)} vs Bot
+                  {formatNum(liveStats?.activeHumanPlayers ?? data.live.activeHumanPlayers ?? 0)} Humans ·{" "}
+                  {formatNum(liveStats?.activeBotPlayers ?? data.live.activeBotPlayers ?? 0)} Bots seated
                   {(liveStats?.privateRooms ?? data.live.privateRooms) > 0
                     ? ` · ${formatNum(liveStats?.privateRooms ?? data.live.privateRooms)} private`
                     : ""}
                 </span>
                 <span>Inspect →</span>
               </div>
-            </button>
+            </div>
 
             <button type="button" className="cc-kpi-card" onClick={() => onNavigate("players")}>
               <div className="cc-kpi-top">

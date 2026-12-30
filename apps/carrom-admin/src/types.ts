@@ -41,6 +41,8 @@ export interface DashboardPayload {
     privateRooms: number;
     humanVsHumanTables?: number;
     humanVsBotTables?: number;
+    activeHumanPlayers?: number;
+    activeBotPlayers?: number;
   };
   kpis: {
     totalPlayers: number;
@@ -134,6 +136,8 @@ export interface LiveTelemetrySnapshot {
     privateRooms: number;
     humanVsHumanTables?: number;
     humanVsBotTables?: number;
+    activeHumanPlayers?: number;
+    activeBotPlayers?: number;
   };
   clubCounts: Record<string, { players: number; tables: number }>;
   rooms: LiveRoomItem[];
@@ -150,6 +154,8 @@ export interface LiveTablesPayload {
     privateRooms: number;
     humanVsHumanTables?: number;
     humanVsBotTables?: number;
+    activeHumanPlayers?: number;
+    activeBotPlayers?: number;
   };
   clubCounts: Record<string, { players: number; tables: number }>;
   matchmaking: MatchmakingConfig & { runtime: { botFallbackDelayMs: number; turnTimeoutMs: number } };

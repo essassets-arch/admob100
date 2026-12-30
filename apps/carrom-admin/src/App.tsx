@@ -67,16 +67,20 @@ function readInitialUrlState(): {
   subTab: string;
   statusFilter: string;
   flaggedOnly: boolean;
+  opponentFilter: "all" | "human" | "bot";
 } {
   const sp = new URLSearchParams(window.location.search);
   const rawPage = sp.get("page") as NavPageId | null;
   const page: NavPageId = NAV_ITEMS.some((i) => i.id === rawPage) ? (rawPage as NavPageId) : "dashboard";
+  const rawOpp = sp.get("opponent");
+  const opponentFilter: "all" | "human" | "bot" = rawOpp === "human" || rawOpp === "bot" ? rawOpp : "all";
   return {
     page,
     playerId: sp.get("player"),
     subTab: sp.get("tab") || "",
     statusFilter: sp.get("status") || "ALL",
     flaggedOnly: sp.get("flaggedOnly") === "true",
+    opponentFilter,
   };
 }
 
@@ -91,6 +95,7 @@ export const App: React.FC = () => {
   const [subTab, setSubTab] = useState(init.subTab);
   const [statusFilter, setStatusFilter] = useState(init.statusFilter);
   const [flaggedOnly, setFlaggedOnly] = useState(init.flaggedOnly);
+  const [opponentFilter, setOpponentFilter] = useState<"all" | "human" | "bot">(init.opponentFilter);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
@@ -141,6 +146,9 @@ export const App: React.FC = () => {
       setSubTab(query?.tab ?? "");
       setStatusFilter(query?.status ?? "ALL");
       setFlaggedOnly(query?.flaggedOnly === "true");
+      setOpponentFilter(
+        query?.opponent === "human" || query?.opponent === "bot" ? query.opponent : "all"
+      );
       setMobileMenuOpen(false);
       syncUrl(nextPage, nextPlayer, query);
     },
@@ -413,6 +421,11 @@ export const App: React.FC = () => {
           {page === "live-tables" ? (
             <LiveTablesPage
               role={admin.role}
+              initialOpponent={opponentFilter}
+              onOpponentChange={(opp) => {
+                setOpponentFilter(opp);
+                syncUrl("live-tables", null, opp === "all" ? undefined : { opponent: opp });
+              }}
               refreshSignal={refreshSignal}
               liveTelemetry={live.liveTelemetry}
               wsLive={live.status === "live"}

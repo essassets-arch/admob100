@@ -1136,6 +1136,8 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
           privateRooms: number;
           humanVsHumanTables: number;
           humanVsBotTables: number;
+          activeHumanPlayers: number;
+          activeBotPlayers: number;
         };
       };
       expect(dashBotBody.live.connectedClients).toBe(1);
@@ -1145,13 +1147,20 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
       expect(dashBotBody.live.privateRooms).toBe(0);
       expect(dashBotBody.live.humanVsHumanTables).toBe(0);
       expect(dashBotBody.live.humanVsBotTables).toBe(1);
+      expect(dashBotBody.live.activeHumanPlayers).toBe(1);
+      expect(dashBotBody.live.activeBotPlayers).toBe(1);
 
-      // Default Live Tables shows all live real-player tables (1), while ?humansOnly=true filters strictly to Human vs Human (0)
+      // Default Live Tables shows all live real-player tables (1), ?humansOnly=true / ?opponent=human filters to 0, ?opponent=bot shows 1
       const ltDefault = await app.inject({ method: "GET", url: "/v1/admin/live-tables", headers: adminAuth });
       expect((ltDefault.json() as { rooms: Array<{ hasBot: boolean }> }).rooms.length).toBe(1);
       expect((ltDefault.json() as { rooms: Array<{ hasBot: boolean }> }).rooms[0].hasBot).toBe(true);
       const ltHumansOnly = await app.inject({ method: "GET", url: "/v1/admin/live-tables?humansOnly=true", headers: adminAuth });
       expect((ltHumansOnly.json() as { rooms: unknown[] }).rooms.length).toBe(0);
+      const ltOppHuman = await app.inject({ method: "GET", url: "/v1/admin/live-tables?opponent=human", headers: adminAuth });
+      expect((ltOppHuman.json() as { rooms: unknown[] }).rooms.length).toBe(0);
+      const ltOppBot = await app.inject({ method: "GET", url: "/v1/admin/live-tables?opponent=bot", headers: adminAuth });
+      expect((ltOppBot.json() as { rooms: Array<{ hasBot: boolean }> }).rooms.length).toBe(1);
+      expect((ltOppBot.json() as { rooms: Array<{ hasBot: boolean }> }).rooms[0].hasBot).toBe(true);
 
       // 2. Two real humans join a real-user match (no bots) -> Active Tables = 2 (1 Human vs Human, 1 vs Bot, 1 private)
       const g2 = await app.inject({
@@ -1204,6 +1213,8 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
           privateRooms: number;
           humanVsHumanTables: number;
           humanVsBotTables: number;
+          activeHumanPlayers: number;
+          activeBotPlayers: number;
         };
       };
       expect(dashRealBody.live.activeRooms).toBe(2);
@@ -1211,6 +1222,15 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
       expect(dashRealBody.live.privateRooms).toBe(1);
       expect(dashRealBody.live.humanVsHumanTables).toBe(1);
       expect(dashRealBody.live.humanVsBotTables).toBe(1);
+      expect(dashRealBody.live.activeHumanPlayers).toBe(3);
+      expect(dashRealBody.live.activeBotPlayers).toBe(1);
+
+      const ltOppHuman2 = await app.inject({ method: "GET", url: "/v1/admin/live-tables?opponent=human", headers: adminAuth });
+      expect((ltOppHuman2.json() as { rooms: Array<{ hasBot: boolean }> }).rooms.length).toBe(1);
+      expect((ltOppHuman2.json() as { rooms: Array<{ hasBot: boolean }> }).rooms[0].hasBot).toBe(false);
+      const ltOppBot2 = await app.inject({ method: "GET", url: "/v1/admin/live-tables?opponent=bot", headers: adminAuth });
+      expect((ltOppBot2.json() as { rooms: Array<{ hasBot: boolean }> }).rooms.length).toBe(1);
+      expect((ltOppBot2.json() as { rooms: Array<{ hasBot: boolean }> }).rooms[0].hasBot).toBe(true);
 
       // 3. Real match forfeits -> FINISHED room MUST drop immediately from Active Tables (down to 1 active vs-Bot table)
       ws2.send(JSON.stringify({ type: "FORFEIT" }));
@@ -1222,12 +1242,21 @@ describe("Carrom Clash Admin Panel API — Real Dynamic Data & Security Fortress
 
       const dashAfterFinish = await app.inject({ method: "GET", url: "/v1/admin/dashboard?range=7d", headers: adminAuth });
       const dashAfterBody = dashAfterFinish.json() as {
-        live: { activeRooms: number; mode1v1Tables: number; humanVsHumanTables: number; humanVsBotTables: number };
+        live: {
+          activeRooms: number;
+          mode1v1Tables: number;
+          humanVsHumanTables: number;
+          humanVsBotTables: number;
+          activeHumanPlayers: number;
+          activeBotPlayers: number;
+        };
       };
       expect(dashAfterBody.live.activeRooms).toBe(1);
       expect(dashAfterBody.live.mode1v1Tables).toBe(1);
       expect(dashAfterBody.live.humanVsHumanTables).toBe(0);
       expect(dashAfterBody.live.humanVsBotTables).toBe(1);
+      expect(dashAfterBody.live.activeHumanPlayers).toBe(1);
+      expect(dashAfterBody.live.activeBotPlayers).toBe(1);
 
       ws1.close();
       ws2.close();

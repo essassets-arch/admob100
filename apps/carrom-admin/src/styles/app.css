@@ -1315,3 +1315,90 @@ button.cc-kpi-card.active {
     min-height: 40px;
   }
 }
+
+/* Active Tables Human vs Bot Split Pills & Segmented Filter */
+.cc-kpi-split-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 4px;
+}
+
+.cc-kpi-split-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.cc-kpi-split-pill strong {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.cc-kpi-split-pill.is-human {
+  border-color: rgba(16, 133, 92, 0.28);
+  background: rgba(16, 133, 92, 0.08);
+  color: #0b5d40;
+}
+
+.cc-kpi-split-pill.is-human:hover,
+.cc-kpi-split-pill.is-human.is-active {
+  border-color: rgba(16, 133, 92, 0.65);
+  background: rgba(16, 133, 92, 0.16);
+}
+
+.cc-kpi-split-pill.is-bot {
+  border-color: rgba(192, 120, 20, 0.3);
+  background: rgba(192, 120, 20, 0.09);
+  color: #844e05;
+}
+
+.cc-kpi-split-pill.is-bot:hover,
+.cc-kpi-split-pill.is-bot.is-active {
+  border-color: rgba(192, 120, 20, 0.68);
+  background: rgba(192, 120, 20, 0.18);
+}
+
+.cc-seg-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 2px;
+  background: var(--bg-canvas);
+  gap: 2px;
+}
+
+.cc-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.cc-seg-btn:hover {
+  color: var(--text-primary);
+}
+
+.cc-seg-btn.is-active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(20, 18, 15, 0.08);
+}
