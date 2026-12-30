@@ -7,7 +7,6 @@ import type {
   LiveRoomItem,
   LiveTablesPayload,
   LiveTelemetrySnapshot,
-  MatchmakingConfig,
 } from "../types";
 
 interface LiveTablesPageProps {
@@ -79,11 +78,7 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
   const [closeReason, setCloseReason] = useState("");
   const [submittingClose, setSubmittingClose] = useState(false);
 
-  const [mmDraft, setMmDraft] = useState<MatchmakingConfig | null>(null);
-  const [savingMm, setSavingMm] = useState(false);
-
   const canClose = role === "OWNER" || role === "MODERATOR";
-  const canEditMm = role === "OWNER" || role === "LIVE_OPS";
 
   const load = useCallback(async () => {
     setError("");
@@ -94,7 +89,6 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
       if (opponentFilter !== "all") qs.set("opponent", opponentFilter);
       const res = await adminRequest<LiveTablesPayload>(`/v1/admin/live-tables?${qs.toString()}`);
       setData(res);
-      setMmDraft((prev) => prev ?? res.matchmaking);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load live tables.");
     } finally {
@@ -160,37 +154,14 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
     }
   }
 
-  async function handleSaveMatchmaking(e: React.FormEvent) {
-    e.preventDefault();
-    if (!mmDraft) return;
-    setSavingMm(true);
-    try {
-      await adminRequest("/v1/admin/matchmaking", {
-        method: "PUT",
-        body: {
-          botFallbackDelayMs: Number(mmDraft.botFallbackDelayMs),
-          turnTimeoutMs: Number(mmDraft.turnTimeoutMs),
-          allowBotFallbackGlobal: mmDraft.allowBotFallbackGlobal,
-          clubBotDifficulty: mmDraft.clubBotDifficulty,
-        },
-      });
-      onToast("success", "Matchmaking & bot settings applied live.");
-      await load();
-    } catch (err) {
-      onToast("error", err instanceof Error ? err.message : "Unable to save matchmaking settings.");
-    } finally {
-      setSavingMm(false);
-    }
-  }
-
   if (error) return <ErrorCard message={error} onRetry={load} />;
 
   return (
     <>
       <div className="cc-page-head">
         <div>
-          <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Live Tables & Matchmaking</h2>
-          <p className="cc-page-sub">Inspect active rooms right now, force-close stuck tables, and tune bot matching.</p>
+          <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Live Tables</h2>
+          <p className="cc-page-sub">Inspect active rooms right now and force-close stuck tables.</p>
         </div>
         <label className="cc-switch">
           <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
@@ -388,97 +359,6 @@ export const LiveTablesPage: React.FC<LiveTablesPageProps> = ({
           </div>
         )}
       </div>
-
-      {mmDraft ? (
-        <form className="cc-card" onSubmit={handleSaveMatchmaking}>
-          <div className="cc-card-head">
-            <div>
-              <h3 className="cc-card-title">Matchmaking & Bot Controls</h3>
-              <p className="cc-card-sub">Changes apply immediately to new queues and rooms.</p>
-            </div>
-            <button type="submit" className="cc-btn cc-btn-primary" disabled={!canEditMm || savingMm}>
-              {savingMm ? "Saving..." : "Save Matchmaking Rules"}
-            </button>
-          </div>
-          <div className="cc-card-body" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div className="cc-form-grid-3">
-              <div className="cc-field">
-                <label className="cc-label" htmlFor="mm-bot-delay">Bot Wait Delay (ms)</label>
-                <input
-                  id="mm-bot-delay"
-                  type="number"
-                  min={1000}
-                  max={30000}
-                  step={500}
-                  className="cc-input mono"
-                  value={mmDraft.botFallbackDelayMs}
-                  disabled={!canEditMm}
-                  onChange={(e) => setMmDraft({ ...mmDraft, botFallbackDelayMs: Number(e.target.value) })}
-                />
-                <span className="cc-help">Time before queue pairs player with an AI rival (1,000–30,000 ms).</span>
-              </div>
-              <div className="cc-field">
-                <label className="cc-label" htmlFor="mm-turn-ms">Turn Timer (ms)</label>
-                <input
-                  id="mm-turn-ms"
-                  type="number"
-                  min={10000}
-                  max={90000}
-                  step={1000}
-                  className="cc-input mono"
-                  value={mmDraft.turnTimeoutMs}
-                  disabled={!canEditMm}
-                  onChange={(e) => setMmDraft({ ...mmDraft, turnTimeoutMs: Number(e.target.value) })}
-                />
-                <span className="cc-help">Per-turn shot timer before auto-pass (10,000–90,000 ms).</span>
-              </div>
-              <div className="cc-field" style={{ justifyContent: "center" }}>
-                <label className="cc-switch">
-                  <input
-                    type="checkbox"
-                    checked={mmDraft.allowBotFallbackGlobal}
-                    disabled={!canEditMm}
-                    onChange={(e) => setMmDraft({ ...mmDraft, allowBotFallbackGlobal: e.target.checked })}
-                  />
-                  <span className="cc-switch-track" />
-                  <span style={{ fontWeight: 600, fontSize: 13 }}>Allow AI Bot Fallback</span>
-                </label>
-                <span className="cc-help">Keeps matchmaking instant during low-traffic hours.</span>
-              </div>
-            </div>
-
-            <div>
-              <div className="cc-label" style={{ marginBottom: 8 }}>AI Difficulty per City Club</div>
-              <div className="cc-form-grid-3">
-                {Object.entries(mmDraft.clubBotDifficulty).map(([clubId, diff]) => (
-                  <div key={clubId} className="cc-field">
-                    <label className="cc-label" style={{ textTransform: "capitalize" }}>{clubId}</label>
-                    <select
-                      className="cc-select"
-                      value={diff}
-                      disabled={!canEditMm}
-                      onChange={(e) =>
-                        setMmDraft({
-                          ...mmDraft,
-                          clubBotDifficulty: {
-                            ...mmDraft.clubBotDifficulty,
-                            [clubId]: e.target.value as "casual" | "club" | "pro" | "master",
-                          },
-                        })
-                      }
-                    >
-                      <option value="casual">Casual</option>
-                      <option value="club">Club</option>
-                      <option value="pro">Pro</option>
-                      <option value="master">Master</option>
-                    </select>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </form>
-      ) : null}
 
       {inspectRoom ? (
         <SlideDrawer
